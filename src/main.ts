@@ -1,11 +1,16 @@
 import * as PIXI from 'pixi.js';
 import { createMainContainer, renderMainContainer, resizeMainContainer, cleanupMainContainer, MainContainerContext } from './mainContainer';
 import { createBlobPass, renderBlobPass, resizeBlobPass, cleanupBlobPass, BlobPassContext } from './rtBlob';
+import { createBlurMapContainer, renderBlurMap, resizeBlurMapContainer, cleanupBlurMapContainer, BlurMapContext } from './blurMapContainer';
 
 class Game {
     private app: PIXI.Application;
     private mainCtx?: MainContainerContext;
     private blobCtx?: BlobPassContext;
+    private blurCtx?: BlurMapContext;
+    private debugTextures: { name: string; texture: PIXI.RenderTexture }[] = [];
+    private debugIndex: number = 0;
+    private keydownHandler?: (e: KeyboardEvent) => void;
 
     constructor() {
         // Create the PIXI Application with viewport-based sizing
@@ -44,6 +49,29 @@ class Game {
         renderBlobPass(this.app, this.blobCtx, this.mainCtx.rtMain);
         this.app.stage.addChild(this.blobCtx.outputSprite);
 
+        // Create blur map container and render to texture
+        this.blurCtx = createBlurMapContainer(this.app);
+        renderBlurMap(this.app, this.blurCtx);
+
+        // Setup debug texture cycling (default to showing post-processed rtBlob)
+        this.debugIndex = 1; // 0: rtMain, 1: rtBlob (set below if available)
+        this.refreshDebugTextures();
+        this.keydownHandler = (e: KeyboardEvent) => {
+            if (!this.blobCtx || this.debugTextures.length === 0) return;
+            if (e.key === 'ArrowRight') {
+                this.debugIndex = (this.debugIndex + 1) % this.debugTextures.length;
+            } else if (e.key === 'ArrowLeft') {
+                this.debugIndex = (this.debugIndex - 1 + this.debugTextures.length) % this.debugTextures.length;
+            } else {
+                return;
+            }
+            const selected = this.debugTextures[this.debugIndex];
+            this.blobCtx.outputSprite.texture = selected.texture;
+            // Optional: log which texture is being displayed
+            // console.log(`Debug view: ${selected.name}`);
+        };
+        document.addEventListener('keydown', this.keydownHandler);
+
         // Handle page unload for cleanup
         window.addEventListener('beforeunload', () => this.cleanup());
     }
@@ -63,6 +91,15 @@ class Game {
             resizeBlobPass(this.app, this.blobCtx);
             renderBlobPass(this.app, this.blobCtx, this.mainCtx.rtMain);
         }
+
+        // Resize and re-render blur map
+        if (this.blurCtx) {
+            resizeBlurMapContainer(this.app, this.blurCtx);
+            renderBlurMap(this.app, this.blurCtx);
+        }
+
+        // Refresh debug textures to use resized render textures
+        this.refreshDebugTextures();
     }
 
     private cleanup(): void {
@@ -72,6 +109,30 @@ class Game {
         if (this.blobCtx) {
             cleanupBlobPass(this.blobCtx);
         }
+        if (this.blurCtx) {
+            cleanupBlurMapContainer(this.blurCtx);
+        }
+        if (this.keydownHandler) {
+            document.removeEventListener('keydown', this.keydownHandler);
+        }
+    }
+
+    private refreshDebugTextures(): void {
+        this.debugTextures = [];
+        if (this.mainCtx) {
+            this.debugTextures.push({ name: 'rtMain', texture: this.mainCtx.rtMain });
+        }
+        if (this.blobCtx) {
+            this.debugTextures.push({ name: 'rtBlob', texture: this.blobCtx.rtBlob });
+        }
+        if (this.blurCtx) {
+            this.debugTextures.push({ name: 'rtBlurMap', texture: this.blurCtx.rtBlurMap });
+        }
+        if (!this.blobCtx) return;
+        if (this.debugTextures.length === 0) return;
+        this.debugIndex = ((this.debugIndex % this.debugTextures.length) + this.debugTextures.length) % this.debugTextures.length;
+        const selected = this.debugTextures[this.debugIndex];
+        this.blobCtx.outputSprite.texture = selected.texture;
     }
 }
 
