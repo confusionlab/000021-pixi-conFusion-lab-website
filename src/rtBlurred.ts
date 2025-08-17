@@ -25,7 +25,9 @@ float rand(vec2 co){
 
 vec3 blur(vec2 uv, sampler2D image, float blurAmount){
   vec3 blurredImage = vec3(0.);
-  float gradient = smoothstep(0.8, 0.0, (gl_FragCoord.y / uViewportSize.y) / uViewportSize.y);
+  // Progressive blur: strongest at top/bottom, weakest at vertical center
+  float d = abs(uv.y - 0.5);
+  float gradient = smoothstep(0.20, 0.50, d);
   #define repeats 40.
   for (float i = 0.; i < repeats; i++) { 
     vec2 q = vec2(cos((i / repeats) * 6.2831), sin((i / repeats) * 6.2831)) * (rand(vec2(i, uv.x + uv.y)) + blurAmount); 
@@ -40,7 +42,8 @@ vec3 blur(vec2 uv, sampler2D image, float blurAmount){
 
 float blurAlpha(vec2 uv, sampler2D image, float blurAmount){
   float alphaAccum = 0.0;
-  float gradient = smoothstep(0.8, 0.0, (gl_FragCoord.y / uViewportSize.y) / uViewportSize.y);
+  float d = abs(uv.y - 0.5);
+  float gradient = smoothstep(0.20, 0.50, d);
   #define repeatsA 40.
   for (float i = 0.; i < repeatsA; i++) {
     vec2 q = vec2(cos((i / repeatsA) * 6.2831), sin((i / repeatsA) * 6.2831)) * (rand(vec2(i, uv.x + uv.y)) + blurAmount);
