@@ -3,6 +3,7 @@ import * as PIXI from 'pixi.js';
 // Animation configuration
 const amplitude = 50; // Horizontal oscillation range (doubled from 100)
 const frequency = 1; // Oscillation speed
+const circleRadius = 30; // Circle radius in pixels
 
 export interface MainContainerContext {
     container: PIXI.Container;
@@ -13,7 +14,7 @@ export interface MainContainerContext {
 
 function createCircleGraphic(app: PIXI.Application, isSecond: boolean = false): PIXI.Graphics {
     const circle = new PIXI.Graphics();
-    const radius = Math.floor(Math.min(app.screen.width, app.screen.height) * 0.03);
+    const radius = circleRadius;
     circle.beginFill(0x000000);
     circle.drawCircle(0, 0, radius);
     circle.endFill();
@@ -111,7 +112,7 @@ export function resizeMainContainer(app: PIXI.Application, ctx: MainContainerCon
     const circle3 = ctx.container.children[2] as PIXI.Graphics | undefined;
     
     if (circle1 && circle2 && circle3) {
-        const radius = Math.floor(Math.min(app.screen.width, app.screen.height) * 0.03);
+        const radius = circleRadius;
         
         // Update first circle
         circle1.clear();

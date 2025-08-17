@@ -3,6 +3,7 @@ import * as PIXI from 'pixi.js';
 // Blur configuration (tuned for a soft falloff)
 const BLUR_RADIUS = 20;    // Strength of blur
 const BLUR_QUALITY = 5;    // Quality vs performance
+const circleRadius = 20;   // Circle radius in pixels
 
 export interface BlurMapContext {
     container: PIXI.Container;
@@ -15,7 +16,7 @@ export interface BlurMapContext {
 
 function createCenteredWhiteCircle(app: PIXI.Application): PIXI.Graphics {
     const circle = new PIXI.Graphics();
-    const radius = Math.floor(Math.min(app.screen.width, app.screen.height) * 0.2);
+    const radius = circleRadius;
     circle.beginFill(0xffffff); // white circle
     circle.drawCircle(0, 0, radius);
     circle.endFill();
@@ -72,7 +73,7 @@ export function resizeBlurMapContainer(app: PIXI.Application, ctx: BlurMapContex
     ctx.background.endFill();
 
     // Resize and reposition the circle
-    const radius = Math.floor(Math.min(app.screen.width, app.screen.height) * 0.2);
+    const radius = circleRadius;
     ctx.circle.clear();
     ctx.circle.beginFill(0xffffff);
     ctx.circle.drawCircle(0, 0, radius);
