@@ -1,5 +1,13 @@
 import * as PIXI from 'pixi.js';
 
+// Matte choker configuration
+const MATTE_THRESHOLD = 0.5;  // 0..1
+const MATTE_FEATHER = 0.03;    // 0..0.2
+
+// Blur configuration
+const BLUR_RADIUS = 25;        // Blur strength
+const BLUR_QUALITY = 7;       // Blur quality (higher = better but slower)
+
 export interface BlobPassContext {
     rtBlob: PIXI.RenderTexture;
     processingSprite: PIXI.Sprite;
@@ -10,24 +18,29 @@ export interface BlobPassContext {
 
 export function createBlobPass(app: PIXI.Application, sourceTexture: PIXI.RenderTexture): BlobPassContext {
     const blurFilter = new PIXI.BlurFilter();
-    // Tweakable defaults
-    blurFilter.blur = 8;
-    blurFilter.quality = 4;
+    // Use configurable blur settings
+    blurFilter.blur = BLUR_RADIUS;
+    blurFilter.quality = BLUR_QUALITY;
 
     // Matte choker filter (threshold alpha after blur)
     const matteChokerFragment = `
         precision mediump float;
         varying vec2 vTextureCoord;
         uniform sampler2D uSampler; // Input from previous filter stage
-        uniform float uThreshold;    // e.g., 0.5
+        uniform float uThreshold;    // 0..1
+        uniform float uFeather;      // 0..0.2
         void main(void) {
             vec4 color = texture2D(uSampler, vTextureCoord);
-            float a = color.a > uThreshold ? 1.0 : 0.0;
-            gl_FragColor = vec4(color.rgb, a);
+            // Soft step instead of hard cutoff
+            float alpha = smoothstep(uThreshold - uFeather,
+                                   uThreshold + uFeather,
+                                   color.a);
+            gl_FragColor = vec4(color.rgb, alpha);
         }
     `;
     const matteFilter = new PIXI.Filter(undefined, matteChokerFragment, {
-        uThreshold: 0.5,
+        uThreshold: MATTE_THRESHOLD,
+        uFeather: MATTE_FEATHER,
     });
 
     const processingSprite = new PIXI.Sprite(sourceTexture);
