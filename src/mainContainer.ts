@@ -19,7 +19,7 @@ function createCircleGraphic(app: PIXI.Application, isSecond: boolean = false): 
     return circle;
 }
 
-export function createMainContainer(app: PIXI.Application): MainContainerContext {
+export function createMainContainer(app: PIXI.Application, onFrameUpdate?: () => void): MainContainerContext {
     const container = new PIXI.Container();
     
     // Create two circles
@@ -41,12 +41,12 @@ export function createMainContainer(app: PIXI.Application): MainContainerContext
     const ctx: MainContainerContext = { container, rtMain, sprite };
     
     // Start the oscillation animation
-    startOscillation(app, ctx);
+    startOscillation(app, ctx, onFrameUpdate);
 
     return ctx;
 }
 
-function startOscillation(app: PIXI.Application, ctx: MainContainerContext): void {
+function startOscillation(app: PIXI.Application, ctx: MainContainerContext, onFrameUpdate?: () => void): void {
     let time = 0;
     const amplitude = 200; // Horizontal oscillation range (doubled from 100)
     const frequency = 2; // Oscillation speed
@@ -68,6 +68,11 @@ function startOscillation(app: PIXI.Application, ctx: MainContainerContext): voi
             
             // Re-render to texture
             renderMainContainer(app, ctx);
+            
+            // Call the callback to update the blur pass
+            if (onFrameUpdate) {
+                onFrameUpdate();
+            }
         }
         
         ctx.animationId = requestAnimationFrame(animate);
