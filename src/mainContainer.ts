@@ -1,5 +1,9 @@
 import * as PIXI from 'pixi.js';
 
+// Animation configuration
+const amplitude = 50; // Horizontal oscillation range (doubled from 100)
+const frequency = 1; // Oscillation speed
+
 export interface MainContainerContext {
     container: PIXI.Container;
     rtMain: PIXI.RenderTexture;
@@ -48,8 +52,6 @@ export function createMainContainer(app: PIXI.Application, onFrameUpdate?: () =>
 
 function startOscillation(app: PIXI.Application, ctx: MainContainerContext, onFrameUpdate?: () => void): void {
     let time = 0;
-    const amplitude = 200; // Horizontal oscillation range (doubled from 100)
-    const frequency = 2; // Oscillation speed
     
     const animate = () => {
         time += 0.016; // Approximately 60 FPS

@@ -5,6 +5,7 @@ export interface BlobPassContext {
     processingSprite: PIXI.Sprite;
     outputSprite: PIXI.Sprite;
     blurFilter: PIXI.BlurFilter;
+    matteFilter: PIXI.Filter;
 }
 
 export function createBlobPass(app: PIXI.Application, sourceTexture: PIXI.RenderTexture): BlobPassContext {
@@ -13,8 +14,25 @@ export function createBlobPass(app: PIXI.Application, sourceTexture: PIXI.Render
     blurFilter.blur = 8;
     blurFilter.quality = 4;
 
+    // Matte choker filter (threshold alpha after blur)
+    const matteChokerFragment = `
+        precision mediump float;
+        varying vec2 vTextureCoord;
+        uniform sampler2D uSampler; // Input from previous filter stage
+        uniform float uThreshold;    // e.g., 0.5
+        void main(void) {
+            vec4 color = texture2D(uSampler, vTextureCoord);
+            float a = color.a > uThreshold ? 1.0 : 0.0;
+            gl_FragColor = vec4(color.rgb, a);
+        }
+    `;
+    const matteFilter = new PIXI.Filter(undefined, matteChokerFragment, {
+        uThreshold: 0.5,
+    });
+
     const processingSprite = new PIXI.Sprite(sourceTexture);
-    processingSprite.filters = [blurFilter];
+    // Apply blur first, then matte choker
+    processingSprite.filters = [blurFilter, matteFilter];
 
     const rtBlob = PIXI.RenderTexture.create({
         width: app.screen.width,
@@ -25,7 +43,7 @@ export function createBlobPass(app: PIXI.Application, sourceTexture: PIXI.Render
     outputSprite.x = 0;
     outputSprite.y = 0;
 
-    return { rtBlob, processingSprite, outputSprite, blurFilter };
+    return { rtBlob, processingSprite, outputSprite, blurFilter, matteFilter };
 }
 
 export function renderBlobPass(app: PIXI.Application, ctx: BlobPassContext, sourceTexture: PIXI.RenderTexture): void {
