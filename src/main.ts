@@ -2,12 +2,15 @@ import * as PIXI from 'pixi.js';
 import { createMainContainer, renderMainContainer, resizeMainContainer, cleanupMainContainer, MainContainerContext } from './mainContainer';
 import { createBlobPass, renderBlobPass, resizeBlobPass, cleanupBlobPass, BlobPassContext } from './rtBlob';
 import { createBlurMapContainer, renderBlurMap, resizeBlurMapContainer, cleanupBlurMapContainer, BlurMapContext } from './blurMapContainer';
+import { createBlurredPass, renderBlurredPass, resizeBlurredPass, cleanupBlurredPass, BlurredPassContext } from './rtBlurred';
 
 class Game {
     private app: PIXI.Application;
     private mainCtx?: MainContainerContext;
     private blobCtx?: BlobPassContext;
     private blurCtx?: BlurMapContext;
+    private blurredCtx?: BlurredPassContext;
+    private isResizing: boolean = false;
     private debugTextures: { name: string; texture: PIXI.RenderTexture }[] = [];
     private debugIndex: number = 0;
     private keydownHandler?: (e: KeyboardEvent) => void;
@@ -37,9 +40,16 @@ class Game {
 
         // Create main container and render to texture
         this.mainCtx = createMainContainer(this.app, () => {
+            if (this.isResizing) {
+                return;
+            }
             // Re-render the blur pass each frame
             if (this.blobCtx) {
                 renderBlobPass(this.app, this.blobCtx, this.mainCtx!.rtMain);
+            }
+            // Re-render the blurred pass each frame
+            if (this.blobCtx && this.blurredCtx) {
+                renderBlurredPass(this.app, this.blurredCtx, this.blobCtx.rtBlob);
             }
         });
         renderMainContainer(this.app, this.mainCtx);
@@ -49,12 +59,16 @@ class Game {
         renderBlobPass(this.app, this.blobCtx, this.mainCtx.rtMain);
         this.app.stage.addChild(this.blobCtx.outputSprite);
 
+        // Create progressive blur pass from rtBlob -> rtBlurred
+        this.blurredCtx = createBlurredPass(this.app, this.blobCtx.rtBlob);
+        renderBlurredPass(this.app, this.blurredCtx, this.blobCtx.rtBlob);
+
         // Create blur map container and render to texture
         this.blurCtx = createBlurMapContainer(this.app);
         renderBlurMap(this.app, this.blurCtx);
 
-        // Setup debug texture cycling (default to showing post-processed rtBlob)
-        this.debugIndex = 1; // 0: rtMain, 1: rtBlob (set below if available)
+        // Setup debug texture cycling (default to showing progressive blurred rtBlurred)
+        this.debugIndex = 2; // 0: rtMain, 1: rtBlob, 2: rtBlurred (set below if available)
         this.refreshDebugTextures();
         this.keydownHandler = (e: KeyboardEvent) => {
             if (!this.blobCtx || this.debugTextures.length === 0) return;
@@ -78,7 +92,15 @@ class Game {
 
     private handleResize(): void {
         // Update the renderer size to match the viewport
+        this.isResizing = true;
         this.app.renderer.resize(window.innerWidth, window.innerHeight);
+
+        // Temporarily hide on-stage sprite to avoid rendering a destroyed texture during the
+        // resize/recreate sequence (prevents null UVs errors inside Sprite rendering)
+        const shouldRestoreVisibility = !!this.blobCtx && this.blobCtx.outputSprite.visible;
+        if (this.blobCtx) {
+            this.blobCtx.outputSprite.visible = false;
+        }
 
         // Resize our main container and re-render to texture
         if (this.mainCtx) {
@@ -98,8 +120,20 @@ class Game {
             renderBlurMap(this.app, this.blurCtx);
         }
 
+        // Resize and re-render blurred pass
+        if (this.blobCtx && this.blurredCtx) {
+            resizeBlurredPass(this.app, this.blurredCtx);
+            renderBlurredPass(this.app, this.blurredCtx, this.blobCtx.rtBlob);
+        }
+
         // Refresh debug textures to use resized render textures
         this.refreshDebugTextures();
+
+        // Restore sprite visibility after textures are valid
+        if (this.blobCtx && shouldRestoreVisibility) {
+            this.blobCtx.outputSprite.visible = true;
+        }
+        this.isResizing = false;
     }
 
     private cleanup(): void {
@@ -111,6 +145,9 @@ class Game {
         }
         if (this.blurCtx) {
             cleanupBlurMapContainer(this.blurCtx);
+        }
+        if (this.blurredCtx) {
+            cleanupBlurredPass(this.blurredCtx);
         }
         if (this.keydownHandler) {
             document.removeEventListener('keydown', this.keydownHandler);
@@ -124,6 +161,9 @@ class Game {
         }
         if (this.blobCtx) {
             this.debugTextures.push({ name: 'rtBlob', texture: this.blobCtx.rtBlob });
+        }
+        if (this.blurredCtx) {
+            this.debugTextures.push({ name: 'rtBlurred', texture: this.blurredCtx.rtBlurred });
         }
         if (this.blurCtx) {
             this.debugTextures.push({ name: 'rtBlurMap', texture: this.blurCtx.rtBlurMap });

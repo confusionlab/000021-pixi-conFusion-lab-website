@@ -71,12 +71,16 @@ export function renderBlobPass(app: PIXI.Application, ctx: BlobPassContext, sour
 
 export function resizeBlobPass(app: PIXI.Application, ctx: BlobPassContext): void {
     // Recreate rtBlob to match new renderer size
+    // Ensure any sprites using this texture are temporarily safe
+    const previousTexture = ctx.outputSprite.texture;
+    ctx.outputSprite.texture = PIXI.Texture.EMPTY;
     ctx.rtBlob.destroy(true);
     ctx.rtBlob = PIXI.RenderTexture.create({
         width: app.screen.width,
         height: app.screen.height,
     });
     ctx.outputSprite.texture = ctx.rtBlob;
+    // previousTexture is now destroyed; output sprite uses new safe texture
 }
 
 export function cleanupBlobPass(ctx: BlobPassContext): void {
