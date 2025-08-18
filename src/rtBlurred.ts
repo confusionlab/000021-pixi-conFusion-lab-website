@@ -1,10 +1,10 @@
 import * as PIXI from 'pixi.js';
 
 // Progressive blur tuning
-const BLUR_STRENGTH = 10.0; // blur radius in pixels
+const BLUR_STRENGTH = 20.0; // blur radius in pixels
 const BLUR_QUALITY = 40.0;  // 1..40 effective iterations (higher = smoother & slower)
 // Controls how much random dithering/jitter is used in the blur sampling (0 = none, 1 = full)
-const BLUR_GRAIN = 0.2;
+const BLUR_GRAIN = 0.0;
 
 export interface BlurredPassContext {
     rtBlurred: PIXI.RenderTexture;
@@ -48,7 +48,7 @@ vec4 blurRGBA(vec2 uv, sampler2D image, float blurAmount){
     
     // blur map (0..1)
     float d = texture2D(uBlurMap, vTextureCoord).r;
-    float blur = blurAmount * d;
+    float blur = blurAmount * d; // in pixels
     if (blur <= 1e-5) return texture2D(image, uv);
     
     // texel size in UV (1/width, 1/height)
@@ -56,26 +56,31 @@ vec4 blurRGBA(vec2 uv, sampler2D image, float blurAmount){
 
     // include center sample to stabilize averages
     vec4 center = texture2D(image, uv);
-    accRgb += center.rgb;
-    accA   += center.a;
     float weightSum = 1.0;
+    accRgb += center.rgb * 1.0;
+    accA   += center.a   * 1.0;
+
+    // choose sigma relative to blur radius
+    float sigma = max(1.0, 0.5 * blur);
+    float invTwoSigma2 = 1.0 / (2.0 * sigma * sigma);
 
     for (float i = 0.0; i < 100.0; i++){
         if (i >= iters) break;
-        float n     = (i + 0.5) / iters;         // radius stratification
+        float n     = (i + 0.5) / iters;         // 0..1
+        float rPix  = sqrt(n) * blur;            // area-uniform radius in pixels
         float theta = n * 2.39996323 + phi;      // golden angle
         vec2 dir    = vec2(cos(theta), sin(theta));
 
-        // symmetric pair around the center to avoid directional bias on gradients
-        float rPixels = n * blur;                // radius in pixels
-        vec2 offset   = dir * rPixels * texel;   // convert to UV
+        vec2 offset = dir * rPix * texel;        // convert to UV
+        float w = exp(-(rPix * rPix) * invTwoSigma2);
 
+        // symmetric pair
         vec4 s1 = texture2D(image, uv + offset);
         vec4 s2 = texture2D(image, uv - offset);
 
-        accRgb += s1.rgb + s2.rgb;
-        accA   += s1.a   + s2.a;
-        weightSum += 2.0;
+        accRgb += (s1.rgb + s2.rgb) * w;
+        accA   += (s1.a   + s2.a)   * w;
+        weightSum += 2.0 * w;
     }
     return vec4(accRgb / weightSum, accA / weightSum);
 }
