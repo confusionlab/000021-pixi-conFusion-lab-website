@@ -1,10 +1,10 @@
 import * as PIXI from 'pixi.js';
 
 // Progressive blur tuning
-const BLUR_STRENGTH = 20.0; // blur radius in pixels
+const BLUR_STRENGTH = 30.0; // blur radius in pixels
 const BLUR_QUALITY = 40.0;  // 1..40 effective iterations (higher = smoother & slower)
 // Controls how much random dithering/jitter is used in the blur sampling (0 = none, 1 = full)
-const BLUR_GRAIN = 0.0;
+const BLUR_GRAIN = 1;
 
 export interface BlurredPassContext {
     rtBlurred: PIXI.RenderTexture;
@@ -164,5 +164,6 @@ export function resizeBlurredPass(app: PIXI.Application, ctx: BlurredPassContext
 export function cleanupBlurredPass(ctx: BlurredPassContext): void {
     ctx.rtBlurred.destroy(true);
 }
+
 
 

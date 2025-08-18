@@ -2,26 +2,28 @@ import * as PIXI from 'pixi.js';
 
 // Blur configuration (tuned for a soft falloff)
 const BLUR_RADIUS = 40;    // Strength of blur
-const BLUR_QUALITY = 7;    // Quality vs performance
-const circleRadius = 50;   // Circle radius in pixels
+const BLUR_QUALITY = 5;    // Quality vs performance
+const circleRadius = 60;    // Circle radius in pixels (reduced since we have two circles)
+const orbitRadius = 100;    // Distance from cursor center to circle centers
+const rotationSpeed = 0.08; // Speed of rotation in radians per frame
 
 export interface BlurMapContext {
     container: PIXI.Container;
     rtBlurMap: PIXI.RenderTexture;
     sprite: PIXI.Sprite;
-    circle: PIXI.Graphics;
+    circle1: PIXI.Graphics;
+    circle2: PIXI.Graphics;
     background: PIXI.Graphics;
     blurFilter: PIXI.BlurFilter;
+    rotationAngle: number;
 }
 
-function createCenteredWhiteCircle(app: PIXI.Application): PIXI.Graphics {
+function createWhiteCircle(): PIXI.Graphics {
     const circle = new PIXI.Graphics();
     const radius = circleRadius;
     circle.beginFill(0xffffff); // white circle
     circle.drawCircle(0, 0, radius);
     circle.endFill();
-    circle.x = app.screen.width / 2;
-    circle.y = app.screen.height / 2;
     return circle;
 }
 
@@ -37,16 +39,25 @@ export function createBlurMapContainer(app: PIXI.Application): BlurMapContext {
     const container = new PIXI.Container();
 
     const background = createBlackBackground(app);
-    const circle = createCenteredWhiteCircle(app);
+    const circle1 = createWhiteCircle();
+    const circle2 = createWhiteCircle();
 
-    // Apply blur only to the circle to keep background strictly black
+    // Apply blur to both circles
     const blurFilter = new PIXI.BlurFilter();
     blurFilter.blur = BLUR_RADIUS;
     blurFilter.quality = BLUR_QUALITY;
-    circle.filters = [blurFilter];
+    circle1.filters = [blurFilter];
+    circle2.filters = [blurFilter];
+
+    // Position circles initially at center
+    circle1.x = app.screen.width / 2;
+    circle1.y = app.screen.height / 2;
+    circle2.x = app.screen.width / 2;
+    circle2.y = app.screen.height / 2;
 
     container.addChild(background);
-    container.addChild(circle);
+    container.addChild(circle1);
+    container.addChild(circle2);
 
     const rtBlurMap = PIXI.RenderTexture.create({
         width: app.renderer.width,
@@ -57,13 +68,31 @@ export function createBlurMapContainer(app: PIXI.Application): BlurMapContext {
     sprite.x = 0;
     sprite.y = 0;
 
-    return { container, rtBlurMap, sprite, circle, background, blurFilter };
+    return { 
+        container, 
+        rtBlurMap, 
+        sprite, 
+        circle1, 
+        circle2, 
+        background, 
+        blurFilter,
+        rotationAngle: 0
+    };
 }
 
 export function updateCirclePosition(app: PIXI.Application, ctx: BlurMapContext, mouseX: number, mouseY: number): void {
-    // Update circle position to follow cursor
-    ctx.circle.x = mouseX;
-    ctx.circle.y = mouseY;
+    // Update rotation angle
+    ctx.rotationAngle += rotationSpeed;
+    
+    // Calculate positions for both circles orbiting around the cursor
+    const angle1 = ctx.rotationAngle;
+    const angle2 = ctx.rotationAngle + Math.PI; // Second circle opposite to first
+    
+    ctx.circle1.x = mouseX + Math.cos(angle1) * orbitRadius;
+    ctx.circle1.y = mouseY + Math.sin(angle1) * orbitRadius;
+    
+    ctx.circle2.x = mouseX + Math.cos(angle2) * orbitRadius;
+    ctx.circle2.y = mouseY + Math.sin(angle2) * orbitRadius;
 }
 
 export function renderBlurMap(app: PIXI.Application, ctx: BlurMapContext): void {
@@ -78,14 +107,22 @@ export function resizeBlurMapContainer(app: PIXI.Application, ctx: BlurMapContex
     ctx.background.drawRect(0, 0, app.screen.width, app.screen.height);
     ctx.background.endFill();
 
-    // Resize and reposition the circle
+    // Resize and reposition both circles
     const radius = circleRadius;
-    ctx.circle.clear();
-    ctx.circle.beginFill(0xffffff);
-    ctx.circle.drawCircle(0, 0, radius);
-    ctx.circle.endFill();
-    ctx.circle.x = app.screen.width / 2;
-    ctx.circle.y = app.screen.height / 2;
+    
+    ctx.circle1.clear();
+    ctx.circle1.beginFill(0xffffff);
+    ctx.circle1.drawCircle(0, 0, radius);
+    ctx.circle1.endFill();
+    ctx.circle1.x = app.screen.width / 2;
+    ctx.circle1.y = app.screen.height / 2;
+
+    ctx.circle2.clear();
+    ctx.circle2.beginFill(0xffffff);
+    ctx.circle2.drawCircle(0, 0, radius);
+    ctx.circle2.endFill();
+    ctx.circle2.x = app.screen.width / 2;
+    ctx.circle2.y = app.screen.height / 2;
 
     // Recreate the render texture to match new size
     ctx.rtBlurMap.destroy(true);

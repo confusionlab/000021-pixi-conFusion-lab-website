@@ -6,11 +6,28 @@ const frequency = 1; // Oscillation speed
 const circleRadius = 30; // Circle radius in pixels
 const gridSpacing = 50; // Spacing between grid lines
 const gridThickness = 6; // Thickness of grid lines in pixels
+const gridCircleRadius = 50; // Radius of grid circles
+const gridCircleSpacing = 300; // Spacing between grid circles
+
+// Grid circle animation configuration
+const gridCircleAmplitude = 400; // Maximum movement range for grid circles
+const gridCircleSpeed = 1; // Speed of grid circle movement
 export interface MainContainerContext {
     container: PIXI.Container;
     rtMain: PIXI.RenderTexture;
     sprite: PIXI.Sprite;
     animationId?: number;
+    gridCirclePositions?: Array<{x: number, y: number, offsetX: number, offsetY: number}>;
+}
+
+// Wiggle function for smooth organic movement
+function wiggle(time: number, offset: number, frequency: number = 1): number {
+    // Combine multiple sine waves with different frequencies for organic movement
+    const wiggle1 = Math.sin(time * frequency + offset) * 0.5;
+    const wiggle2 = Math.sin(time * frequency * 1.7 + offset * 1.3) * 0.3;
+    const wiggle3 = Math.sin(time * frequency * 0.7 + offset * 0.8) * 0.2;
+    
+    return wiggle1 + wiggle2 + wiggle3;
 }
 
 function createCircleGraphic(app: PIXI.Application, isSecond: boolean = false): PIXI.Graphics {
@@ -25,34 +42,43 @@ function createCircleGraphic(app: PIXI.Application, isSecond: boolean = false): 
     return circle;
 }
 
-function createGridGraphic(app: PIXI.Application): PIXI.Graphics {
-    const grid = new PIXI.Graphics();
-    grid.lineStyle(gridThickness, 0x000000, 1.0); // Pitch black lines with 100% opacity
+function createGridCirclesGraphic(app: PIXI.Application): {container: PIXI.Container, positions: Array<{x: number, y: number, offsetX: number, offsetY: number}>} {
+    const gridContainer = new PIXI.Container();
+    const positions: Array<{x: number, y: number, offsetX: number, offsetY: number}> = [];
     
     const width = app.screen.width;
     const height = app.screen.height;
     
-    // Draw vertical lines
-    for (let x = 0; x <= width; x += gridSpacing) {
-        grid.moveTo(x, 0);
-        grid.lineTo(x, height);
+    // Create circles at grid intersections
+    for (let x = 0; x <= width; x += gridCircleSpacing) {
+        for (let y = 0; y <= height; y += gridCircleSpacing) {
+            const circle = new PIXI.Graphics();
+            circle.beginFill(0x000000);
+            circle.drawCircle(0, 0, gridCircleRadius);
+            circle.endFill();
+            circle.x = x;
+            circle.y = y;
+            gridContainer.addChild(circle);
+            
+            // Store initial position with random offsets for varied movement
+            positions.push({
+                x: x,
+                y: y,
+                offsetX: Math.random() * 1000, // Random offset for noise
+                offsetY: Math.random() * 1000
+            });
+        }
     }
     
-    // Draw horizontal lines
-    for (let y = 0; y <= height; y += gridSpacing) {
-        grid.moveTo(0, y);
-        grid.lineTo(width, y);
-    }
-    
-    return grid;
+    return { container: gridContainer, positions };
 }
 
 export function createMainContainer(app: PIXI.Application, onFrameUpdate?: () => void): MainContainerContext {
     const container = new PIXI.Container();
     
-    // Create grid
-    const grid = createGridGraphic(app);
-    container.addChild(grid);
+    // Create grid circles
+    const gridCirclesData = createGridCirclesGraphic(app);
+    container.addChild(gridCirclesData.container);
     
     // Create two circles
     const circle1 = createCircleGraphic(app, false);
@@ -70,7 +96,12 @@ export function createMainContainer(app: PIXI.Application, onFrameUpdate?: () =>
     sprite.x = 0;
     sprite.y = 0;
 
-    const ctx: MainContainerContext = { container, rtMain, sprite };
+    const ctx: MainContainerContext = { 
+        container, 
+        rtMain, 
+        sprite, 
+        gridCirclePositions: gridCirclesData.positions 
+    };
     
     // Start the oscillation animation
     startOscillation(app, ctx, onFrameUpdate);
@@ -84,7 +115,23 @@ function startOscillation(app: PIXI.Application, ctx: MainContainerContext, onFr
     const animate = () => {
         time += 0.016; // Approximately 60 FPS
         
-        // Grid is at index 0, circles are at indices 1, 2
+        // Animate grid circles with organic movement
+        if (ctx.gridCirclePositions) {
+            const gridCirclesContainer = ctx.container.children[0] as PIXI.Container;
+            ctx.gridCirclePositions.forEach((pos, index) => {
+                const circle = gridCirclesContainer.children[index] as PIXI.Graphics;
+                if (circle) {
+                    // Use wiggle for smooth organic movement in both X and Y directions
+                    const wiggleX = wiggle(time * gridCircleSpeed, pos.offsetX, 1.0);
+                    const wiggleY = wiggle(time * gridCircleSpeed, pos.offsetY, 1.2);
+                    
+                    circle.x = pos.x + wiggleX * gridCircleAmplitude;
+                    circle.y = pos.y + wiggleY * gridCircleAmplitude;
+                }
+            });
+        }
+        
+        // Grid circles are at index 0, main circles are at indices 1, 2
         const circle1 = ctx.container.children[1] as PIXI.Graphics;
         const circle2 = ctx.container.children[2] as PIXI.Graphics;
         
@@ -117,26 +164,40 @@ export function renderMainContainer(app: PIXI.Application, ctx: MainContainerCon
 }
 
 export function resizeMainContainer(app: PIXI.Application, ctx: MainContainerContext): void {
-    // Clear and recreate the grid
-    const grid = ctx.container.children[0] as PIXI.Graphics | undefined;
-    if (grid) {
-        grid.clear();
-        grid.lineStyle(gridThickness, 0x000000, 1.0);
+    // Clear and recreate the grid circles
+    const gridCircles = ctx.container.children[0] as PIXI.Container | undefined;
+    if (gridCircles) {
+        gridCircles.removeChildren();
         
         const width = app.screen.width;
         const height = app.screen.height;
         
-        // Draw vertical lines
-        for (let x = 0; x <= width; x += gridSpacing) {
-            grid.moveTo(x, 0);
-            grid.lineTo(x, height);
+        // Recreate positions array
+        const newPositions: Array<{x: number, y: number, offsetX: number, offsetY: number}> = [];
+        
+        // Create circles at grid intersections
+        for (let x = 0; x <= width; x += gridCircleSpacing) {
+            for (let y = 0; y <= height; y += gridCircleSpacing) {
+                const circle = new PIXI.Graphics();
+                circle.beginFill(0x000000);
+                circle.drawCircle(0, 0, gridCircleRadius);
+                circle.endFill();
+                circle.x = x;
+                circle.y = y;
+                gridCircles.addChild(circle);
+                
+                // Store initial position with random offsets for varied movement
+                newPositions.push({
+                    x: x,
+                    y: y,
+                    offsetX: Math.random() * 1000, // Random offset for noise
+                    offsetY: Math.random() * 1000
+                });
+            }
         }
         
-        // Draw horizontal lines
-        for (let y = 0; y <= height; y += gridSpacing) {
-            grid.moveTo(0, y);
-            grid.lineTo(width, y);
-        }
+        // Update the positions in the context
+        ctx.gridCirclePositions = newPositions;
     }
     
     // Reposition and resize the two circles
