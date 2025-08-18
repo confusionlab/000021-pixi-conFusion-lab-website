@@ -47,7 +47,10 @@ vec4 blurRGBA(vec2 uv, sampler2D image, float blurAmount){
     vec3 accRgb = vec3(0.0);
     float accA = 0.0;
     // Compute blur in pixels from blur map
-    float d = texture2D(uBlurMap, vTextureCoord).r;
+    // blur map (0..1) sampled in filter-frame UVs
+    vec2 fragPx = filterArea.xy + vTextureCoord * filterArea.zw;
+    vec2 blurUV = (fragPx - filterArea.xy) / filterArea.zw;
+    float d = texture2D(uBlurMap, blurUV).r;
     float blurPx = blurAmount * d; // pixels
     if (blurPx <= 1e-5) return texture2D(image, uv);
 
@@ -60,15 +63,16 @@ vec4 blurRGBA(vec2 uv, sampler2D image, float blurAmount){
     // texel size in UV (1/width, 1/height)
     vec2 texel = inputSize.zw;
 
-    // include center sample to stabilize averages
-    vec4 center = texture2D(image, uv);
-    float weightSum = 1.0;
-    accRgb += center.rgb * 1.0;
-    accA   += center.a   * 1.0;
-
     // choose sigma relative to blur radius
     float sigma = max(1.0, 0.5 * blurPx);
     float invTwoSigma2 = 1.0 / (2.0 * sigma * sigma);
+
+    // center sample with Gaussian weight
+    float w0 = exp(-0.0 * invTwoSigma2);
+    vec4 center = texture2D(image, uv);
+    float weightSum = w0;
+    accRgb += center.rgb * w0;
+    accA   += center.a   * w0;
 
     for (float i = 0.0; i < 160.0; i++){
         if (i >= iters) break;
@@ -136,6 +140,8 @@ export function renderBlurredPass(app: PIXI.Application, ctx: BlurredPassContext
     (ctx.progressiveBlurFilter.uniforms as any).uBlurStrength = BLUR_STRENGTH;
     (ctx.progressiveBlurFilter.uniforms as any).uBlurQuality = BLUR_QUALITY;
     (ctx.progressiveBlurFilter.uniforms as any).uNoiseGrain = BLUR_GRAIN;
+    // Ensure linear sampling on blur map
+    (blurMapTexture.baseTexture as any).scaleMode = PIXI.SCALE_MODES.LINEAR;
     (ctx.progressiveBlurFilter.uniforms as any).uBlurMap = blurMapTexture;
 
     app.renderer.render(ctx.inputSprite, { renderTexture: ctx.rtBlurred, clear: true });
