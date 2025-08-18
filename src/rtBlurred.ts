@@ -39,7 +39,9 @@ vec4 blurRGBA(vec2 uv, sampler2D image, float blurAmount){
     float accA = 0.0;
     float iters = clamp(uBlurQuality, 1.0, 100.0);
     float phi = 6.2831853 * hash12(gl_FragCoord.xy); // per-pixel phase
-    float d = texture2D(uBlurMap, uv).r; // 0 = no blur, 1 = full blur
+    vec2 screenUV = vec2(gl_FragCoord.x / uViewportSize.x,
+                         gl_FragCoord.y / uViewportSize.y);
+    float d = texture2D(uBlurMap, screenUV).r; // 0 = no blur, 1 = full blur
 
     for (float i = 0.0; i < 100.0; i++){
         if (i >= iters) break;
@@ -72,8 +74,8 @@ void main(void) {
     inputSprite.filters = [progressiveBlurFilter];
 
     const rtBlurred = PIXI.RenderTexture.create({
-        width: app.screen.width,
-        height: app.screen.height,
+        width: app.renderer.width,
+        height: app.renderer.height,
     });
 
     const outputSprite = new PIXI.Sprite(rtBlurred);
@@ -107,8 +109,8 @@ export function resizeBlurredPass(app: PIXI.Application, ctx: BlurredPassContext
     ctx.outputSprite.texture = PIXI.Texture.EMPTY;
     ctx.rtBlurred.destroy(true);
     ctx.rtBlurred = PIXI.RenderTexture.create({
-        width: app.screen.width,
-        height: app.screen.height,
+        width: app.renderer.width,
+        height: app.renderer.height,
     });
     ctx.outputSprite.texture = ctx.rtBlurred;
 

@@ -37,8 +37,8 @@ export function createMainContainer(app: PIXI.Application, onFrameUpdate?: () =>
     container.addChild(circle3);
 
     const rtMain = PIXI.RenderTexture.create({
-        width: app.screen.width,
-        height: app.screen.height,
+        width: app.renderer.width,
+        height: app.renderer.height,
     });
 
     const sprite = new PIXI.Sprite(rtMain);
@@ -142,8 +142,8 @@ export function resizeMainContainer(app: PIXI.Application, ctx: MainContainerCon
     // Recreate the render texture to match the new size
     ctx.rtMain.destroy(true);
     ctx.rtMain = PIXI.RenderTexture.create({
-        width: app.screen.width,
-        height: app.screen.height,
+        width: app.renderer.width,
+        height: app.renderer.height,
     });
 
     // Update the sprite to use the new texture

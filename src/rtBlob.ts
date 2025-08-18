@@ -48,8 +48,8 @@ export function createBlobPass(app: PIXI.Application, sourceTexture: PIXI.Render
     processingSprite.filters = [blurFilter, matteFilter];
 
     const rtBlob = PIXI.RenderTexture.create({
-        width: app.screen.width,
-        height: app.screen.height,
+        width: app.renderer.width,
+        height: app.renderer.height,
     });
 
     const outputSprite = new PIXI.Sprite(rtBlob);
@@ -76,8 +76,8 @@ export function resizeBlobPass(app: PIXI.Application, ctx: BlobPassContext): voi
     ctx.outputSprite.texture = PIXI.Texture.EMPTY;
     ctx.rtBlob.destroy(true);
     ctx.rtBlob = PIXI.RenderTexture.create({
-        width: app.screen.width,
-        height: app.screen.height,
+        width: app.renderer.width,
+        height: app.renderer.height,
     });
     ctx.outputSprite.texture = ctx.rtBlob;
     // previousTexture is now destroyed; output sprite uses new safe texture

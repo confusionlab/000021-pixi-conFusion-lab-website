@@ -49,8 +49,8 @@ export function createBlurMapContainer(app: PIXI.Application): BlurMapContext {
     container.addChild(circle);
 
     const rtBlurMap = PIXI.RenderTexture.create({
-        width: app.screen.width,
-        height: app.screen.height,
+        width: app.renderer.width,
+        height: app.renderer.height,
     });
 
     const sprite = new PIXI.Sprite(rtBlurMap);
@@ -84,8 +84,8 @@ export function resizeBlurMapContainer(app: PIXI.Application, ctx: BlurMapContex
     // Recreate the render texture to match new size
     ctx.rtBlurMap.destroy(true);
     ctx.rtBlurMap = PIXI.RenderTexture.create({
-        width: app.screen.width,
-        height: app.screen.height,
+        width: app.renderer.width,
+        height: app.renderer.height,
     });
     ctx.sprite.texture = ctx.rtBlurMap;
 }
