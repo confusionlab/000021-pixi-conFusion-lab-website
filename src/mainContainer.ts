@@ -4,7 +4,8 @@ import * as PIXI from 'pixi.js';
 const amplitude = 50; // Horizontal oscillation range (doubled from 100)
 const frequency = 1; // Oscillation speed
 const circleRadius = 30; // Circle radius in pixels
-
+const gridSpacing = 50; // Spacing between grid lines
+const gridThickness = 6; // Thickness of grid lines in pixels
 export interface MainContainerContext {
     container: PIXI.Container;
     rtMain: PIXI.RenderTexture;
@@ -24,17 +25,41 @@ function createCircleGraphic(app: PIXI.Application, isSecond: boolean = false): 
     return circle;
 }
 
+function createGridGraphic(app: PIXI.Application): PIXI.Graphics {
+    const grid = new PIXI.Graphics();
+    grid.lineStyle(gridThickness, 0x000000, 1.0); // Pitch black lines with 100% opacity
+    
+    const width = app.screen.width;
+    const height = app.screen.height;
+    
+    // Draw vertical lines
+    for (let x = 0; x <= width; x += gridSpacing) {
+        grid.moveTo(x, 0);
+        grid.lineTo(x, height);
+    }
+    
+    // Draw horizontal lines
+    for (let y = 0; y <= height; y += gridSpacing) {
+        grid.moveTo(0, y);
+        grid.lineTo(width, y);
+    }
+    
+    return grid;
+}
+
 export function createMainContainer(app: PIXI.Application, onFrameUpdate?: () => void): MainContainerContext {
     const container = new PIXI.Container();
     
-    // Create three circles
+    // Create grid
+    const grid = createGridGraphic(app);
+    container.addChild(grid);
+    
+    // Create two circles
     const circle1 = createCircleGraphic(app, false);
     const circle2 = createCircleGraphic(app, true);
-    const circle3 = createCircleGraphic(app, false); // Third circle for cursor following
     
     container.addChild(circle1);
     container.addChild(circle2);
-    container.addChild(circle3);
 
     const rtMain = PIXI.RenderTexture.create({
         width: app.renderer.width,
@@ -55,25 +80,15 @@ export function createMainContainer(app: PIXI.Application, onFrameUpdate?: () =>
 
 function startOscillation(app: PIXI.Application, ctx: MainContainerContext, onFrameUpdate?: () => void): void {
     let time = 0;
-    let cursorX = app.screen.width / 2;
-    let cursorY = app.screen.height / 2;
-    
-    // Add cursor tracking
-    const canvas = app.view as HTMLCanvasElement;
-    canvas.addEventListener('mousemove', (event) => {
-        const rect = canvas.getBoundingClientRect();
-        cursorX = event.clientX - rect.left;
-        cursorY = event.clientY - rect.top;
-    });
     
     const animate = () => {
         time += 0.016; // Approximately 60 FPS
         
-        const circle1 = ctx.container.children[0] as PIXI.Graphics;
-        const circle2 = ctx.container.children[1] as PIXI.Graphics;
-        const circle3 = ctx.container.children[2] as PIXI.Graphics;
+        // Grid is at index 0, circles are at indices 1, 2
+        const circle1 = ctx.container.children[1] as PIXI.Graphics;
+        const circle2 = ctx.container.children[2] as PIXI.Graphics;
         
-        if (circle1 && circle2 && circle3) {
+        if (circle1 && circle2) {
             // First circle oscillates normally
             const oscillation1 = Math.sin(time * frequency) * amplitude;
             circle1.x = app.screen.width / 2 + oscillation1;
@@ -81,10 +96,6 @@ function startOscillation(app: PIXI.Application, ctx: MainContainerContext, onFr
             // Second circle oscillates with half phase shift (π radians)
             const oscillation2 = Math.sin(time * frequency + Math.PI) * amplitude;
             circle2.x = app.screen.width / 2 + oscillation2;
-            
-            // Third circle follows cursor position
-            circle3.x = cursorX;
-            circle3.y = cursorY;
             
             // Re-render to texture
             renderMainContainer(app, ctx);
@@ -106,12 +117,33 @@ export function renderMainContainer(app: PIXI.Application, ctx: MainContainerCon
 }
 
 export function resizeMainContainer(app: PIXI.Application, ctx: MainContainerContext): void {
-    // Reposition and resize all three circles
-    const circle1 = ctx.container.children[0] as PIXI.Graphics | undefined;
-    const circle2 = ctx.container.children[1] as PIXI.Graphics | undefined;
-    const circle3 = ctx.container.children[2] as PIXI.Graphics | undefined;
+    // Clear and recreate the grid
+    const grid = ctx.container.children[0] as PIXI.Graphics | undefined;
+    if (grid) {
+        grid.clear();
+        grid.lineStyle(gridThickness, 0x000000, 1.0);
+        
+        const width = app.screen.width;
+        const height = app.screen.height;
+        
+        // Draw vertical lines
+        for (let x = 0; x <= width; x += gridSpacing) {
+            grid.moveTo(x, 0);
+            grid.lineTo(x, height);
+        }
+        
+        // Draw horizontal lines
+        for (let y = 0; y <= height; y += gridSpacing) {
+            grid.moveTo(0, y);
+            grid.lineTo(width, y);
+        }
+    }
     
-    if (circle1 && circle2 && circle3) {
+    // Reposition and resize the two circles
+    const circle1 = ctx.container.children[1] as PIXI.Graphics | undefined;
+    const circle2 = ctx.container.children[2] as PIXI.Graphics | undefined;
+    
+    if (circle1 && circle2) {
         const radius = circleRadius;
         
         // Update first circle
@@ -129,14 +161,6 @@ export function resizeMainContainer(app: PIXI.Application, ctx: MainContainerCon
         circle2.endFill();
         circle2.x = app.screen.width / 2;
         circle2.y = app.screen.height / 2;
-        
-        // Update third circle
-        circle3.clear();
-        circle3.beginFill(0x000000);
-        circle3.drawCircle(0, 0, radius);
-        circle3.endFill();
-        circle3.x = app.screen.width / 2;
-        circle3.y = app.screen.height / 2;
     }
 
     // Recreate the render texture to match the new size

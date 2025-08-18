@@ -60,6 +60,12 @@ export function createBlurMapContainer(app: PIXI.Application): BlurMapContext {
     return { container, rtBlurMap, sprite, circle, background, blurFilter };
 }
 
+export function updateCirclePosition(app: PIXI.Application, ctx: BlurMapContext, mouseX: number, mouseY: number): void {
+    // Update circle position to follow cursor
+    ctx.circle.x = mouseX;
+    ctx.circle.y = mouseY;
+}
+
 export function renderBlurMap(app: PIXI.Application, ctx: BlurMapContext): void {
     // Render to the blur map texture. The background graphic guarantees a black background regardless of app background color.
     app.renderer.render(ctx.container, { renderTexture: ctx.rtBlurMap, clear: true });

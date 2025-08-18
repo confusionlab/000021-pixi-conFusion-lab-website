@@ -5,7 +5,7 @@ const MATTE_THRESHOLD = 0.5;  // 0..1
 const MATTE_FEATHER = 0.03;    // 0..0.2
 
 // Blur configuration
-const BLUR_RADIUS = 25;        // Blur strength
+const BLUR_RADIUS = 5;        // Blur strength
 const BLUR_QUALITY = 7;       // Blur quality (higher = better but slower)
 
 export interface BlobPassContext {

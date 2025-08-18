@@ -1,7 +1,7 @@
 import * as PIXI from 'pixi.js';
 import { createMainContainer, renderMainContainer, resizeMainContainer, cleanupMainContainer, MainContainerContext } from './mainContainer';
 import { createBlobPass, renderBlobPass, resizeBlobPass, cleanupBlobPass, BlobPassContext } from './rtBlob';
-import { createBlurMapContainer, renderBlurMap, resizeBlurMapContainer, cleanupBlurMapContainer, BlurMapContext } from './blurMapContainer';
+import { createBlurMapContainer, renderBlurMap, resizeBlurMapContainer, cleanupBlurMapContainer, BlurMapContext, updateCirclePosition } from './blurMapContainer';
 import { createBlurredPass, renderBlurredPass, resizeBlurredPass, cleanupBlurredPass, BlurredPassContext } from './rtBlurred';
 
 class Game {
@@ -14,6 +14,8 @@ class Game {
     private debugTextures: { name: string; texture: PIXI.RenderTexture }[] = [];
     private debugIndex: number = 0;
     private keydownHandler?: (e: KeyboardEvent) => void;
+    private mouseX: number = 0;
+    private mouseY: number = 0;
 
     constructor() {
         // Create the PIXI Application with viewport-based sizing
@@ -38,10 +40,18 @@ class Game {
         this.handleResize();
         window.addEventListener('resize', () => this.handleResize());
 
+        // Setup mouse tracking
+        this.setupMouseTracking();
+
         // Create main container and render to texture
         this.mainCtx = createMainContainer(this.app, () => {
             if (this.isResizing) {
                 return;
+            }
+            // Update blur map circle position to follow cursor
+            if (this.blurCtx) {
+                updateCirclePosition(this.app, this.blurCtx, this.mouseX, this.mouseY);
+                renderBlurMap(this.app, this.blurCtx);
             }
             // Re-render the blur pass each frame
             if (this.blobCtx) {
@@ -88,6 +98,18 @@ class Game {
 
         // Handle page unload for cleanup
         window.addEventListener('beforeunload', () => this.cleanup());
+    }
+
+    private setupMouseTracking(): void {
+        // Track mouse position
+        document.addEventListener('mousemove', (e) => {
+            this.mouseX = e.clientX;
+            this.mouseY = e.clientY;
+        });
+
+        // Initialize mouse position to center of screen
+        this.mouseX = window.innerWidth / 2;
+        this.mouseY = window.innerHeight / 2;
     }
 
     private handleResize(): void {
