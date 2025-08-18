@@ -1,17 +1,18 @@
 import * as PIXI from 'pixi.js';
 
 // Animation configuration
-const amplitude = 50; // Horizontal oscillation range (doubled from 100)
-const frequency = 1; // Oscillation speed
-const circleRadius = 30; // Circle radius in pixels
-const gridSpacing = 50; // Spacing between grid lines
-const gridThickness = 6; // Thickness of grid lines in pixels
+
 const gridCircleRadius = 50; // Radius of grid circles
-const gridCircleSpacing = 300; // Spacing between grid circles
+const gridCircleSpacing = 450; // Spacing between grid circles
 
 // Grid circle animation configuration
 const gridCircleAmplitude = 400; // Maximum movement range for grid circles
-const gridCircleSpeed = .2; // Speed of grid circle movement
+const gridCircleSpeed = .5; // Speed of grid circle movement
+
+// Line connection configuration
+const connectionDistanceLimit = 300; // Max distance to draw a line between circles (in pixels)
+const connectionMaxThickness = 27; // Maximum line thickness (in pixels)
+const connectionModulationRange = 92; // Percentage of distance limit where thickness reaches 100% (0-100)
 
 export interface MainContainerContext {
     container: PIXI.Container;
@@ -31,17 +32,7 @@ function wiggle(time: number, offset: number, frequency: number = 1): number {
     return wiggle1 + wiggle2 + wiggle3;
 }
 
-function createCircleGraphic(app: PIXI.Application, isSecond: boolean = false): PIXI.Graphics {
-    const circle = new PIXI.Graphics();
-    const radius = circleRadius;
-    circle.beginFill(0x000000);
-    circle.drawCircle(0, 0, radius);
-    circle.endFill();
-    circle.x = app.screen.width / 2;
-    circle.y = app.screen.height / 2;
-    
-    return circle;
-}
+
 
 function createGridCirclesGraphic(app: PIXI.Application): {container: PIXI.Container, positions: Array<{x: number, y: number, offsetX: number, offsetY: number}>} {
     const gridContainer = new PIXI.Container();
@@ -77,16 +68,13 @@ function createGridCirclesGraphic(app: PIXI.Application): {container: PIXI.Conta
 export function createMainContainer(app: PIXI.Application, onFrameUpdate?: () => void): MainContainerContext {
     const container = new PIXI.Container();
     
+    // Lines layer (rendered beneath circles)
+    const linesGraphics = new PIXI.Graphics();
+    container.addChild(linesGraphics);
+
     // Create grid circles
     const gridCirclesData = createGridCirclesGraphic(app);
     container.addChild(gridCirclesData.container);
-    
-    // Create two circles
-    const circle1 = createCircleGraphic(app, false);
-    const circle2 = createCircleGraphic(app, true);
-    
-    container.addChild(circle1);
-    container.addChild(circle2);
 
     const rtMain = PIXI.RenderTexture.create({
         width: app.renderer.width,
@@ -118,7 +106,7 @@ function startOscillation(app: PIXI.Application, ctx: MainContainerContext, onFr
         
         // Animate grid circles with organic movement
         if (ctx.gridCirclePositions) {
-            const gridCirclesContainer = ctx.container.children[0] as PIXI.Container;
+            const gridCirclesContainer = ctx.container.children[1] as PIXI.Container;
             ctx.gridCirclePositions.forEach((pos, index) => {
                 const circle = gridCirclesContainer.children[index] as PIXI.Graphics;
                 if (circle) {
@@ -132,26 +120,51 @@ function startOscillation(app: PIXI.Application, ctx: MainContainerContext, onFr
             });
         }
         
-        // Grid circles are at index 0, main circles are at indices 1, 2
-        const circle1 = ctx.container.children[1] as PIXI.Graphics;
-        const circle2 = ctx.container.children[2] as PIXI.Graphics;
-        
-        if (circle1 && circle2) {
-            // First circle oscillates normally
-            const oscillation1 = Math.sin(time * frequency) * amplitude;
-            circle1.x = app.screen.width / 2 + oscillation1;
-            
-            // Second circle oscillates with half phase shift (π radians)
-            const oscillation2 = Math.sin(time * frequency + Math.PI) * amplitude;
-            circle2.x = app.screen.width / 2 + oscillation2;
-            
-            // Re-render to texture
-            renderMainContainer(app, ctx);
-            
-            // Call the callback to update the blur pass
-            if (onFrameUpdate) {
-                onFrameUpdate();
+        // Draw connections between circles based on distance
+        {
+            const lines = ctx.container.children[0] as PIXI.Graphics;
+            lines.clear();
+            const gridCirclesContainer = ctx.container.children[1] as PIXI.Container;
+            const count = gridCirclesContainer.children.length;
+            for (let i = 0; i < count; i++) {
+                const ci = gridCirclesContainer.children[i] as PIXI.Graphics;
+                const xi = ci.x;
+                const yi = ci.y;
+                for (let j = i + 1; j < count; j++) {
+                    const cj = gridCirclesContainer.children[j] as PIXI.Graphics;
+                    const xj = cj.x;
+                    const yj = cj.y;
+                    const dx = xj - xi;
+                    const dy = yj - yi;
+                    const dist = Math.hypot(dx, dy);
+                    if (dist <= connectionDistanceLimit) {
+                        const distancePercent = (dist / connectionDistanceLimit) * 100;
+                        let thicknessRatio = 1.0; // Default to 100% thickness
+                        
+                        if (distancePercent > connectionModulationRange) {
+                            // Linear interpolation from 100% to 0% thickness
+                            const falloffRange = 100 - connectionModulationRange;
+                            const falloffDistance = distancePercent - connectionModulationRange;
+                            thicknessRatio = 1.0 - (falloffDistance / falloffRange);
+                        }
+                        
+                        const thickness = connectionMaxThickness * thicknessRatio;
+                        if (thickness > 0) {
+                            lines.lineStyle(thickness, 0x000000, 1);
+                            lines.moveTo(xi, yi);
+                            lines.lineTo(xj, yj);
+                        }
+                    }
+                }
             }
+        }
+        
+        // Re-render to texture
+        renderMainContainer(app, ctx);
+        
+        // Call the callback to update the blur pass
+        if (onFrameUpdate) {
+            onFrameUpdate();
         }
         
         ctx.animationId = requestAnimationFrame(animate);
@@ -166,7 +179,7 @@ export function renderMainContainer(app: PIXI.Application, ctx: MainContainerCon
 
 export function resizeMainContainer(app: PIXI.Application, ctx: MainContainerContext): void {
     // Clear and recreate the grid circles
-    const gridCircles = ctx.container.children[0] as PIXI.Container | undefined;
+    const gridCircles = ctx.container.children[1] as PIXI.Container | undefined;
     if (gridCircles) {
         gridCircles.removeChildren();
         
@@ -199,30 +212,6 @@ export function resizeMainContainer(app: PIXI.Application, ctx: MainContainerCon
         
         // Update the positions in the context
         ctx.gridCirclePositions = newPositions;
-    }
-    
-    // Reposition and resize the two circles
-    const circle1 = ctx.container.children[1] as PIXI.Graphics | undefined;
-    const circle2 = ctx.container.children[2] as PIXI.Graphics | undefined;
-    
-    if (circle1 && circle2) {
-        const radius = circleRadius;
-        
-        // Update first circle
-        circle1.clear();
-        circle1.beginFill(0x000000);
-        circle1.drawCircle(0, 0, radius);
-        circle1.endFill();
-        circle1.x = app.screen.width / 2;
-        circle1.y = app.screen.height / 2;
-        
-        // Update second circle
-        circle2.clear();
-        circle2.beginFill(0x000000);
-        circle2.drawCircle(0, 0, radius);
-        circle2.endFill();
-        circle2.x = app.screen.width / 2;
-        circle2.y = app.screen.height / 2;
     }
 
     // Recreate the render texture to match the new size
