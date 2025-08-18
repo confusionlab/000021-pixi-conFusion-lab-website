@@ -20,6 +20,7 @@ precision highp float;
 
 varying vec2 vTextureCoord;
 uniform sampler2D uSampler;
+uniform sampler2D uBlurMap;
 uniform vec2 uViewportSize;
 uniform float uTime;
 uniform float uBlurStrength;
@@ -38,7 +39,7 @@ vec4 blurRGBA(vec2 uv, sampler2D image, float blurAmount){
     float accA = 0.0;
     float iters = clamp(uBlurQuality, 1.0, 100.0);
     float phi = 6.2831853 * hash12(gl_FragCoord.xy); // per-pixel phase
-    float d = smoothstep(0.20, 0.50, abs(uv.y - 0.5));
+    float d = texture2D(uBlurMap, uv).r; // 0 = no blur, 1 = full blur
 
     for (float i = 0.0; i < 100.0; i++){
         if (i >= iters) break;
@@ -64,6 +65,7 @@ void main(void) {
         uTime: 0,
         uBlurStrength: BLUR_STRENGTH,
         uBlurQuality: BLUR_QUALITY,
+        uBlurMap: PIXI.Texture.WHITE,
     });
 
     const inputSprite = new PIXI.Sprite(sourceTexture);
@@ -85,7 +87,7 @@ void main(void) {
  * Render the blurred pass from the current source texture into rtBlurred.
  * Call this each frame after the source texture (e.g., rtBlob) has been updated.
  */
-export function renderBlurredPass(app: PIXI.Application, ctx: BlurredPassContext, sourceTexture: PIXI.RenderTexture): void {
+export function renderBlurredPass(app: PIXI.Application, ctx: BlurredPassContext, sourceTexture: PIXI.RenderTexture, blurMapTexture: PIXI.RenderTexture): void {
     if (ctx.inputSprite.texture !== sourceTexture) {
         ctx.inputSprite.texture = sourceTexture;
     }
@@ -95,6 +97,7 @@ export function renderBlurredPass(app: PIXI.Application, ctx: BlurredPassContext
     (ctx.progressiveBlurFilter.uniforms as any).uViewportSize = [app.renderer.width, app.renderer.height];
     (ctx.progressiveBlurFilter.uniforms as any).uBlurStrength = BLUR_STRENGTH;
     (ctx.progressiveBlurFilter.uniforms as any).uBlurQuality = BLUR_QUALITY;
+    (ctx.progressiveBlurFilter.uniforms as any).uBlurMap = blurMapTexture;
 
     app.renderer.render(ctx.inputSprite, { renderTexture: ctx.rtBlurred, clear: true });
 }

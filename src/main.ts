@@ -47,9 +47,9 @@ class Game {
             if (this.blobCtx) {
                 renderBlobPass(this.app, this.blobCtx, this.mainCtx!.rtMain);
             }
-            // Re-render the blurred pass each frame
-            if (this.blobCtx && this.blurredCtx) {
-                renderBlurredPass(this.app, this.blurredCtx, this.blobCtx.rtBlob);
+            // Re-render the blurred pass each frame (using blur map)
+            if (this.blobCtx && this.blurredCtx && this.blurCtx) {
+                renderBlurredPass(this.app, this.blurredCtx, this.blobCtx.rtBlob, this.blurCtx.rtBlurMap);
             }
         });
         renderMainContainer(this.app, this.mainCtx);
@@ -59,13 +59,13 @@ class Game {
         renderBlobPass(this.app, this.blobCtx, this.mainCtx.rtMain);
         this.app.stage.addChild(this.blobCtx.outputSprite);
 
-        // Create progressive blur pass from rtBlob -> rtBlurred
-        this.blurredCtx = createBlurredPass(this.app, this.blobCtx.rtBlob);
-        renderBlurredPass(this.app, this.blurredCtx, this.blobCtx.rtBlob);
-
-        // Create blur map container and render to texture
+        // Create blur map container and render to texture (needed before blur pass)
         this.blurCtx = createBlurMapContainer(this.app);
         renderBlurMap(this.app, this.blurCtx);
+
+        // Create progressive blur pass from rtBlob -> rtBlurred
+        this.blurredCtx = createBlurredPass(this.app, this.blobCtx.rtBlob);
+        renderBlurredPass(this.app, this.blurredCtx, this.blobCtx.rtBlob, this.blurCtx.rtBlurMap);
 
         // Setup debug texture cycling (default to showing progressive blurred rtBlurred)
         this.debugIndex = 2; // 0: rtMain, 1: rtBlob, 2: rtBlurred (set below if available)
@@ -121,9 +121,9 @@ class Game {
         }
 
         // Resize and re-render blurred pass
-        if (this.blobCtx && this.blurredCtx) {
+        if (this.blobCtx && this.blurredCtx && this.blurCtx) {
             resizeBlurredPass(this.app, this.blurredCtx);
-            renderBlurredPass(this.app, this.blurredCtx, this.blobCtx.rtBlob);
+            renderBlurredPass(this.app, this.blurredCtx, this.blobCtx.rtBlob, this.blurCtx.rtBlurMap);
         }
 
         // Refresh debug textures to use resized render textures
