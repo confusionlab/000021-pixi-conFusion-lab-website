@@ -5,7 +5,7 @@ const BLUR_RADIUS = 40;    // Strength of blur
 const BLUR_QUALITY = 5;    // Quality vs performance
 const circleRadius = 60;    // Circle radius in pixels (reduced since we have two circles)
 const orbitRadius = 100;    // Distance from cursor center to circle centers
-const rotationSpeed = 0.08; // Speed of rotation in radians per frame
+const rotationSpeed = 0.02; // Speed of rotation in radians per frame
 
 export interface BlurMapContext {
     container: PIXI.Container;

@@ -4,7 +4,7 @@ import * as PIXI from 'pixi.js';
 const BLUR_STRENGTH = 30.0; // blur radius in pixels
 const BLUR_QUALITY = 40.0;  // 1..40 effective iterations (higher = smoother & slower)
 // Controls how much random dithering/jitter is used in the blur sampling (0 = none, 1 = full)
-const BLUR_GRAIN = 1;
+const BLUR_GRAIN = 0.3;
 
 export interface BlurredPassContext {
     rtBlurred: PIXI.RenderTexture;
@@ -57,8 +57,9 @@ vec4 blurRGBA(vec2 uv, sampler2D image, float blurAmount){
     // Dynamic iteration count based on blur radius in pixels
     float iters = clamp(BASE_SAMPLES + SAMPLES_PER_PX * blurPx, 12.0, 160.0);
 
-    // optional: tiny random phase if you want dithering
-    float phi = (uNoiseGrain > 0.0) ? 6.2831853 * hash12(gl_FragCoord.xy) : 0.0;
+    // optional: tiny random phase if you want dithering (scaled continuously by uNoiseGrain 0..1)
+    float grain = clamp(uNoiseGrain, 0.0, 1.0);
+    float phi = mix(0.0, 6.2831853 * hash12(gl_FragCoord.xy), grain);
 
     // texel size in UV (1/width, 1/height)
     vec2 texel = inputSize.zw;

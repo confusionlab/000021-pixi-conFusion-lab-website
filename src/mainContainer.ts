@@ -11,7 +11,8 @@ const gridCircleSpacing = 300; // Spacing between grid circles
 
 // Grid circle animation configuration
 const gridCircleAmplitude = 400; // Maximum movement range for grid circles
-const gridCircleSpeed = 1; // Speed of grid circle movement
+const gridCircleSpeed = .2; // Speed of grid circle movement
+
 export interface MainContainerContext {
     container: PIXI.Container;
     rtMain: PIXI.RenderTexture;
