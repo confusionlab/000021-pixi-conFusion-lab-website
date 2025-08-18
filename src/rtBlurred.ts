@@ -28,6 +28,8 @@ uniform float uTime;
 uniform float uBlurStrength;
 uniform float uBlurQuality;
 uniform float uNoiseGrain;
+uniform vec4 filterArea; // provided by Pixi to describe the filter frame in pixels (xy = top-left, zw = size)
+uniform vec4 inputSize;  // (width, height, 1/width, 1/height) for the input texture
 
 // Golden-angle spiral (no diagonal correlation)
 float hash12(vec2 p){
@@ -43,16 +45,23 @@ vec4 blurRGBA(vec2 uv, sampler2D image, float blurAmount){
     float iters = clamp(uBlurQuality, 1.0, 100.0);
     float phiRand = hash12(gl_FragCoord.xy);
     float phi = mix(0.0, 6.2831853 * phiRand, clamp(uNoiseGrain, 0.0, 1.0)); // noise-controlled phase
-    vec2 screenUV = vec2(gl_FragCoord.x / uViewportSize.x,
-                         gl_FragCoord.y / uViewportSize.y);
-    float d = texture2D(uBlurMap, screenUV).r; // 0 = no blur, 1 = full blur
+    // Sample blur map in the same UV space as the input to avoid mismatches
+    float d = texture2D(uBlurMap, vTextureCoord).r; // 0 = no blur, 1 = full blur
+    // Early out: no blur needed here
+    float blur = blurAmount * d;
+    if (blur <= 1e-5) {
+        return texture2D(image, uv);
+    }
+    // Use inputSize to compute texel size and aspect ratio for isotropic sampling in pixels
+    vec2 texel = inputSize.zw;
+    vec2 aspect = vec2(inputSize.y / inputSize.x, 1.0);
 
     for (float i = 0.0; i < 100.0; i++){
         if (i >= iters) break;
         float n = (i + 0.5) / iters;                // radius stratification
         float theta = n * 2.39996323 + phi;         // golden angle
-        vec2 dir = vec2(cos(theta), sin(theta));
-        vec2 uv2 = uv + dir * (n * blurAmount * d);
+        vec2 dir = vec2(cos(theta), sin(theta)) * aspect;
+        vec2 uv2 = clamp(uv + dir * (n * blur), 0.0, 1.0);
         vec4 s = texture2D(image, uv2);
         accRgb += s.rgb;
         accA += s.a;
