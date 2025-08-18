@@ -1,9 +1,9 @@
 import * as PIXI from 'pixi.js';
 
 // Blur configuration (tuned for a soft falloff)
-const BLUR_RADIUS = 20;    // Strength of blur
-const BLUR_QUALITY = 5;    // Quality vs performance
-const circleRadius = 20;   // Circle radius in pixels
+const BLUR_RADIUS = 40;    // Strength of blur
+const BLUR_QUALITY = 7;    // Quality vs performance
+const circleRadius = 50;   // Circle radius in pixels
 
 export interface BlurMapContext {
     container: PIXI.Container;

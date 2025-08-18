@@ -1,10 +1,10 @@
 import * as PIXI from 'pixi.js';
 
 // Progressive blur tuning
-const BLUR_STRENGTH = 0.03; // sampling radius scalar
+const BLUR_STRENGTH = 10.0; // blur radius in pixels
 const BLUR_QUALITY = 40.0;  // 1..40 effective iterations (higher = smoother & slower)
 // Controls how much random dithering/jitter is used in the blur sampling (0 = none, 1 = full)
-const BLUR_GRAIN = 0.0;
+const BLUR_GRAIN = 0.2;
 
 export interface BlurredPassContext {
     rtBlurred: PIXI.RenderTexture;
@@ -43,30 +43,41 @@ vec4 blurRGBA(vec2 uv, sampler2D image, float blurAmount){
     vec3 accRgb = vec3(0.0);
     float accA = 0.0;
     float iters = clamp(uBlurQuality, 1.0, 100.0);
-    float phiRand = hash12(gl_FragCoord.xy);
-    float phi = mix(0.0, 6.2831853 * phiRand, clamp(uNoiseGrain, 0.0, 1.0)); // noise-controlled phase
-    // Sample blur map in the same UV space as the input to avoid mismatches
-    float d = texture2D(uBlurMap, vTextureCoord).r; // 0 = no blur, 1 = full blur
-    // Early out: no blur needed here
+    // optional: tiny random phase if you want dithering
+    float phi = (uNoiseGrain > 0.0) ? 6.2831853 * hash12(gl_FragCoord.xy) : 0.0;
+    
+    // blur map (0..1)
+    float d = texture2D(uBlurMap, vTextureCoord).r;
     float blur = blurAmount * d;
-    if (blur <= 1e-5) {
-        return texture2D(image, uv);
-    }
-    // Use inputSize to compute texel size and aspect ratio for isotropic sampling in pixels
+    if (blur <= 1e-5) return texture2D(image, uv);
+    
+    // texel size in UV (1/width, 1/height)
     vec2 texel = inputSize.zw;
-    vec2 aspect = vec2(inputSize.y / inputSize.x, 1.0);
+
+    // include center sample to stabilize averages
+    vec4 center = texture2D(image, uv);
+    accRgb += center.rgb;
+    accA   += center.a;
+    float weightSum = 1.0;
 
     for (float i = 0.0; i < 100.0; i++){
         if (i >= iters) break;
-        float n = (i + 0.5) / iters;                // radius stratification
-        float theta = n * 2.39996323 + phi;         // golden angle
-        vec2 dir = vec2(cos(theta), sin(theta)) * aspect;
-        vec2 uv2 = clamp(uv + dir * (n * blur), 0.0, 1.0);
-        vec4 s = texture2D(image, uv2);
-        accRgb += s.rgb;
-        accA += s.a;
+        float n     = (i + 0.5) / iters;         // radius stratification
+        float theta = n * 2.39996323 + phi;      // golden angle
+        vec2 dir    = vec2(cos(theta), sin(theta));
+
+        // symmetric pair around the center to avoid directional bias on gradients
+        float rPixels = n * blur;                // radius in pixels
+        vec2 offset   = dir * rPixels * texel;   // convert to UV
+
+        vec4 s1 = texture2D(image, uv + offset);
+        vec4 s2 = texture2D(image, uv - offset);
+
+        accRgb += s1.rgb + s2.rgb;
+        accA   += s1.a   + s2.a;
+        weightSum += 2.0;
     }
-    return vec4(accRgb / iters, accA / iters);
+    return vec4(accRgb / weightSum, accA / weightSum);
 }
 
 void main(void) {
