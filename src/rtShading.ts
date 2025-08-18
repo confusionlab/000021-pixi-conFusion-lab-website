@@ -8,6 +8,7 @@ const DEFAULT_TILE_SIZE_PX = 320.0;
 const DEFAULT_OVERLAY_STRENGTH = 1.0; // 0..1
 const DEFAULT_BASE_MID_LIFT = 0.35;   // 0..1 amount to lift base toward midtones before soft-light
 const DEBUG_OVERLAY_ONLY = false; // Set to true to see just the overlay texture
+const DEFAULT_FPS = 120.0; // frames per second for animation
 
 export interface ShadingPassContext {
     rtShading: PIXI.RenderTexture;
@@ -18,6 +19,12 @@ export interface ShadingPassContext {
     tileSizePx: number;
     overlayStrength: number;
     baseMidLift: number;
+    // Hand-animated tiling variation
+    frameCounter: number;
+    framesPerVariant: number;
+    variantIndex: number;
+    variants: Array<{ angleRad: number; offset: [number, number] }>;
+    fps: number;
 }
 
 /**
@@ -51,6 +58,8 @@ export function createShadingPass(app: PIXI.Application, sourceTexture: PIXI.Ren
         uniform float uBaseMidLift;            // 0..1 lift factor toward 0.5 before soft-light
         uniform bool  uDebugOverlayOnly;       // debug flag
         uniform vec4  inputSize;               // (w, h, 1/w, 1/h)
+        uniform vec2  uTileRot;                // (cos, sin) for rotation in radians
+        uniform vec2  uTileOffset;             // offset in tile UV space (0..1)
 
         float softLight(float base, float overlay) {
             if (overlay <= 0.5) {
@@ -68,6 +77,16 @@ export function createShadingPass(app: PIXI.Application, sourceTexture: PIXI.Ren
 
             // Screen-space tiling (requires REPEAT wrap mode)
             vec2 tileUV = fract(vTextureCoord * inputSize.xy / max(uTileSizePx, 1.0));
+
+            // Apply rotation about tile center and half-tilesize shifts
+            // 1) move to center
+            tileUV -= 0.5;
+            // 2) rotate by (cos, sin)
+            vec2 r;
+            r.x =  tileUV.x * uTileRot.x - tileUV.y * uTileRot.y;
+            r.y =  tileUV.x * uTileRot.y + tileUV.y * uTileRot.x;
+            // 3) move back and apply offset, then wrap
+            tileUV = fract(r + 0.5 + uTileOffset);
             float ovGrey = texture2D(uOverlay, tileUV).r;
 
             if (uDebugOverlayOnly) {
@@ -92,6 +111,8 @@ export function createShadingPass(app: PIXI.Application, sourceTexture: PIXI.Ren
         uOverlayStrength: DEFAULT_OVERLAY_STRENGTH,
         uBaseMidLift: DEFAULT_BASE_MID_LIFT,
         uDebugOverlayOnly: DEBUG_OVERLAY_ONLY,
+        uTileRot: [1.0, 0.0],
+        uTileOffset: [0.0, 0.0],
     });
 
     const inputSprite = new PIXI.Sprite(sourceTexture);
@@ -106,7 +127,39 @@ export function createShadingPass(app: PIXI.Application, sourceTexture: PIXI.Ren
     outputSprite.x = 0;
     outputSprite.y = 0;
 
-    return { rtShading, inputSprite, outputSprite, shadingFilter, overlayTexture, tileSizePx: DEFAULT_TILE_SIZE_PX, overlayStrength: DEFAULT_OVERLAY_STRENGTH, baseMidLift: DEFAULT_BASE_MID_LIFT };
+    // Build all rotation/offset variants (rotate by 90° steps, offsets by half-tiles)
+    const variants: Array<{ angleRad: number; offset: [number, number] }> = [];
+    const degToRad = (d: number) => d * Math.PI / 180.0;
+    const offsets: Array<[number, number]> = [
+        [0.0, 0.0],
+        [0.5, 0.0],
+        [0.0, 0.5],
+        [0.5, 0.5],
+    ];
+    for (let deg = 0; deg < 360; deg += 90) {
+        for (const off of offsets) {
+            variants.push({ angleRad: degToRad(deg), offset: off });
+        }
+    }
+
+    const fps = DEFAULT_FPS;
+    const framesPerVariant = Math.round(fps / 10); // change every 0.1 seconds
+
+    return {
+        rtShading,
+        inputSprite,
+        outputSprite,
+        shadingFilter,
+        overlayTexture,
+        tileSizePx: DEFAULT_TILE_SIZE_PX,
+        overlayStrength: DEFAULT_OVERLAY_STRENGTH,
+        baseMidLift: DEFAULT_BASE_MID_LIFT,
+        frameCounter: 0,
+        framesPerVariant,
+        variantIndex: 0,
+        variants,
+        fps,
+    };
 }
 
 export function renderShadingPass(app: PIXI.Application, ctx: ShadingPassContext, sourceTexture: PIXI.RenderTexture): void {
@@ -114,11 +167,23 @@ export function renderShadingPass(app: PIXI.Application, ctx: ShadingPassContext
         ctx.inputSprite.texture = sourceTexture;
     }
 
+    // Advance variant every N frames for a hand-animated feel
+    ctx.frameCounter += 1;
+    if (ctx.frameCounter >= ctx.framesPerVariant) {
+        ctx.frameCounter = 0;
+        ctx.variantIndex = (ctx.variantIndex + 1) % ctx.variants.length;
+    }
+    const variant = ctx.variants[ctx.variantIndex];
+    const c = Math.cos(variant.angleRad);
+    const s = Math.sin(variant.angleRad);
+
     (ctx.shadingFilter.uniforms as any).uOverlay = ctx.overlayTexture;
     (ctx.shadingFilter.uniforms as any).uTileSizePx = ctx.tileSizePx;
     (ctx.shadingFilter.uniforms as any).uOverlayStrength = ctx.overlayStrength;
     (ctx.shadingFilter.uniforms as any).uBaseMidLift = ctx.baseMidLift;
     (ctx.shadingFilter.uniforms as any).uDebugOverlayOnly = DEBUG_OVERLAY_ONLY;
+    (ctx.shadingFilter.uniforms as any).uTileRot = [c, s];
+    (ctx.shadingFilter.uniforms as any).uTileOffset = variant.offset;
 
     app.renderer.render(ctx.inputSprite, { renderTexture: ctx.rtShading, clear: true });
 }
