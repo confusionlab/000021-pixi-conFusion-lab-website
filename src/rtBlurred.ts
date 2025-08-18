@@ -31,6 +31,10 @@ uniform float uNoiseGrain;
 uniform vec4 filterArea; // provided by Pixi to describe the filter frame in pixels (xy = top-left, zw = size)
 uniform vec4 inputSize;  // (width, height, 1/width, 1/height) for the input texture
 
+// Dynamic sampling configuration
+const float BASE_SAMPLES = 16.0;
+const float SAMPLES_PER_PX = 0.8;
+
 // Golden-angle spiral (no diagonal correlation)
 float hash12(vec2 p){
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -42,15 +46,17 @@ float hash12(vec2 p){
 vec4 blurRGBA(vec2 uv, sampler2D image, float blurAmount){
     vec3 accRgb = vec3(0.0);
     float accA = 0.0;
-    float iters = clamp(uBlurQuality, 1.0, 100.0);
+    // Compute blur in pixels from blur map
+    float d = texture2D(uBlurMap, vTextureCoord).r;
+    float blurPx = blurAmount * d; // pixels
+    if (blurPx <= 1e-5) return texture2D(image, uv);
+
+    // Dynamic iteration count based on blur radius in pixels
+    float iters = clamp(BASE_SAMPLES + SAMPLES_PER_PX * blurPx, 12.0, 160.0);
+
     // optional: tiny random phase if you want dithering
     float phi = (uNoiseGrain > 0.0) ? 6.2831853 * hash12(gl_FragCoord.xy) : 0.0;
-    
-    // blur map (0..1)
-    float d = texture2D(uBlurMap, vTextureCoord).r;
-    float blur = blurAmount * d; // in pixels
-    if (blur <= 1e-5) return texture2D(image, uv);
-    
+
     // texel size in UV (1/width, 1/height)
     vec2 texel = inputSize.zw;
 
@@ -61,13 +67,13 @@ vec4 blurRGBA(vec2 uv, sampler2D image, float blurAmount){
     accA   += center.a   * 1.0;
 
     // choose sigma relative to blur radius
-    float sigma = max(1.0, 0.5 * blur);
+    float sigma = max(1.0, 0.5 * blurPx);
     float invTwoSigma2 = 1.0 / (2.0 * sigma * sigma);
 
-    for (float i = 0.0; i < 100.0; i++){
+    for (float i = 0.0; i < 160.0; i++){
         if (i >= iters) break;
         float n     = (i + 0.5) / iters;         // 0..1
-        float rPix  = sqrt(n) * blur;            // area-uniform radius in pixels
+        float rPix  = sqrt(n) * blurPx;          // area-uniform radius in pixels
         float theta = n * 2.39996323 + phi;      // golden angle
         vec2 dir    = vec2(cos(theta), sin(theta));
 
