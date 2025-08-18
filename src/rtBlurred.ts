@@ -25,52 +25,37 @@ uniform float uTime;
 uniform float uBlurStrength;
 uniform float uBlurQuality;
 
-float rand(vec2 co){
-  return fract(sin(dot(co.xy ,vec2(12.9898,78.233))) * 43758.5453);
+// Golden-angle spiral (no diagonal correlation)
+float hash12(vec2 p){
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yxz + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
 }
 
-vec3 blur(vec2 uv, sampler2D image, float blurAmount){
-  vec3 blurredImage = vec3(0.);
-  // Progressive blur: strongest at top/bottom, weakest at vertical center
-  float d = abs(uv.y - 0.5);
-  float gradient = smoothstep(0.20, 0.50, d);
-  #define MAX_REPEATS 100.
-  float iterations = clamp(uBlurQuality, 1.0, MAX_REPEATS);
-  for (float i = 0.; i < MAX_REPEATS; i++) { 
-    float enabled = step(i, iterations - 1.0);
-    vec2 q = vec2(cos((i / MAX_REPEATS) * 6.2831), sin((i / MAX_REPEATS) * 6.2831)) * (rand(vec2(i, uv.x + uv.y)) + blurAmount); 
-    vec2 uv2 = uv + (q * blurAmount * gradient);
-    blurredImage += texture2D(image, uv2).rgb * 0.5 * enabled;
-    q = vec2(cos((i / MAX_REPEATS) * 6.2831), sin((i / MAX_REPEATS) * 6.2831)) * (rand(vec2(i + 2., uv.x + uv.y + 24.)) + blurAmount); 
-    uv2 = uv + (q * blurAmount * gradient);
-    blurredImage += texture2D(image, uv2).rgb * 0.5 * enabled;
-  }
-  return blurredImage / iterations;
-}
+// Single pass RGB+A blur using golden-angle spiral sampling
+vec4 blurRGBA(vec2 uv, sampler2D image, float blurAmount){
+    vec3 accRgb = vec3(0.0);
+    float accA = 0.0;
+    float iters = clamp(uBlurQuality, 1.0, 100.0);
+    float phi = 6.2831853 * hash12(gl_FragCoord.xy); // per-pixel phase
+    float d = smoothstep(0.20, 0.50, abs(uv.y - 0.5));
 
-float blurAlpha(vec2 uv, sampler2D image, float blurAmount){
-  float alphaAccum = 0.0;
-  float d = abs(uv.y - 0.5);
-  float gradient = smoothstep(0.20, 0.50, d);
-  #define MAX_REPEATS_A 40.
-  float iterations = clamp(uBlurQuality, 1.0, MAX_REPEATS_A);
-  for (float i = 0.; i < MAX_REPEATS_A; i++) {
-    float enabled = step(i, iterations - 1.0);
-    vec2 q = vec2(cos((i / MAX_REPEATS_A) * 6.2831), sin((i / MAX_REPEATS_A) * 6.2831)) * (rand(vec2(i, uv.x + uv.y)) + blurAmount);
-    vec2 uv2 = uv + (q * blurAmount * gradient);
-    alphaAccum += texture2D(image, uv2).a * 0.5 * enabled;
-    q = vec2(cos((i / MAX_REPEATS_A) * 6.2831), sin((i / MAX_REPEATS_A) * 6.2831)) * (rand(vec2(i + 2., uv.x + uv.y + 24.)) + blurAmount);
-    uv2 = uv + (q * blurAmount * gradient);
-    alphaAccum += texture2D(image, uv2).a * 0.5 * enabled;
-  }
-  return alphaAccum / iterations;
+    for (float i = 0.0; i < 100.0; i++){
+        if (i >= iters) break;
+        float n = (i + 0.5) / iters;                // radius stratification
+        float theta = n * 2.39996323 + phi;         // golden angle
+        vec2 dir = vec2(cos(theta), sin(theta));
+        vec2 uv2 = uv + dir * (n * blurAmount * d);
+        vec4 s = texture2D(image, uv2);
+        accRgb += s.rgb;
+        accA += s.a;
+    }
+    return vec4(accRgb / iters, accA / iters);
 }
 
 void main(void) {
-  vec2 uv = vTextureCoord;
-  vec3 col = blur(uv, uSampler, uBlurStrength);
-  float a = blurAlpha(uv, uSampler, uBlurStrength);
-  gl_FragColor = vec4(col, a);
+    vec2 uv = vTextureCoord;
+    gl_FragColor = blurRGBA(uv, uSampler, uBlurStrength);
 }
 `;
 
