@@ -3,6 +3,8 @@ import * as PIXI from 'pixi.js';
 // Progressive blur tuning
 const BLUR_STRENGTH = 0.03; // sampling radius scalar
 const BLUR_QUALITY = 40.0;  // 1..40 effective iterations (higher = smoother & slower)
+// Controls how much random dithering/jitter is used in the blur sampling (0 = none, 1 = full)
+const BLUR_GRAIN = 0.0;
 
 export interface BlurredPassContext {
     rtBlurred: PIXI.RenderTexture;
@@ -25,6 +27,7 @@ uniform vec2 uViewportSize;
 uniform float uTime;
 uniform float uBlurStrength;
 uniform float uBlurQuality;
+uniform float uNoiseGrain;
 
 // Golden-angle spiral (no diagonal correlation)
 float hash12(vec2 p){
@@ -38,7 +41,8 @@ vec4 blurRGBA(vec2 uv, sampler2D image, float blurAmount){
     vec3 accRgb = vec3(0.0);
     float accA = 0.0;
     float iters = clamp(uBlurQuality, 1.0, 100.0);
-    float phi = 6.2831853 * hash12(gl_FragCoord.xy); // per-pixel phase
+    float phiRand = hash12(gl_FragCoord.xy);
+    float phi = mix(0.0, 6.2831853 * phiRand, clamp(uNoiseGrain, 0.0, 1.0)); // noise-controlled phase
     vec2 screenUV = vec2(gl_FragCoord.x / uViewportSize.x,
                          gl_FragCoord.y / uViewportSize.y);
     float d = texture2D(uBlurMap, screenUV).r; // 0 = no blur, 1 = full blur
@@ -67,6 +71,7 @@ void main(void) {
         uTime: 0,
         uBlurStrength: BLUR_STRENGTH,
         uBlurQuality: BLUR_QUALITY,
+        uNoiseGrain: BLUR_GRAIN,
         uBlurMap: PIXI.Texture.WHITE,
     });
 
@@ -99,6 +104,7 @@ export function renderBlurredPass(app: PIXI.Application, ctx: BlurredPassContext
     (ctx.progressiveBlurFilter.uniforms as any).uViewportSize = [app.renderer.width, app.renderer.height];
     (ctx.progressiveBlurFilter.uniforms as any).uBlurStrength = BLUR_STRENGTH;
     (ctx.progressiveBlurFilter.uniforms as any).uBlurQuality = BLUR_QUALITY;
+    (ctx.progressiveBlurFilter.uniforms as any).uNoiseGrain = BLUR_GRAIN;
     (ctx.progressiveBlurFilter.uniforms as any).uBlurMap = blurMapTexture;
 
     app.renderer.render(ctx.inputSprite, { renderTexture: ctx.rtBlurred, clear: true });
