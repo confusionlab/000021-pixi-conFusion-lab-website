@@ -1,7 +1,7 @@
 import * as PIXI from 'pixi.js';
 
 // Path to the grayscale watercolor texture used for soft-light overlay
-const OVERLAY_IMAGE_PATH = '/watercolorTexture01bw.jpeg';
+const OVERLAY_IMAGE_PATH = './watercolorTexture01bw.jpeg';
 
 // Size in pixels for the overlay image tiling (both width and height)
 const DEFAULT_TILE_SIZE_PX = 320.0;
