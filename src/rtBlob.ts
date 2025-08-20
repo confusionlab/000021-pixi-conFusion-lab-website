@@ -35,7 +35,8 @@ export function createBlobPass(app: PIXI.Application, sourceTexture: PIXI.Render
             float alpha = smoothstep(uThreshold - uFeather,
                                    uThreshold + uFeather,
                                    color.a);
-            gl_FragColor = vec4(color.rgb, alpha);
+            // Make RGB black, keep alpha
+            gl_FragColor = vec4(0.0, 0.0, 0.0, alpha);
         }
     `;
     const matteFilter = new PIXI.Filter(undefined, matteChokerFragment, {

@@ -58,7 +58,7 @@ export function createCompositePass(app: PIXI.Application, shadingTexture: PIXI.
         varying vec2 vTextureCoord;
         // Inputs
         uniform sampler2D uShading;            // color shading circles
-        uniform sampler2D uAlphaMap;           // alpha map (rtBlurred), use RED channel
+        uniform sampler2D uAlphaMap;           // alpha map (rtBlurred), use ALPHA channel
         uniform sampler2D uOverlay;            // grayscale watercolor
         // Params
         uniform float uTileSizePx;             // tiling size in pixels
@@ -82,9 +82,9 @@ export function createCompositePass(app: PIXI.Application, shadingTexture: PIXI.
             // Background
             vec3 base = uBackgroundColor;
 
-            // Shading composited with alpha from RED channel of uAlphaMap
+            // Shading composited with alpha from ALPHA channel of uAlphaMap
             vec3 shading = texture2D(uShading, vTextureCoord).rgb;
-            float a = texture2D(uAlphaMap, vTextureCoord).r;
+            float a = texture2D(uAlphaMap, vTextureCoord).a;
             vec3 shaded = mix(base, shading, clamp(a, 0.0, 1.0));
 
             // Screen-space tiling for overlay texture

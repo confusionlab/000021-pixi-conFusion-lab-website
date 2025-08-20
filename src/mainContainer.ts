@@ -1,4 +1,5 @@
 import * as PIXI from 'pixi.js';
+import { DEFAULT_SHADING_BACKGROUND_COLOR } from './rtShading';
 
 // Animation configuration
 
@@ -212,10 +213,19 @@ export function renderShadingContainer(app: PIXI.Application, ctx: MainContainer
         return;
     }
 
-    // Ensure shading container has one circle per grid circle
+    // Ensure shading container has background and one circle per grid circle
     const desiredCount = gridCirclesContainer.children.length;
-    if (ctx.shadingContainer.children.length !== desiredCount) {
+    if (ctx.shadingContainer.children.length !== desiredCount + 1) { // +1 for background
         ctx.shadingContainer.removeChildren();
+        
+        // Add background first (so it renders behind everything)
+        const background = new PIXI.Graphics();
+        background.beginFill(DEFAULT_SHADING_BACKGROUND_COLOR);
+        background.drawRect(0, 0, app.screen.width, app.screen.height);
+        background.endFill();
+        ctx.shadingContainer.addChild(background);
+        
+        // Add shading circles
         for (let i = 0; i < desiredCount; i++) {
             const g = new PIXI.Graphics();
             const scaleFactor = Math.max(0, Math.min(100, shadingChildSmallerPercent));
@@ -227,10 +237,10 @@ export function renderShadingContainer(app: PIXI.Application, ctx: MainContainer
         }
     }
 
-    // Copy positions from animated parents
+    // Copy positions from animated parents (skip background which is at index 0)
     for (let i = 0; i < desiredCount; i++) {
         const parentCircle = gridCirclesContainer.children[i] as PIXI.Graphics;
-        const shadeCircle = ctx.shadingContainer.children[i] as PIXI.Graphics;
+        const shadeCircle = ctx.shadingContainer.children[i + 1] as PIXI.Graphics; // +1 to skip background
         if (parentCircle && shadeCircle) {
             shadeCircle.x = parentCircle.x;
             shadeCircle.y = parentCircle.y;
