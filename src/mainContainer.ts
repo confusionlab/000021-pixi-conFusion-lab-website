@@ -8,7 +8,7 @@ const gridCircleSpacing = 450; // Spacing between grid circles
 
 // Shading child circle configuration
 // Percentage by which the child circle is smaller than its parent (0..100)
-const shadingChildSmallerPercent = 40; 
+const shadingChildSmallerPercent = 10; 
 // Fill color for the child circle (HEX)
 const shadingChildColorHex = 0x000000;
 // Speed of child circle rotation around parent (radians per second)
@@ -156,7 +156,7 @@ function startOscillation(app: PIXI.Application, ctx: MainContainerContext, onFr
                     if (child) {
                         const angle = time * childRotationSpeed + pos.offsetX * 0.01; // Add offset for varied timing
                         const childRadius = gridCircleRadius * (1 - shadingChildSmallerPercent / 100);
-                        const orbitRadius = gridCircleRadius - childRadius; // Distance from parent center to child center
+                        const orbitRadius = gridCircleRadius; // Distance from parent center to child center (at circumference)
                         
                         child.x = Math.cos(angle) * orbitRadius;
                         child.y = Math.sin(angle) * orbitRadius;
@@ -267,7 +267,7 @@ export function renderShadingContainer(app: PIXI.Application, ctx: MainContainer
             if (pos) {
                 const angle = ctx.time * childRotationSpeed + pos.offsetX * 0.01; // Add offset for varied timing
                 const childRadius = gridCircleRadius * (1 - shadingChildSmallerPercent / 100);
-                const orbitRadius = gridCircleRadius - childRadius; // Distance from parent center to child center
+                const orbitRadius = gridCircleRadius; // Distance from parent center to child center (at circumference)
                 
                 shadeCircle.x += Math.cos(angle) * orbitRadius;
                 shadeCircle.y += Math.sin(angle) * orbitRadius;
