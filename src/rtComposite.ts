@@ -10,11 +10,11 @@ const DEFAULT_BASE_MID_LIFT = 0.35;   // 0..1 amount to lift base toward midtone
 const DEBUG_OVERLAY_ONLY = false; // Set to true to see just the overlay texture
 const DEFAULT_FPS = 120.0; // frames per second for animation
 
-export interface ShadingPassContext {
-    rtShading: PIXI.RenderTexture;
+export interface CompositePassContext {
+    rtComposite: PIXI.RenderTexture;
     inputSprite: PIXI.Sprite;
     outputSprite: PIXI.Sprite;
-    shadingFilter: PIXI.Filter;
+    compositeFilter: PIXI.Filter;
     overlayTexture: PIXI.Texture;
     tileSizePx: number;
     overlayStrength: number;
@@ -28,10 +28,10 @@ export interface ShadingPassContext {
 }
 
 /**
- * Create a shading pass that applies a soft-light overlay of a tiled
+ * Create a composite pass that applies a soft-light overlay of a tiled
  * grayscale watercolor texture over the grayscale input.
  */
-export function createShadingPass(app: PIXI.Application, sourceTexture: PIXI.RenderTexture): ShadingPassContext {
+export function createCompositePass(app: PIXI.Application, sourceTexture: PIXI.RenderTexture): CompositePassContext {
     // Create or fetch the overlay texture with proper setup
     const overlayTexture = PIXI.Texture.from(OVERLAY_IMAGE_PATH);
     
@@ -105,7 +105,7 @@ export function createShadingPass(app: PIXI.Application, sourceTexture: PIXI.Ren
         }
     `;
 
-    const shadingFilter = new PIXI.Filter(undefined, frag, {
+    const compositeFilter = new PIXI.Filter(undefined, frag, {
         uOverlay: overlayTexture,
         uTileSizePx: DEFAULT_TILE_SIZE_PX,
         uOverlayStrength: DEFAULT_OVERLAY_STRENGTH,
@@ -116,14 +116,14 @@ export function createShadingPass(app: PIXI.Application, sourceTexture: PIXI.Ren
     });
 
     const inputSprite = new PIXI.Sprite(sourceTexture);
-    inputSprite.filters = [shadingFilter];
+    inputSprite.filters = [compositeFilter];
 
-    const rtShading = PIXI.RenderTexture.create({
+    const rtComposite = PIXI.RenderTexture.create({
         width: app.renderer.width,
         height: app.renderer.height,
     });
 
-    const outputSprite = new PIXI.Sprite(rtShading);
+    const outputSprite = new PIXI.Sprite(rtComposite);
     outputSprite.x = 0;
     outputSprite.y = 0;
 
@@ -146,10 +146,10 @@ export function createShadingPass(app: PIXI.Application, sourceTexture: PIXI.Ren
     const framesPerVariant = Math.round(fps / 10); // change every 0.1 seconds
 
     return {
-        rtShading,
+        rtComposite,
         inputSprite,
         outputSprite,
-        shadingFilter,
+        compositeFilter,
         overlayTexture,
         tileSizePx: DEFAULT_TILE_SIZE_PX,
         overlayStrength: DEFAULT_OVERLAY_STRENGTH,
@@ -162,7 +162,7 @@ export function createShadingPass(app: PIXI.Application, sourceTexture: PIXI.Ren
     };
 }
 
-export function renderShadingPass(app: PIXI.Application, ctx: ShadingPassContext, sourceTexture: PIXI.RenderTexture): void {
+export function renderCompositePass(app: PIXI.Application, ctx: CompositePassContext, sourceTexture: PIXI.RenderTexture): void {
     if (ctx.inputSprite.texture !== sourceTexture) {
         ctx.inputSprite.texture = sourceTexture;
     }
@@ -177,29 +177,29 @@ export function renderShadingPass(app: PIXI.Application, ctx: ShadingPassContext
     const c = Math.cos(variant.angleRad);
     const s = Math.sin(variant.angleRad);
 
-    (ctx.shadingFilter.uniforms as any).uOverlay = ctx.overlayTexture;
-    (ctx.shadingFilter.uniforms as any).uTileSizePx = ctx.tileSizePx;
-    (ctx.shadingFilter.uniforms as any).uOverlayStrength = ctx.overlayStrength;
-    (ctx.shadingFilter.uniforms as any).uBaseMidLift = ctx.baseMidLift;
-    (ctx.shadingFilter.uniforms as any).uDebugOverlayOnly = DEBUG_OVERLAY_ONLY;
-    (ctx.shadingFilter.uniforms as any).uTileRot = [c, s];
-    (ctx.shadingFilter.uniforms as any).uTileOffset = variant.offset;
+    (ctx.compositeFilter.uniforms as any).uOverlay = ctx.overlayTexture;
+    (ctx.compositeFilter.uniforms as any).uTileSizePx = ctx.tileSizePx;
+    (ctx.compositeFilter.uniforms as any).uOverlayStrength = ctx.overlayStrength;
+    (ctx.compositeFilter.uniforms as any).uBaseMidLift = ctx.baseMidLift;
+    (ctx.compositeFilter.uniforms as any).uDebugOverlayOnly = DEBUG_OVERLAY_ONLY;
+    (ctx.compositeFilter.uniforms as any).uTileRot = [c, s];
+    (ctx.compositeFilter.uniforms as any).uTileOffset = variant.offset;
 
-    app.renderer.render(ctx.inputSprite, { renderTexture: ctx.rtShading, clear: true });
+    app.renderer.render(ctx.inputSprite, { renderTexture: ctx.rtComposite, clear: true });
 }
 
-export function resizeShadingPass(app: PIXI.Application, ctx: ShadingPassContext): void {
+export function resizeCompositePass(app: PIXI.Application, ctx: CompositePassContext): void {
     ctx.outputSprite.texture = PIXI.Texture.EMPTY;
-    ctx.rtShading.destroy(true);
-    ctx.rtShading = PIXI.RenderTexture.create({
+    ctx.rtComposite.destroy(true);
+    ctx.rtComposite = PIXI.RenderTexture.create({
         width: app.renderer.width,
         height: app.renderer.height,
     });
-    ctx.outputSprite.texture = ctx.rtShading;
+    ctx.outputSprite.texture = ctx.rtComposite;
 }
 
-export function cleanupShadingPass(ctx: ShadingPassContext): void {
-    ctx.rtShading.destroy(true);
+export function cleanupCompositePass(ctx: CompositePassContext): void {
+    ctx.rtComposite.destroy(true);
 }
 
 
