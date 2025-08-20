@@ -1,7 +1,7 @@
 import * as PIXI from 'pixi.js';
 
 // Path to the grayscale watercolor texture used for soft-light overlay
-const OVERLAY_IMAGE_PATH = './watercolorTexture01bw.jpeg';
+const OVERLAY_IMAGE_PATH = './watercolorTexture01Invert.jpeg';
 
 // Size in pixels for the overlay image tiling (both width and height)
 const DEFAULT_TILE_SIZE_PX = 320.0;
@@ -70,12 +70,8 @@ export function createCompositePass(app: PIXI.Application, shadingTexture: PIXI.
         uniform vec2  uTileRot;                // (cos, sin) for rotation in radians
         uniform vec2  uTileOffset;             // offset in tile UV space (0..1)
 
-        float softLight(float base, float overlay) {
-            if (overlay <= 0.5) {
-                return base - (1.0 - 2.0 * overlay) * base * (1.0 - base);
-            } else {
-                return base + (2.0 * overlay - 1.0) * (sqrt(base) - base);
-            }
+        float screenBlend(float base, float overlay) {
+            return 1.0 - (1.0 - base) * (1.0 - overlay);
         }
 
         void main(){
@@ -101,15 +97,13 @@ export function createCompositePass(app: PIXI.Application, shadingTexture: PIXI.
                 return;
             }
 
-            // Apply soft-light per channel after lifting toward midgrey
-            float lift = clamp(uBaseMidLift, 0.0, 1.0);
-            vec3 lifted = mix(shaded, vec3(0.5), lift);
-            vec3 soft;
-            soft.r = softLight(lifted.r, ovGrey);
-            soft.g = softLight(lifted.g, ovGrey);
-            soft.b = softLight(lifted.b, ovGrey);
+            // Apply screen blend per channel
+            vec3 screen;
+            screen.r = screenBlend(shaded.r, ovGrey);
+            screen.g = screenBlend(shaded.g, ovGrey);
+            screen.b = screenBlend(shaded.b, ovGrey);
 
-            vec3 outRgb = mix(shaded, soft, clamp(uOverlayStrength, 0.0, 1.0));
+            vec3 outRgb = mix(shaded, screen, clamp(uOverlayStrength, 0.0, 1.0));
             gl_FragColor = vec4(outRgb, 1.0);
         }
     `;
