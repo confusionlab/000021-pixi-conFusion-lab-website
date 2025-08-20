@@ -2,7 +2,7 @@ import * as PIXI from 'pixi.js';
 
 // Shading blur configuration
 export const DEFAULT_SHADING_BLUR_STRENGTH = 24; // pixels
-export const DEFAULT_SHADING_BACKGROUND_COLOR = 0x1500ff; // background color for shading pass
+export const DEFAULT_SHADING_BACKGROUND_COLOR = 0xBBC7CF; // background color for shading pass
 
 export interface ShadingPassContext {
     rtShading: PIXI.RenderTexture;

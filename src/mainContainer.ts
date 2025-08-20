@@ -10,7 +10,7 @@ const gridCircleSpacing = 450; // Spacing between grid circles
 // Percentage by which the child circle is smaller than its parent (0..100)
 const shadingChildSmallerPercent = 40; 
 // Fill color for the child circle (HEX)
-const shadingChildColorHex = 0xff0022;
+const shadingChildColorHex = 0x1D4640;
 
 // Grid circle animation configuration
 const gridCircleAmplitude = 400; // Maximum movement range for grid circles
