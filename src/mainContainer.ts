@@ -10,7 +10,9 @@ const gridCircleSpacing = 450; // Spacing between grid circles
 // Percentage by which the child circle is smaller than its parent (0..100)
 const shadingChildSmallerPercent = 40; 
 // Fill color for the child circle (HEX)
-const shadingChildColorHex = 0x1D4640;
+const shadingChildColorHex = 0x000000;
+// Speed of child circle rotation around parent (radians per second)
+const childRotationSpeed = 2.0;
 
 // Grid circle animation configuration
 const gridCircleAmplitude = 400; // Maximum movement range for grid circles
@@ -29,6 +31,7 @@ export interface MainContainerContext {
     sprite: PIXI.Sprite;
     animationId?: number;
     gridCirclePositions?: Array<{x: number, y: number, offsetX: number, offsetY: number}>;
+    time: number;
 }
 
 // Wiggle function for smooth organic movement
@@ -118,7 +121,8 @@ export function createMainContainer(app: PIXI.Application, onFrameUpdate?: () =>
         rtShading,
         shadingContainer,
         sprite, 
-        gridCirclePositions: gridCirclesData.positions 
+        gridCirclePositions: gridCirclesData.positions,
+        time: 0
     };
     
     // Start the oscillation animation
@@ -131,7 +135,8 @@ function startOscillation(app: PIXI.Application, ctx: MainContainerContext, onFr
     let time = 0;
     
     const animate = () => {
-        time += 0.016; // Approximately 60 FPS
+        ctx.time += 0.016; // Approximately 60 FPS
+        const time = ctx.time;
         
         // Animate grid circles with organic movement
         if (ctx.gridCirclePositions) {
@@ -145,6 +150,17 @@ function startOscillation(app: PIXI.Application, ctx: MainContainerContext, onFr
                     
                     circle.x = pos.x + wiggleX * gridCircleAmplitude;
                     circle.y = pos.y + wiggleY * gridCircleAmplitude;
+                    
+                    // Animate child circle rotation around parent
+                    const child = circle.children[0] as PIXI.Graphics;
+                    if (child) {
+                        const angle = time * childRotationSpeed + pos.offsetX * 0.01; // Add offset for varied timing
+                        const childRadius = gridCircleRadius * (1 - shadingChildSmallerPercent / 100);
+                        const orbitRadius = gridCircleRadius - childRadius; // Distance from parent center to child center
+                        
+                        child.x = Math.cos(angle) * orbitRadius;
+                        child.y = Math.sin(angle) * orbitRadius;
+                    }
                 }
             });
         }
@@ -242,8 +258,20 @@ export function renderShadingContainer(app: PIXI.Application, ctx: MainContainer
         const parentCircle = gridCirclesContainer.children[i] as PIXI.Graphics;
         const shadeCircle = ctx.shadingContainer.children[i + 1] as PIXI.Graphics; // +1 to skip background
         if (parentCircle && shadeCircle) {
+            // Copy parent position
             shadeCircle.x = parentCircle.x;
             shadeCircle.y = parentCircle.y;
+            
+            // Apply the same rotation animation as the child circles
+            const pos = ctx.gridCirclePositions?.[i];
+            if (pos) {
+                const angle = ctx.time * childRotationSpeed + pos.offsetX * 0.01; // Add offset for varied timing
+                const childRadius = gridCircleRadius * (1 - shadingChildSmallerPercent / 100);
+                const orbitRadius = gridCircleRadius - childRadius; // Distance from parent center to child center
+                
+                shadeCircle.x += Math.cos(angle) * orbitRadius;
+                shadeCircle.y += Math.sin(angle) * orbitRadius;
+            }
         }
     }
 
