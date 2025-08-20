@@ -1,5 +1,5 @@
 import * as PIXI from 'pixi.js';
-import { createMainContainer, renderMainContainer, resizeMainContainer, cleanupMainContainer, MainContainerContext } from './mainContainer';
+import { createMainContainer, renderMainContainer, renderShadingContainer, resizeMainContainer, cleanupMainContainer, MainContainerContext } from './mainContainer';
 import { createBlobPass, renderBlobPass, resizeBlobPass, cleanupBlobPass, BlobPassContext } from './rtBlob';
 import { createBlurMapContainer, renderBlurMap, resizeBlurMapContainer, cleanupBlurMapContainer, BlurMapContext, updateCirclePosition } from './blurMapContainer';
 import { createBlurredPass, renderBlurredPass, resizeBlurredPass, cleanupBlurredPass, BlurredPassContext } from './rtBlurred';
@@ -55,6 +55,10 @@ class Game {
                 updateCirclePosition(this.app, this.blurCtx, this.mouseX, this.mouseY);
                 renderBlurMap(this.app, this.blurCtx);
             }
+            // Render shading pass each frame
+            if (this.mainCtx) {
+                renderShadingContainer(this.app, this.mainCtx);
+            }
             // Re-render the blur pass each frame
             if (this.blobCtx) {
                 renderBlobPass(this.app, this.blobCtx, this.mainCtx!.rtMain);
@@ -69,6 +73,7 @@ class Game {
             }
         });
         renderMainContainer(this.app, this.mainCtx);
+        renderShadingContainer(this.app, this.mainCtx);
 
         // Create post-process blur pass from rtMain -> rtBlob, add output to stage
         this.blobCtx = createBlobPass(this.app, this.mainCtx.rtMain);
@@ -101,8 +106,8 @@ class Game {
             }
             const selected = this.debugTextures[this.debugIndex];
             this.blobCtx.outputSprite.texture = selected.texture;
-            // Optional: log which texture is being displayed
-            // console.log(`Debug view: ${selected.name}`);
+            // Log which render target is being displayed
+            console.log(`Debug view: ${selected.name} (${this.debugIndex + 1}/${this.debugTextures.length})`);
         };
         document.addEventListener('keydown', this.keydownHandler);
 
@@ -138,6 +143,7 @@ class Game {
         if (this.mainCtx) {
             resizeMainContainer(this.app, this.mainCtx);
             renderMainContainer(this.app, this.mainCtx);
+            renderShadingContainer(this.app, this.mainCtx);
         }
 
         // Resize and re-render post-process pass
@@ -199,6 +205,7 @@ class Game {
         this.debugTextures = [];
         if (this.mainCtx) {
             this.debugTextures.push({ name: 'rtMain', texture: this.mainCtx.rtMain });
+            this.debugTextures.push({ name: 'rtShading', texture: this.mainCtx.rtShading });
         }
         if (this.blobCtx) {
             this.debugTextures.push({ name: 'rtBlob', texture: this.blobCtx.rtBlob });

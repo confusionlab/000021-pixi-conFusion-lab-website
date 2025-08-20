@@ -5,6 +5,12 @@ import * as PIXI from 'pixi.js';
 const gridCircleRadius = 50; // Radius of grid circles
 const gridCircleSpacing = 450; // Spacing between grid circles
 
+// Shading child circle configuration
+// Percentage by which the child circle is smaller than its parent (0..100)
+const shadingChildSmallerPercent = 40; 
+// Fill color for the child circle (HEX)
+const shadingChildColorHex = 0xff0022;
+
 // Grid circle animation configuration
 const gridCircleAmplitude = 400; // Maximum movement range for grid circles
 const gridCircleSpeed = .5; // Speed of grid circle movement
@@ -17,6 +23,8 @@ const connectionModulationRange = 92; // Percentage of distance limit where thic
 export interface MainContainerContext {
     container: PIXI.Container;
     rtMain: PIXI.RenderTexture;
+    rtShading: PIXI.RenderTexture;
+    shadingContainer: PIXI.Container;
     sprite: PIXI.Sprite;
     animationId?: number;
     gridCirclePositions?: Array<{x: number, y: number, offsetX: number, offsetY: number}>;
@@ -50,6 +58,17 @@ function createGridCirclesGraphic(app: PIXI.Application): {container: PIXI.Conta
             circle.endFill();
             circle.x = x;
             circle.y = y;
+
+            // Create a child circle that is smaller and colored
+            const child = new PIXI.Graphics();
+            const scaleFactor = Math.max(0, Math.min(100, shadingChildSmallerPercent));
+            const childRadius = gridCircleRadius * (1 - scaleFactor / 100);
+            child.beginFill(shadingChildColorHex);
+            child.drawCircle(0, 0, childRadius);
+            child.endFill();
+            // Ensure child is not drawn in rtMain
+            child.visible = false;
+            circle.addChild(child);
             gridContainer.addChild(circle);
             
             // Store initial position with random offsets for varied movement
@@ -81,13 +100,22 @@ export function createMainContainer(app: PIXI.Application, onFrameUpdate?: () =>
         height: app.renderer.height,
     });
 
+    const rtShading = PIXI.RenderTexture.create({
+        width: app.renderer.width,
+        height: app.renderer.height,
+    });
+
     const sprite = new PIXI.Sprite(rtMain);
     sprite.x = 0;
     sprite.y = 0;
 
+    const shadingContainer = new PIXI.Container();
+
     const ctx: MainContainerContext = { 
         container, 
-        rtMain, 
+        rtMain,
+        rtShading,
+        shadingContainer,
         sprite, 
         gridCirclePositions: gridCirclesData.positions 
     };
@@ -177,6 +205,42 @@ export function renderMainContainer(app: PIXI.Application, ctx: MainContainerCon
     app.renderer.render(ctx.container, { renderTexture: ctx.rtMain, clear: true });
 }
 
+export function renderShadingContainer(app: PIXI.Application, ctx: MainContainerContext): void {
+    const gridCirclesContainer = ctx.container.children[1] as PIXI.Container | undefined;
+    if (!gridCirclesContainer) {
+        app.renderer.render(ctx.shadingContainer, { renderTexture: ctx.rtShading, clear: true });
+        return;
+    }
+
+    // Ensure shading container has one circle per grid circle
+    const desiredCount = gridCirclesContainer.children.length;
+    if (ctx.shadingContainer.children.length !== desiredCount) {
+        ctx.shadingContainer.removeChildren();
+        for (let i = 0; i < desiredCount; i++) {
+            const g = new PIXI.Graphics();
+            const scaleFactor = Math.max(0, Math.min(100, shadingChildSmallerPercent));
+            const childRadius = gridCircleRadius * (1 - scaleFactor / 100);
+            g.beginFill(shadingChildColorHex);
+            g.drawCircle(0, 0, childRadius);
+            g.endFill();
+            ctx.shadingContainer.addChild(g);
+        }
+    }
+
+    // Copy positions from animated parents
+    for (let i = 0; i < desiredCount; i++) {
+        const parentCircle = gridCirclesContainer.children[i] as PIXI.Graphics;
+        const shadeCircle = ctx.shadingContainer.children[i] as PIXI.Graphics;
+        if (parentCircle && shadeCircle) {
+            shadeCircle.x = parentCircle.x;
+            shadeCircle.y = parentCircle.y;
+        }
+    }
+
+    // Render only the shading container (no lines)
+    app.renderer.render(ctx.shadingContainer, { renderTexture: ctx.rtShading, clear: true });
+}
+
 export function resizeMainContainer(app: PIXI.Application, ctx: MainContainerContext): void {
     // Clear and recreate the grid circles
     const gridCircles = ctx.container.children[1] as PIXI.Container | undefined;
@@ -198,6 +262,17 @@ export function resizeMainContainer(app: PIXI.Application, ctx: MainContainerCon
                 circle.endFill();
                 circle.x = x;
                 circle.y = y;
+
+                // Recreate child shading circle
+                const child = new PIXI.Graphics();
+                const scaleFactor = Math.max(0, Math.min(100, shadingChildSmallerPercent));
+                const childRadius = gridCircleRadius * (1 - scaleFactor / 100);
+                child.beginFill(shadingChildColorHex);
+                child.drawCircle(0, 0, childRadius);
+                child.endFill();
+                child.visible = false;
+                circle.addChild(child);
+
                 gridCircles.addChild(circle);
                 
                 // Store initial position with random offsets for varied movement
@@ -223,6 +298,14 @@ export function resizeMainContainer(app: PIXI.Application, ctx: MainContainerCon
 
     // Update the sprite to use the new texture
     ctx.sprite.texture = ctx.rtMain;
+
+    // Recreate rtShading to match the new size and clear shading container
+    ctx.rtShading.destroy(true);
+    ctx.rtShading = PIXI.RenderTexture.create({
+        width: app.renderer.width,
+        height: app.renderer.height,
+    });
+    ctx.shadingContainer.removeChildren();
 }
 
 export function cleanupMainContainer(ctx: MainContainerContext): void {
