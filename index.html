@@ -8,7 +8,11 @@
         body {
             margin: 0;
             padding: 0;
-            background-color: #000;
+            background-image: url('paper_texture.jpg');
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            background-attachment: fixed;
             display: flex;
             justify-content: center;
             align-items: center;
@@ -16,6 +20,7 @@
         }
         canvas {
             border: 1px solid #333;
+            mix-blend-mode: multiply;
         }
     </style>
 </head>
