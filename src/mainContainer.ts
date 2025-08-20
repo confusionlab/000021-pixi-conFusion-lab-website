@@ -53,7 +53,7 @@ function createGridCirclesGraphic(app: PIXI.Application): {container: PIXI.Conta
     for (let x = 0; x <= width; x += gridCircleSpacing) {
         for (let y = 0; y <= height; y += gridCircleSpacing) {
             const circle = new PIXI.Graphics();
-            circle.beginFill(0x000000);
+            circle.beginFill(0xffffff);
             circle.drawCircle(0, 0, gridCircleRadius);
             circle.endFill();
             circle.x = x;
@@ -178,7 +178,7 @@ function startOscillation(app: PIXI.Application, ctx: MainContainerContext, onFr
                         
                         const thickness = connectionMaxThickness * thicknessRatio;
                         if (thickness > 0) {
-                            lines.lineStyle(thickness, 0x000000, 1);
+                            lines.lineStyle(thickness, 0xffffff, 1);
                             lines.moveTo(xi, yi);
                             lines.lineTo(xj, yj);
                         }
@@ -257,7 +257,7 @@ export function resizeMainContainer(app: PIXI.Application, ctx: MainContainerCon
         for (let x = 0; x <= width; x += gridCircleSpacing) {
             for (let y = 0; y <= height; y += gridCircleSpacing) {
                 const circle = new PIXI.Graphics();
-                circle.beginFill(0x000000);
+                circle.beginFill(0xffffff);
                 circle.drawCircle(0, 0, gridCircleRadius);
                 circle.endFill();
                 circle.x = x;

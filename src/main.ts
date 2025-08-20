@@ -1,5 +1,6 @@
 import * as PIXI from 'pixi.js';
 import { createMainContainer, renderMainContainer, renderShadingContainer, resizeMainContainer, cleanupMainContainer, MainContainerContext } from './mainContainer';
+import { createShadingPass, renderShadingPass, resizeShadingPass, cleanupShadingPass, ShadingPassContext, DEFAULT_SHADING_BLUR_STRENGTH } from './rtShading';
 import { createBlobPass, renderBlobPass, resizeBlobPass, cleanupBlobPass, BlobPassContext } from './rtBlob';
 import { createBlurMapContainer, renderBlurMap, resizeBlurMapContainer, cleanupBlurMapContainer, BlurMapContext, updateCirclePosition } from './blurMapContainer';
 import { createBlurredPass, renderBlurredPass, resizeBlurredPass, cleanupBlurredPass, BlurredPassContext } from './rtBlurred';
@@ -12,6 +13,7 @@ class Game {
     private blurCtx?: BlurMapContext;
     private blurredCtx?: BlurredPassContext;
     private compositeCtx?: CompositePassContext;
+    private shadingPassCtx?: ShadingPassContext;
     private isResizing: boolean = false;
     private debugTextures: { name: string; texture: PIXI.RenderTexture }[] = [];
     private debugIndex: number = 0;
@@ -24,7 +26,7 @@ class Game {
         this.app = new PIXI.Application({
             width: 100,
             height: 100,
-            backgroundColor: 0xffffff,
+            backgroundColor: 0x00ff44,
             resolution: window.devicePixelRatio || 1,
             autoDensity: true,
         });
@@ -58,6 +60,9 @@ class Game {
             // Render shading pass each frame
             if (this.mainCtx) {
                 renderShadingContainer(this.app, this.mainCtx);
+                if (this.shadingPassCtx) {
+                    renderShadingPass(this.app, this.shadingPassCtx);
+                }
             }
             // Re-render the blur pass each frame
             if (this.blobCtx) {
@@ -67,13 +72,17 @@ class Game {
             if (this.blobCtx && this.blurredCtx && this.blurCtx) {
                 renderBlurredPass(this.app, this.blurredCtx, this.blobCtx.rtBlob, this.blurCtx.rtBlurMap);
             }
-            // Re-render composite pass each frame using the blurred grayscale
-            if (this.blurredCtx && this.compositeCtx) {
-                renderCompositePass(this.app, this.compositeCtx, this.blurredCtx.rtBlurred);
+            // Re-render composite pass each frame using shading as color and blurred as alpha map
+            if (this.mainCtx && this.blurredCtx && this.compositeCtx) {
+                renderCompositePass(this.app, this.compositeCtx, this.mainCtx.rtShading, this.blurredCtx.rtBlurred);
             }
         });
         renderMainContainer(this.app, this.mainCtx);
         renderShadingContainer(this.app, this.mainCtx);
+
+        // Create shading post-process pass operating on rtShading
+        this.shadingPassCtx = createShadingPass(this.app, this.mainCtx.rtShading, DEFAULT_SHADING_BLUR_STRENGTH);
+        renderShadingPass(this.app, this.shadingPassCtx);
 
         // Create post-process blur pass from rtMain -> rtBlob, add output to stage
         this.blobCtx = createBlobPass(this.app, this.mainCtx.rtMain);
@@ -88,9 +97,9 @@ class Game {
         this.blurredCtx = createBlurredPass(this.app, this.blobCtx.rtBlob);
         renderBlurredPass(this.app, this.blurredCtx, this.blobCtx.rtBlob, this.blurCtx.rtBlurMap);
 
-        // Create composite pass from rtBlurred -> rtComposite
-        this.compositeCtx = createCompositePass(this.app, this.blurredCtx.rtBlurred);
-        renderCompositePass(this.app, this.compositeCtx, this.blurredCtx.rtBlurred);
+        // Create composite pass using (rtShading, rtBlurred) -> rtComposite
+        this.compositeCtx = createCompositePass(this.app, this.mainCtx.rtShading, this.blurredCtx.rtBlurred);
+        renderCompositePass(this.app, this.compositeCtx, this.mainCtx.rtShading, this.blurredCtx.rtBlurred);
 
         // Setup debug texture cycling (default to showing progressive blurred rtBlurred)
         this.debugIndex = 2; // 0: rtMain, 1: rtBlob, 2: rtBlurred (set below if available)
@@ -144,6 +153,10 @@ class Game {
             resizeMainContainer(this.app, this.mainCtx);
             renderMainContainer(this.app, this.mainCtx);
             renderShadingContainer(this.app, this.mainCtx);
+            if (this.shadingPassCtx) {
+                resizeShadingPass(this.app, this.shadingPassCtx);
+                renderShadingPass(this.app, this.shadingPassCtx);
+            }
         }
 
         // Resize and re-render post-process pass
@@ -165,9 +178,9 @@ class Game {
         }
 
         // Resize and re-render composite pass
-        if (this.blurredCtx && this.compositeCtx) {
+        if (this.mainCtx && this.blurredCtx && this.compositeCtx) {
             resizeCompositePass(this.app, this.compositeCtx);
-            renderCompositePass(this.app, this.compositeCtx, this.blurredCtx.rtBlurred);
+            renderCompositePass(this.app, this.compositeCtx, this.mainCtx.rtShading, this.blurredCtx.rtBlurred);
         }
 
         // Refresh debug textures to use resized render textures
@@ -183,6 +196,9 @@ class Game {
     private cleanup(): void {
         if (this.mainCtx) {
             cleanupMainContainer(this.mainCtx);
+        }
+        if (this.shadingPassCtx) {
+            cleanupShadingPass(this.shadingPassCtx);
         }
         if (this.blobCtx) {
             cleanupBlobPass(this.blobCtx);
