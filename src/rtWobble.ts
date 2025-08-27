@@ -1,7 +1,7 @@
 import * as PIXI from 'pixi.js';
 
-const DEFAULT_WOBBLE_STRENGTH_PX = 100.0; // peak displacement in pixels
-const DEFAULT_WOBBLE_SCALE = 0.2;      // cycles per pixel (lower = larger features)
+const DEFAULT_WOBBLE_STRENGTH_PX = 3; // peak displacement in pixels
+const DEFAULT_WOBBLE_SCALE = 0.035;      // cycles per pixel (lower = larger features)
 const DEFAULT_WOBBLE_SPEED = 1.2;        // animation speed multiplier
 
 export interface WobblePassContext {

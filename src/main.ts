@@ -70,7 +70,7 @@ class Game {
         const blobPass = createBlobAdapter('blob', 'rtMain', 'rtBlob');
         this.pipeline.addPass(blobPass);
         // Wobble from rtBlob -> rtWobble
-        const wobblePass = createWobbleAdapter('wobble', 'rtBlob', 'rtWobble', { strengthPx: 3, scale: 0.05, speed: 1.2 });
+        const wobblePass = createWobbleAdapter('wobble', 'rtBlob', 'rtWobble');
         this.pipeline.addPass(wobblePass);
         // Blur map generator -> rtBlurMap (mouse-driven)
         this.blurMapPass = createBlurMapAdapter('blurMap', 'rtBlurMap');
@@ -86,7 +86,7 @@ class Game {
         this.pipeline.createAll();
 
         // Setup debug texture cycling (default to rtWobble if available)
-        this.debugIndex = 3;
+        this.debugIndex = 6;
         // Stage a dedicated debug sprite
         this.debugSprite = new PIXI.Sprite();
         this.debugSprite.x = 0;
