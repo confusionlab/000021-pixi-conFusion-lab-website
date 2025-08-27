@@ -101,13 +101,14 @@ export function createCompositePass(app: PIXI.Application, shadingTexture: PIXI.
                 return;
             }
 
-            // Apply soft light blend per channel
+            // Apply soft light blend per channel, but only where alpha map allows
             vec3 softLight;
             softLight.r = softLightBlend(shaded.r, ovGrey);
             softLight.g = softLightBlend(shaded.g, ovGrey);
             softLight.b = softLightBlend(shaded.b, ovGrey);
 
-            vec3 outRgb = mix(shaded, softLight, clamp(uOverlayStrength, 0.0, 1.0));
+            // Mask the watercolor effect by the alpha map
+            vec3 outRgb = mix(shaded, softLight, clamp(uOverlayStrength * a, 0.0, 1.0));
             gl_FragColor = vec4(outRgb, 1.0);
         }
     `;
