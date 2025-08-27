@@ -1,25 +1,19 @@
 import * as PIXI from 'pixi.js';
 import { createMainContainer, renderMainContainer, renderShadingContainer, resizeMainContainer, cleanupMainContainer, MainContainerContext } from './mainContainer';
-import { createShadingPass, renderShadingPass, resizeShadingPass, cleanupShadingPass, ShadingPassContext, DEFAULT_SHADING_BLUR_STRENGTH } from './rtShading';
-import { createBlobPass, renderBlobPass, resizeBlobPass, cleanupBlobPass, BlobPassContext } from './rtBlob';
-import { createBlurMapContainer, renderBlurMap, resizeBlurMapContainer, cleanupBlurMapContainer, BlurMapContext, updateCirclePosition } from './blurMapContainer';
-import { createBlurredPass, renderBlurredPass, resizeBlurredPass, cleanupBlurredPass, BlurredPassContext } from './rtBlurred';
-import { createCompositePass, renderCompositePass, resizeCompositePass, cleanupCompositePass, CompositePassContext } from './rtComposite';
+import { RenderPipeline, createBlobAdapter, createBlurMapAdapter, createBlurredAdapter, createShadingPostAdapter, createCompositeAdapter } from './pipeline';
 
 class Game {
     private app: PIXI.Application;
     private mainCtx?: MainContainerContext;
-    private blobCtx?: BlobPassContext;
-    private blurCtx?: BlurMapContext;
-    private blurredCtx?: BlurredPassContext;
-    private compositeCtx?: CompositePassContext;
-    private shadingPassCtx?: ShadingPassContext;
+    private pipeline?: RenderPipeline;
+    private blurMapPass?: ReturnType<typeof createBlurMapAdapter>;
     private isResizing: boolean = false;
     private debugTextures: { name: string; texture: PIXI.RenderTexture }[] = [];
     private debugIndex: number = 0;
     private keydownHandler?: (e: KeyboardEvent) => void;
     private mouseX: number = 0;
     private mouseY: number = 0;
+    private debugSprite?: PIXI.Sprite;
 
     constructor() {
         // Create the PIXI Application with viewport-based sizing
@@ -49,63 +43,55 @@ class Game {
 
         // Create main container and render to texture
         this.mainCtx = createMainContainer(this.app, () => {
-            if (this.isResizing) {
-                return;
+            if (this.isResizing) return;
+            if (!this.mainCtx || !this.pipeline) return;
+            // Update mouse-driven blur map state and render main/shading sources
+            if (this.blurMapPass) {
+                this.blurMapPass.setPointer(this.mouseX, this.mouseY);
             }
-            // Update blur map circle position to follow cursor
-            if (this.blurCtx) {
-                updateCirclePosition(this.app, this.blurCtx, this.mouseX, this.mouseY);
-                renderBlurMap(this.app, this.blurCtx);
-            }
-            // Render shading pass each frame
-            if (this.mainCtx) {
-                renderShadingContainer(this.app, this.mainCtx);
-                if (this.shadingPassCtx) {
-                    renderShadingPass(this.app, this.shadingPassCtx);
-                }
-            }
-            // Re-render the blur pass each frame
-            if (this.blobCtx) {
-                renderBlobPass(this.app, this.blobCtx, this.mainCtx!.rtMain);
-            }
-            // Re-render the blurred pass each frame (using blur map)
-            if (this.blobCtx && this.blurredCtx && this.blurCtx) {
-                renderBlurredPass(this.app, this.blurredCtx, this.blobCtx.rtBlob, this.blurCtx.rtBlurMap);
-            }
-            // Re-render composite pass each frame using shading as color and blurred as alpha map
-            if (this.mainCtx && this.blurredCtx && this.compositeCtx) {
-                renderCompositePass(this.app, this.compositeCtx, this.mainCtx.rtShading, this.blurredCtx.rtBlurred);
-            }
+            renderMainContainer(this.app, this.mainCtx);
+            renderShadingContainer(this.app, this.mainCtx);
+            // Execute post-process pipeline in order
+            this.pipeline.renderAll();
         });
         renderMainContainer(this.app, this.mainCtx);
         renderShadingContainer(this.app, this.mainCtx);
 
-        // Create shading post-process pass operating on rtShading
-        this.shadingPassCtx = createShadingPass(this.app, this.mainCtx.rtShading, DEFAULT_SHADING_BLUR_STRENGTH);
-        renderShadingPass(this.app, this.shadingPassCtx);
+        // Build modular pipeline matching the original ordering
+        this.pipeline = new RenderPipeline(this.app);
+        // Seed resources from main container
+        this.pipeline.registerResource('rtMain', this.mainCtx.rtMain);
+        this.pipeline.registerResource('rtShading', this.mainCtx.rtShading);
 
-        // Create post-process blur pass from rtMain -> rtBlob, add output to stage
-        this.blobCtx = createBlobPass(this.app, this.mainCtx.rtMain);
-        renderBlobPass(this.app, this.blobCtx, this.mainCtx.rtMain);
-        this.app.stage.addChild(this.blobCtx.outputSprite);
+        // Passes: shading blur (in-place on rtShading)
+        const shadingPost = createShadingPostAdapter('shadingPost', 'rtShading');
+        this.pipeline.addPass(shadingPost);
+        // Blob from rtMain -> rtBlob
+        const blobPass = createBlobAdapter('blob', 'rtMain', 'rtBlob');
+        this.pipeline.addPass(blobPass);
+        // Blur map generator -> rtBlurMap (mouse-driven)
+        this.blurMapPass = createBlurMapAdapter('blurMap', 'rtBlurMap');
+        this.pipeline.addPass(this.blurMapPass);
+        // Progressive blur: rtBlob x rtBlurMap -> rtBlurred
+        const blurredPass = createBlurredAdapter('blurred', 'rtBlob', 'rtBlurMap', 'rtBlurred');
+        this.pipeline.addPass(blurredPass);
+        // Composite: rtShading x rtBlurred -> rtComposite
+        const compositePass = createCompositeAdapter('composite', 'rtShading', 'rtBlurred', 'rtComposite');
+        this.pipeline.addPass(compositePass);
 
-        // Create blur map container and render to texture (needed before blur pass)
-        this.blurCtx = createBlurMapContainer(this.app);
-        renderBlurMap(this.app, this.blurCtx);
+        // Initialize all passes once
+        this.pipeline.createAll();
 
-        // Create progressive blur pass from rtBlob -> rtBlurred
-        this.blurredCtx = createBlurredPass(this.app, this.blobCtx.rtBlob);
-        renderBlurredPass(this.app, this.blurredCtx, this.blobCtx.rtBlob, this.blurCtx.rtBlurMap);
-
-        // Create composite pass using (rtShading, rtBlurred) -> rtComposite
-        this.compositeCtx = createCompositePass(this.app, this.mainCtx.rtShading, this.blurredCtx.rtBlurred);
-        renderCompositePass(this.app, this.compositeCtx, this.mainCtx.rtShading, this.blurredCtx.rtBlurred);
-
-        // Setup debug texture cycling (default to showing progressive blurred rtBlurred)
-        this.debugIndex = 2; // 0: rtMain, 1: rtBlob, 2: rtBlurred (set below if available)
+        // Setup debug texture cycling (default rtBlurred if available)
+        this.debugIndex = 2;
+        // Stage a dedicated debug sprite
+        this.debugSprite = new PIXI.Sprite();
+        this.debugSprite.x = 0;
+        this.debugSprite.y = 0;
+        this.app.stage.addChild(this.debugSprite);
         this.refreshDebugTextures();
         this.keydownHandler = (e: KeyboardEvent) => {
-            if (!this.blobCtx || this.debugTextures.length === 0) return;
+            if (this.debugTextures.length === 0) return;
             if (e.key === 'ArrowRight') {
                 this.debugIndex = (this.debugIndex + 1) % this.debugTextures.length;
             } else if (e.key === 'ArrowLeft') {
@@ -114,7 +100,7 @@ class Game {
                 return;
             }
             const selected = this.debugTextures[this.debugIndex];
-            this.blobCtx.outputSprite.texture = selected.texture;
+            if (this.debugSprite) this.debugSprite.texture = selected.texture;
             // Log which render target is being displayed
             console.log(`Debug view: ${selected.name} (${this.debugIndex + 1}/${this.debugTextures.length})`);
         };
@@ -141,11 +127,10 @@ class Game {
         this.isResizing = true;
         this.app.renderer.resize(window.innerWidth, window.innerHeight);
 
-        // Temporarily hide on-stage sprite to avoid rendering a destroyed texture during the
-        // resize/recreate sequence (prevents null UVs errors inside Sprite rendering)
-        const shouldRestoreVisibility = !!this.blobCtx && this.blobCtx.outputSprite.visible;
-        if (this.blobCtx) {
-            this.blobCtx.outputSprite.visible = false;
+        // Temporarily hide debug sprite to avoid rendering a destroyed texture during resize
+        const shouldRestoreVisibility = !!this.debugSprite && this.debugSprite.visible;
+        if (this.debugSprite) {
+            this.debugSprite.visible = false;
         }
 
         // Resize our main container and re-render to texture
@@ -153,42 +138,26 @@ class Game {
             resizeMainContainer(this.app, this.mainCtx);
             renderMainContainer(this.app, this.mainCtx);
             renderShadingContainer(this.app, this.mainCtx);
-            if (this.shadingPassCtx) {
-                resizeShadingPass(this.app, this.shadingPassCtx);
-                renderShadingPass(this.app, this.shadingPassCtx);
-            }
+            // No-op here; shading post handled by pipeline resize below
         }
 
-        // Resize and re-render post-process pass
-        if (this.mainCtx && this.blobCtx) {
-            resizeBlobPass(this.app, this.blobCtx);
-            renderBlobPass(this.app, this.blobCtx, this.mainCtx.rtMain);
-        }
-
-        // Resize and re-render blur map
-        if (this.blurCtx) {
-            resizeBlurMapContainer(this.app, this.blurCtx);
-            renderBlurMap(this.app, this.blurCtx);
-        }
-
-        // Resize and re-render blurred pass
-        if (this.blobCtx && this.blurredCtx && this.blurCtx) {
-            resizeBlurredPass(this.app, this.blurredCtx);
-            renderBlurredPass(this.app, this.blurredCtx, this.blobCtx.rtBlob, this.blurCtx.rtBlurMap);
-        }
-
-        // Resize and re-render composite pass
-        if (this.mainCtx && this.blurredCtx && this.compositeCtx) {
-            resizeCompositePass(this.app, this.compositeCtx);
-            renderCompositePass(this.app, this.compositeCtx, this.mainCtx.rtShading, this.blurredCtx.rtBlurred);
+        // Update pipeline resource keys to point to resized textures
+        if (this.pipeline && this.mainCtx) {
+            this.pipeline.registerResource('rtMain', this.mainCtx.rtMain);
+            this.pipeline.registerResource('rtShading', this.mainCtx.rtShading);
+            // Resize downstream passes and render once
+            this.pipeline.resizeAll();
+            renderMainContainer(this.app, this.mainCtx);
+            renderShadingContainer(this.app, this.mainCtx);
+            this.pipeline.renderAll();
         }
 
         // Refresh debug textures to use resized render textures
         this.refreshDebugTextures();
 
         // Restore sprite visibility after textures are valid
-        if (this.blobCtx && shouldRestoreVisibility) {
-            this.blobCtx.outputSprite.visible = true;
+        if (this.debugSprite && shouldRestoreVisibility) {
+            this.debugSprite.visible = true;
         }
         this.isResizing = false;
     }
@@ -197,20 +166,8 @@ class Game {
         if (this.mainCtx) {
             cleanupMainContainer(this.mainCtx);
         }
-        if (this.shadingPassCtx) {
-            cleanupShadingPass(this.shadingPassCtx);
-        }
-        if (this.blobCtx) {
-            cleanupBlobPass(this.blobCtx);
-        }
-        if (this.blurCtx) {
-            cleanupBlurMapContainer(this.blurCtx);
-        }
-        if (this.blurredCtx) {
-            cleanupBlurredPass(this.blurredCtx);
-        }
-        if (this.compositeCtx) {
-            cleanupCompositePass(this.compositeCtx);
+        if (this.pipeline) {
+            this.pipeline.cleanupAll();
         }
         if (this.keydownHandler) {
             document.removeEventListener('keydown', this.keydownHandler);
@@ -223,23 +180,20 @@ class Game {
             this.debugTextures.push({ name: 'rtMain', texture: this.mainCtx.rtMain });
             this.debugTextures.push({ name: 'rtShading', texture: this.mainCtx.rtShading });
         }
-        if (this.blobCtx) {
-            this.debugTextures.push({ name: 'rtBlob', texture: this.blobCtx.rtBlob });
+        if (this.pipeline) {
+            const fromPipeline = this.pipeline.getDebugTextures();
+            // Keep stable ordering where possible
+            const order = ['rtBlob', 'rtBlurred', 'rtComposite', 'rtBlurMap'];
+            order.forEach((name) => {
+                const found = fromPipeline.find(t => t.name === name);
+                if (found) this.debugTextures.push(found);
+            });
         }
-        if (this.blurredCtx) {
-            this.debugTextures.push({ name: 'rtBlurred', texture: this.blurredCtx.rtBlurred });
-        }
-        if (this.compositeCtx) {
-            this.debugTextures.push({ name: 'rtComposite', texture: this.compositeCtx.rtComposite });
-        }
-        if (this.blurCtx) {
-            this.debugTextures.push({ name: 'rtBlurMap', texture: this.blurCtx.rtBlurMap });
-        }
-        if (!this.blobCtx) return;
+        if (!this.debugSprite) return;
         if (this.debugTextures.length === 0) return;
         this.debugIndex = ((this.debugIndex % this.debugTextures.length) + this.debugTextures.length) % this.debugTextures.length;
         const selected = this.debugTextures[this.debugIndex];
-        this.blobCtx.outputSprite.texture = selected.texture;
+        this.debugSprite.texture = selected.texture;
     }
 }
 
