@@ -1,6 +1,6 @@
 import * as PIXI from 'pixi.js';
 import { createMainContainer, renderMainContainer, renderShadingContainer, resizeMainContainer, cleanupMainContainer, MainContainerContext } from './mainContainer';
-import { RenderPipeline, createBlobAdapter, createBlurMapAdapter, createBlurredAdapter, createShadingPostAdapter, createCompositeAdapter } from './pipeline';
+import { RenderPipeline, createBlobAdapter, createBlurMapAdapter, createBlurredAdapter, createShadingPostAdapter, createCompositeAdapter, createWobbleAdapter } from './pipeline';
 
 class Game {
     private app: PIXI.Application;
@@ -69,11 +69,14 @@ class Game {
         // Blob from rtMain -> rtBlob
         const blobPass = createBlobAdapter('blob', 'rtMain', 'rtBlob');
         this.pipeline.addPass(blobPass);
+        // Wobble from rtBlob -> rtWobble
+        const wobblePass = createWobbleAdapter('wobble', 'rtBlob', 'rtWobble', { strengthPx: 3, scale: 0.05, speed: 1.2 });
+        this.pipeline.addPass(wobblePass);
         // Blur map generator -> rtBlurMap (mouse-driven)
         this.blurMapPass = createBlurMapAdapter('blurMap', 'rtBlurMap');
         this.pipeline.addPass(this.blurMapPass);
-        // Progressive blur: rtBlob x rtBlurMap -> rtBlurred
-        const blurredPass = createBlurredAdapter('blurred', 'rtBlob', 'rtBlurMap', 'rtBlurred');
+        // Progressive blur: rtWobble x rtBlurMap -> rtBlurred
+        const blurredPass = createBlurredAdapter('blurred', 'rtWobble', 'rtBlurMap', 'rtBlurred');
         this.pipeline.addPass(blurredPass);
         // Composite: rtShading x rtBlurred -> rtComposite
         const compositePass = createCompositeAdapter('composite', 'rtShading', 'rtBlurred', 'rtComposite');
@@ -82,8 +85,8 @@ class Game {
         // Initialize all passes once
         this.pipeline.createAll();
 
-        // Setup debug texture cycling (default rtBlurred if available)
-        this.debugIndex = 2;
+        // Setup debug texture cycling (default to rtWobble if available)
+        this.debugIndex = 3;
         // Stage a dedicated debug sprite
         this.debugSprite = new PIXI.Sprite();
         this.debugSprite.x = 0;
@@ -183,7 +186,7 @@ class Game {
         if (this.pipeline) {
             const fromPipeline = this.pipeline.getDebugTextures();
             // Keep stable ordering where possible
-            const order = ['rtBlob', 'rtBlurred', 'rtComposite', 'rtBlurMap'];
+            const order = ['rtBlob', 'rtWobble', 'rtBlurred', 'rtComposite', 'rtBlurMap'];
             order.forEach((name) => {
                 const found = fromPipeline.find(t => t.name === name);
                 if (found) this.debugTextures.push(found);

@@ -5,6 +5,7 @@ import { createBlurMapContainer, renderBlurMap, resizeBlurMapContainer, cleanupB
 import { createBlurredPass, renderBlurredPass, resizeBlurredPass, cleanupBlurredPass, BlurredPassContext } from './rtBlurred';
 import { createShadingPass, renderShadingPass, resizeShadingPass, cleanupShadingPass, ShadingPassContext, DEFAULT_SHADING_BLUR_STRENGTH } from './rtShading';
 import { createCompositePass, renderCompositePass, resizeCompositePass, cleanupCompositePass, CompositePassContext } from './rtComposite';
+import { createWobblePass, renderWobblePass, resizeWobblePass, cleanupWobblePass, WobblePassContext } from './rtWobble';
 
 export type ResourceMap = Map<string, PIXI.RenderTexture>;
 
@@ -181,6 +182,45 @@ export function createBlurredAdapter(name: string, inputKey: string, blurMapKey:
             cleanupBlurredPass(ctxRef);
         }
     };
+    return handle;
+}
+
+export function createWobbleAdapter(name: string, inputKey: string, outputKey: string, opts?: { strengthPx?: number; scale?: number; speed?: number; }): PassHandle<WobblePassContext> & { setParams: (p: { strengthPx?: number; scale?: number; speed?: number; }) => void } {
+    let ctxRef: WobblePassContext | undefined;
+    const handle = {
+        name,
+        ctx: undefined as any,
+        inputs: [inputKey],
+        outputs: [outputKey],
+        create: (app: PIXI.Application, resources: ResourceMap) => {
+            const src = resources.get(inputKey);
+            if (!src) throw new Error(`WobbleAdapter: missing resource ${inputKey}`);
+            const ctx = createWobblePass(app, src, opts?.strengthPx, opts?.scale, opts?.speed);
+            ctxRef = ctx;
+            (handle as any).ctx = ctx;
+            resources.set(outputKey, ctx.rtWobble);
+        },
+        render: (app: PIXI.Application, resources: ResourceMap) => {
+            if (!ctxRef) return;
+            const src = resources.get(inputKey);
+            if (!src) return;
+            renderWobblePass(app, ctxRef, src);
+        },
+        resize: (app: PIXI.Application) => {
+            if (!ctxRef) return;
+            resizeWobblePass(app, ctxRef);
+        },
+        cleanup: () => {
+            if (!ctxRef) return;
+            cleanupWobblePass(ctxRef);
+        },
+        setParams: (p: { strengthPx?: number; scale?: number; speed?: number; }) => {
+            if (!ctxRef) return;
+            if (typeof p.strengthPx === 'number') ctxRef.strengthPx = p.strengthPx;
+            if (typeof p.scale === 'number') ctxRef.scale = p.scale;
+            if (typeof p.speed === 'number') ctxRef.speed = p.speed;
+        }
+    } as PassHandle<WobblePassContext> & { setParams: (p: { strengthPx?: number; scale?: number; speed?: number; }) => void };
     return handle;
 }
 
