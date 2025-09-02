@@ -1,9 +1,11 @@
 import * as PIXI from 'pixi.js';
 import { createMainContainer, renderMainContainer, renderShadingContainer, resizeMainContainer, cleanupMainContainer, MainContainerContext } from './mainContainer';
 import { RenderPipeline, createBlobAdapter, createBlurMapAdapter, createBlurredAdapter, createShadingPostAdapter, createCompositeAdapter, createWobbleAdapter } from './pipeline';
+import { RiveCanvas } from './riveCanvas';
 
 class Game {
     private app: PIXI.Application;
+    private riveCanvas: RiveCanvas;
     private mainCtx?: MainContainerContext;
     private pipeline?: RenderPipeline;
     private blurMapPass?: ReturnType<typeof createBlurMapAdapter>;
@@ -24,6 +26,9 @@ class Game {
             resolution: window.devicePixelRatio || 1,
             autoDensity: true,
         });
+
+        // Initialize Rive canvas
+        this.riveCanvas = new RiveCanvas();
 
         // Add the canvas to the DOM
         const canvas = this.app.view as HTMLCanvasElement;
@@ -175,6 +180,7 @@ class Game {
         if (this.keydownHandler) {
             document.removeEventListener('keydown', this.keydownHandler);
         }
+        this.riveCanvas.cleanup();
     }
 
     private refreshDebugTextures(): void {

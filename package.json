@@ -18,6 +18,7 @@
     "webpack-dev-server": "^5.2.2"
   },
   "dependencies": {
+    "@rive-app/canvas": "^2.31.2",
     "pixi.js": "^7.0.0"
   }
 }
