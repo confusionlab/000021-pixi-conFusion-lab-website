@@ -18,6 +18,7 @@ class Game {
     private mouseX: number = 0;
     private mouseY: number = 0;
     private debugSprite?: PIXI.Sprite;
+    private useRiveAsBase: boolean = true; // Flag to switch between rive and main container as base texture
 
     constructor() {
         // Create the PIXI Application with viewport-based sizing
@@ -70,8 +71,12 @@ class Game {
 
         // Build modular pipeline matching the original ordering
         this.pipeline = new RenderPipeline(this.app);
-        // Seed resources from main container
-        this.pipeline.registerResource('rtMain', this.mainCtx.rtMain);
+        // Seed resources based on the useRiveAsBase flag
+        if (this.useRiveAsBase) {
+            this.pipeline.registerResource('rtMain', this.rtMainRive.getRenderTexture());
+        } else {
+            this.pipeline.registerResource('rtMain', this.mainCtx.rtMain);
+        }
         this.pipeline.registerResource('rtShading', this.mainCtx.rtShading);
 
         // Passes: shading blur (in-place on rtShading)
@@ -157,7 +162,12 @@ class Game {
 
         // Update pipeline resource keys to point to resized textures
         if (this.pipeline && this.mainCtx) {
-            this.pipeline.registerResource('rtMain', this.mainCtx.rtMain);
+            // Update rtMain based on the useRiveAsBase flag
+            if (this.useRiveAsBase) {
+                this.pipeline.registerResource('rtMain', this.rtMainRive.getRenderTexture());
+            } else {
+                this.pipeline.registerResource('rtMain', this.mainCtx.rtMain);
+            }
             this.pipeline.registerResource('rtShading', this.mainCtx.rtShading);
             // Resize downstream passes and render once
             this.pipeline.resizeAll();
