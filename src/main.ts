@@ -4,8 +4,6 @@ import { RenderPipeline, createBlobAdapter, createBlurMapAdapter, createBlurredA
 import type { ShadingPassContext } from './rtShading';
 import { RiveCanvas } from './riveCanvas';
 import { RtRive } from './rtRive';
-import { PerformanceMonitor } from './performanceMonitor';
-import { PerformanceProfiler } from './performanceProfiler';
 import { RenderTexturePerformanceMonitor, labelRenderTexture } from './renderTexturePerformanceMonitor';
 
 /*
@@ -15,10 +13,10 @@ import { RenderTexturePerformanceMonitor, labelRenderTexture } from './renderTex
  * P/p: Toggle Pixi on/off  
  * T/t: Toggle which layer is on top (Rive or Pixi)
  * S/s: Show current state
- * 1-4: Performance monitoring shortcuts
- * 5: Render texture performance report
- * 6: Toggle render texture monitoring
- * 7: Toggle render texture overlay visibility
+ * 1: Log performance report
+ * 2: Clear performance data
+ * 3: Toggle performance monitoring
+ * 4: Toggle performance overlay visibility
  */
 
 class Game {
@@ -61,8 +59,6 @@ class Game {
     private blurMapCombinedContainer: PIXI.Container;
     private blurMapCombinedRenderTexture: PIXI.RenderTexture;
     // Removed eventOverlay - using data binding instead
-    private perfMonitor: PerformanceMonitor;
-    private perfProfiler: PerformanceProfiler;
     private renderTextureMonitor: RenderTexturePerformanceMonitor;
 
     constructor() {
@@ -137,19 +133,7 @@ class Game {
         canvas.style.height = '100%';
         canvas.style.display = 'block';
 
-        // Create performance overlay
-        const perfDiv = document.createElement('div');
-        perfDiv.style.position = 'fixed';
-        perfDiv.style.top = '0';
-        perfDiv.style.left = '0';
-        perfDiv.style.padding = '4px 8px';
-        perfDiv.style.background = 'rgba(0, 0, 0, 0.5)';
-        perfDiv.style.color = '#fff';
-        perfDiv.style.fontFamily = 'monospace';
-        perfDiv.style.fontSize = '12px';
-        document.body.appendChild(perfDiv);
-        this.perfMonitor = new PerformanceMonitor(perfDiv);
-        this.perfProfiler = new PerformanceProfiler(this.perfMonitor);
+        // Create integrated performance monitor
         this.renderTextureMonitor = new RenderTexturePerformanceMonitor(this.app.renderer as PIXI.Renderer);
 
         // Handle resize events
@@ -178,7 +162,6 @@ class Game {
             this.updateBlurMapCombinedContent();
             // Execute post-process pipeline in order
             this.pipeline.renderAll();
-            this.perfMonitor.update();
         });
         renderMainContainer(this.app, this.mainCtx);
         renderShadingContainer(this.app, this.mainCtx);
@@ -289,30 +272,21 @@ class Game {
             else if (e.key === 's' || e.key === 'S') {
                 console.log(`Current state: Rive=${this.useRive}, Pixi=${this.usePixi}, RiveOnTop=${this.riveOnTop}`);
             }
-            // Performance profiling shortcuts
+            // Performance monitoring shortcuts
             else if (e.key === '1') {
-                this.perfProfiler.logDetailedReport();
-            } else if (e.key === '2') {
-                this.perfMonitor.logPerformanceReport();
-            } else if (e.key === '3') {
-                this.perfProfiler.setEnabled(!this.perfProfiler.getState().isEnabled);
-                console.log(`Performance profiling ${this.perfProfiler.getState().isEnabled ? 'enabled' : 'disabled'}`);
-            } else if (e.key === '4') {
-                this.perfProfiler.clear();
-                this.perfMonitor.clear();
-                console.log('Performance data cleared');
-            } else if (e.key === '5') {
                 this.renderTextureMonitor.logPerformanceReport();
-            } else if (e.key === '6') {
-                // Toggle render texture monitoring
+            } else if (e.key === '2') {
+                this.renderTextureMonitor.clear();
+                console.log('Performance data cleared');
+            } else if (e.key === '3') {
                 const stats = this.renderTextureMonitor.getStatistics();
                 const newState = stats.totalCalls === 0; // If no calls yet, enable it
                 this.renderTextureMonitor.setEnabled(newState);
-            } else if (e.key === '7') {
-                // Toggle render texture overlay visibility
+                console.log(`Performance monitoring ${newState ? 'enabled' : 'disabled'}`);
+            } else if (e.key === '4') {
                 const isVisible = this.renderTextureMonitor.getStatistics().totalCalls > 0; // Simple check
                 this.renderTextureMonitor.setOverlayVisible(!isVisible);
-                console.log(`Render texture overlay ${!isVisible ? 'shown' : 'hidden'}`);
+                console.log(`Performance overlay ${!isVisible ? 'shown' : 'hidden'}`);
             }
         };
         document.addEventListener('keydown', this.keydownHandler);
@@ -446,10 +420,7 @@ class Game {
 
             // Run the pipeline once with the refreshed resources
             if (this.pipeline) {
-                const pipeline = this.pipeline; // Capture reference
-                this.perfProfiler.profileFunction('pipeline.renderAll', () => {
-                    pipeline.renderAll();
-                });
+                this.pipeline.renderAll();
             }
         }
 
@@ -558,58 +529,56 @@ class Game {
      * - Single render pass to update the combined texture
      */
     private updateCombinedContent(): void {
-        return this.perfProfiler.profileFunction('updateCombinedContent', () => {
-            // Update sprite textures and visibility based on flags
-            if (this.usePixi && this.mainCtx) {
-                const tex = this.mainCtx.rtMain;
-                const base = tex ? tex.baseTexture : null;
-                if (tex && base && base.valid && base.width > 0 && base.height > 0) {
-                    this.pixiSprite.texture = tex;
-                    this.pixiSprite.width = this.combinedRenderTexture.width;
-                    this.pixiSprite.height = this.combinedRenderTexture.height;
-                    this.pixiSprite.visible = true;
-                } else {
-                    this.pixiSprite.texture = PIXI.Texture.EMPTY;
-                    this.pixiSprite.visible = false;
-                }
+        // Update sprite textures and visibility based on flags
+        if (this.usePixi && this.mainCtx) {
+            const tex = this.mainCtx.rtMain;
+            const base = tex ? tex.baseTexture : null;
+            if (tex && base && base.valid && base.width > 0 && base.height > 0) {
+                this.pixiSprite.texture = tex;
+                this.pixiSprite.width = this.combinedRenderTexture.width;
+                this.pixiSprite.height = this.combinedRenderTexture.height;
+                this.pixiSprite.visible = true;
             } else {
                 this.pixiSprite.texture = PIXI.Texture.EMPTY;
                 this.pixiSprite.visible = false;
             }
-            
-            if (this.useRive) {
-                const tex = this.rtMainRive.getTexture();
-                const base = tex ? tex.baseTexture : null;
-                if (tex && base && base.valid && base.width > 0 && base.height > 0) {
-                    this.riveSprite.texture = tex;
-                    this.riveSprite.width = this.combinedRenderTexture.width;
-                    this.riveSprite.height = this.combinedRenderTexture.height;
-                    this.riveSprite.visible = true;
-                } else {
-                    this.riveSprite.texture = PIXI.Texture.EMPTY;
-                    this.riveSprite.visible = false;
-                }
+        } else {
+            this.pixiSprite.texture = PIXI.Texture.EMPTY;
+            this.pixiSprite.visible = false;
+        }
+        
+        if (this.useRive) {
+            const tex = this.rtMainRive.getTexture();
+            const base = tex ? tex.baseTexture : null;
+            if (tex && base && base.valid && base.width > 0 && base.height > 0) {
+                this.riveSprite.texture = tex;
+                this.riveSprite.width = this.combinedRenderTexture.width;
+                this.riveSprite.height = this.combinedRenderTexture.height;
+                this.riveSprite.visible = true;
             } else {
                 this.riveSprite.texture = PIXI.Texture.EMPTY;
                 this.riveSprite.visible = false;
             }
-            
-            // Set layer order based on riveOnTop flag
-            if (this.riveOnTop) {
-                // Pixi first (bottom), then Rive (top)
-                this.combinedContainer.setChildIndex(this.pixiSprite, 0);
-                this.combinedContainer.setChildIndex(this.riveSprite, 1);
-            } else {
-                // Rive first (bottom), then Pixi (top)
-                this.combinedContainer.setChildIndex(this.riveSprite, 0);
-                this.combinedContainer.setChildIndex(this.pixiSprite, 1);
-            }
-            
-            // Render the updated combined container to the render texture
-            this.app.renderer.render(this.combinedContainer, { 
-                renderTexture: this.combinedRenderTexture, 
-                clear: true 
-            });
+        } else {
+            this.riveSprite.texture = PIXI.Texture.EMPTY;
+            this.riveSprite.visible = false;
+        }
+        
+        // Set layer order based on riveOnTop flag
+        if (this.riveOnTop) {
+            // Pixi first (bottom), then Rive (top)
+            this.combinedContainer.setChildIndex(this.pixiSprite, 0);
+            this.combinedContainer.setChildIndex(this.riveSprite, 1);
+        } else {
+            // Rive first (bottom), then Pixi (top)
+            this.combinedContainer.setChildIndex(this.riveSprite, 0);
+            this.combinedContainer.setChildIndex(this.pixiSprite, 1);
+        }
+        
+        // Render the updated combined container to the render texture
+        this.app.renderer.render(this.combinedContainer, { 
+            renderTexture: this.combinedRenderTexture, 
+            clear: true 
         });
     }
 
@@ -618,7 +587,6 @@ class Game {
      * Follows the same pattern as updateCombinedContent for consistency and performance.
      */
     private updateShadingCombinedContent(): void {
-        return this.perfProfiler.profileFunction('updateShadingCombinedContent', () => {
         // Update sprite textures and visibility based on flags
         if (this.usePixi && this.mainCtx) {
             const tex = this.mainCtx.rtShading;
@@ -670,7 +638,6 @@ class Game {
             renderTexture: this.shadingCombinedRenderTexture, 
             clear: true 
         });
-        });
     }
 
     /**
@@ -678,7 +645,6 @@ class Game {
      * Follows the same pattern as updateCombinedContent for consistency and performance.
      */
     private updateBlurMapCombinedContent(): void {
-        return this.perfProfiler.profileFunction('updateBlurMapCombinedContent', () => {
         // Update sprite textures and visibility based on flags
         if (this.usePixi && this.pipeline) {
             const pixiBlurMapTexture = this.pipeline.getResource('rtBlurMapPixi');
@@ -729,7 +695,6 @@ class Game {
         this.app.renderer.render(this.blurMapCombinedContainer, { 
             renderTexture: this.blurMapCombinedRenderTexture, 
             clear: true 
-        });
         });
     }
 }

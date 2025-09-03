@@ -58,6 +58,20 @@ export class RenderTexturePerformanceMonitor {
     private lastUpdateTime: number = 0;
     private showOverlay: boolean = true;
     
+    // FPS and frame timing (from original PerformanceMonitor)
+    private fpsFrameCount: number = 0;
+    private fpsLastTime: number = performance.now();
+    private frameTimes: number[] = [];
+    private maxFrameTimeHistory: number = 60;
+    private fpsUpdateInterval: number = 1000; // Update FPS every 1000ms
+    
+    // Memory tracking
+    private memoryInfo: any = null;
+    
+    // Performance thresholds
+    private slowFrameThreshold: number = 16.67; // 60 FPS = 16.67ms per frame
+    private verySlowFrameThreshold: number = 33.33; // 30 FPS = 33.33ms per frame
+    
     // Pipeline reference for automatic naming
     private pipeline?: any; // Will be set to RenderPipeline instance
 
@@ -65,6 +79,11 @@ export class RenderTexturePerformanceMonitor {
         this.renderer = renderer;
         this.gl = renderer.gl as WebGL2RenderingContext;
         this.pipeline = pipeline;
+        
+        // Initialize memory tracking
+        if ('memory' in performance) {
+            this.memoryInfo = (performance as any).memory;
+        }
         
         // Check for WebGL timer query support
         this.timerQueryExtension = this.gl.getExtension('EXT_disjoint_timer_query_webgl2');
@@ -139,17 +158,38 @@ export class RenderTexturePerformanceMonitor {
         
         const stats = this.getStatistics();
         const recentFrames = this.frameHistory.slice(-3); // Show last 3 frames
+        const fpsStats = this.getFpsAndFrameStats();
         
         let overlayContent = `
             <div style="font-weight: bold; margin-bottom: 6px; color: #00ff44; border-bottom: 1px solid #333; padding-bottom: 2px;">
-                🎯 RenderTexture Monitor
+                🎯 Performance Monitor
+            </div>
+        `;
+        
+        // Add FPS and frame statistics at the top
+        overlayContent += `
+            <div style="margin-bottom: 6px; font-size: 10px; color: #888; background: rgba(0,255,68,0.1); padding: 4px; border-radius: 3px;">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 2px;">
+                    <span style="color: #00ff44; font-weight: bold;">FPS: ${fpsStats.fps.toFixed(1)}</span>
+                    <span style="color: #888;">Frame: ${fpsStats.avgFrameTime.toFixed(1)}ms</span>
+                </div>
+                <div style="display: flex; justify-content: space-between; font-size: 9px;">
+                    <span>Range: ${fpsStats.minFrameTime.toFixed(1)}-${fpsStats.maxFrameTime.toFixed(1)}ms</span>
+                    ${fpsStats.memoryText ? `<span>Mem: ${fpsStats.memoryText}</span>` : ''}
+                </div>
+                ${fpsStats.slowFrames > 0 ? `
+                    <div style="font-size: 8px; color: #ffaa44; margin-top: 2px;">
+                        Slow: ${fpsStats.slowFrames}/${this.frameTimes.length} (${fpsStats.verySlowFrames} very slow)
+                    </div>
+                ` : ''}
             </div>
         `;
         
         if (stats.totalCalls > 0) {
-            // Summary stats
+            // Render texture summary stats
             overlayContent += `
-                <div style="margin-bottom: 6px; font-size: 10px; color: #888;">
+                <div style="margin-bottom: 6px; font-size: 10px; color: #888; border-top: 1px solid #333; padding-top: 4px;">
+                    <div style="color: #00ff44; font-weight: bold; margin-bottom: 2px;">Render Textures:</div>
                     <div>Total Calls: ${stats.totalCalls}</div>
                     <div>Avg CPU: ${stats.avgCpuTime.toFixed(2)}ms | Avg GPU: ${stats.avgGpuTime > 0 ? stats.avgGpuTime.toFixed(2) + 'ms' : 'N/A'}</div>
                 </div>
@@ -193,7 +233,7 @@ export class RenderTexturePerformanceMonitor {
             // Show recent frame breakdown
             if (recentFrames.length > 0) {
                 const latestFrame = recentFrames[recentFrames.length - 1];
-                const frameTime = (latestFrame.endTime || 0) - latestFrame.startTime;
+                const frameTime = latestFrame.totalCpuTime + latestFrame.totalGpuTime;
                 
                 overlayContent += `
                     <div style="margin-top: 6px; color: #888; font-size: 10px; font-weight: bold; border-top: 1px solid #333; padding-top: 4px;">
@@ -352,12 +392,23 @@ export class RenderTexturePerformanceMonitor {
     }
 
     private startNewFrame(): void {
+        // Track FPS and frame timing
+        this.fpsFrameCount++;
+        const now = performance.now();
+        const delta = now - this.fpsLastTime;
+        
+        // Track frame time for performance analysis
+        this.frameTimes.push(delta);
+        if (this.frameTimes.length > this.maxFrameTimeHistory) {
+            this.frameTimes.shift();
+        }
+        
         this.currentFrame = {
             frameNumber: this.frameCounter++,
             renderCalls: [],
             totalCpuTime: 0,
             totalGpuTime: 0,
-            startTime: performance.now()
+            startTime: now
         };
     }
 
@@ -441,7 +492,7 @@ export class RenderTexturePerformanceMonitor {
 
         // Log frame summary if there are multiple render calls
         if (frame.renderCalls.length > 1) {
-            const frameTime = (frame.endTime || 0) - frame.startTime;
+            const frameTime = frame.totalCpuTime + frame.totalGpuTime;
             console.group(`📊 Frame ${frame.frameNumber} Summary (${frameTime.toFixed(2)}ms total)`);
             console.log(`Total CPU: ${frame.totalCpuTime.toFixed(2)}ms | Total GPU: ${frame.totalGpuTime.toFixed(2)}ms`);
             console.log(`Render calls: ${frame.renderCalls.length}`);
@@ -480,6 +531,34 @@ export class RenderTexturePerformanceMonitor {
         const stats = this.labelStats.get(label)!;
         stats.totalGpu += gpuTime;
         stats.avgGpu = stats.totalGpu / stats.calls;
+    }
+
+    private getFpsAndFrameStats(): { fps: number; avgFrameTime: number; minFrameTime: number; maxFrameTime: number; slowFrames: number; verySlowFrames: number; memoryText: string } {
+        const now = performance.now();
+        const delta = now - this.fpsLastTime;
+        
+        let fps = 0;
+        if (delta >= this.fpsUpdateInterval) {
+            fps = (this.fpsFrameCount * 1000) / delta;
+            this.fpsFrameCount = 0;
+            this.fpsLastTime = now;
+        }
+        
+        const avgFrameTime = this.frameTimes.length > 0 ? this.frameTimes.reduce((a, b) => a + b, 0) / this.frameTimes.length : 0;
+        const minFrameTime = this.frameTimes.length > 0 ? Math.min(...this.frameTimes) : 0;
+        const maxFrameTime = this.frameTimes.length > 0 ? Math.max(...this.frameTimes) : 0;
+        
+        const slowFrames = this.frameTimes.filter(t => t > this.slowFrameThreshold).length;
+        const verySlowFrames = this.frameTimes.filter(t => t > this.verySlowFrameThreshold).length;
+        
+        let memoryText = '';
+        if (this.memoryInfo) {
+            const usedMB = Math.round(this.memoryInfo.usedJSHeapSize / 1024 / 1024);
+            const totalMB = Math.round(this.memoryInfo.totalJSHeapSize / 1024 / 1024);
+            memoryText = `${usedMB}MB/${totalMB}MB`;
+        }
+        
+        return { fps, avgFrameTime, minFrameTime, maxFrameTime, slowFrames, verySlowFrames, memoryText };
     }
 
     /**
@@ -578,7 +657,7 @@ export class RenderTexturePerformanceMonitor {
             console.group('🖼️ Recent Frame Analysis');
             const recentFrames = stats.frameHistory.slice(-5);
             for (const frame of recentFrames) {
-                const frameTime = (frame.endTime || 0) - frame.startTime;
+                const frameTime = frame.totalCpuTime + frame.totalGpuTime;
                 console.log(`Frame ${frame.frameNumber}: ${frame.renderCalls.length} calls, ${frameTime.toFixed(2)}ms total`);
                 console.log(`  CPU: ${frame.totalCpuTime.toFixed(2)}ms | GPU: ${frame.totalGpuTime.toFixed(2)}ms`);
                 
