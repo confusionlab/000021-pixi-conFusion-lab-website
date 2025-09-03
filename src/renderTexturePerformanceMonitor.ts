@@ -21,6 +21,7 @@ interface RenderCall {
     gpuStart?: number;
     gpuEnd?: number;
     isComplete: boolean;
+    frameNumber: number; // Track which frame this call belongs to
 }
 
 interface FrameData {
@@ -42,7 +43,7 @@ export class RenderTexturePerformanceMonitor {
     private frameHistory: FrameData[] = [];
     private maxFrameHistory: number = 10;
     private frameCounter: number = 0;
-    private pendingQueries: WebGLQuery[] = [];
+    private pendingQueries: Map<WebGLQuery, { call: RenderCall; frameNumber: number }> = new Map();
     private logThreshold: number = 0.1; // Only log calls that take more than 0.1ms
     
     // Statistics tracking
@@ -252,7 +253,8 @@ export class RenderTexturePerformanceMonitor {
         const renderCall: RenderCall = {
             label,
             cpuStart: performance.now(),
-            isComplete: false
+            isComplete: false,
+            frameNumber: this.frameCounter
         };
 
         // Start GPU timing if supported
@@ -281,13 +283,16 @@ export class RenderTexturePerformanceMonitor {
         if (this.timerQueryExtension && renderCall.gpuQuery && isRenderToTexture) {
             this.gl.endQuery(this.timerQueryExtension.TIME_ELAPSED_EXT);
             renderCall.gpuEnd = performance.now();
-            this.pendingQueries.push(renderCall.gpuQuery);
+            this.pendingQueries.set(renderCall.gpuQuery, { call: renderCall, frameNumber: this.frameCounter });
         }
 
-        // Update frame totals
+        // Update frame totals and statistics
         if (this.currentFrame) {
             const cpuTime = renderCall.cpuEnd - renderCall.cpuStart;
             this.currentFrame.totalCpuTime += cpuTime;
+            
+            // Update statistics immediately with per-call times
+            this.updateStatistics(renderCall.label, cpuTime, 0); // GPU time will be updated later when query completes
         }
 
         // Process pending GPU queries
@@ -377,23 +382,26 @@ export class RenderTexturePerformanceMonitor {
     }
 
     private processPendingQueries(): void {
-        if (!this.timerQueryExtension || this.pendingQueries.length === 0) return;
+        if (!this.timerQueryExtension || this.pendingQueries.size === 0) return;
 
         const completedQueries: WebGLQuery[] = [];
         
-        for (const query of this.pendingQueries) {
+        for (const [query, queryData] of this.pendingQueries) {
             const available = this.gl.getQueryParameter(query, this.gl.QUERY_RESULT_AVAILABLE);
             if (available) {
                 const gpuTime = this.gl.getQueryParameter(query, this.gl.QUERY_RESULT) / 1000000; // Convert to milliseconds
                 
-                // Find the corresponding render call
-                if (this.currentFrame) {
-                    const renderCall = this.currentFrame.renderCalls.find(rc => rc.gpuQuery === query);
-                    if (renderCall) {
-                        renderCall.gpuEnd = gpuTime;
-                        this.currentFrame.totalGpuTime += gpuTime;
-                    }
+                // Update the render call with the actual GPU time
+                queryData.call.gpuEnd = gpuTime;
+                
+                // Find the frame this query belongs to and update its GPU time
+                const frame = this.frameHistory.find(f => f.frameNumber === queryData.frameNumber);
+                if (frame) {
+                    frame.totalGpuTime += gpuTime;
                 }
+                
+                // Update GPU statistics for this render call
+                this.updateGpuStatistics(queryData.call.label, gpuTime);
                 
                 this.gl.deleteQuery(query);
                 completedQueries.push(query);
@@ -401,7 +409,9 @@ export class RenderTexturePerformanceMonitor {
         }
         
         // Remove completed queries
-        this.pendingQueries = this.pendingQueries.filter(q => !completedQueries.includes(q));
+        for (const query of completedQueries) {
+            this.pendingQueries.delete(query);
+        }
     }
 
     private logFrameResults(frame: FrameData): void {
@@ -421,14 +431,11 @@ export class RenderTexturePerformanceMonitor {
             if (cpuTime >= this.logThreshold) {
                 let logMessage = `[CPU] ${call.label}: ${cpuTime.toFixed(2)} ms`;
                 
-                if (call.gpuEnd !== undefined) {
+                if (call.gpuEnd !== undefined && call.gpuEnd > 0) {
                     logMessage += ` | [GPU] ${call.label}: ${call.gpuEnd.toFixed(2)} ms`;
                 }
                 
                 console.log(logMessage);
-                
-                // Update statistics
-                this.updateStatistics(call.label, cpuTime, call.gpuEnd || 0);
             }
         }
 
@@ -462,6 +469,16 @@ export class RenderTexturePerformanceMonitor {
         stats.totalCpu += cpuTime;
         stats.totalGpu += gpuTime;
         stats.avgCpu = stats.totalCpu / stats.calls;
+        stats.avgGpu = stats.totalGpu / stats.calls;
+    }
+
+    private updateGpuStatistics(label: string, gpuTime: number): void {
+        if (!this.labelStats.has(label)) {
+            return; // Should not happen, but safety check
+        }
+
+        const stats = this.labelStats.get(label)!;
+        stats.totalGpu += gpuTime;
         stats.avgGpu = stats.totalGpu / stats.calls;
     }
 
@@ -591,10 +608,10 @@ export class RenderTexturePerformanceMonitor {
         this.currentFrame = null;
         
         // Clean up pending queries
-        for (const query of this.pendingQueries) {
+        for (const query of this.pendingQueries.keys()) {
             this.gl.deleteQuery(query);
         }
-        this.pendingQueries = [];
+        this.pendingQueries.clear();
         
         console.log('RenderTexturePerformanceMonitor data cleared');
     }
@@ -608,10 +625,10 @@ export class RenderTexturePerformanceMonitor {
         }
         
         // Clean up pending queries
-        for (const query of this.pendingQueries) {
+        for (const query of this.pendingQueries.keys()) {
             this.gl.deleteQuery(query);
         }
-        this.pendingQueries = [];
+        this.pendingQueries.clear();
         
         // Remove overlay from DOM
         if (this.displayElement && this.displayElement.parentNode) {
