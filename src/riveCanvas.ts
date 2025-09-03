@@ -219,19 +219,19 @@ export class RiveCanvas {
                 // Center-aligned: compute left/top of visible window in artboard units
                 const artLeft = (artboardWidth - visibleArtW) * 0.5;
                 const artTop = (artboardHeight - visibleArtH) * 0.5;
-                // Map screen 0..1 to artboard-normalized across the visible region
-                const artNormX = (artLeft + cssNormX * visibleArtW) / artboardWidth;
-                const artNormY = (artTop + cssNormY * visibleArtH) / artboardHeight;
+                // Map screen 0..1 to artboard coordinates across the visible region
+                const artX = artLeft + cssNormX * visibleArtW;
+                const artY = artTop + cssNormY * visibleArtH;
                 if (this.mouseXProperty) {
-                    this.mouseXProperty.value = artNormX;
+                    this.mouseXProperty.value = artX;
                     if (Math.random() < 0.01) {
-                        console.log(`${this.canvas.id}: Updated mouseX to ${artNormX} (artboard-normalized, cover-center)`);
+                        console.log(`${this.canvas.id}: Updated mouseX to ${artX} (artboard units, cover-center)`);
                     }
                 }
                 if (this.mouseYProperty) {
-                    this.mouseYProperty.value = artNormY;
+                    this.mouseYProperty.value = artY;
                     if (Math.random() < 0.01) {
-                        console.log(`${this.canvas.id}: Updated mouseY to ${artNormY} (artboard-normalized, cover-center)`);
+                        console.log(`${this.canvas.id}: Updated mouseY to ${artY} (artboard units, cover-center)`);
                     }
                 }
                 return;
