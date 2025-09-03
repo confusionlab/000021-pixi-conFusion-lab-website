@@ -3,6 +3,7 @@ import { createMainContainer, renderMainContainer, renderShadingContainer, resiz
 import { RenderPipeline, createBlobAdapter, createBlurMapAdapter, createBlurredAdapter, createShadingPostAdapter, createCompositeAdapter, createWobbleAdapter } from './pipeline';
 import { RiveCanvas } from './riveCanvas';
 import { RtRive } from './rtRive';
+import { PerformanceMonitor } from './performanceMonitor';
 
 /*
  * Keyboard Controls:
@@ -41,6 +42,7 @@ class Game {
     private combinedContainer: PIXI.Container;
     private combinedRenderTexture: PIXI.RenderTexture;
     // Removed eventOverlay - using data binding instead
+    private perfMonitor: PerformanceMonitor;
 
     constructor() {
         // Create the PIXI Application with viewport-based sizing
@@ -84,6 +86,19 @@ class Game {
         canvas.style.height = '100vh';
         canvas.style.display = 'block';
 
+        // Create performance overlay
+        const perfDiv = document.createElement('div');
+        perfDiv.style.position = 'fixed';
+        perfDiv.style.top = '0';
+        perfDiv.style.left = '0';
+        perfDiv.style.padding = '4px 8px';
+        perfDiv.style.background = 'rgba(0, 0, 0, 0.5)';
+        perfDiv.style.color = '#fff';
+        perfDiv.style.fontFamily = 'monospace';
+        perfDiv.style.fontSize = '12px';
+        document.body.appendChild(perfDiv);
+        this.perfMonitor = new PerformanceMonitor(perfDiv);
+
         // Handle resize events
         this.handleResize();
         window.addEventListener('resize', () => this.handleResize());
@@ -108,6 +123,7 @@ class Game {
             this.updateCombinedContent();
             // Execute post-process pipeline in order
             this.pipeline.renderAll();
+            this.perfMonitor.update();
         });
         renderMainContainer(this.app, this.mainCtx);
         renderShadingContainer(this.app, this.mainCtx);
