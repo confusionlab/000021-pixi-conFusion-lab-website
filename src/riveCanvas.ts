@@ -46,13 +46,11 @@ export class RiveCanvas {
                 canvas: this.canvas,
                 autoplay: true,
                 stateMachines: 'State Machine 1', // You can adjust this based on your .riv file
+                onLoad: () => {
+                    // Set the passes input after Rive is loaded
+                    this.setPassesInput();
+                }
             });
-            
-            // Wait for Rive to be ready before setting inputs
-            // Use setTimeout to ensure Rive is fully loaded
-            setTimeout(() => {
-                this.setPassesInput();
-            }, 100);
             
             // Log the passes value for this canvas
             console.log(`Rive canvas ${this.canvas.id} initialized with Passes value: ${this.passesValue}`);
@@ -88,71 +86,29 @@ export class RiveCanvas {
     private setPassesInput(): void {
         if (this.rive) {
             try {
-                // Set the "Passes" input to the specified value
-                // Using the Rive API to set input values
-                // Note: The exact method depends on your .riv file structure
-                console.log(`Attempting to set Rive canvas ${this.canvas.id} Passes input to ${this.passesValue}`);
+                // Get the inputs via the name of the state machine
+                const inputs = (this.rive as any).stateMachineInputs('State Machine 1');
                 
-                // Try different approaches to set the input
-                // Method 1: Direct input access (if available)
-                if ((this.rive as any).inputs && (this.rive as any).inputs.Passes) {
-                    (this.rive as any).inputs.Passes.value = this.passesValue;
-                    console.log(`Successfully set Passes input using direct access`);
-                    return;
-                }
-                // Method 2: State machine input (if available)
-                else if ((this.rive as any).stateMachineInstance) {
-                    const sm = (this.rive as any).stateMachineInstance;
-                    if (sm && sm.inputs && sm.inputs.Passes) {
-                        sm.inputs.Passes.value = this.passesValue;
-                        console.log(`Successfully set Passes input using state machine`);
-                        return;
+                if (inputs) {
+                    // Find the "Passes" input
+                    const passesInput = inputs.find((i: any) => i.name === 'Passes');
+                    
+                    if (passesInput) {
+                        // Set the value of the Passes input
+                        passesInput.value = this.passesValue;
+                        console.log(`Successfully set Rive canvas ${this.canvas.id} Passes input to ${this.passesValue}`);
+                    } else {
+                        console.warn(`Passes input not found in state machine for ${this.canvas.id}`);
+                        // Log available inputs for debugging
+                        console.log(`Available inputs:`, inputs.map((i: any) => i.name));
                     }
-                }
-                // Method 3: Generic input setting (if available)
-                else if ((this.rive as any).setInput) {
-                    (this.rive as any).setInput('Passes', this.passesValue);
-                    console.log(`Successfully set Passes input using setInput method`);
-                    return;
-                }
-                // Method 4: Try to find any input with similar name
-                else {
-                    this.tryFindAndSetInput();
+                } else {
+                    console.warn(`Could not get state machine inputs for ${this.canvas.id}`);
                 }
                 
             } catch (error) {
                 console.warn(`Could not set Passes input for ${this.canvas.id}:`, error);
             }
-        }
-    }
-
-    private tryFindAndSetInput(): void {
-        try {
-            // Try to explore the Rive instance structure to find inputs
-            const riveAny = this.rive as any;
-            
-            // Log available properties for debugging
-            console.log(`Available properties on Rive instance:`, Object.keys(riveAny));
-            
-            // Check for common input patterns
-            if (riveAny.stateMachineInstances) {
-                console.log(`State machine instances:`, riveAny.stateMachineInstances);
-                for (const sm of riveAny.stateMachineInstances) {
-                    if (sm.inputs) {
-                        console.log(`Inputs in state machine:`, Object.keys(sm.inputs));
-                        if (sm.inputs.Passes) {
-                            sm.inputs.Passes.value = this.passesValue;
-                            console.log(`Successfully set Passes input in state machine instance`);
-                            return;
-                        }
-                    }
-                }
-            }
-            
-            console.warn(`Could not find Passes input in Rive file for ${this.canvas.id} - check your .riv file structure`);
-            
-        } catch (error) {
-            console.warn(`Error while exploring Rive structure:`, error);
         }
     }
 
