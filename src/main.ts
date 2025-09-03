@@ -96,8 +96,8 @@ class Game {
         // Initialize all passes once
         this.pipeline.createAll();
 
-        // Setup debug texture cycling (default to rtWobble if available)
-        this.debugIndex = 6;
+        // Setup debug texture cycling (default to rtMainRive - first in the array)
+        this.debugIndex = 0;
         // Stage a dedicated debug sprite
         this.debugSprite = new PIXI.Sprite();
         this.debugSprite.x = 0;
