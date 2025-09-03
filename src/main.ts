@@ -2,7 +2,7 @@ import * as PIXI from 'pixi.js';
 import { createMainContainer, renderMainContainer, renderShadingContainer, resizeMainContainer, cleanupMainContainer, MainContainerContext } from './mainContainer';
 import { RenderPipeline, createBlobAdapter, createBlurMapAdapter, createBlurredAdapter, createShadingPostAdapter, createCompositeAdapter, createWobbleAdapter } from './pipeline';
 import { RiveCanvas } from './riveCanvas';
-import { RtMainRive } from './rtMainRive';
+import { RtRive } from './rtRive';
 
 /*
  * Keyboard Controls:
@@ -15,12 +15,12 @@ import { RtMainRive } from './rtMainRive';
 
 class Game {
     private app: PIXI.Application;
-    private riveCanvas: RiveCanvas;
-    private riveCanvasShading?: RiveCanvas;
-    private riveCanvasBlurMap?: RiveCanvas;
-    private rtMainRive: RtMainRive;
-    private rtShadingRive?: RtMainRive;
-    private rtBlurMapRive?: RtMainRive;
+    private riveCanvasMain: RiveCanvas;
+    private riveCanvasShading: RiveCanvas;
+    private riveCanvasBlurMap: RiveCanvas;
+    private rtMainRive: RtRive;
+    private rtShadingRive: RtRive;
+    private rtBlurMapRive: RtRive;
     private mainCtx?: MainContainerContext;
     private pipeline?: RenderPipeline;
     private blurMapPass?: ReturnType<typeof createBlurMapAdapter>;
@@ -51,15 +51,15 @@ class Game {
             autoDensity: true,
         });
 
-        // Initialize Rive canvases
-        this.riveCanvas = new RiveCanvas();
+        // Initialize Rive canvases for different layers
+        this.riveCanvasMain = new RiveCanvas();
         this.riveCanvasShading = new RiveCanvas();
         this.riveCanvasBlurMap = new RiveCanvas();
 
-        // Initialize Rive texture integrations with Pixi
-        this.rtMainRive = new RtMainRive(this.app, this.riveCanvas);
-        this.rtShadingRive = new RtMainRive(this.app, this.riveCanvasShading);
-        this.rtBlurMapRive = new RtMainRive(this.app, this.riveCanvasBlurMap);
+        // Initialize Rive texture integrations with Pixi for different layers
+        this.rtMainRive = new RtRive(this.app, this.riveCanvasMain);
+        this.rtShadingRive = new RtRive(this.app, this.riveCanvasShading);
+        this.rtBlurMapRive = new RtRive(this.app, this.riveCanvasBlurMap);
 
         // Initialize persistent sprites and container for combining content
         this.combinedContainer = new PIXI.Container();
@@ -116,9 +116,9 @@ class Game {
         this.pipeline.registerResource('rtMain', this.combinedRenderTexture);
         this.pipeline.registerResource('rtShading', this.mainCtx.rtShading);
         // Register Rive render textures for debug/consumption
-        if (this.rtMainRive) this.pipeline.registerResource('rtMainRive', this.rtMainRive.getRenderTexture());
-        if (this.rtShadingRive) this.pipeline.registerResource('rtShadingRive', this.rtShadingRive.getRenderTexture());
-        if (this.rtBlurMapRive) this.pipeline.registerResource('rtBlurMapRive', this.rtBlurMapRive.getRenderTexture());
+        this.pipeline.registerResource('rtMainRive', this.rtMainRive.getRenderTexture());
+        this.pipeline.registerResource('rtShadingRive', this.rtShadingRive.getRenderTexture());
+        this.pipeline.registerResource('rtBlurMapRive', this.rtBlurMapRive.getRenderTexture());
 
         // Passes: shading blur (in-place on rtShading)
         const shadingPost = createShadingPostAdapter('shadingPost', 'rtShading');
@@ -241,10 +241,10 @@ class Game {
             // Update rtMain with the new combined render texture
             this.updateCombinedContent();
             this.pipeline.registerResource('rtShading', this.mainCtx.rtShading);
-            // Re-register Rive render textures which were recreated on resize
-            if (this.rtMainRive) this.pipeline.registerResource('rtMainRive', this.rtMainRive.getRenderTexture());
-            if (this.rtShadingRive) this.pipeline.registerResource('rtShadingRive', this.rtShadingRive.getRenderTexture());
-            if (this.rtBlurMapRive) this.pipeline.registerResource('rtBlurMapRive', this.rtBlurMapRive.getRenderTexture());
+                    // Re-register Rive render textures which were recreated on resize
+        this.pipeline.registerResource('rtMainRive', this.rtMainRive.getRenderTexture());
+        this.pipeline.registerResource('rtShadingRive', this.rtShadingRive.getRenderTexture());
+        this.pipeline.registerResource('rtBlurMapRive', this.rtBlurMapRive.getRenderTexture());
             // Resize downstream passes and render once
             this.pipeline.resizeAll();
             renderMainContainer(this.app, this.mainCtx);
@@ -278,11 +278,11 @@ class Game {
         this.combinedRenderTexture.destroy(true);
         
         this.rtMainRive.cleanup();
-        if (this.rtShadingRive) this.rtShadingRive.cleanup();
-        if (this.rtBlurMapRive) this.rtBlurMapRive.cleanup();
-        this.riveCanvas.cleanup();
-        if (this.riveCanvasShading) this.riveCanvasShading.cleanup();
-        if (this.riveCanvasBlurMap) this.riveCanvasBlurMap.cleanup();
+        this.rtShadingRive.cleanup();
+        this.rtBlurMapRive.cleanup();
+        this.riveCanvasMain.cleanup();
+        this.riveCanvasShading.cleanup();
+        this.riveCanvasBlurMap.cleanup();
     }
 
     private refreshDebugTextures(): void {
@@ -290,8 +290,8 @@ class Game {
         
         // Add Rive textures first
         this.debugTextures.push({ name: 'rtMainRive', texture: this.rtMainRive.getRenderTexture() });
-        if (this.rtShadingRive) this.debugTextures.push({ name: 'rtShadingRive', texture: this.rtShadingRive.getRenderTexture() });
-        if (this.rtBlurMapRive) this.debugTextures.push({ name: 'rtBlurMapRive', texture: this.rtBlurMapRive.getRenderTexture() });
+        this.debugTextures.push({ name: 'rtShadingRive', texture: this.rtShadingRive.getRenderTexture() });
+        this.debugTextures.push({ name: 'rtBlurMapRive', texture: this.rtBlurMapRive.getRenderTexture() });
         
         if (this.mainCtx) {
             this.debugTextures.push({ name: 'rtMain', texture: this.mainCtx.rtMain });

@@ -1,7 +1,7 @@
 import * as PIXI from 'pixi.js';
 import { RiveCanvas } from './riveCanvas';
 
-export class RtMainRive {
+export class RtRive {
     private app: PIXI.Application;
     private riveCanvas: RiveCanvas;
     private riveTexture: PIXI.Texture;
