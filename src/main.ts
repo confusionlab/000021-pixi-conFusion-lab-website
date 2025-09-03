@@ -43,13 +43,13 @@ class Game {
     // Removed eventOverlay - using data binding instead
 
     constructor() {
-        // Create the PIXI Application with viewport-based sizing
+        // Create the PIXI Application with consistent sizing and pixel density
         this.app = new PIXI.Application({
-            width: 100,
-            height: 100,
+            width: window.innerWidth,
+            height: window.innerHeight,
             backgroundColor: 0x00ff44,
-            resolution: window.devicePixelRatio || 1,
-            autoDensity: true,
+            resolution: 1, // Force pixel density to 1 for consistency
+            autoDensity: false, // Disable auto density to maintain consistent sizing
         });
 
         // Initialize Rive canvases for different layers with their respective passes values
@@ -68,20 +68,25 @@ class Game {
         this.pixiSprite = new PIXI.Sprite();
         this.combinedContainer.addChild(this.pixiSprite, this.riveSprite);
         
-        // Create the combined render texture
+        // Create the combined render texture with consistent dimensions from PIXI app
         this.combinedRenderTexture = PIXI.RenderTexture.create({
-            width: window.innerWidth,
-            height: window.innerHeight
+            width: this.app.renderer.width,
+            height: this.app.renderer.height
         });
 
-        // Add the canvas to the DOM
+        // Add the PIXI canvas to the container div
         const canvas = this.app.view as HTMLCanvasElement;
         canvas.id = 'pixi-canvas';
-        document.body.appendChild(canvas);
+        const container = document.getElementById('canvas-container');
+        if (container) {
+            container.appendChild(canvas);
+        } else {
+            document.body.appendChild(canvas); // Fallback
+        }
 
-        // Set CSS to use viewport units
-        canvas.style.width = '100vw';
-        canvas.style.height = '100vh';
+        // Set CSS to use relative sizing within container
+        canvas.style.width = '100%';
+        canvas.style.height = '100%';
         canvas.style.display = 'block';
 
         // Handle resize events
@@ -203,13 +208,9 @@ class Game {
     }
 
     private setupRiveCanvasLayering(): void {
-        // Set z-index for proper layering
-        this.riveCanvasMain.setZIndex(1);
-        this.riveCanvasShading.setZIndex(2);
-        this.riveCanvasBlurMap.setZIndex(3);
-        
+        // Z-index is now managed by CSS for consistent layering
         // No need for event delegation overlay anymore - using data binding instead
-        console.log('Rive canvas layering configured - using data binding for mouse coordinates');
+        console.log('Rive canvas layering configured via CSS - using data binding for mouse coordinates');
     }
 
     private setupMouseTracking(): void {
@@ -246,11 +247,11 @@ class Game {
             this.debugSprite.visible = false;
         }
 
-        // Resize the combined render texture
+        // Resize the combined render texture with consistent dimensions
         this.combinedRenderTexture.destroy(true);
         this.combinedRenderTexture = PIXI.RenderTexture.create({
-            width: window.innerWidth,
-            height: window.innerHeight
+            width: this.app.renderer.width,
+            height: this.app.renderer.height
         });
 
         // Event overlay removed - using data binding instead

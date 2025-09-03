@@ -17,10 +17,10 @@ export class RtRive {
         // Create a texture from the Rive canvas
         this.riveTexture = PIXI.Texture.from(riveCanvasElement);
         
-        // Create a render texture from the Rive texture
+        // Create a render texture with consistent dimensions from PIXI app
         this.riveRenderTexture = PIXI.RenderTexture.create({
-            width: window.innerWidth,
-            height: window.innerHeight
+            width: app.renderer.width,
+            height: app.renderer.height
         });
         
         // Keep texture in sync with Rive canvas animation
@@ -30,8 +30,8 @@ export class RtRive {
             
             // Render the updated texture to the render texture
             const sprite = new PIXI.Sprite(this.riveTexture);
-            sprite.width = window.innerWidth;
-            sprite.height = window.innerHeight;
+            sprite.width = app.renderer.width;
+            sprite.height = app.renderer.height;
             this.app.renderer.render(sprite, { renderTexture: this.riveRenderTexture });
             sprite.destroy();
         });
@@ -41,11 +41,11 @@ export class RtRive {
     }
 
     private handleResize(): void {
-        // Recreate render texture with new dimensions
+        // Recreate render texture with consistent dimensions from PIXI app
         this.riveRenderTexture.destroy();
         this.riveRenderTexture = PIXI.RenderTexture.create({
-            width: window.innerWidth,
-            height: window.innerHeight
+            width: this.app.renderer.width,
+            height: this.app.renderer.height
         });
     }
 

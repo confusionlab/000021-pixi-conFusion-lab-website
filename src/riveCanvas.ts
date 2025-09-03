@@ -10,29 +10,33 @@ export class RiveCanvas {
 
     constructor(id: string, passes: number) {
         this.passesValue = passes;
-        this.devicePixelRatio = window.devicePixelRatio || 1;
+        this.devicePixelRatio = 1; // Force pixel density to 1 for consistency
         
         // Create canvas element
         this.canvas = document.createElement('canvas');
         this.canvas.id = id;
         
-        // Set canvas size accounting for device pixel ratio
+        // Set canvas size with consistent dimensions
         this.setCanvasSize();
         
-        // Set CSS to match PIXI canvas exactly
-        this.canvas.style.width = '100vw';
-        this.canvas.style.height = '100vh';
+        // Set CSS to use relative sizing within container
+        this.canvas.style.width = '100%';
+        this.canvas.style.height = '100%';
         this.canvas.style.display = 'block';
         this.canvas.style.position = 'absolute';
         this.canvas.style.top = '0';
         this.canvas.style.left = '0';
-        this.canvas.style.zIndex = '1';
         this.canvas.style.pointerEvents = 'none'; // Disable pointer events on individual canvases
         // this.canvas.style.visibility = 'hidden';
         this.canvas.style.opacity = '0';
 
-        // Add canvas to DOM
-        document.body.appendChild(this.canvas);
+        // Add canvas to container div instead of document.body
+        const container = document.getElementById('canvas-container');
+        if (container) {
+            container.appendChild(this.canvas);
+        } else {
+            document.body.appendChild(this.canvas); // Fallback
+        }
         
         // Load and display Rive content
         this.loadRive();
@@ -73,13 +77,12 @@ export class RiveCanvas {
     }
 
     private setCanvasSize(): void {
-        // Set the actual canvas size (in device pixels)
-        this.canvas.width = window.innerWidth * this.devicePixelRatio;
-        this.canvas.height = window.innerHeight * this.devicePixelRatio;
+        // Set the actual canvas size to match PIXI dimensions (no device pixel ratio scaling)
+        this.canvas.width = window.innerWidth;
+        this.canvas.height = window.innerHeight;
         
-        // Set the CSS size (in CSS pixels)
-        this.canvas.style.width = window.innerWidth + 'px';
-        this.canvas.style.height = window.innerHeight + 'px';
+        // CSS size is already set to 100% in constructor
+        // No need to update CSS size here since it's relative
         
         console.log(`Canvas ${this.canvas.id} size: ${this.canvas.width}x${this.canvas.height} (DPR: ${this.devicePixelRatio})`);
     }
@@ -103,6 +106,7 @@ export class RiveCanvas {
     }
 
     public setZIndex(zIndex: number): void {
+        // Z-index is now managed by CSS, but we can still set it dynamically if needed
         this.canvas.style.zIndex = zIndex.toString();
     }
 

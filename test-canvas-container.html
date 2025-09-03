@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Canvas Container Test</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #f0f0f0;
+            font-family: Arial, sans-serif;
+        }
+        
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+            overflow: hidden;
+            border: 2px solid #333;
+        }
+        
+        canvas {
+            border: 1px solid #333;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100% !important;
+            height: 100% !important;
+            display: block;
+        }
+        
+        #pixi-canvas {
+            z-index: 10;
+            background-color: rgba(0, 255, 68, 0.3);
+        }
+        
+        #rive-canvas-main {
+            z-index: 1;
+            background-color: rgba(255, 0, 0, 0.3);
+        }
+        
+        #rive-canvas-shading {
+            z-index: 2;
+            background-color: rgba(0, 0, 255, 0.3);
+        }
+        
+        #rive-canvas-blurmap {
+            z-index: 3;
+            background-color: rgba(255, 255, 0, 0.3);
+        }
+        
+        .info {
+            position: fixed;
+            top: 10px;
+            left: 10px;
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 10px;
+            border-radius: 5px;
+            font-size: 12px;
+            z-index: 1000;
+        }
+    </style>
+</head>
+<body>
+    <div class="info">
+        <h3>Canvas Container Test</h3>
+        <p>All canvases should be 100% of container size</p>
+        <p>Z-index order: BlurMap (3) → Shading (2) → Main (1) → PIXI (10)</p>
+    </div>
+    
+    <div id="canvas-container">
+        <!-- Test canvases to verify positioning -->
+        <canvas id="rive-canvas-main" width="800" height="600"></canvas>
+        <canvas id="rive-canvas-shading" width="800" height="600"></canvas>
+        <canvas id="rive-canvas-blurmap" width="800" height="600"></canvas>
+        <canvas id="pixi-canvas" width="800" height="600"></canvas>
+    </div>
+    
+    <script>
+        // Test script to verify canvas positioning
+        console.log('Canvas container test loaded');
+        
+        const container = document.getElementById('canvas-container');
+        const canvases = container.querySelectorAll('canvas');
+        
+        console.log(`Container dimensions: ${container.offsetWidth}x${container.offsetHeight}`);
+        
+        canvases.forEach(canvas => {
+            console.log(`Canvas ${canvas.id}: ${canvas.offsetWidth}x${canvas.offsetHeight}, z-index: ${getComputedStyle(canvas).zIndex}`);
+        });
+        
+        // Test resize
+        window.addEventListener('resize', () => {
+            console.log(`Resized to: ${window.innerWidth}x${window.innerHeight}`);
+            console.log(`Container: ${container.offsetWidth}x${container.offsetHeight}`);
+        });
+    </script>
+</body>
+</html>

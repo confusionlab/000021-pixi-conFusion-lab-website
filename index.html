@@ -18,13 +18,45 @@
             align-items: center;
             height: 100vh;
         }
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+            overflow: hidden;
+        }
+        
         canvas {
             border: 1px solid #333;
             mix-blend-mode: multiply;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100% !important;
+            height: 100% !important;
+            display: block;
+        }
+        
+        #pixi-canvas {
+            z-index: 10;
+        }
+        
+        #rive-canvas-main {
+            z-index: 1;
+        }
+        
+        #rive-canvas-shading {
+            z-index: 2;
+        }
+        
+        #rive-canvas-blurmap {
+            z-index: 3;
         }
     </style>
 </head>
 <body>
+    <div id="canvas-container">
+        <!-- All canvases will be inserted here -->
+    </div>
     <script src="https://pixijs.download/release/pixi.js"></script>
 </body>
 </html>

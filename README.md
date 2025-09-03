@@ -4,6 +4,22 @@ A sophisticated real-time rendering system that combines Pixi.js graphics with R
 
 ## Architecture Overview
 
+### Canvas Container System
+All canvases are now wrapped in a centralized container div (`#canvas-container`) that provides:
+- **Consistent Sizing**: All canvases use 100% of parent container dimensions
+- **Standardized Pixel Density**: Fixed resolution of 1 for consistent rendering across all systems
+- **CSS-Based Layering**: Z-index management through CSS for predictable stacking order
+- **Responsive Layout**: Automatic resize handling that maintains aspect ratios
+
+### Canvas Hierarchy
+```
+#canvas-container (100vw × 100vh)
+├── #rive-canvas-blurmap (z-index: 3)
+├── #rive-canvas-shading (z-index: 2)  
+├── #rive-canvas-main (z-index: 1)
+└── #pixi-canvas (z-index: 10)
+```
+
 ### Base Structure
 ```
 Base → Pixi Container → Tagged Objects
@@ -109,6 +125,13 @@ npm run dev
 - **Performance Optimized**: Efficient render texture management and minimal object creation
 
 ## Technical Details
+
+### Standardized Dimensions & Resolution
+- **PIXI Application**: Uses viewport dimensions with resolution: 1
+- **Rive Canvases**: Match PIXI dimensions exactly (no device pixel ratio scaling)
+- **Render Textures**: All use `app.renderer.width/height` for consistency
+- **CSS Sizing**: All canvases use `width: 100%; height: 100%` within container
+- **Pixel Density**: Fixed at 1.0 for consistent rendering across all systems
 
 ### Render Pipeline Flow
 1. **Source Generation**: Create main, shading, and blurMap textures
