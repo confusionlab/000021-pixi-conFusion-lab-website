@@ -6,17 +6,18 @@ export class RiveCanvas {
     private passesValue: number;
     private mouseXProperty: any = null;
     private mouseYProperty: any = null;
+    private devicePixelRatio: number = 1;
 
     constructor(id: string, passes: number) {
         this.passesValue = passes;
+        this.devicePixelRatio = window.devicePixelRatio || 1;
         
         // Create canvas element
         this.canvas = document.createElement('canvas');
         this.canvas.id = id;
         
-        // Set canvas size to match viewport
-        this.canvas.width = window.innerWidth;
-        this.canvas.height = window.innerHeight;
+        // Set canvas size accounting for device pixel ratio
+        this.setCanvasSize();
         
         // Set CSS to match PIXI canvas exactly
         this.canvas.style.width = '100vw';
@@ -67,8 +68,19 @@ export class RiveCanvas {
     }
 
     private handleResize(): void {
-        this.canvas.width = window.innerWidth;
-        this.canvas.height = window.innerHeight;
+        this.setCanvasSize();
+    }
+
+    private setCanvasSize(): void {
+        // Set the actual canvas size (in device pixels)
+        this.canvas.width = window.innerWidth * this.devicePixelRatio;
+        this.canvas.height = window.innerHeight * this.devicePixelRatio;
+        
+        // Set the CSS size (in CSS pixels)
+        this.canvas.style.width = window.innerWidth + 'px';
+        this.canvas.style.height = window.innerHeight + 'px';
+        
+        console.log(`Canvas ${this.canvas.id} size: ${this.canvas.width}x${this.canvas.height} (DPR: ${this.devicePixelRatio})`);
     }
 
     public getCanvas(): HTMLCanvasElement {
@@ -188,21 +200,52 @@ export class RiveCanvas {
         }
     }
 
-    public updateMousePosition(x: number, y: number): void {
+    public updateMousePosition(x: number, y: number, normalize: boolean = false): void {
+        // Convert CSS coordinates to canvas coordinates
+        const canvasX = this.convertToCanvasCoordinates(x, y).x;
+        const canvasY = this.convertToCanvasCoordinates(x, y).y;
+        
+        // Optionally normalize coordinates to 0-1 range
+        const finalX = normalize ? canvasX / this.canvas.width : canvasX;
+        const finalY = normalize ? canvasY / this.canvas.height : canvasY;
+        
         if (this.mouseXProperty) {
-            this.mouseXProperty.value = x;
+            this.mouseXProperty.value = finalX;
             // Debug logging (can be removed in production)
             if (Math.random() < 0.01) { // Log only 1% of updates to avoid spam
-                console.log(`${this.canvas.id}: Updated mouseX to ${x}`);
+                console.log(`${this.canvas.id}: Updated mouseX to ${finalX} (from CSS: ${x}, canvas: ${canvasX}, normalized: ${normalize})`);
             }
         }
         
         if (this.mouseYProperty) {
-            this.mouseYProperty.value = y;
+            this.mouseYProperty.value = finalY;
             // Debug logging (can be removed in production)
             if (Math.random() < 0.01) { // Log only 1% of updates to avoid spam
-                console.log(`${this.canvas.id}: Updated mouseY to ${y}`);
+                console.log(`${this.canvas.id}: Updated mouseY to ${finalY} (from CSS: ${y}, canvas: ${canvasY}, normalized: ${normalize})`);
             }
         }
+    }
+
+    public getCanvasDimensions(): { width: number, height: number, devicePixelRatio: number } {
+        return {
+            width: this.canvas.width,
+            height: this.canvas.height,
+            devicePixelRatio: this.devicePixelRatio
+        };
+    }
+
+    private convertToCanvasCoordinates(cssX: number, cssY: number): { x: number, y: number } {
+        // Get the canvas bounding rect to account for any CSS transforms or positioning
+        const rect = this.canvas.getBoundingClientRect();
+        
+        // Calculate the scale factor between CSS and canvas coordinates
+        const scaleX = this.canvas.width / rect.width;
+        const scaleY = this.canvas.height / rect.height;
+        
+        // Convert CSS coordinates to canvas coordinates
+        const canvasX = (cssX - rect.left) * scaleX;
+        const canvasY = (cssY - rect.top) * scaleY;
+        
+        return { x: canvasX, y: canvasY };
     }
 }

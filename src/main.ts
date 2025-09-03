@@ -219,9 +219,10 @@ class Game {
             this.mouseY = e.clientY;
             
             // Update mouse position in all Rive canvases via data binding
-            this.riveCanvasMain.updateMousePosition(this.mouseX, this.mouseY);
-            this.riveCanvasShading.updateMousePosition(this.mouseX, this.mouseY);
-            this.riveCanvasBlurMap.updateMousePosition(this.mouseX, this.mouseY);
+            // Use normalized coordinates (0-1 range) for better Rive animation control
+            this.riveCanvasMain.updateMousePosition(this.mouseX, this.mouseY, true);
+            this.riveCanvasShading.updateMousePosition(this.mouseX, this.mouseY, true);
+            this.riveCanvasBlurMap.updateMousePosition(this.mouseX, this.mouseY, true);
         });
 
         // Initialize mouse position to center of screen
@@ -229,9 +230,9 @@ class Game {
         this.mouseY = window.innerHeight / 2;
         
         // Set initial mouse position in Rive canvases
-        this.riveCanvasMain.updateMousePosition(this.mouseX, this.mouseY);
-        this.riveCanvasShading.updateMousePosition(this.mouseX, this.mouseY);
-        this.riveCanvasBlurMap.updateMousePosition(this.mouseX, this.mouseY);
+        this.riveCanvasMain.updateMousePosition(this.mouseX, this.mouseY, true);
+        this.riveCanvasShading.updateMousePosition(this.mouseX, this.mouseY, true);
+        this.riveCanvasBlurMap.updateMousePosition(this.mouseX, this.mouseY, true);
     }
 
     private handleResize(): void {

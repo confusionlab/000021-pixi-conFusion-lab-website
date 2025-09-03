@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Coordinate Scaling Test</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            font-family: Arial, sans-serif;
+            background: #f0f0f0;
+        }
+        .test-container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .canvas-info {
+            background: #e8f4fd;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 15px 0;
+            font-family: monospace;
+        }
+        .coordinate-display {
+            background: #f8f8f8;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 15px 0;
+            font-family: monospace;
+        }
+        .test-canvas {
+            border: 2px solid #333;
+            margin: 15px 0;
+            cursor: crosshair;
+        }
+        .instructions {
+            background: #fff3cd;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 15px 0;
+        }
+        .dpr-info {
+            background: #d1ecf1;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 15px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="test-container">
+        <h1>🎯 Coordinate Scaling Test</h1>
+        <p>This page tests the coordinate scaling and normalization system for Rive data binding.</p>
+        
+        <div class="dpr-info">
+            <h3>📱 Device Information</h3>
+            <div id="deviceInfo"></div>
+        </div>
+        
+        <div class="instructions">
+            <h3>🧪 Test Instructions</h3>
+            <ol>
+                <li>Move your mouse over the canvas below</li>
+                <li>Check the coordinate values in the display area</li>
+                <li>Try zooming in/out in your browser (Ctrl/Cmd + +/-)</li>
+                <li>Notice how coordinates remain consistent despite zoom changes</li>
+                <li>On high-DPI displays, verify that coordinates scale properly</li>
+            </ol>
+        </div>
+        
+        <div class="canvas-info">
+            <h3>🎨 Canvas Information</h3>
+            <div id="canvasInfo"></div>
+        </div>
+        
+        <canvas id="testCanvas" class="test-canvas" width="600" height="400"></canvas>
+        
+        <div class="coordinate-display">
+            <h3>🖱️ Mouse Coordinates</h3>
+            <div id="coordinateInfo"></div>
+        </div>
+        
+        <div class="instructions">
+            <h3>📊 Expected Behavior</h3>
+            <ul>
+                <li><strong>CSS Coordinates:</strong> Raw browser coordinates (may vary with zoom)</li>
+                <li><strong>Canvas Coordinates:</strong> Scaled coordinates accounting for device pixel ratio</li>
+                <li><strong>Normalized Coordinates:</strong> Values from 0.0 to 1.0 (consistent across all displays)</li>
+                <li><strong>High-DPI Support:</strong> Coordinates should work correctly on 2x, 3x displays</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        class CoordinateTester {
+            constructor() {
+                this.canvas = document.getElementById('testCanvas');
+                this.ctx = this.canvas.getContext('2d');
+                this.devicePixelRatio = window.devicePixelRatio || 1;
+                
+                this.setupCanvas();
+                this.setupEventListeners();
+                this.updateDeviceInfo();
+                this.updateCanvasInfo();
+                this.drawGrid();
+            }
+            
+            setupCanvas() {
+                // Set actual canvas size (device pixels)
+                this.canvas.width = 600 * this.devicePixelRatio;
+                this.canvas.height = 400 * this.devicePixelRatio;
+                
+                // Set CSS size (CSS pixels)
+                this.canvas.style.width = '600px';
+                this.canvas.style.height = '400px';
+                
+                // Scale the context for high-DPI displays
+                this.ctx.scale(this.devicePixelRatio, this.devicePixelRatio);
+            }
+            
+            setupEventListeners() {
+                this.canvas.addEventListener('mousemove', (e) => {
+                    this.handleMouseMove(e);
+                });
+                
+                this.canvas.addEventListener('click', (e) => {
+                    this.handleClick(e);
+                });
+            }
+            
+            handleMouseMove(e) {
+                const rect = this.canvas.getBoundingClientRect();
+                const cssX = e.clientX - rect.left;
+                const cssY = e.clientY - rect.top;
+                
+                // Convert to canvas coordinates
+                const scaleX = this.canvas.width / rect.width;
+                const scaleY = this.canvas.height / rect.height;
+                const canvasX = cssX * scaleX;
+                const canvasY = cssY * scaleY;
+                
+                // Normalize coordinates
+                const normalizedX = cssX / 600; // 600 is CSS width
+                const normalizedY = cssY / 400; // 400 is CSS height
+                
+                this.updateCoordinateInfo({
+                    css: { x: Math.round(cssX), y: Math.round(cssY) },
+                    canvas: { x: Math.round(canvasX), y: Math.round(canvasY) },
+                    normalized: { x: normalizedX.toFixed(3), y: normalizedY.toFixed(3) }
+                });
+                
+                this.drawCursor(cssX, cssY);
+            }
+            
+            handleClick(e) {
+                const rect = this.canvas.getBoundingClientRect();
+                const cssX = e.clientX - rect.left;
+                const cssY = e.clientY - rect.top;
+                
+                // Add a click marker
+                this.drawClickMarker(cssX, cssY);
+            }
+            
+            drawGrid() {
+                this.ctx.strokeStyle = '#ddd';
+                this.ctx.lineWidth = 1;
+                
+                // Draw vertical lines every 100px
+                for (let x = 0; x <= 600; x += 100) {
+                    this.ctx.beginPath();
+                    this.ctx.moveTo(x, 0);
+                    this.ctx.lineTo(x, 400);
+                    this.ctx.stroke();
+                }
+                
+                // Draw horizontal lines every 100px
+                for (let y = 0; y <= 400; y += 100) {
+                    this.ctx.beginPath();
+                    this.ctx.moveTo(0, y);
+                    this.ctx.lineTo(600, y);
+                    this.ctx.stroke();
+                }
+                
+                // Add labels
+                this.ctx.fillStyle = '#666';
+                this.ctx.font = '12px Arial';
+                for (let x = 0; x <= 600; x += 100) {
+                    this.ctx.fillText(x.toString(), x + 5, 15);
+                }
+                for (let y = 0; y <= 400; y += 100) {
+                    this.ctx.fillText(y.toString(), 5, y + 15);
+                }
+            }
+            
+            drawCursor(x, y) {
+                // Clear previous cursor
+                this.ctx.clearRect(0, 0, 600, 400);
+                this.drawGrid();
+                
+                // Draw cursor
+                this.ctx.strokeStyle = '#ff0000';
+                this.ctx.lineWidth = 2;
+                this.ctx.beginPath();
+                this.ctx.moveTo(x - 10, y);
+                this.ctx.lineTo(x + 10, y);
+                this.ctx.moveTo(x, y - 10);
+                this.ctx.lineTo(x, y + 10);
+                this.ctx.stroke();
+                
+                // Draw coordinate text
+                this.ctx.fillStyle = '#ff0000';
+                this.ctx.font = '14px Arial';
+                this.ctx.fillText(`(${Math.round(x)}, ${Math.round(y)})`, x + 15, y - 15);
+            }
+            
+            drawClickMarker(x, y) {
+                this.ctx.fillStyle = '#00ff00';
+                this.ctx.beginPath();
+                this.ctx.arc(x, y, 5, 0, 2 * Math.PI);
+                this.ctx.fill();
+            }
+            
+            updateDeviceInfo() {
+                const deviceInfo = document.getElementById('deviceInfo');
+                deviceInfo.innerHTML = `
+                    <strong>Device Pixel Ratio:</strong> ${this.devicePixelRatio}x<br>
+                    <strong>Screen Resolution:</strong> ${screen.width} × ${screen.height}<br>
+                    <strong>CSS Viewport:</strong> ${window.innerWidth} × ${window.innerHeight}<br>
+                    <strong>User Agent:</strong> ${navigator.userAgent}
+                `;
+            }
+            
+            updateCanvasInfo() {
+                const canvasInfo = document.getElementById('canvasInfo');
+                canvasInfo.innerHTML = `
+                    <strong>Canvas CSS Size:</strong> 600 × 400 pixels<br>
+                    <strong>Canvas Device Size:</strong> ${this.canvas.width} × ${this.canvas.height} pixels<br>
+                    <strong>Device Pixel Ratio:</strong> ${this.devicePixelRatio}x<br>
+                    <strong>Scale Factor:</strong> ${this.devicePixelRatio}x
+                `;
+            }
+            
+            updateCoordinateInfo(coords) {
+                const coordinateInfo = document.getElementById('coordinateInfo');
+                coordinateInfo.innerHTML = `
+                    <strong>CSS Coordinates:</strong> (${coords.css.x}, ${coords.css.y})<br>
+                    <strong>Canvas Coordinates:</strong> (${coords.canvas.x}, ${coords.canvas.y})<br>
+                    <strong>Normalized Coordinates:</strong> (${coords.normalized.x}, ${coords.normalized.y})<br>
+                    <strong>Coordinate Range:</strong> X: 0.000 to 1.000, Y: 0.000 to 1.000
+                `;
+            }
+        }
+        
+        // Initialize the tester when the page loads
+        window.addEventListener('load', () => {
+            new CoordinateTester();
+        });
+    </script>
+</body>
+</html>
