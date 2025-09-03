@@ -88,11 +88,7 @@ export class RenderTexturePerformanceMonitor {
         // Check for WebGL timer query support
         this.timerQueryExtension = this.gl.getExtension('EXT_disjoint_timer_query_webgl2');
         
-        if (this.timerQueryExtension) {
-            console.log('🎯 RenderTexturePerformanceMonitor: WebGL timer queries supported');
-        } else {
-            console.log('⚠️ RenderTexturePerformanceMonitor: WebGL timer queries not supported, using CPU-only timing');
-        }
+        // WebGL timer queries are supported if timerQueryExtension is available
         
         // Create visual overlay
         this.createOverlay();
@@ -108,8 +104,6 @@ export class RenderTexturePerformanceMonitor {
         this.renderer.render = (displayObject: PIXI.DisplayObject, options?: PIXI.IRendererRenderOptions) => {
             return this.monitoredRender(displayObject, options);
         };
-        
-        console.log('🚀 RenderTexturePerformanceMonitor initialized');
     }
 
     private createOverlay(): void {
@@ -475,29 +469,7 @@ export class RenderTexturePerformanceMonitor {
             return bTime - aTime;
         });
 
-        // Log individual render calls
-        for (const call of sortedCalls) {
-            const cpuTime = (call.cpuEnd || 0) - call.cpuStart;
-            
-            if (cpuTime >= this.logThreshold) {
-                let logMessage = `[CPU] ${call.label}: ${cpuTime.toFixed(2)} ms`;
-                
-                if (call.gpuEnd !== undefined && call.gpuEnd > 0) {
-                    logMessage += ` | [GPU] ${call.label}: ${call.gpuEnd.toFixed(2)} ms`;
-                }
-                
-                console.log(logMessage);
-            }
-        }
-
-        // Log frame summary if there are multiple render calls
-        if (frame.renderCalls.length > 1) {
-            const frameTime = frame.totalCpuTime + frame.totalGpuTime;
-            console.group(`📊 Frame ${frame.frameNumber} Summary (${frameTime.toFixed(2)}ms total)`);
-            console.log(`Total CPU: ${frame.totalCpuTime.toFixed(2)}ms | Total GPU: ${frame.totalGpuTime.toFixed(2)}ms`);
-            console.log(`Render calls: ${frame.renderCalls.length}`);
-            console.groupEnd();
-        }
+        // Frame results are now only logged when explicitly requested via logPerformanceReport()
     }
 
     private updateStatistics(label: string, cpuTime: number, gpuTime: number): void {
@@ -567,7 +539,6 @@ export class RenderTexturePerformanceMonitor {
      */
     public setEnabled(enabled: boolean): void {
         this.isEnabled = enabled;
-        console.log(`RenderTexturePerformanceMonitor ${enabled ? 'enabled' : 'disabled'}`);
     }
 
     /**
@@ -692,8 +663,6 @@ export class RenderTexturePerformanceMonitor {
             this.gl.deleteQuery(query);
         }
         this.pendingQueries.clear();
-        
-        console.log('RenderTexturePerformanceMonitor data cleared');
     }
 
     /**
@@ -714,8 +683,6 @@ export class RenderTexturePerformanceMonitor {
         if (this.displayElement && this.displayElement.parentNode) {
             this.displayElement.parentNode.removeChild(this.displayElement);
         }
-        
-        console.log('RenderTexturePerformanceMonitor destroyed');
     }
 }
 
