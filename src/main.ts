@@ -200,8 +200,8 @@ class Game {
         // Wobble from rtBlob -> rtWobble
         const wobblePass = createWobbleAdapter('wobble', 'rtBlob', 'rtWobble');
         this.pipeline.addPass(wobblePass);
-        // Blur map generator -> rtBlurMap (mouse-driven)
-        this.blurMapPass = createBlurMapAdapter('blurMap', 'rtBlurMap');
+        // Blur map generator -> rtBlurMapPixi (mouse-driven)
+        this.blurMapPass = createBlurMapAdapter('blurMap', 'rtBlurMapPixi');
         this.pipeline.addPass(this.blurMapPass);
         // Progressive blur: rtWobble x rtBlurMap -> rtBlurred
         const blurredPass = createBlurredAdapter('blurred', 'rtWobble', 'rtBlurMap', 'rtBlurred');
@@ -565,10 +565,10 @@ class Game {
     private updateBlurMapCombinedContent(): void {
         return this.perfProfiler.profileFunction('updateBlurMapCombinedContent', () => {
         // Update sprite textures and visibility based on flags
-        if (this.usePixi && this.blurMapPass?.ctx) {
-            const blurMapTexture = this.blurMapPass.ctx.rtBlurMap;
-            if (blurMapTexture.baseTexture.valid) {
-                this.blurMapPixiSprite.texture = blurMapTexture;
+        if (this.usePixi && this.pipeline) {
+            const pixiBlurMapTexture = this.pipeline.getResource('rtBlurMapPixi');
+            if (pixiBlurMapTexture && pixiBlurMapTexture.baseTexture.valid) {
+                this.blurMapPixiSprite.texture = pixiBlurMapTexture;
                 this.blurMapPixiSprite.visible = true;
             } else {
                 this.blurMapPixiSprite.texture = PIXI.Texture.EMPTY;
