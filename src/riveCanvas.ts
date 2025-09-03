@@ -1,4 +1,4 @@
-import { Rive } from '@rive-app/canvas';
+import { Rive, Layout, Fit, Alignment } from '@rive-app/canvas';
 
 export class RiveCanvas {
     private canvas: HTMLCanvasElement;
@@ -50,6 +50,7 @@ export class RiveCanvas {
                 autoplay: true,
                 stateMachines: 'State Machine 1', // You can adjust this based on your .riv file
                 autoBind: true, // Enable data binding to get access to view model instance
+                layout: new Layout({ fit: Fit.Cover, alignment: Alignment.Center }),
                 onLoad: () => {
                     // Set the passes input after Rive is loaded
                     this.setPassesInput();
@@ -201,27 +202,70 @@ export class RiveCanvas {
     }
 
     public updateMousePosition(x: number, y: number, normalize: boolean = false): void {
-        // Convert CSS coordinates to canvas coordinates
-        const canvasX = this.convertToCanvasCoordinates(x, y).x;
-        const canvasY = this.convertToCanvasCoordinates(x, y).y;
-        
-        // Optionally normalize coordinates to 0-1 range
-        const finalX = normalize ? canvasX / this.canvas.width : canvasX;
-        const finalY = normalize ? canvasY / this.canvas.height : canvasY;
-        
+        // If normalize is requested, compute 0..1 based on the visible artboard region
+        // under Fit.Cover + Alignment.Center so screen 0..1 maps 1:1 to the visible area.
+        if (normalize) {
+            const rect = this.canvas.getBoundingClientRect();
+            const cssNormX = (x - rect.left) / rect.width;
+            const cssNormY = (y - rect.top) / rect.height;
+            const artboardWidth = this.rive ? (this.rive as any).artboardWidth as number : 0;
+            const artboardHeight = this.rive ? (this.rive as any).artboardHeight as number : 0;
+            if (artboardWidth > 0 && artboardHeight > 0) {
+                // Fit.Cover scale in CSS pixels
+                const scale = Math.max(rect.width / artboardWidth, rect.height / artboardHeight);
+                // Size of the visible artboard portion in artboard units
+                const visibleArtW = rect.width / scale;
+                const visibleArtH = rect.height / scale;
+                // Center-aligned: compute left/top of visible window in artboard units
+                const artLeft = (artboardWidth - visibleArtW) * 0.5;
+                const artTop = (artboardHeight - visibleArtH) * 0.5;
+                // Map screen 0..1 to artboard-normalized across the visible region
+                const artNormX = (artLeft + cssNormX * visibleArtW) / artboardWidth;
+                const artNormY = (artTop + cssNormY * visibleArtH) / artboardHeight;
+                if (this.mouseXProperty) {
+                    this.mouseXProperty.value = artNormX;
+                    if (Math.random() < 0.01) {
+                        console.log(`${this.canvas.id}: Updated mouseX to ${artNormX} (artboard-normalized, cover-center)`);
+                    }
+                }
+                if (this.mouseYProperty) {
+                    this.mouseYProperty.value = artNormY;
+                    if (Math.random() < 0.01) {
+                        console.log(`${this.canvas.id}: Updated mouseY to ${artNormY} (artboard-normalized, cover-center)`);
+                    }
+                }
+                return;
+            }
+            // Fallback: CSS-normalized 0..1 if artboard size unavailable
+            if (this.mouseXProperty) {
+                this.mouseXProperty.value = cssNormX;
+                if (Math.random() < 0.01) {
+                    console.log(`${this.canvas.id}: Updated mouseX to ${cssNormX} (fallback CSS-normalized)`);
+                }
+            }
+            if (this.mouseYProperty) {
+                this.mouseYProperty.value = cssNormY;
+                if (Math.random() < 0.01) {
+                    console.log(`${this.canvas.id}: Updated mouseY to ${cssNormY} (fallback CSS-normalized)`);
+                }
+            }
+            return;
+        }
+
+        // Otherwise, convert to canvas pixel coordinates (device pixels)
+        const canvasCoords = this.convertToCanvasCoordinates(x, y);
+        const finalX = canvasCoords.x;
+        const finalY = canvasCoords.y;
         if (this.mouseXProperty) {
             this.mouseXProperty.value = finalX;
-            // Debug logging (can be removed in production)
-            if (Math.random() < 0.01) { // Log only 1% of updates to avoid spam
-                console.log(`${this.canvas.id}: Updated mouseX to ${finalX} (from CSS: ${x}, canvas: ${canvasX}, normalized: ${normalize})`);
+            if (Math.random() < 0.01) {
+                console.log(`${this.canvas.id}: Updated mouseX to ${finalX} (canvas px)`);
             }
         }
-        
         if (this.mouseYProperty) {
             this.mouseYProperty.value = finalY;
-            // Debug logging (can be removed in production)
-            if (Math.random() < 0.01) { // Log only 1% of updates to avoid spam
-                console.log(`${this.canvas.id}: Updated mouseY to ${finalY} (from CSS: ${y}, canvas: ${canvasY}, normalized: ${normalize})`);
+            if (Math.random() < 0.01) {
+                console.log(`${this.canvas.id}: Updated mouseY to ${finalY} (canvas px)`);
             }
         }
     }
