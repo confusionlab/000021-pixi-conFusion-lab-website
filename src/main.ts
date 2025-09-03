@@ -6,6 +6,7 @@ import { RiveCanvas } from './riveCanvas';
 import { RtRive } from './rtRive';
 import { PerformanceMonitor } from './performanceMonitor';
 import { PerformanceProfiler } from './performanceProfiler';
+import { RenderTexturePerformanceMonitor, labelRenderTexture } from './renderTexturePerformanceMonitor';
 
 /*
  * Keyboard Controls:
@@ -14,6 +15,10 @@ import { PerformanceProfiler } from './performanceProfiler';
  * P/p: Toggle Pixi on/off  
  * T/t: Toggle which layer is on top (Rive or Pixi)
  * S/s: Show current state
+ * 1-4: Performance monitoring shortcuts
+ * 5: Render texture performance report
+ * 6: Toggle render texture monitoring
+ * 7: Toggle render texture overlay visibility
  */
 
 class Game {
@@ -58,6 +63,7 @@ class Game {
     // Removed eventOverlay - using data binding instead
     private perfMonitor: PerformanceMonitor;
     private perfProfiler: PerformanceProfiler;
+    private renderTextureMonitor: RenderTexturePerformanceMonitor;
 
     constructor() {
         // Create the PIXI Application with consistent sizing and pixel density
@@ -90,6 +96,7 @@ class Game {
             width: this.app.renderer.width,
             height: this.app.renderer.height
         });
+        labelRenderTexture(this.combinedRenderTexture, 'CombinedMain');
 
         // Initialize combined textures for shading (following same pattern as rtMain)
         this.shadingCombinedContainer = new PIXI.Container();
@@ -101,6 +108,7 @@ class Game {
             width: this.app.renderer.width,
             height: this.app.renderer.height
         });
+        labelRenderTexture(this.shadingCombinedRenderTexture, 'CombinedShading');
 
         // Initialize combined textures for blurmap (following same pattern as rtMain)
         this.blurMapCombinedContainer = new PIXI.Container();
@@ -112,6 +120,7 @@ class Game {
             width: this.app.renderer.width,
             height: this.app.renderer.height
         });
+        labelRenderTexture(this.blurMapCombinedRenderTexture, 'CombinedBlurMap');
 
         // Add the PIXI canvas to the container div
         const canvas = this.app.view as HTMLCanvasElement;
@@ -141,6 +150,7 @@ class Game {
         document.body.appendChild(perfDiv);
         this.perfMonitor = new PerformanceMonitor(perfDiv);
         this.perfProfiler = new PerformanceProfiler(this.perfMonitor);
+        this.renderTextureMonitor = new RenderTexturePerformanceMonitor(this.app.renderer as PIXI.Renderer);
 
         // Handle resize events
         this.handleResize();
@@ -288,6 +298,18 @@ class Game {
                 this.perfProfiler.clear();
                 this.perfMonitor.clear();
                 console.log('Performance data cleared');
+            } else if (e.key === '5') {
+                this.renderTextureMonitor.logPerformanceReport();
+            } else if (e.key === '6') {
+                // Toggle render texture monitoring
+                const stats = this.renderTextureMonitor.getStatistics();
+                const newState = stats.totalCalls === 0; // If no calls yet, enable it
+                this.renderTextureMonitor.setEnabled(newState);
+            } else if (e.key === '7') {
+                // Toggle render texture overlay visibility
+                const isVisible = this.renderTextureMonitor.getStatistics().totalCalls > 0; // Simple check
+                this.renderTextureMonitor.setOverlayVisible(!isVisible);
+                console.log(`Render texture overlay ${!isVisible ? 'shown' : 'hidden'}`);
             }
         };
         document.addEventListener('keydown', this.keydownHandler);
@@ -302,6 +324,9 @@ class Game {
         console.log('  2 - Monitor performance report');
         console.log('  3 - Toggle profiling on/off');
         console.log('  4 - Clear performance data');
+        console.log('  5 - Render texture performance report');
+        console.log('  6 - Toggle render texture monitoring');
+        console.log('  7 - Toggle render texture overlay visibility');
 
     }
 
@@ -359,6 +384,7 @@ class Game {
             width: this.app.renderer.width,
             height: this.app.renderer.height
         });
+        labelRenderTexture(this.combinedRenderTexture, 'CombinedMain');
 
         // Resize the combined shading render texture
         this.shadingCombinedRenderTexture.destroy(true);
@@ -366,6 +392,7 @@ class Game {
             width: this.app.renderer.width,
             height: this.app.renderer.height
         });
+        labelRenderTexture(this.shadingCombinedRenderTexture, 'CombinedShading');
 
         // Resize the combined blurmap render texture
         this.blurMapCombinedRenderTexture.destroy(true);
@@ -373,6 +400,7 @@ class Game {
             width: this.app.renderer.width,
             height: this.app.renderer.height
         });
+        labelRenderTexture(this.blurMapCombinedRenderTexture, 'CombinedBlurMap');
 
         // Event overlay removed - using data binding instead
 
@@ -477,6 +505,7 @@ class Game {
         this.riveCanvasMain.cleanup();
         this.riveCanvasShading.cleanup();
         this.riveCanvasBlurMap.cleanup();
+        this.renderTextureMonitor.destroy();
         // Event overlay cleanup removed - using data binding instead
     }
 

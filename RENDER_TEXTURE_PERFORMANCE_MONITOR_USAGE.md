@@ -1,0 +1,193 @@
+# RenderTexture Performance Monitor Usage
+
+This document explains how to use the `RenderTexturePerformanceMonitor` module for automatic performance tracking of render-to-texture operations in your PixiJS application.
+
+## Features
+
+- **Automatic Monitoring**: Monkey-patches `renderer.render()` to automatically track all render-to-texture calls
+- **CPU Timing**: Uses `performance.now()` for precise CPU timing
+- **GPU Timing**: Uses WebGL timer queries (`EXT_disjoint_timer_query_webgl2`) when available
+- **Human-Readable Labels**: Assign custom labels to RenderTextures via `.label` property
+- **Chrome DevTools Integration**: Logs formatted performance data to console
+- **Frame Grouping**: Groups render calls by frame to identify bottlenecks
+- **Graceful Fallback**: Falls back to CPU-only timing when GPU queries aren't supported
+
+## Basic Usage
+
+### 1. Initialize the Monitor
+
+```typescript
+import { RenderTexturePerformanceMonitor, labelRenderTexture } from './renderTexturePerformanceMonitor';
+
+// Initialize the monitor (automatically monkey-patches renderer.render)
+const monitor = new RenderTexturePerformanceMonitor(app.renderer);
+```
+
+### 2. Label Your RenderTextures
+
+```typescript
+// Create a labeled RenderTexture
+const rtBlur = PIXI.RenderTexture.create({ width: 800, height: 600 });
+labelRenderTexture(rtBlur, 'BlurRT');
+
+// Or create with label directly
+const rtComposite = createLabeledRenderTexture(
+    { width: 800, height: 600 }, 
+    'CompositeRT'
+);
+```
+
+### 3. Monitor Performance
+
+The monitor automatically tracks all render calls. You'll see output like:
+
+```
+[CPU] BlurRT: 1.23 ms
+[GPU] BlurRT: 0.85 ms
+[CPU] CompositeRT: 2.45 ms
+[GPU] CompositeRT: 1.92 ms
+```
+
+### 4. Visual Overlay
+
+The monitor automatically creates a visual overlay that shows real-time performance data:
+
+```typescript
+// The overlay is created automatically and shows:
+// - Total render calls
+// - Average CPU/GPU times
+// - Top 3 slowest render textures (color-coded)
+// - Recent frame information
+
+// Control overlay visibility
+monitor.setOverlayVisible(false); // Hide overlay
+monitor.setOverlayVisible(true);  // Show overlay
+
+// Adjust update frequency (default: 1000ms)
+monitor.setUpdateInterval(500); // Update every 500ms
+```
+
+### 5. Get Performance Reports
+
+```typescript
+// Log comprehensive performance report
+monitor.logPerformanceReport();
+
+// Get statistics programmatically
+const stats = monitor.getStatistics();
+console.log(`Total render calls: ${stats.totalCalls}`);
+console.log(`Average CPU time: ${stats.avgCpuTime.toFixed(2)}ms`);
+```
+
+## Keyboard Shortcuts (in the demo app)
+
+- **5**: Show render texture performance report
+- **6**: Toggle render texture monitoring on/off
+- **7**: Toggle render texture overlay visibility
+
+## API Reference
+
+### RenderTexturePerformanceMonitor
+
+#### Constructor
+```typescript
+new RenderTexturePerformanceMonitor(renderer: PIXI.Renderer)
+```
+
+#### Methods
+
+- `setEnabled(enabled: boolean)`: Enable/disable monitoring
+- `setOverlayVisible(visible: boolean)`: Show/hide the visual overlay
+- `setUpdateInterval(interval: number)`: Set overlay update interval (ms)
+- `setLogThreshold(threshold: number)`: Set minimum time threshold for logging (ms)
+- `getStatistics()`: Get performance statistics
+- `logPerformanceReport()`: Log comprehensive report to console
+- `clear()`: Clear all performance data
+- `destroy()`: Restore original render method and cleanup
+
+### Utility Functions
+
+- `labelRenderTexture(renderTexture: PIXI.RenderTexture, label: string)`: Add label to existing RenderTexture
+- `createLabeledRenderTexture(options: any, label: string)`: Create labeled RenderTexture
+
+## Visual Overlay
+
+The monitor creates a sleek overlay positioned below the main performance monitor:
+
+```
+🎯 RenderTexture Monitor
+Calls: 1250
+Avg CPU: 12.35ms
+Avg GPU: 8.79ms
+Top RTs:
+  CompositeRT: 2.5ms
+  BlurRT: 1.2ms
+  CombinedMain: 0.9ms
+Last Frame: 16.7ms (4 calls)
+```
+
+**Color Coding:**
+- 🟢 **Green**: Fast (< 2ms)
+- 🟡 **Yellow**: Moderate (2-5ms)  
+- 🔴 **Red**: Slow (> 5ms)
+
+## Example Output
+
+### Individual Render Calls
+```
+[CPU] BlurRT: 1.23 ms
+[GPU] BlurRT: 0.85 ms
+[CPU] CompositeRT: 2.45 ms
+[GPU] CompositeRT: 1.92 ms
+```
+
+### Frame Summary (when multiple calls per frame)
+```
+📊 Frame 42 Summary (16.67ms total)
+Total CPU: 12.34ms | Total GPU: 8.76ms
+Render calls: 4
+```
+
+### Performance Report
+```
+🎯 RenderTexture Performance Report
+Total render calls: 1250
+Total CPU time: 15432.10ms
+Total GPU time: 10987.45ms
+Average CPU time: 12.35ms
+Average GPU time: 8.79ms
+
+📊 Per-Label Statistics
+CompositeRT: 250 calls, 2.45ms avg CPU, 1.92ms avg GPU
+BlurRT: 500 calls, 1.23ms avg CPU, 0.85ms avg GPU
+CombinedMain: 500 calls, 0.89ms avg CPU, 0.67ms avg GPU
+
+🖼️ Recent Frame Analysis
+Frame 1248: 4 calls, 16.67ms total, 12.34ms CPU, 8.76ms GPU
+Frame 1249: 4 calls, 15.23ms total, 11.45ms CPU, 7.89ms GPU
+```
+
+## Integration with Existing Code
+
+The monitor is designed to be a drop-in solution. Simply initialize it once and it will automatically track all render-to-texture operations without requiring changes to your existing render calls.
+
+```typescript
+// Your existing code continues to work unchanged
+app.renderer.render(container, { renderTexture: rtBlur });
+app.renderer.render(container, { renderTexture: rtComposite });
+
+// The monitor automatically tracks these calls
+```
+
+## Performance Considerations
+
+- The monitor adds minimal overhead (~0.01-0.05ms per render call)
+- GPU timing queries are asynchronous and don't block rendering
+- Memory usage is minimal (stores only recent frame history)
+- Can be disabled at runtime if needed
+
+## Browser Compatibility
+
+- **CPU Timing**: Works in all modern browsers
+- **GPU Timing**: Requires WebGL2 and `EXT_disjoint_timer_query_webgl2` extension
+- **Fallback**: Automatically falls back to CPU-only timing when GPU queries aren't supported

@@ -1,0 +1,547 @@
+import * as PIXI from 'pixi.js';
+
+/**
+ * RenderTexturePerformanceMonitor - A drop-in performance monitoring module for PixiJS
+ * 
+ * Features:
+ * - Monkey-patches renderer.render() to automatically track all render-to-texture calls
+ * - CPU timing using performance.now()
+ * - GPU timing using WebGL timer queries (EXT_disjoint_timer_query_webgl2) when available
+ * - Human-readable labels via .label property on RenderTextures
+ * - Chrome DevTools console logging with formatted output
+ * - Frame grouping to identify slowest RTs per frame
+ * - Graceful fallback to CPU-only timing when GPU queries aren't supported
+ */
+
+interface RenderCall {
+    label: string;
+    cpuStart: number;
+    cpuEnd?: number;
+    gpuQuery?: WebGLQuery;
+    gpuStart?: number;
+    gpuEnd?: number;
+    isComplete: boolean;
+}
+
+interface FrameData {
+    frameNumber: number;
+    renderCalls: RenderCall[];
+    totalCpuTime: number;
+    totalGpuTime: number;
+    startTime: number;
+    endTime?: number;
+}
+
+export class RenderTexturePerformanceMonitor {
+    private originalRender!: typeof PIXI.Renderer.prototype.render;
+    private renderer: PIXI.Renderer;
+    private gl: WebGL2RenderingContext;
+    private timerQueryExtension: any;
+    private isEnabled: boolean = true;
+    private currentFrame: FrameData | null = null;
+    private frameHistory: FrameData[] = [];
+    private maxFrameHistory: number = 10;
+    private frameCounter: number = 0;
+    private pendingQueries: WebGLQuery[] = [];
+    private logThreshold: number = 0.1; // Only log calls that take more than 0.1ms
+    
+    // Statistics tracking
+    private totalCalls: number = 0;
+    private totalCpuTime: number = 0;
+    private totalGpuTime: number = 0;
+    private labelStats: Map<string, { calls: number; totalCpu: number; totalGpu: number; avgCpu: number; avgGpu: number }> = new Map();
+    
+    // Visual overlay
+    private displayElement!: HTMLElement;
+    private updateInterval: number = 1000; // Update overlay every 1 second
+    private lastUpdateTime: number = 0;
+    private showOverlay: boolean = true;
+
+    constructor(renderer: PIXI.Renderer) {
+        this.renderer = renderer;
+        this.gl = renderer.gl as WebGL2RenderingContext;
+        
+        // Check for WebGL timer query support
+        this.timerQueryExtension = this.gl.getExtension('EXT_disjoint_timer_query_webgl2');
+        
+        if (this.timerQueryExtension) {
+            console.log('🎯 RenderTexturePerformanceMonitor: WebGL timer queries supported');
+        } else {
+            console.log('⚠️ RenderTexturePerformanceMonitor: WebGL timer queries not supported, using CPU-only timing');
+        }
+        
+        // Create visual overlay
+        this.createOverlay();
+        
+        this.initialize();
+    }
+
+    private initialize(): void {
+        // Store the original render method
+        this.originalRender = this.renderer.render.bind(this.renderer);
+        
+        // Monkey-patch the render method
+        this.renderer.render = (displayObject: PIXI.DisplayObject, options?: PIXI.IRendererRenderOptions) => {
+            return this.monitoredRender(displayObject, options);
+        };
+        
+        console.log('🚀 RenderTexturePerformanceMonitor initialized');
+    }
+
+    private createOverlay(): void {
+        // Create overlay element
+        this.displayElement = document.createElement('div');
+        this.displayElement.style.position = 'fixed';
+        this.displayElement.style.top = '60px'; // Position below the main performance monitor
+        this.displayElement.style.left = '0';
+        this.displayElement.style.padding = '8px 12px';
+        this.displayElement.style.background = 'rgba(0, 0, 0, 0.8)';
+        this.displayElement.style.color = '#00ff44';
+        this.displayElement.style.fontFamily = 'monospace';
+        this.displayElement.style.fontSize = '11px';
+        this.displayElement.style.lineHeight = '1.4';
+        this.displayElement.style.borderRadius = '0 8px 8px 0';
+        this.displayElement.style.border = '1px solid #00ff44';
+        this.displayElement.style.borderLeft = 'none';
+        this.displayElement.style.maxWidth = '300px';
+        this.displayElement.style.zIndex = '1000';
+        this.displayElement.style.pointerEvents = 'none';
+        this.displayElement.style.userSelect = 'none';
+        
+        // Add title
+        this.displayElement.innerHTML = `
+            <div style="font-weight: bold; margin-bottom: 4px; color: #00ff44;">
+                🎯 RenderTexture Monitor
+            </div>
+            <div style="color: #888; font-size: 10px;">
+                Initializing...
+            </div>
+        `;
+        
+        document.body.appendChild(this.displayElement);
+    }
+
+    private updateOverlay(): void {
+        if (!this.showOverlay) return;
+        
+        const now = performance.now();
+        if (now - this.lastUpdateTime < this.updateInterval) return;
+        
+        this.lastUpdateTime = now;
+        
+        const stats = this.getStatistics();
+        const recentFrames = this.frameHistory.slice(-3); // Show last 3 frames
+        
+        let overlayContent = `
+            <div style="font-weight: bold; margin-bottom: 4px; color: #00ff44;">
+                🎯 RenderTexture Monitor
+            </div>
+        `;
+        
+        if (stats.totalCalls > 0) {
+            overlayContent += `
+                <div style="margin-bottom: 4px;">
+                    <span style="color: #888;">Calls:</span> ${stats.totalCalls}
+                </div>
+                <div style="margin-bottom: 4px;">
+                    <span style="color: #888;">Avg CPU:</span> ${stats.avgCpuTime.toFixed(2)}ms
+                </div>
+            `;
+            
+            if (stats.avgGpuTime > 0) {
+                overlayContent += `
+                    <div style="margin-bottom: 4px;">
+                        <span style="color: #888;">Avg GPU:</span> ${stats.avgGpuTime.toFixed(2)}ms
+                    </div>
+                `;
+            }
+            
+            // Show top 3 slowest render textures
+            const sortedLabels = Array.from(stats.labelStats.entries())
+                .sort(([,a], [,b]) => b.avgCpu - a.avgCpu)
+                .slice(0, 3);
+            
+            if (sortedLabels.length > 0) {
+                overlayContent += `<div style="margin-top: 6px; color: #888; font-size: 10px;">Top RTs:</div>`;
+                for (const [label, labelStats] of sortedLabels) {
+                    const color = labelStats.avgCpu > 5 ? '#ff4444' : labelStats.avgCpu > 2 ? '#ffaa44' : '#44ff44';
+                    overlayContent += `
+                        <div style="font-size: 10px; margin-left: 8px;">
+                            <span style="color: ${color};">${label}:</span> ${labelStats.avgCpu.toFixed(1)}ms
+                        </div>
+                    `;
+                }
+            }
+            
+            // Show recent frame info
+            if (recentFrames.length > 0) {
+                const latestFrame = recentFrames[recentFrames.length - 1];
+                const frameTime = (latestFrame.endTime || 0) - latestFrame.startTime;
+                overlayContent += `
+                    <div style="margin-top: 6px; color: #888; font-size: 10px;">
+                        Last Frame: ${frameTime.toFixed(1)}ms (${latestFrame.renderCalls.length} calls)
+                    </div>
+                `;
+            }
+        } else {
+            overlayContent += `
+                <div style="color: #888; font-size: 10px;">
+                    No render calls yet...
+                </div>
+            `;
+        }
+        
+        this.displayElement.innerHTML = overlayContent;
+    }
+
+    private monitoredRender(displayObject: PIXI.DisplayObject, options?: PIXI.IRendererRenderOptions): void {
+        if (!this.isEnabled) {
+            this.originalRender(displayObject, options);
+            return;
+        }
+
+        const renderTexture = options?.renderTexture;
+        const isRenderToTexture = !!renderTexture;
+        
+        // Start new frame if this is a screen render (no renderTexture)
+        if (!isRenderToTexture && this.currentFrame) {
+            this.finalizeFrame();
+        }
+        
+        if (!isRenderToTexture) {
+            this.startNewFrame();
+        }
+
+        // Create render call data
+        const label = this.getRenderTextureLabel(renderTexture);
+        const renderCall: RenderCall = {
+            label,
+            cpuStart: performance.now(),
+            isComplete: false
+        };
+
+        // Start GPU timing if supported
+        if (this.timerQueryExtension && isRenderToTexture) {
+            const query = this.gl.createQuery();
+            if (query) {
+                renderCall.gpuQuery = query;
+                this.gl.beginQuery(this.timerQueryExtension.TIME_ELAPSED_EXT, query);
+                renderCall.gpuStart = performance.now();
+            }
+        }
+
+        // Add to current frame
+        if (this.currentFrame) {
+            this.currentFrame.renderCalls.push(renderCall);
+        }
+
+        // Execute the original render
+        this.originalRender(displayObject, options);
+
+        // End timing
+        renderCall.cpuEnd = performance.now();
+        renderCall.isComplete = true;
+
+        // End GPU timing if started
+        if (this.timerQueryExtension && renderCall.gpuQuery && isRenderToTexture) {
+            this.gl.endQuery(this.timerQueryExtension.TIME_ELAPSED_EXT);
+            renderCall.gpuEnd = performance.now();
+            this.pendingQueries.push(renderCall.gpuQuery);
+        }
+
+        // Update frame totals
+        if (this.currentFrame) {
+            const cpuTime = renderCall.cpuEnd - renderCall.cpuStart;
+            this.currentFrame.totalCpuTime += cpuTime;
+        }
+
+        // Process pending GPU queries
+        this.processPendingQueries();
+        
+        // Update overlay periodically
+        this.updateOverlay();
+    }
+
+    private getRenderTextureLabel(renderTexture?: PIXI.RenderTexture): string {
+        if (!renderTexture) {
+            return 'Screen';
+        }
+        
+        // Check for custom label property
+        if ((renderTexture as any).label) {
+            return (renderTexture as any).label;
+        }
+        
+        return 'RenderTexture';
+    }
+
+    private startNewFrame(): void {
+        this.currentFrame = {
+            frameNumber: this.frameCounter++,
+            renderCalls: [],
+            totalCpuTime: 0,
+            totalGpuTime: 0,
+            startTime: performance.now()
+        };
+    }
+
+    private finalizeFrame(): void {
+        if (!this.currentFrame) return;
+
+        this.currentFrame.endTime = performance.now();
+        
+        // Process any remaining GPU queries
+        this.processPendingQueries();
+        
+        // Log frame results
+        this.logFrameResults(this.currentFrame);
+        
+        // Add to history
+        this.frameHistory.push(this.currentFrame);
+        if (this.frameHistory.length > this.maxFrameHistory) {
+            this.frameHistory.shift();
+        }
+        
+        this.currentFrame = null;
+    }
+
+    private processPendingQueries(): void {
+        if (!this.timerQueryExtension || this.pendingQueries.length === 0) return;
+
+        const completedQueries: WebGLQuery[] = [];
+        
+        for (const query of this.pendingQueries) {
+            const available = this.gl.getQueryParameter(query, this.gl.QUERY_RESULT_AVAILABLE);
+            if (available) {
+                const gpuTime = this.gl.getQueryParameter(query, this.gl.QUERY_RESULT) / 1000000; // Convert to milliseconds
+                
+                // Find the corresponding render call
+                if (this.currentFrame) {
+                    const renderCall = this.currentFrame.renderCalls.find(rc => rc.gpuQuery === query);
+                    if (renderCall) {
+                        renderCall.gpuEnd = gpuTime;
+                        this.currentFrame.totalGpuTime += gpuTime;
+                    }
+                }
+                
+                this.gl.deleteQuery(query);
+                completedQueries.push(query);
+            }
+        }
+        
+        // Remove completed queries
+        this.pendingQueries = this.pendingQueries.filter(q => !completedQueries.includes(q));
+    }
+
+    private logFrameResults(frame: FrameData): void {
+        if (frame.renderCalls.length === 0) return;
+
+        // Sort render calls by CPU time (slowest first)
+        const sortedCalls = [...frame.renderCalls].sort((a, b) => {
+            const aTime = (a.cpuEnd || 0) - a.cpuStart;
+            const bTime = (b.cpuEnd || 0) - b.cpuStart;
+            return bTime - aTime;
+        });
+
+        // Log individual render calls
+        for (const call of sortedCalls) {
+            const cpuTime = (call.cpuEnd || 0) - call.cpuStart;
+            
+            if (cpuTime >= this.logThreshold) {
+                let logMessage = `[CPU] ${call.label}: ${cpuTime.toFixed(2)} ms`;
+                
+                if (call.gpuEnd !== undefined) {
+                    logMessage += ` | [GPU] ${call.label}: ${call.gpuEnd.toFixed(2)} ms`;
+                }
+                
+                console.log(logMessage);
+                
+                // Update statistics
+                this.updateStatistics(call.label, cpuTime, call.gpuEnd || 0);
+            }
+        }
+
+        // Log frame summary if there are multiple render calls
+        if (frame.renderCalls.length > 1) {
+            const frameTime = (frame.endTime || 0) - frame.startTime;
+            console.group(`📊 Frame ${frame.frameNumber} Summary (${frameTime.toFixed(2)}ms total)`);
+            console.log(`Total CPU: ${frame.totalCpuTime.toFixed(2)}ms | Total GPU: ${frame.totalGpuTime.toFixed(2)}ms`);
+            console.log(`Render calls: ${frame.renderCalls.length}`);
+            console.groupEnd();
+        }
+    }
+
+    private updateStatistics(label: string, cpuTime: number, gpuTime: number): void {
+        this.totalCalls++;
+        this.totalCpuTime += cpuTime;
+        this.totalGpuTime += gpuTime;
+
+        if (!this.labelStats.has(label)) {
+            this.labelStats.set(label, {
+                calls: 0,
+                totalCpu: 0,
+                totalGpu: 0,
+                avgCpu: 0,
+                avgGpu: 0
+            });
+        }
+
+        const stats = this.labelStats.get(label)!;
+        stats.calls++;
+        stats.totalCpu += cpuTime;
+        stats.totalGpu += gpuTime;
+        stats.avgCpu = stats.totalCpu / stats.calls;
+        stats.avgGpu = stats.totalGpu / stats.calls;
+    }
+
+    /**
+     * Enable or disable monitoring
+     */
+    public setEnabled(enabled: boolean): void {
+        this.isEnabled = enabled;
+        console.log(`RenderTexturePerformanceMonitor ${enabled ? 'enabled' : 'disabled'}`);
+    }
+
+    /**
+     * Show or hide the visual overlay
+     */
+    public setOverlayVisible(visible: boolean): void {
+        this.showOverlay = visible;
+        if (this.displayElement) {
+            this.displayElement.style.display = visible ? 'block' : 'none';
+        }
+    }
+
+    /**
+     * Set the overlay update interval (in milliseconds)
+     */
+    public setUpdateInterval(interval: number): void {
+        this.updateInterval = interval;
+    }
+
+    /**
+     * Set the minimum time threshold for logging (in milliseconds)
+     */
+    public setLogThreshold(threshold: number): void {
+        this.logThreshold = threshold;
+    }
+
+    /**
+     * Get performance statistics
+     */
+    public getStatistics(): {
+        totalCalls: number;
+        totalCpuTime: number;
+        totalGpuTime: number;
+        avgCpuTime: number;
+        avgGpuTime: number;
+        labelStats: Map<string, any>;
+        frameHistory: FrameData[];
+    } {
+        return {
+            totalCalls: this.totalCalls,
+            totalCpuTime: this.totalCpuTime,
+            totalGpuTime: this.totalGpuTime,
+            avgCpuTime: this.totalCalls > 0 ? this.totalCpuTime / this.totalCalls : 0,
+            avgGpuTime: this.totalCalls > 0 ? this.totalGpuTime / this.totalCalls : 0,
+            labelStats: new Map(this.labelStats),
+            frameHistory: [...this.frameHistory]
+        };
+    }
+
+    /**
+     * Log comprehensive performance report
+     */
+    public logPerformanceReport(): void {
+        const stats = this.getStatistics();
+        
+        console.group('🎯 RenderTexture Performance Report');
+        console.log(`Total render calls: ${stats.totalCalls}`);
+        console.log(`Total CPU time: ${stats.totalCpuTime.toFixed(2)}ms`);
+        console.log(`Total GPU time: ${stats.totalGpuTime.toFixed(2)}ms`);
+        console.log(`Average CPU time: ${stats.avgCpuTime.toFixed(2)}ms`);
+        console.log(`Average GPU time: ${stats.avgGpuTime.toFixed(2)}ms`);
+        
+        if (stats.labelStats.size > 0) {
+            console.group('📊 Per-Label Statistics');
+            const sortedLabels = Array.from(stats.labelStats.entries())
+                .sort(([,a], [,b]) => b.totalCpu - a.totalCpu);
+            
+            for (const [label, labelStats] of sortedLabels) {
+                console.log(`${label}: ${labelStats.calls} calls, ${labelStats.avgCpu.toFixed(2)}ms avg CPU, ${labelStats.avgGpu.toFixed(2)}ms avg GPU`);
+            }
+            console.groupEnd();
+        }
+        
+        if (stats.frameHistory.length > 0) {
+            console.group('🖼️ Recent Frame Analysis');
+            const recentFrames = stats.frameHistory.slice(-5);
+            for (const frame of recentFrames) {
+                const frameTime = (frame.endTime || 0) - frame.startTime;
+                console.log(`Frame ${frame.frameNumber}: ${frame.renderCalls.length} calls, ${frameTime.toFixed(2)}ms total, ${frame.totalCpuTime.toFixed(2)}ms CPU, ${frame.totalGpuTime.toFixed(2)}ms GPU`);
+            }
+            console.groupEnd();
+        }
+        
+        console.groupEnd();
+    }
+
+    /**
+     * Clear all performance data
+     */
+    public clear(): void {
+        this.totalCalls = 0;
+        this.totalCpuTime = 0;
+        this.totalGpuTime = 0;
+        this.labelStats.clear();
+        this.frameHistory = [];
+        this.frameCounter = 0;
+        this.currentFrame = null;
+        
+        // Clean up pending queries
+        for (const query of this.pendingQueries) {
+            this.gl.deleteQuery(query);
+        }
+        this.pendingQueries = [];
+        
+        console.log('RenderTexturePerformanceMonitor data cleared');
+    }
+
+    /**
+     * Restore the original render method (cleanup)
+     */
+    public destroy(): void {
+        if (this.originalRender) {
+            this.renderer.render = this.originalRender;
+        }
+        
+        // Clean up pending queries
+        for (const query of this.pendingQueries) {
+            this.gl.deleteQuery(query);
+        }
+        this.pendingQueries = [];
+        
+        // Remove overlay from DOM
+        if (this.displayElement && this.displayElement.parentNode) {
+            this.displayElement.parentNode.removeChild(this.displayElement);
+        }
+        
+        console.log('RenderTexturePerformanceMonitor destroyed');
+    }
+}
+
+/**
+ * Utility function to add a label to a RenderTexture
+ */
+export function labelRenderTexture(renderTexture: PIXI.RenderTexture, label: string): void {
+    (renderTexture as any).label = label;
+}
+
+/**
+ * Utility function to create a labeled RenderTexture
+ */
+export function createLabeledRenderTexture(options: any, label: string): PIXI.RenderTexture {
+    const renderTexture = PIXI.RenderTexture.create(options);
+    labelRenderTexture(renderTexture, label);
+    return renderTexture;
+}
