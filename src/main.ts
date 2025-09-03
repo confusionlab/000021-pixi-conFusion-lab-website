@@ -30,6 +30,12 @@ class Game {
     private useRive: boolean = true; // Flag to enable/disable Rive
     private usePixi: boolean = true; // Flag to enable/disable Pixi main container
     private riveOnTop: boolean = true; // Flag to control which is on top (true = Rive on top, false = Pixi on top)
+    
+    // Persistent sprites for combining content (performance optimized - no per-frame object creation)
+    private riveSprite: PIXI.Sprite;
+    private pixiSprite: PIXI.Sprite;
+    private combinedContainer: PIXI.Container;
+    private combinedRenderTexture: PIXI.RenderTexture;
 
     constructor() {
         // Create the PIXI Application with viewport-based sizing
@@ -46,6 +52,18 @@ class Game {
 
         // Initialize Rive texture integration with Pixi
         this.rtMainRive = new RtMainRive(this.app, this.riveCanvas);
+
+        // Initialize persistent sprites and container for combining content
+        this.combinedContainer = new PIXI.Container();
+        this.riveSprite = new PIXI.Sprite();
+        this.pixiSprite = new PIXI.Sprite();
+        this.combinedContainer.addChild(this.pixiSprite, this.riveSprite);
+        
+        // Create the combined render texture
+        this.combinedRenderTexture = PIXI.RenderTexture.create({
+            width: window.innerWidth,
+            height: window.innerHeight
+        });
 
         // Add the canvas to the DOM
         const canvas = this.app.view as HTMLCanvasElement;
@@ -74,8 +92,8 @@ class Game {
             }
             renderMainContainer(this.app, this.mainCtx);
             renderShadingContainer(this.app, this.mainCtx);
-            // Update the combined render texture with fresh content
-            this.updateCombinedRenderTexture();
+            // Update the combined content with fresh textures
+            this.updateCombinedContent();
             // Execute post-process pipeline in order
             this.pipeline.renderAll();
         });
@@ -85,9 +103,9 @@ class Game {
         // Build modular pipeline matching the original ordering
         this.pipeline = new RenderPipeline(this.app);
         
-        // Create a combined render texture for rtMain that combines Rive and Pixi based on flags
-        const combinedRenderTexture = this.createCombinedRenderTexture();
-        this.pipeline.registerResource('rtMain', combinedRenderTexture);
+        // Initialize the combined content and register with pipeline
+        this.updateCombinedContent();
+        this.pipeline.registerResource('rtMain', this.combinedRenderTexture);
         this.pipeline.registerResource('rtShading', this.mainCtx.rtShading);
 
         // Passes: shading blur (in-place on rtShading)
@@ -139,19 +157,19 @@ class Game {
             else if (e.key === 'r' || e.key === 'R') {
                 this.useRive = !this.useRive;
                 console.log(`Rive ${this.useRive ? 'enabled' : 'disabled'}`);
-                this.updateCombinedRenderTexture();
+                this.updateCombinedContent();
             }
             // Toggle Pixi on/off
             else if (e.key === 'p' || e.key === 'P') {
                 this.usePixi = !this.usePixi;
                 console.log(`Pixi ${this.usePixi ? 'enabled' : 'disabled'}`);
-                this.updateCombinedRenderTexture();
+                this.updateCombinedContent();
             }
             // Toggle which is on top
             else if (e.key === 't' || e.key === 'T') {
                 this.riveOnTop = !this.riveOnTop;
                 console.log(`Rive is now ${this.riveOnTop ? 'on top' : 'on bottom'}`);
-                this.updateCombinedRenderTexture();
+                this.updateCombinedContent();
             }
             // Show current state
             else if (e.key === 's' || e.key === 'S') {
@@ -191,6 +209,13 @@ class Game {
             this.debugSprite.visible = false;
         }
 
+        // Resize the combined render texture
+        this.combinedRenderTexture.destroy(true);
+        this.combinedRenderTexture = PIXI.RenderTexture.create({
+            width: window.innerWidth,
+            height: window.innerHeight
+        });
+
         // Resize our main container and re-render to texture
         if (this.mainCtx) {
             resizeMainContainer(this.app, this.mainCtx);
@@ -202,7 +227,7 @@ class Game {
         // Update pipeline resource keys to point to resized textures
         if (this.pipeline && this.mainCtx) {
             // Update rtMain with the new combined render texture
-            this.updateCombinedRenderTexture();
+            this.updateCombinedContent();
             this.pipeline.registerResource('rtShading', this.mainCtx.rtShading);
             // Resize downstream passes and render once
             this.pipeline.resizeAll();
@@ -231,6 +256,11 @@ class Game {
         if (this.keydownHandler) {
             document.removeEventListener('keydown', this.keydownHandler);
         }
+        
+        // Clean up persistent sprites and container
+        this.combinedContainer.destroy({ children: true });
+        this.combinedRenderTexture.destroy(true);
+        
         this.rtMainRive.cleanup();
         this.riveCanvas.cleanup();
     }
@@ -261,64 +291,46 @@ class Game {
         this.debugSprite.texture = selected.texture;
     }
 
-    private createCombinedRenderTexture(): PIXI.RenderTexture {
-        const renderTexture = PIXI.RenderTexture.create({
-            width: window.innerWidth,
-            height: window.innerHeight
-        });
-
-        // Create a container to combine Rive and Pixi content
-        const combinedContainer = new PIXI.Container();
-
-        // Add content based on flags and order
-        if (this.useRive && this.usePixi && this.mainCtx) {
-            // Both enabled - add them in the specified order
-            if (this.riveOnTop) {
-                // Pixi first (bottom), then Rive (top)
-                const pixiSprite = new PIXI.Sprite(this.mainCtx.rtMain);
-                combinedContainer.addChild(pixiSprite);
-                const riveSprite = new PIXI.Sprite(this.rtMainRive.getTexture());
-                riveSprite.width = window.innerWidth;
-                riveSprite.height = window.innerHeight;
-                combinedContainer.addChild(riveSprite);
-            } else {
-                // Rive first (bottom), then Pixi (top)
-                const riveSprite = new PIXI.Sprite(this.rtMainRive.getTexture());
-                riveSprite.width = window.innerWidth;
-                riveSprite.height = window.innerHeight;
-                combinedContainer.addChild(riveSprite);
-                const pixiSprite = new PIXI.Sprite(this.mainCtx.rtMain);
-                combinedContainer.addChild(pixiSprite);
-            }
-        } else if (this.useRive) {
-            // Only Rive enabled
-            const riveSprite = new PIXI.Sprite(this.rtMainRive.getTexture());
-            riveSprite.width = window.innerWidth;
-            riveSprite.height = window.innerHeight;
-            combinedContainer.addChild(riveSprite);
-        } else if (this.usePixi && this.mainCtx) {
-            // Only Pixi enabled
-            const pixiSprite = new PIXI.Sprite(this.mainCtx.rtMain);
-            combinedContainer.addChild(pixiSprite);
+    /**
+     * Updates the combined content by modifying existing sprites instead of creating new ones.
+     * This approach eliminates the performance overhead of per-frame object creation/destruction.
+     * Performance benefits:
+     * - No garbage collection pressure
+     * - No per-frame memory allocation
+     * - Single render pass to update the combined texture
+     */
+    private updateCombinedContent(): void {
+        // Update sprite textures and visibility based on flags
+        if (this.usePixi && this.mainCtx) {
+            this.pixiSprite.texture = this.mainCtx.rtMain;
+            this.pixiSprite.visible = true;
+        } else {
+            this.pixiSprite.visible = false;
         }
-
-        // Render the combined container to the render texture
-        this.app.renderer.render(combinedContainer, { renderTexture, clear: true });
-
-        // Clean up the temporary container
-        combinedContainer.destroy({ children: true });
-
-        return renderTexture;
-    }
-
-    private updateCombinedRenderTexture(): void {
-        if (!this.pipeline) return;
-
-        // Create a new combined render texture
-        const newCombinedTexture = this.createCombinedRenderTexture();
         
-        // Update the pipeline resource
-        this.pipeline.registerResource('rtMain', newCombinedTexture);
+        if (this.useRive) {
+            this.riveSprite.texture = this.rtMainRive.getTexture();
+            this.riveSprite.visible = true;
+        } else {
+            this.riveSprite.visible = false;
+        }
+        
+        // Set layer order based on riveOnTop flag
+        if (this.riveOnTop) {
+            // Pixi first (bottom), then Rive (top)
+            this.combinedContainer.setChildIndex(this.pixiSprite, 0);
+            this.combinedContainer.setChildIndex(this.riveSprite, 1);
+        } else {
+            // Rive first (bottom), then Pixi (top)
+            this.combinedContainer.setChildIndex(this.riveSprite, 0);
+            this.combinedContainer.setChildIndex(this.pixiSprite, 1);
+        }
+        
+        // Render the updated combined container to the render texture
+        this.app.renderer.render(this.combinedContainer, { 
+            renderTexture: this.combinedRenderTexture, 
+            clear: true 
+        });
     }
 }
 
