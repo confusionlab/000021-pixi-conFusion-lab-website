@@ -533,6 +533,8 @@ class Game {
                 const base = tex ? tex.baseTexture : null;
                 if (tex && base && base.valid && base.width > 0 && base.height > 0) {
                     this.pixiSprite.texture = tex;
+                    this.pixiSprite.width = this.combinedRenderTexture.width;
+                    this.pixiSprite.height = this.combinedRenderTexture.height;
                     this.pixiSprite.visible = true;
                 } else {
                     this.pixiSprite.texture = PIXI.Texture.EMPTY;
@@ -548,6 +550,8 @@ class Game {
                 const base = tex ? tex.baseTexture : null;
                 if (tex && base && base.valid && base.width > 0 && base.height > 0) {
                     this.riveSprite.texture = tex;
+                    this.riveSprite.width = this.combinedRenderTexture.width;
+                    this.riveSprite.height = this.combinedRenderTexture.height;
                     this.riveSprite.visible = true;
                 } else {
                     this.riveSprite.texture = PIXI.Texture.EMPTY;
@@ -589,6 +593,8 @@ class Game {
             const base = tex ? tex.baseTexture : null;
             if (tex && base && base.valid && base.width > 0 && base.height > 0) {
                 this.shadingPixiSprite.texture = tex;
+                this.shadingPixiSprite.width = this.shadingCombinedRenderTexture.width;
+                this.shadingPixiSprite.height = this.shadingCombinedRenderTexture.height;
                 this.shadingPixiSprite.visible = true;
             } else {
                 this.shadingPixiSprite.texture = PIXI.Texture.EMPTY;
@@ -604,6 +610,8 @@ class Game {
             const base = tex ? tex.baseTexture : null;
             if (tex && base && base.valid && base.width > 0 && base.height > 0) {
                 this.shadingRiveSprite.texture = tex;
+                this.shadingRiveSprite.width = this.shadingCombinedRenderTexture.width;
+                this.shadingRiveSprite.height = this.shadingCombinedRenderTexture.height;
                 this.shadingRiveSprite.visible = true;
             } else {
                 this.shadingRiveSprite.texture = PIXI.Texture.EMPTY;
@@ -645,6 +653,8 @@ class Game {
             const base = pixiBlurMapTexture ? pixiBlurMapTexture.baseTexture : null;
             if (pixiBlurMapTexture && base && base.valid && base.width > 0 && base.height > 0) {
                 this.blurMapPixiSprite.texture = pixiBlurMapTexture;
+                this.blurMapPixiSprite.width = this.blurMapCombinedRenderTexture.width;
+                this.blurMapPixiSprite.height = this.blurMapCombinedRenderTexture.height;
                 this.blurMapPixiSprite.visible = true;
             } else {
                 this.blurMapPixiSprite.texture = PIXI.Texture.EMPTY;
@@ -660,6 +670,8 @@ class Game {
             const base = tex ? tex.baseTexture : null;
             if (tex && base && base.valid && base.width > 0 && base.height > 0) {
                 this.blurMapRiveSprite.texture = tex;
+                this.blurMapRiveSprite.width = this.blurMapCombinedRenderTexture.width;
+                this.blurMapRiveSprite.height = this.blurMapCombinedRenderTexture.height;
                 this.blurMapRiveSprite.visible = true;
             } else {
                 this.blurMapRiveSprite.texture = PIXI.Texture.EMPTY;
