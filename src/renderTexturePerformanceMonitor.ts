@@ -103,7 +103,9 @@ export class RenderTexturePerformanceMonitor {
         this.displayElement.style.borderRadius = '0 8px 8px 0';
         this.displayElement.style.border = '1px solid #00ff44';
         this.displayElement.style.borderLeft = 'none';
-        this.displayElement.style.maxWidth = '300px';
+        this.displayElement.style.maxWidth = '350px';
+        this.displayElement.style.maxHeight = '600px';
+        this.displayElement.style.overflowY = 'auto';
         this.displayElement.style.zIndex = '1000';
         this.displayElement.style.pointerEvents = 'none';
         this.displayElement.style.userSelect = 'none';
@@ -133,59 +135,94 @@ export class RenderTexturePerformanceMonitor {
         const recentFrames = this.frameHistory.slice(-3); // Show last 3 frames
         
         let overlayContent = `
-            <div style="font-weight: bold; margin-bottom: 4px; color: #00ff44;">
+            <div style="font-weight: bold; margin-bottom: 6px; color: #00ff44; border-bottom: 1px solid #333; padding-bottom: 2px;">
                 🎯 RenderTexture Monitor
             </div>
         `;
         
         if (stats.totalCalls > 0) {
+            // Summary stats
             overlayContent += `
-                <div style="margin-bottom: 4px;">
-                    <span style="color: #888;">Calls:</span> ${stats.totalCalls}
-                </div>
-                <div style="margin-bottom: 4px;">
-                    <span style="color: #888;">Avg CPU:</span> ${stats.avgCpuTime.toFixed(2)}ms
+                <div style="margin-bottom: 6px; font-size: 10px; color: #888;">
+                    <div>Total Calls: ${stats.totalCalls}</div>
+                    <div>Avg CPU: ${stats.avgCpuTime.toFixed(2)}ms | Avg GPU: ${stats.avgGpuTime > 0 ? stats.avgGpuTime.toFixed(2) + 'ms' : 'N/A'}</div>
                 </div>
             `;
             
-            if (stats.avgGpuTime > 0) {
-                overlayContent += `
-                    <div style="margin-bottom: 4px;">
-                        <span style="color: #888;">Avg GPU:</span> ${stats.avgGpuTime.toFixed(2)}ms
-                    </div>
-                `;
-            }
-            
-            // Show top 3 slowest render textures
+            // Show ALL render textures with detailed info
             const sortedLabels = Array.from(stats.labelStats.entries())
-                .sort(([,a], [,b]) => b.avgCpu - a.avgCpu)
-                .slice(0, 3);
+                .sort(([,a], [,b]) => b.avgCpu - a.avgCpu);
             
             if (sortedLabels.length > 0) {
-                overlayContent += `<div style="margin-top: 6px; color: #888; font-size: 10px;">Top RTs:</div>`;
+                overlayContent += `<div style="margin-top: 4px; color: #888; font-size: 10px; font-weight: bold;">All Render Textures (${sortedLabels.length}):</div>`;
+                
                 for (const [label, labelStats] of sortedLabels) {
-                    const color = labelStats.avgCpu > 5 ? '#ff4444' : labelStats.avgCpu > 2 ? '#ffaa44' : '#44ff44';
+                    const cpuColor = labelStats.avgCpu > 5 ? '#ff4444' : labelStats.avgCpu > 2 ? '#ffaa44' : '#44ff44';
+                    const gpuColor = labelStats.avgGpu > 5 ? '#ff4444' : labelStats.avgGpu > 2 ? '#ffaa44' : '#44ff44';
+                    
+                    // Calculate percentage of total time
+                    const cpuPercentage = stats.totalCpuTime > 0 ? (labelStats.totalCpu / stats.totalCpuTime * 100) : 0;
+                    const gpuPercentage = stats.totalGpuTime > 0 ? (labelStats.totalGpu / stats.totalGpuTime * 100) : 0;
+                    
                     overlayContent += `
-                        <div style="font-size: 10px; margin-left: 8px;">
-                            <span style="color: ${color};">${label}:</span> ${labelStats.avgCpu.toFixed(1)}ms
+                        <div style="font-size: 9px; margin: 2px 0; padding: 2px 4px; background: rgba(0,255,68,0.1); border-radius: 2px;">
+                            <div style="display: flex; justify-content: space-between; align-items: center;">
+                                <span style="color: #00ff44; font-weight: bold;">${label}</span>
+                                <span style="color: #888; font-size: 8px;">${labelStats.calls} calls</span>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; margin-top: 1px;">
+                                <span style="color: ${cpuColor};">CPU: ${labelStats.avgCpu.toFixed(2)}ms</span>
+                                <span style="color: #666; font-size: 8px;">${cpuPercentage.toFixed(1)}%</span>
+                            </div>
+                            ${labelStats.avgGpu > 0 ? `
+                                <div style="display: flex; justify-content: space-between;">
+                                    <span style="color: ${gpuColor};">GPU: ${labelStats.avgGpu.toFixed(2)}ms</span>
+                                    <span style="color: #666; font-size: 8px;">${gpuPercentage.toFixed(1)}%</span>
+                                </div>
+                            ` : ''}
                         </div>
                     `;
                 }
             }
             
-            // Show recent frame info
+            // Show recent frame breakdown
             if (recentFrames.length > 0) {
                 const latestFrame = recentFrames[recentFrames.length - 1];
                 const frameTime = (latestFrame.endTime || 0) - latestFrame.startTime;
+                
                 overlayContent += `
-                    <div style="margin-top: 6px; color: #888; font-size: 10px;">
-                        Last Frame: ${frameTime.toFixed(1)}ms (${latestFrame.renderCalls.length} calls)
+                    <div style="margin-top: 6px; color: #888; font-size: 10px; font-weight: bold; border-top: 1px solid #333; padding-top: 4px;">
+                        Last Frame: ${frameTime.toFixed(1)}ms
                     </div>
                 `;
+                
+                // Show individual render calls from the last frame
+                if (latestFrame.renderCalls.length > 0) {
+                    const sortedCalls = [...latestFrame.renderCalls].sort((a, b) => {
+                        const aTime = (a.cpuEnd || 0) - a.cpuStart;
+                        const bTime = (b.cpuEnd || 0) - b.cpuStart;
+                        return bTime - aTime;
+                    });
+                    
+                    for (const call of sortedCalls) { // Show ALL calls
+                        const cpuTime = (call.cpuEnd || 0) - call.cpuStart;
+                        const gpuTime = call.gpuEnd || 0;
+                        const cpuColor = cpuTime > 5 ? '#ff4444' : cpuTime > 2 ? '#ffaa44' : '#44ff44';
+                        const gpuColor = gpuTime > 5 ? '#ff4444' : gpuTime > 2 ? '#ffaa44' : '#44ff44';
+                        
+                        overlayContent += `
+                            <div style="font-size: 8px; margin: 1px 0; padding: 1px 4px; background: rgba(0,0,0,0.3); border-radius: 1px;">
+                                <span style="color: #00ff44;">${call.label}:</span>
+                                <span style="color: ${cpuColor};">${cpuTime.toFixed(1)}ms</span>
+                                ${gpuTime > 0 ? `<span style="color: ${gpuColor};">/${gpuTime.toFixed(1)}ms</span>` : ''}
+                            </div>
+                        `;
+                    }
+                }
             }
         } else {
             overlayContent += `
-                <div style="color: #888; font-size: 10px;">
+                <div style="color: #888; font-size: 10px; text-align: center; padding: 10px;">
                     No render calls yet...
                 </div>
             `;
@@ -463,12 +500,19 @@ export class RenderTexturePerformanceMonitor {
         console.log(`Average GPU time: ${stats.avgGpuTime.toFixed(2)}ms`);
         
         if (stats.labelStats.size > 0) {
-            console.group('📊 Per-Label Statistics');
+            console.group('📊 Per-Label Statistics (sorted by total CPU time)');
             const sortedLabels = Array.from(stats.labelStats.entries())
                 .sort(([,a], [,b]) => b.totalCpu - a.totalCpu);
             
             for (const [label, labelStats] of sortedLabels) {
-                console.log(`${label}: ${labelStats.calls} calls, ${labelStats.avgCpu.toFixed(2)}ms avg CPU, ${labelStats.avgGpu.toFixed(2)}ms avg GPU`);
+                const cpuPercentage = stats.totalCpuTime > 0 ? (labelStats.totalCpu / stats.totalCpuTime * 100) : 0;
+                const gpuPercentage = stats.totalGpuTime > 0 ? (labelStats.totalGpu / stats.totalGpuTime * 100) : 0;
+                
+                console.log(`${label}:`);
+                console.log(`  Calls: ${labelStats.calls}`);
+                console.log(`  CPU: ${labelStats.avgCpu.toFixed(2)}ms avg (${labelStats.totalCpu.toFixed(2)}ms total, ${cpuPercentage.toFixed(1)}%)`);
+                console.log(`  GPU: ${labelStats.avgGpu.toFixed(2)}ms avg (${labelStats.totalGpu.toFixed(2)}ms total, ${gpuPercentage.toFixed(1)}%)`);
+                console.log(`  Impact: ${(labelStats.avgCpu * labelStats.calls).toFixed(2)}ms total impact`);
             }
             console.groupEnd();
         }
@@ -478,7 +522,21 @@ export class RenderTexturePerformanceMonitor {
             const recentFrames = stats.frameHistory.slice(-5);
             for (const frame of recentFrames) {
                 const frameTime = (frame.endTime || 0) - frame.startTime;
-                console.log(`Frame ${frame.frameNumber}: ${frame.renderCalls.length} calls, ${frameTime.toFixed(2)}ms total, ${frame.totalCpuTime.toFixed(2)}ms CPU, ${frame.totalGpuTime.toFixed(2)}ms GPU`);
+                console.log(`Frame ${frame.frameNumber}: ${frame.renderCalls.length} calls, ${frameTime.toFixed(2)}ms total`);
+                console.log(`  CPU: ${frame.totalCpuTime.toFixed(2)}ms | GPU: ${frame.totalGpuTime.toFixed(2)}ms`);
+                
+                // Show individual render calls for this frame
+                const sortedCalls = [...frame.renderCalls].sort((a, b) => {
+                    const aTime = (a.cpuEnd || 0) - a.cpuStart;
+                    const bTime = (b.cpuEnd || 0) - b.cpuStart;
+                    return bTime - aTime;
+                });
+                
+                for (const call of sortedCalls) {
+                    const cpuTime = (call.cpuEnd || 0) - call.cpuStart;
+                    const gpuTime = call.gpuEnd || 0;
+                    console.log(`    ${call.label}: ${cpuTime.toFixed(2)}ms CPU${gpuTime > 0 ? `, ${gpuTime.toFixed(2)}ms GPU` : ''}`);
+                }
             }
             console.groupEnd();
         }

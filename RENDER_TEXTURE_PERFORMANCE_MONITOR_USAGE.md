@@ -112,24 +112,51 @@ new RenderTexturePerformanceMonitor(renderer: PIXI.Renderer)
 
 ## Visual Overlay
 
-The monitor creates a sleek overlay positioned below the main performance monitor:
+The monitor creates a detailed overlay positioned below the main performance monitor:
 
 ```
 🎯 RenderTexture Monitor
-Calls: 1250
-Avg CPU: 12.35ms
-Avg GPU: 8.79ms
-Top RTs:
-  CompositeRT: 2.5ms
-  BlurRT: 1.2ms
-  CombinedMain: 0.9ms
-Last Frame: 16.7ms (4 calls)
+Total Calls: 1250
+Avg CPU: 12.35ms | Avg GPU: 8.79ms
+
+Render Textures:
+┌─────────────────────────────────┐
+│ CompositeRT              250 calls │
+│ CPU: 2.45ms              15.2%     │
+│ GPU: 1.92ms              12.8%     │
+└─────────────────────────────────┘
+┌─────────────────────────────────┐
+│ BlurRT                  500 calls │
+│ CPU: 1.23ms              8.1%     │
+│ GPU: 0.85ms              5.7%     │
+└─────────────────────────────────┘
+┌─────────────────────────────────┐
+│ CombinedMain            500 calls │
+│ CPU: 0.89ms              5.9%     │
+│ GPU: 0.67ms              4.5%     │
+└─────────────────────────────────┘
+
+Last Frame: 16.7ms
+  CompositeRT: 2.5ms/1.9ms
+  BlurRT: 1.2ms/0.8ms
+  CombinedMain: 0.9ms/0.7ms
+  CombinedShading: 0.8ms/0.6ms
 ```
 
 **Color Coding:**
 - 🟢 **Green**: Fast (< 2ms)
 - 🟡 **Yellow**: Moderate (2-5ms)  
 - 🔴 **Red**: Slow (> 5ms)
+
+**Information Displayed:**
+- **Total calls** and **average times** for all render textures
+- **ALL render texture cards** (no limits) showing:
+  - Number of calls
+  - Average CPU/GPU times
+  - Percentage of total rendering time
+- **Complete last frame breakdown** showing ALL individual render call times
+- **Real-time updates** every second
+- **Scrollable overlay** (600px max height) to accommodate all render textures
 
 ## Example Output
 
