@@ -16,7 +16,11 @@ import { RtMainRive } from './rtMainRive';
 class Game {
     private app: PIXI.Application;
     private riveCanvas: RiveCanvas;
+    private riveCanvasShading?: RiveCanvas;
+    private riveCanvasBlurMap?: RiveCanvas;
     private rtMainRive: RtMainRive;
+    private rtShadingRive?: RtMainRive;
+    private rtBlurMapRive?: RtMainRive;
     private mainCtx?: MainContainerContext;
     private pipeline?: RenderPipeline;
     private blurMapPass?: ReturnType<typeof createBlurMapAdapter>;
@@ -47,11 +51,15 @@ class Game {
             autoDensity: true,
         });
 
-        // Initialize Rive canvas
+        // Initialize Rive canvases
         this.riveCanvas = new RiveCanvas();
+        this.riveCanvasShading = new RiveCanvas();
+        this.riveCanvasBlurMap = new RiveCanvas();
 
-        // Initialize Rive texture integration with Pixi
+        // Initialize Rive texture integrations with Pixi
         this.rtMainRive = new RtMainRive(this.app, this.riveCanvas);
+        this.rtShadingRive = new RtMainRive(this.app, this.riveCanvasShading);
+        this.rtBlurMapRive = new RtMainRive(this.app, this.riveCanvasBlurMap);
 
         // Initialize persistent sprites and container for combining content
         this.combinedContainer = new PIXI.Container();
@@ -107,6 +115,10 @@ class Game {
         this.updateCombinedContent();
         this.pipeline.registerResource('rtMain', this.combinedRenderTexture);
         this.pipeline.registerResource('rtShading', this.mainCtx.rtShading);
+        // Register Rive render textures for debug/consumption
+        if (this.rtMainRive) this.pipeline.registerResource('rtMainRive', this.rtMainRive.getRenderTexture());
+        if (this.rtShadingRive) this.pipeline.registerResource('rtShadingRive', this.rtShadingRive.getRenderTexture());
+        if (this.rtBlurMapRive) this.pipeline.registerResource('rtBlurMapRive', this.rtBlurMapRive.getRenderTexture());
 
         // Passes: shading blur (in-place on rtShading)
         const shadingPost = createShadingPostAdapter('shadingPost', 'rtShading');
@@ -229,6 +241,10 @@ class Game {
             // Update rtMain with the new combined render texture
             this.updateCombinedContent();
             this.pipeline.registerResource('rtShading', this.mainCtx.rtShading);
+            // Re-register Rive render textures which were recreated on resize
+            if (this.rtMainRive) this.pipeline.registerResource('rtMainRive', this.rtMainRive.getRenderTexture());
+            if (this.rtShadingRive) this.pipeline.registerResource('rtShadingRive', this.rtShadingRive.getRenderTexture());
+            if (this.rtBlurMapRive) this.pipeline.registerResource('rtBlurMapRive', this.rtBlurMapRive.getRenderTexture());
             // Resize downstream passes and render once
             this.pipeline.resizeAll();
             renderMainContainer(this.app, this.mainCtx);
@@ -262,14 +278,20 @@ class Game {
         this.combinedRenderTexture.destroy(true);
         
         this.rtMainRive.cleanup();
+        if (this.rtShadingRive) this.rtShadingRive.cleanup();
+        if (this.rtBlurMapRive) this.rtBlurMapRive.cleanup();
         this.riveCanvas.cleanup();
+        if (this.riveCanvasShading) this.riveCanvasShading.cleanup();
+        if (this.riveCanvasBlurMap) this.riveCanvasBlurMap.cleanup();
     }
 
     private refreshDebugTextures(): void {
         this.debugTextures = [];
         
-        // Add Rive texture first
-        this.debugTextures.push({ name: 'rtMainRive', texture: this.rtMainRive.getTexture() });
+        // Add Rive textures first
+        this.debugTextures.push({ name: 'rtMainRive', texture: this.rtMainRive.getRenderTexture() });
+        if (this.rtShadingRive) this.debugTextures.push({ name: 'rtShadingRive', texture: this.rtShadingRive.getRenderTexture() });
+        if (this.rtBlurMapRive) this.debugTextures.push({ name: 'rtBlurMapRive', texture: this.rtBlurMapRive.getRenderTexture() });
         
         if (this.mainCtx) {
             this.debugTextures.push({ name: 'rtMain', texture: this.mainCtx.rtMain });
