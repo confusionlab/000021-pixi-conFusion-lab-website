@@ -24,7 +24,7 @@ export class RiveCanvas {
         this.canvas.style.top = '0';
         this.canvas.style.left = '0';
         this.canvas.style.zIndex = '1';
-        // this.canvas.style.pointerEvents = 'none';
+        this.canvas.style.pointerEvents = 'none'; // Disable pointer events on individual canvases
         // this.canvas.style.visibility = 'hidden';
         this.canvas.style.opacity = '0';
 
@@ -81,6 +81,14 @@ export class RiveCanvas {
 
     public getPasses(): number {
         return this.passesValue;
+    }
+
+    public setZIndex(zIndex: number): void {
+        this.canvas.style.zIndex = zIndex.toString();
+    }
+
+    public setVisible(visible: boolean): void {
+        this.canvas.style.opacity = visible ? '1' : '0';
     }
 
     private setPassesInput(): void {
