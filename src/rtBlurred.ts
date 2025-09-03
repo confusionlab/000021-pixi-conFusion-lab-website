@@ -1,8 +1,8 @@
 import * as PIXI from 'pixi.js';
 
 // Progressive blur tuning
-const BLUR_STRENGTH = 30.0; // blur radius in pixels
-const BLUR_QUALITY = 40.0;  // 1..40 effective iterations (higher = smoother & slower)
+const BLUR_STRENGTH = 70.0; // blur radius in pixels
+const BLUR_QUALITY = 20.0;  // 1..40 effective iterations (higher = smoother & slower)
 // Controls how much random dithering/jitter is used in the blur sampling (0 = none, 1 = full)
 const BLUR_GRAIN = 0.3;
 
