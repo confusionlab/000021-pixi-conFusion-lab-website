@@ -32,6 +32,7 @@ class Game {
     private keydownHandler?: (e: KeyboardEvent) => void;
     private mouseX: number = 0;
     private mouseY: number = 0;
+    private mouseUpdateScheduled: boolean = false;
     private debugSprite?: PIXI.Sprite;
     private useRive: boolean = true; // Flag to enable/disable Rive
     private usePixi: boolean = true; // Flag to enable/disable Pixi main container
@@ -270,23 +271,32 @@ class Game {
     }
 
     private setupMouseTracking(): void {
-        // Track mouse position and update Rive canvases via data binding
+        // Track mouse position and update Rive canvases via data binding.
+        // Throttle updates to once per animation frame to reduce workload.
         document.addEventListener('mousemove', (e) => {
             this.mouseX = e.clientX;
             this.mouseY = e.clientY;
-            
-            // Update mouse position in all Rive canvases via data binding
-            // Use normalized coordinates (0-1 range) for better Rive animation control
-            this.riveCanvasMain.updateMousePosition(this.mouseX, this.mouseY, true);
-            this.riveCanvasShading.updateMousePosition(this.mouseX, this.mouseY, true);
-            this.riveCanvasBlurMap.updateMousePosition(this.mouseX, this.mouseY, true);
+
+            if (!this.mouseUpdateScheduled) {
+                this.mouseUpdateScheduled = true;
+                requestAnimationFrame(() => {
+                    this.mouseUpdateScheduled = false;
+                    this.updateRiveMousePositions();
+                });
+            }
         });
 
         // Initialize mouse position to center of screen
         this.mouseX = window.innerWidth / 2;
         this.mouseY = window.innerHeight / 2;
-        
+
         // Set initial mouse position in Rive canvases
+        this.updateRiveMousePositions();
+    }
+
+    private updateRiveMousePositions(): void {
+        // Update mouse position in all Rive canvases via data binding
+        // Use normalized coordinates (0-1 range) for better Rive animation control
         this.riveCanvasMain.updateMousePosition(this.mouseX, this.mouseY, true);
         this.riveCanvasShading.updateMousePosition(this.mouseX, this.mouseY, true);
         this.riveCanvasBlurMap.updateMousePosition(this.mouseX, this.mouseY, true);
