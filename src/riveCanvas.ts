@@ -64,8 +64,7 @@ export class RiveCanvas {
                 }
             });
             
-            // Log the passes value for this canvas
-            console.log(`Rive canvas ${this.canvas.id} initialized with Passes value: ${this.passesValue}`);
+
             
         } catch (error) {
             console.error('Failed to load Rive file:', error);
@@ -84,7 +83,7 @@ export class RiveCanvas {
         // CSS size is already set to 100% in constructor
         // No need to update CSS size here since it's relative
         
-        console.log(`Canvas ${this.canvas.id} size: ${this.canvas.width}x${this.canvas.height} (DPR: ${this.devicePixelRatio})`);
+
     }
 
     public getCanvas(): HTMLCanvasElement {
@@ -93,7 +92,6 @@ export class RiveCanvas {
 
     public setPasses(value: number): void {
         this.passesValue = value;
-        console.log(`Updated Rive canvas ${this.canvas.id} Passes value to: ${this.passesValue}`);
         
         // Set the input immediately if Rive is loaded
         if (this.rive) {
@@ -127,11 +125,8 @@ export class RiveCanvas {
                     if (passesInput) {
                         // Set the value of the Passes input
                         passesInput.value = this.passesValue;
-                        console.log(`Successfully set Rive canvas ${this.canvas.id} Passes input to ${this.passesValue}`);
                     } else {
                         console.warn(`Passes input not found in state machine for ${this.canvas.id}`);
-                        // Log available inputs for debugging
-                        console.log(`Available inputs:`, inputs.map((i: any) => i.name));
                     }
                 } else {
                     console.warn(`Could not get state machine inputs for ${this.canvas.id}`);
@@ -144,10 +139,6 @@ export class RiveCanvas {
     }
 
     public testInputSetting(): void {
-        console.log(`Testing input setting for ${this.canvas.id}...`);
-        console.log(`Current passes value: ${this.passesValue}`);
-        console.log(`Rive instance:`, this.rive);
-        
         if (this.rive) {
             this.setPassesInput();
         } else {
@@ -173,28 +164,20 @@ export class RiveCanvas {
             const vmi = (this.rive as any).viewModelInstance;
             
             if (vmi) {
-                console.log(`Setting up data binding for ${this.canvas.id}`);
-                
                 // Try to get existing mouseX and mouseY properties, or create them if they don't exist
                 try {
                     this.mouseXProperty = vmi.number("mouseX");
-                    console.log(`Found existing mouseX property in ${this.canvas.id}`);
                 } catch (e) {
-                    console.log(`mouseX property not found in ${this.canvas.id}, will need to be created in Rive editor`);
+                    // mouseX property not found, will need to be created in Rive editor
                 }
                 
                 try {
                     this.mouseYProperty = vmi.number("mouseY");
-                    console.log(`Found existing mouseY property in ${this.canvas.id}`);
                 } catch (e) {
-                    console.log(`mouseY property not found in ${this.canvas.id}, will need to be created in Rive editor`);
+                    // mouseY property not found, will need to be created in Rive editor
                 }
                 
-                // Log available properties for debugging
-                const properties = vmi.properties;
-                if (properties) {
-                    console.log(`Available properties in ${this.canvas.id}:`, properties.map((p: any) => p.name));
-                }
+                
                 
             } else {
                 console.warn(`No view model instance available for ${this.canvas.id}`);
@@ -228,30 +211,18 @@ export class RiveCanvas {
                 const artY = artTop + cssNormY * visibleArtH;
                 if (this.mouseXProperty) {
                     this.mouseXProperty.value = artX;
-                    if (Math.random() < 0.01) {
-                        console.log(`${this.canvas.id}: Updated mouseX to ${artX} (artboard units, cover-center)`);
-                    }
                 }
                 if (this.mouseYProperty) {
                     this.mouseYProperty.value = artY;
-                    if (Math.random() < 0.01) {
-                        console.log(`${this.canvas.id}: Updated mouseY to ${artY} (artboard units, cover-center)`);
-                    }
                 }
                 return;
             }
             // Fallback: CSS-normalized 0..1 if artboard size unavailable
             if (this.mouseXProperty) {
                 this.mouseXProperty.value = cssNormX;
-                if (Math.random() < 0.01) {
-                    console.log(`${this.canvas.id}: Updated mouseX to ${cssNormX} (fallback CSS-normalized)`);
-                }
             }
             if (this.mouseYProperty) {
                 this.mouseYProperty.value = cssNormY;
-                if (Math.random() < 0.01) {
-                    console.log(`${this.canvas.id}: Updated mouseY to ${cssNormY} (fallback CSS-normalized)`);
-                }
             }
             return;
         }
@@ -262,15 +233,9 @@ export class RiveCanvas {
         const finalY = canvasCoords.y;
         if (this.mouseXProperty) {
             this.mouseXProperty.value = finalX;
-            if (Math.random() < 0.01) {
-                console.log(`${this.canvas.id}: Updated mouseX to ${finalX} (canvas px)`);
-            }
         }
         if (this.mouseYProperty) {
             this.mouseYProperty.value = finalY;
-            if (Math.random() < 0.01) {
-                console.log(`${this.canvas.id}: Updated mouseY to ${finalY} (canvas px)`);
-            }
         }
     }
 

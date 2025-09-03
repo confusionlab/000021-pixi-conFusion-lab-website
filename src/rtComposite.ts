@@ -49,9 +49,7 @@ export function createCompositePass(app: PIXI.Application, shadingTexture: PIXI.
         console.error('Failed to load overlay texture:', error);
     });
     
-    overlayTexture.baseTexture.on('loaded', () => {
-        console.log('Overlay texture loaded successfully');
-    });
+
 
     const frag = `
         precision highp float;

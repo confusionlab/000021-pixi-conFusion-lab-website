@@ -244,14 +244,12 @@ class Game {
         window.addEventListener('beforeunload', () => this.cleanup());
 
         // Log initial state
-        console.log(`Initial state: Rive=${this.useRive}, Pixi=${this.usePixi}, RiveOnTop=${this.riveOnTop}`);
-        console.log('Keyboard controls: R/r (toggle Rive), P/p (toggle Pixi), T/t (toggle order), S/s (show state)');
+
     }
 
     private setupRiveCanvasLayering(): void {
         // Z-index is now managed by CSS for consistent layering
         // No need for event delegation overlay anymore - using data binding instead
-        console.log('Rive canvas layering configured via CSS - using data binding for mouse coordinates');
     }
 
     private setupMouseTracking(): void {
