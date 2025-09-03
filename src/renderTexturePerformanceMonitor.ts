@@ -107,9 +107,10 @@ export class RenderTexturePerformanceMonitor {
         this.displayElement.style.borderRadius = '0 8px 8px 0';
         this.displayElement.style.border = '1px solid #00ff44';
         this.displayElement.style.borderLeft = 'none';
-        this.displayElement.style.maxWidth = '350px';
-        this.displayElement.style.maxHeight = '600px';
+        this.displayElement.style.width = '350px';
+        this.displayElement.style.height = 'calc(100vh - 60px)'; // Full viewport height minus top offset
         this.displayElement.style.overflowY = 'auto';
+        this.displayElement.style.overflowX = 'hidden';
         this.displayElement.style.zIndex = '1000';
         this.displayElement.style.pointerEvents = 'none';
         this.displayElement.style.userSelect = 'none';
@@ -153,14 +154,13 @@ export class RenderTexturePerformanceMonitor {
                 </div>
             `;
             
-            // Show ALL render textures with detailed info
-            const sortedLabels = Array.from(stats.labelStats.entries())
-                .sort(([,a], [,b]) => b.avgCpu - a.avgCpu);
+            // Show ALL render textures with detailed info in pipeline order
+            const allLabels = this.getRenderTexturesInPipelineOrder(stats.labelStats);
             
-            if (sortedLabels.length > 0) {
-                overlayContent += `<div style="margin-top: 4px; color: #888; font-size: 10px; font-weight: bold;">All Render Textures (${sortedLabels.length}):</div>`;
+            if (allLabels.length > 0) {
+                overlayContent += `<div style="margin-top: 4px; color: #888; font-size: 10px; font-weight: bold;">Render Textures (${allLabels.length}):</div>`;
                 
-                for (const [label, labelStats] of sortedLabels) {
+                for (const [label, labelStats] of allLabels) {
                     const cpuColor = labelStats.avgCpu > 5 ? '#ff4444' : labelStats.avgCpu > 2 ? '#ffaa44' : '#44ff44';
                     const gpuColor = labelStats.avgGpu > 5 ? '#ff4444' : labelStats.avgGpu > 2 ? '#ffaa44' : '#44ff44';
                     
@@ -200,15 +200,9 @@ export class RenderTexturePerformanceMonitor {
                     </div>
                 `;
                 
-                // Show individual render calls from the last frame
+                // Show individual render calls from the last frame in execution order
                 if (latestFrame.renderCalls.length > 0) {
-                    const sortedCalls = [...latestFrame.renderCalls].sort((a, b) => {
-                        const aTime = (a.cpuEnd || 0) - a.cpuStart;
-                        const bTime = (b.cpuEnd || 0) - b.cpuStart;
-                        return bTime - aTime;
-                    });
-                    
-                    for (const call of sortedCalls) { // Show ALL calls
+                    for (const call of latestFrame.renderCalls) { // Show ALL calls in execution order
                         const cpuTime = (call.cpuEnd || 0) - call.cpuStart;
                         const gpuTime = call.gpuEnd || 0;
                         const cpuColor = cpuTime > 5 ? '#ff4444' : cpuTime > 2 ? '#ffaa44' : '#44ff44';
@@ -323,6 +317,33 @@ export class RenderTexturePerformanceMonitor {
         }
         
         return 'RenderTexture';
+    }
+
+    private getRenderTexturesInPipelineOrder(labelStats: Map<string, any>): Array<[string, any]> {
+        if (!this.pipeline || !this.pipeline.resources) {
+            // Fallback to original order if no pipeline
+            return Array.from(labelStats.entries());
+        }
+
+        const orderedLabels: Array<[string, any]> = [];
+        const processedLabels = new Set<string>();
+
+        // First, add render textures in the order they appear in the pipeline's resource map
+        for (const [name, texture] of this.pipeline.resources) {
+            if (labelStats.has(name)) {
+                orderedLabels.push([name, labelStats.get(name)]);
+                processedLabels.add(name);
+            }
+        }
+
+        // Then add any remaining render textures that weren't in the pipeline (like Screen, manually labeled ones, etc.)
+        for (const [label, stats] of labelStats.entries()) {
+            if (!processedLabels.has(label)) {
+                orderedLabels.push([label, stats]);
+            }
+        }
+
+        return orderedLabels;
     }
 
     private startNewFrame(): void {
@@ -520,11 +541,10 @@ export class RenderTexturePerformanceMonitor {
         console.log(`Average GPU time: ${stats.avgGpuTime.toFixed(2)}ms`);
         
         if (stats.labelStats.size > 0) {
-            console.group('📊 Per-Label Statistics (sorted by total CPU time)');
-            const sortedLabels = Array.from(stats.labelStats.entries())
-                .sort(([,a], [,b]) => b.totalCpu - a.totalCpu);
+            console.group('📊 Per-Label Statistics (in pipeline order)');
+            const allLabels = this.getRenderTexturesInPipelineOrder(stats.labelStats);
             
-            for (const [label, labelStats] of sortedLabels) {
+            for (const [label, labelStats] of allLabels) {
                 const cpuPercentage = stats.totalCpuTime > 0 ? (labelStats.totalCpu / stats.totalCpuTime * 100) : 0;
                 const gpuPercentage = stats.totalGpuTime > 0 ? (labelStats.totalGpu / stats.totalGpuTime * 100) : 0;
                 
@@ -545,14 +565,8 @@ export class RenderTexturePerformanceMonitor {
                 console.log(`Frame ${frame.frameNumber}: ${frame.renderCalls.length} calls, ${frameTime.toFixed(2)}ms total`);
                 console.log(`  CPU: ${frame.totalCpuTime.toFixed(2)}ms | GPU: ${frame.totalGpuTime.toFixed(2)}ms`);
                 
-                // Show individual render calls for this frame
-                const sortedCalls = [...frame.renderCalls].sort((a, b) => {
-                    const aTime = (a.cpuEnd || 0) - a.cpuStart;
-                    const bTime = (b.cpuEnd || 0) - b.cpuStart;
-                    return bTime - aTime;
-                });
-                
-                for (const call of sortedCalls) {
+                // Show individual render calls for this frame in execution order
+                for (const call of frame.renderCalls) {
                     const cpuTime = (call.cpuEnd || 0) - call.cpuStart;
                     const gpuTime = call.gpuEnd || 0;
                     console.log(`    ${call.label}: ${cpuTime.toFixed(2)}ms CPU${gpuTime > 0 ? `, ${gpuTime.toFixed(2)}ms GPU` : ''}`);

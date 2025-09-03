@@ -169,13 +169,14 @@ Last Frame: 16.7ms
 
 **Information Displayed:**
 - **Total calls** and **average times** for all render textures
-- **ALL render texture cards** (no limits) showing:
+- **ALL render texture cards** in **pipeline order** (static order for easy comparison over time):
   - Number of calls
   - Average CPU/GPU times
   - Percentage of total rendering time
-- **Complete last frame breakdown** showing ALL individual render call times
+- **Complete last frame breakdown** showing ALL individual render call times in **execution order**
 - **Real-time updates** every second
-- **Scrollable overlay** (600px max height) to accommodate all render textures
+- **Full-height scrollable overlay** (full viewport height) to accommodate all render textures
+- **Consistent ordering** - render textures appear in the same order every time for easy performance comparison
 
 ## Example Output
 
