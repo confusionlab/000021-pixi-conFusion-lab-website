@@ -25,15 +25,25 @@ export class RtRive {
         
         // Keep texture in sync with Rive canvas animation
         this.app.ticker.add(() => {
-            // Update the texture each frame so Rive animation is visible in Pixi
-            this.riveTexture.update();
-            
-            // Render the updated texture to the render texture
-            const sprite = new PIXI.Sprite(this.riveTexture);
-            sprite.width = app.renderer.width;
-            sprite.height = app.renderer.height;
-            this.app.renderer.render(sprite, { renderTexture: this.riveRenderTexture });
-            sprite.destroy();
+            try {
+                // Update the texture each frame so Rive animation is visible in Pixi
+                this.riveTexture.update();
+
+                const base = this.riveTexture.baseTexture;
+                if (!base || !base.valid || base.width === 0 || base.height === 0) {
+                    return; // Skip this frame while texture is not ready (e.g., during resize)
+                }
+
+                // Render the updated texture to the render texture
+                const sprite = new PIXI.Sprite(this.riveTexture);
+                sprite.width = app.renderer.width;
+                sprite.height = app.renderer.height;
+                this.app.renderer.render(sprite, { renderTexture: this.riveRenderTexture });
+                sprite.destroy();
+            } catch (err) {
+                // Guard against transient WebGL/texture errors during resize/context loss
+                // Silently skip the frame to keep the app responsive
+            }
         });
         
         // Handle resize events

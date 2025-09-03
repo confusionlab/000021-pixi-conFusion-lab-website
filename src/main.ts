@@ -412,6 +412,8 @@ class Game {
             this.debugSprite.visible = true;
         }
         this.isResizing = false;
+        // Recalculate mouse remapping after all sizes/textures are updated
+        this.updateRiveMousePositions();
     }
 
     private cleanup(): void {
