@@ -80,6 +80,41 @@ To build and watch for changes during development:
 npm run dev
 ```
 
+## Performance Monitoring
+
+The application includes comprehensive performance monitoring to identify bottlenecks and optimize performance:
+
+### Real-Time Display
+- **FPS Counter**: Shows current frames per second
+- **Frame Time Analysis**: Displays average, min, and max frame times
+- **Slow Frame Detection**: Counts frames exceeding 60 FPS threshold
+- **Memory Usage**: Tracks JavaScript heap memory consumption
+
+### Performance Profiling
+- **Automatic Section Timing**: Measures execution time of key functions
+- **Bottleneck Ranking**: Identifies highest-impact performance issues
+- **Call Frequency Analysis**: Tracks how often functions are called
+- **Impact Scoring**: Combines time and frequency for optimization priority
+
+### Performance Reports
+Press **1** for detailed performance analysis including:
+- Top performance bottlenecks ranked by impact
+- Statistical analysis of function execution times
+- Automatic optimization recommendations
+- Memory usage patterns
+
+### Optimization Features
+- **Toggle Components**: Turn off Rive or Pixi to isolate issues
+- **Profiling Control**: Enable/disable profiling to reduce overhead
+- **Data Management**: Clear performance data for fresh analysis
+- **Warning System**: Automatic alerts for slow operations
+
+### Common Performance Issues
+- **Slow Rendering**: Complex shaders, too many draw calls
+- **High Call Frequency**: Functions called thousands of times per frame
+- **Memory Issues**: Leaks, large assets, garbage collection pressure
+- **Pipeline Bottlenecks**: Post-processing filter performance
+
 ## Controls
 
 ### Keyboard Shortcuts
@@ -88,6 +123,12 @@ npm run dev
 - **P/p**: Toggle Pixi on/off  
 - **T/t**: Toggle which layer is on top (Rive or Pixi)
 - **S/s**: Show current state
+
+### Performance Monitoring
+- **1**: Detailed performance report (bottlenecks, recommendations)
+- **2**: Monitor performance report (FPS, memory, frame times)
+- **3**: Toggle profiling on/off
+- **4**: Clear all performance data
 
 ### Mouse Interaction
 - Mouse movement controls the BlurMap generation for dynamic blur effects
@@ -98,6 +139,10 @@ npm run dev
 - `src/main.ts` - Main application entry point and layer management
 - `src/pipeline.ts` - Modular render pipeline system
 - `src/riveCanvas.ts` - Rive animation integration
+
+### Performance Monitoring
+- `src/performanceMonitor.ts` - Enhanced FPS and memory monitoring
+- `src/performanceProfiler.ts` - Comprehensive performance profiling and bottleneck detection
 - `src/mainContainer.ts` - Main Pixi container management
 
 ### Render Targets

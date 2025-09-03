@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Performance Monitoring Demo</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background: #f0f0f0;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .section {
+            margin: 20px 0;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .code {
+            background: #f5f5f5;
+            padding: 10px;
+            border-radius: 3px;
+            font-family: monospace;
+            white-space: pre-wrap;
+        }
+        .highlight {
+            background: #fff3cd;
+            border: 1px solid #ffeaa7;
+            padding: 10px;
+            border-radius: 3px;
+        }
+        .warning {
+            background: #f8d7da;
+            border: 1px solid #f5c6cb;
+            padding: 10px;
+            border-radius: 3px;
+        }
+        .success {
+            background: #d4edda;
+            border: 1px solid #c3e6cb;
+            padding: 10px;
+            border-radius: 3px;
+        }
+        .keyboard-shortcut {
+            background: #e9ecef;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: monospace;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔍 Performance Monitoring & Bottleneck Detection</h1>
+        
+        <div class="section">
+            <h2>🎯 What You Can Now Monitor</h2>
+            <p>Your Pixi.js application now has comprehensive performance monitoring that can identify which parts of your code are most performance-heavy:</p>
+            
+            <ul>
+                <li><strong>Frame-by-frame timing</strong> - Track FPS and frame time variations</li>
+                <li><strong>Section profiling</strong> - Measure specific code sections automatically</li>
+                <li><strong>Bottleneck ranking</strong> - Identify the biggest performance impact areas</li>
+                <li><strong>Memory usage</strong> - Monitor heap memory consumption</li>
+                <li><strong>Performance warnings</strong> - Automatic alerts for slow operations</li>
+            </ul>
+        </div>
+
+        <div class="section">
+            <h2>⌨️ Keyboard Shortcuts</h2>
+            <p>Use these keys while your application is running to access performance data:</p>
+            
+            <div class="code">
+<span class="keyboard-shortcut">1</span> - Detailed performance report (bottlenecks, recommendations)
+<span class="keyboard-shortcut">2</span> - Monitor performance report (FPS, memory, frame times)
+<span class="keyboard-shortcut">3</span> - Toggle profiling on/off
+<span class="keyboard-shortcut">4</span> - Clear all performance data
+<span class="keyboard-shortcut">R/r</span> - Toggle Rive on/off
+<span class="keyboard-shortcut">P/p</span> - Toggle Pixi on/off
+<span class="keyboard-shortcut">T/t</span> - Toggle layer order
+<span class="keyboard-shortcut">S/s</span> - Show current state
+<span class="keyboard-shortcut">←/→</span> - Cycle through debug textures
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>📊 Performance Display</h2>
+            <p>A real-time performance monitor appears in the top-right corner showing:</p>
+            
+            <div class="code">
+FPS: 60.0
+Frame Time: 16.67ms (16.1-17.2)
+Slow Frames: 2/60 (0 very slow)
+Mem: 45MB/67MB
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>🔍 How to Identify Performance Bottlenecks</h2>
+            
+            <h3>1. Use the Performance Profiler (Key <span class="keyboard-shortcut">1</span>)</h3>
+            <p>This gives you a comprehensive breakdown of:</p>
+            <ul>
+                <li>Which code sections take the most time</li>
+                <li>How many times each section is called</li>
+                <li>Impact score (time × frequency)</li>
+                <li>Automatic optimization recommendations</li>
+            </ul>
+
+            <h3>2. Monitor Frame Times</h3>
+            <p>Look for:</p>
+            <ul>
+                <li>Frames taking longer than 16.67ms (60 FPS threshold)</li>
+                <li>Spikes in frame time that cause stuttering</li>
+                <li>Consistent slow performance indicating bottlenecks</li>
+            </ul>
+
+            <h3>3. Check Memory Usage</h3>
+            <p>Watch for:</p>
+            <ul>
+                <li>Memory leaks (steadily increasing usage)</li>
+                <li>High memory pressure affecting performance</li>
+                <li>Memory spikes during heavy operations</li>
+            </ul>
+        </div>
+
+        <div class="section">
+            <h2>🚨 Common Performance Issues & Solutions</h2>
+            
+            <div class="warning">
+                <h3>🐌 Slow Rendering</h3>
+                <p><strong>Symptoms:</strong> Low FPS, high frame times</p>
+                <p><strong>Causes:</strong> Complex shaders, too many draw calls, large textures</p>
+                <p><strong>Solutions:</strong> Batch rendering, reduce texture sizes, optimize shaders</p>
+            </div>
+
+            <div class="warning">
+                <h3>⚡ High Call Frequency</h3>
+                <p><strong>Symptoms:</strong> Functions called thousands of times per frame</p>
+                <p><strong>Causes:</strong> Per-frame object creation, inefficient loops</p>
+                <p><strong>Solutions:</strong> Object pooling, batching, reducing update frequency</p>
+            </div>
+
+            <div class="warning">
+                <h3>💾 Memory Issues</h3>
+                <p><strong>Symptoms:</strong> Memory usage growing over time, performance degradation</p>
+                <p><strong>Causes:</strong> Memory leaks, large asset loading, garbage collection</p>
+                <p><strong>Solutions:</strong> Proper cleanup, asset management, reduce allocations</p>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>💡 Optimization Strategies</h2>
+            
+            <div class="success">
+                <h3>1. Profile First, Optimize Second</h3>
+                <p>Use the profiler to identify the real bottlenecks before making changes.</p>
+            </div>
+
+            <div class="success">
+                <h3>2. Focus on High-Impact Areas</h3>
+                <p>Optimize sections with high impact scores (time × frequency) first.</p>
+            </div>
+
+            <div class="success">
+                <h3>3. Monitor During Development</h3>
+                <p>Keep performance monitoring active to catch regressions early.</p>
+            </div>
+
+            <div class="success">
+                <h3>4. Use the Toggle Features</h3>
+                <p>Turn off Rive or Pixi components to isolate performance issues.</p>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>🔧 Technical Details</h2>
+            
+            <h3>Performance Profiler Features</h3>
+            <ul>
+                <li><strong>Automatic Section Timing:</strong> Wraps functions with performance measurement</li>
+                <li><strong>Stack Tracking:</strong> Monitors nested function calls</li>
+                <li><strong>Statistical Analysis:</strong> Min, max, average, and percentile timing</li>
+                <li><strong>Impact Scoring:</strong> Combines time and frequency for bottleneck ranking</li>
+            </ul>
+
+            <h3>Integration Points</h3>
+            <p>The profiler automatically monitors:</p>
+            <ul>
+                <li>Content update methods</li>
+                <li>Pipeline rendering</li>
+                <li>Texture combinations</li>
+                <li>Render operations</li>
+            </ul>
+        </div>
+
+        <div class="section">
+            <h2>📈 Next Steps</h2>
+            <ol>
+                <li>Run your application and press <span class="keyboard-shortcut">1</span> to see the initial performance report</li>
+                <li>Interact with the application to generate performance data</li>
+                <li>Use the toggle keys to isolate performance issues</li>
+                <li>Check the console for performance warnings and recommendations</li>
+                <li>Optimize the highest-impact bottlenecks first</li>
+            </ol>
+        </div>
+
+        <div class="highlight">
+            <h3>💡 Pro Tip</h3>
+            <p>Press <span class="keyboard-shortcut">1</span> after running your application for a few seconds to get the most comprehensive performance analysis. The profiler needs some runtime data to provide meaningful insights.</p>
+        </div>
+    </div>
+</body>
+</html>
