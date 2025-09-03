@@ -1,6 +1,7 @@
 import * as PIXI from 'pixi.js';
 import { createMainContainer, renderMainContainer, renderShadingContainer, resizeMainContainer, cleanupMainContainer, MainContainerContext } from './mainContainer';
 import { RenderPipeline, createBlobAdapter, createBlurMapAdapter, createBlurredAdapter, createShadingPostAdapter, createCompositeAdapter, createWobbleAdapter } from './pipeline';
+import type { ShadingPassContext } from './rtShading';
 import { RiveCanvas } from './riveCanvas';
 import { RtRive } from './rtRive';
 
@@ -319,24 +320,34 @@ class Game {
 
         // Update pipeline resource keys to point to resized textures
         if (this.pipeline && this.mainCtx) {
-            // Update rtMain with the new combined render texture
-            this.updateCombinedContent();
-            
-            // Update combined textures for shading and blurmap
-            this.updateShadingCombinedContent();
-            this.updateBlurMapCombinedContent();
+            // Register resized render textures so pipeline passes reference valid data
+            this.pipeline.registerResource('rtMain', this.combinedRenderTexture);
             this.pipeline.registerResource('rtShading', this.shadingCombinedRenderTexture);
             this.pipeline.registerResource('rtBlurMap', this.blurMapCombinedRenderTexture);
-            
+
             // Re-register Rive render textures which were recreated on resize
             this.pipeline.registerResource('rtMainRive', this.rtMainRive.getRenderTexture());
             this.pipeline.registerResource('rtShadingRive', this.rtShadingRive.getRenderTexture());
             this.pipeline.registerResource('rtBlurMapRive', this.rtBlurMapRive.getRenderTexture());
-            
-            // Resize downstream passes and render once
+
+            // Ensure shading pass uses the new shading texture
+            const shadingCtx = this.pipeline.getPassContext<ShadingPassContext>('shadingPost');
+            if (shadingCtx) {
+                shadingCtx.rtShading = this.shadingCombinedRenderTexture;
+                shadingCtx.sourceSprite.texture = this.shadingCombinedRenderTexture;
+            }
+
+            // Resize downstream passes
             this.pipeline.resizeAll();
+
+            // Re-render containers and update combined textures
             renderMainContainer(this.app, this.mainCtx);
             renderShadingContainer(this.app, this.mainCtx);
+            this.updateCombinedContent();
+            this.updateShadingCombinedContent();
+            this.updateBlurMapCombinedContent();
+
+            // Run the pipeline once with the refreshed resources
             this.pipeline.renderAll();
         }
 
@@ -496,16 +507,17 @@ class Game {
      */
     private updateBlurMapCombinedContent(): void {
         // Update sprite textures and visibility based on flags
-        if (this.usePixi && this.pipeline) {
-            // Get the blurmap texture from the pipeline
-            const blurMapTexture = this.pipeline.getResource('rtBlurMap');
-            if (blurMapTexture) {
+        if (this.usePixi && this.blurMapPass?.ctx) {
+            const blurMapTexture = this.blurMapPass.ctx.rtBlurMap;
+            if (blurMapTexture.baseTexture.valid) {
                 this.blurMapPixiSprite.texture = blurMapTexture;
                 this.blurMapPixiSprite.visible = true;
             } else {
+                this.blurMapPixiSprite.texture = PIXI.Texture.EMPTY;
                 this.blurMapPixiSprite.visible = false;
             }
         } else {
+            this.blurMapPixiSprite.texture = PIXI.Texture.EMPTY;
             this.blurMapPixiSprite.visible = false;
         }
         
