@@ -423,7 +423,23 @@ class Game {
         }
 
         // Refresh debug textures to use resized render textures
+        const currentDebugIndex = this.debugIndex;
         this.refreshDebugTextures();
+        // Restore the user's debug selection after refresh
+        this.debugIndex = Math.min(currentDebugIndex, this.debugTextures.length - 1);
+        if (this.debugTextures.length > 0) {
+            const selected = this.debugTextures[this.debugIndex];
+            if (this.debugSprite) {
+                const base = selected && selected.texture ? selected.texture.baseTexture : null;
+                if (selected && selected.texture && base && base.valid && base.width > 0 && base.height > 0) {
+                    this.debugSprite.texture = selected.texture;
+                    this.debugSprite.visible = true;
+                } else {
+                    this.debugSprite.texture = PIXI.Texture.EMPTY;
+                    this.debugSprite.visible = false;
+                }
+            }
+        }
 
         // Restore sprite visibility after textures are valid
         if (this.debugSprite && shouldRestoreVisibility) {
