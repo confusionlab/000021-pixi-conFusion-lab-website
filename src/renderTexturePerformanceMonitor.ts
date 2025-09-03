@@ -392,16 +392,9 @@ export class RenderTexturePerformanceMonitor {
     }
 
     private startNewFrame(): void {
-        // Track FPS and frame timing
+        // Track FPS
         this.fpsFrameCount++;
         const now = performance.now();
-        const delta = now - this.fpsLastTime;
-        
-        // Track frame time for performance analysis
-        this.frameTimes.push(delta);
-        if (this.frameTimes.length > this.maxFrameTimeHistory) {
-            this.frameTimes.shift();
-        }
         
         this.currentFrame = {
             frameNumber: this.frameCounter++,
@@ -416,6 +409,13 @@ export class RenderTexturePerformanceMonitor {
         if (!this.currentFrame) return;
 
         this.currentFrame.endTime = performance.now();
+        
+        // Track actual frame duration for FPS calculation
+        const frameDuration = this.currentFrame.endTime - this.currentFrame.startTime;
+        this.frameTimes.push(frameDuration);
+        if (this.frameTimes.length > this.maxFrameTimeHistory) {
+            this.frameTimes.shift();
+        }
         
         // Process any remaining GPU queries
         this.processPendingQueries();
@@ -544,6 +544,7 @@ export class RenderTexturePerformanceMonitor {
             this.fpsLastTime = now;
         }
         
+        // Calculate frame stats from actual frame durations
         const avgFrameTime = this.frameTimes.length > 0 ? this.frameTimes.reduce((a, b) => a + b, 0) / this.frameTimes.length : 0;
         const minFrameTime = this.frameTimes.length > 0 ? Math.min(...this.frameTimes) : 0;
         const maxFrameTime = this.frameTimes.length > 0 ? Math.max(...this.frameTimes) : 0;
