@@ -1,4 +1,4 @@
-import { Rive, Layout, Fit, Alignment } from '@rive-app/canvas';
+import { Rive, Layout, Fit, Alignment } from '@rive-app/webgl2';
 
 export class RiveCanvas {
     private canvas: HTMLCanvasElement;
