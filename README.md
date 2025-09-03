@@ -1,6 +1,40 @@
-# Pixi.js TypeScript Project
+# Pixi-ConFusion Lab Website
 
-A simple Pixi.js project setup with TypeScript and Webpack.
+A sophisticated real-time rendering system that combines Pixi.js graphics with Rive animations through a modular post-processing pipeline.
+
+## Architecture Overview
+
+### Base Structure
+```
+Base → Pixi Container → Tagged Objects
+├── Main (Silhouette) → rtMain
+├── Shading → rtShading  
+└── BlurMap → rtBlurMap
+```
+
+### Rive Integration
+- **Input System**: Rive has inputs called "Passes" that can be set to values 1, 2, or 3
+  - Pass 1: Main layer (Silhouette)
+  - Pass 2: Shading layer
+  - Pass 3: BlurMap layer
+
+### Layer System
+Each layer can be:
+- **Individual**: Display only one layer type
+- **Combined**: Display multiple layers with configurable stacking order
+- **Layer Priority**: Control which layer appears on top when combined
+
+### Post-Processing Filters
+The system includes four interchangeable filter types that can be swapped:
+
+1. **Blob** - Merge into blob (gausian + matte choke effect)
+2. **Wobble** - Adds wave-like motion effects
+3. **Blurred** - Applies progressive blur (requires BlurMap layer)
+4. **Composite** - Combines shading and blurred layers (requires Shading layer)
+
+### Filter Dependencies
+- **Blurred Filter**: Requires BlurMap layer to be active
+- **Composite Filter**: Requires Shading layer to be active
 
 ## Setup
 
@@ -30,17 +64,94 @@ To build and watch for changes during development:
 npm run dev
 ```
 
+## Controls
+
+### Keyboard Shortcuts
+- **Arrow Keys**: Cycle through debug textures
+- **R/r**: Toggle Rive on/off
+- **P/p**: Toggle Pixi on/off  
+- **T/t**: Toggle which layer is on top (Rive or Pixi)
+- **S/s**: Show current state
+
+### Mouse Interaction
+- Mouse movement controls the BlurMap generation for dynamic blur effects
+
 ## Project Structure
 
-- `src/main.ts` - Main TypeScript entry point
-- `index.html` - HTML template
+### Core Files
+- `src/main.ts` - Main application entry point and layer management
+- `src/pipeline.ts` - Modular render pipeline system
+- `src/riveCanvas.ts` - Rive animation integration
+- `src/mainContainer.ts` - Main Pixi container management
+
+### Render Targets
+- `src/rtMainRive.ts` - Main Rive texture integration
+- `src/rtShading.ts` - Shading layer processing
+- `src/rtBlob.ts` - Blob filter implementation
+- `src/rtWobble.ts` - Wobble filter implementation
+- `src/rtBlurred.ts` - Blurred filter implementation
+- `src/rtComposite.ts` - Composite filter implementation
+- `src/blurMapContainer.ts` - BlurMap generation and management
+
+### Configuration
 - `webpack.config.js` - Webpack configuration
 - `tsconfig.json` - TypeScript configuration
+- `index.html` - HTML template
 
 ## Features
 
-- Basic Pixi.js application setup
-- TypeScript support
-- Webpack bundling
-- Development server with hot reload
-- Simple rotating text animation
+- **Real-time Rendering**: High-performance Pixi.js graphics engine
+- **Rive Integration**: Seamless animation integration with real-time graphics
+- **Modular Pipeline**: Swappable post-processing filters
+- **Dynamic Layer System**: Configurable layer combinations and stacking
+- **Interactive Effects**: Mouse-driven blur effects and real-time parameter control
+- **Responsive Design**: Viewport-based sizing and automatic resize handling
+- **Performance Optimized**: Efficient render texture management and minimal object creation
+
+## Technical Details
+
+### Render Pipeline Flow
+1. **Source Generation**: Create main, shading, and blurMap textures
+2. **Filter Processing**: Apply selected filters in sequence
+3. **Final Composition**: Combine processed layers for output
+
+### Performance Features
+- Persistent sprite objects to avoid per-frame allocation
+- Efficient render texture management
+- Optimized pipeline execution order
+- Minimal garbage collection pressure
+
+### Browser Compatibility
+- Modern browsers with WebGL support
+- Responsive design for various screen sizes
+- Touch and mouse input support
+
+## TODO: Implementation Checklist
+
+### Rive Integration System
+- [ ] Implement Rive "Passes" input system (1=Main, 2=Shading, 3=BlurMap)
+- [ ] Add dynamic input handling for layer assignment
+- [ ] Create input state management for Rive animations
+
+### Dynamic Layer Routing
+- [ ] Implement content routing: Silhouette → rtMain, Shading → rtShading, Blur → rtBlurMap
+- [ ] Add layer assignment logic based on Rive input values
+- [ ] Create dynamic render target switching
+
+### Filter System Enhancement
+- [ ] Make filters swappable/reorderable in pipeline
+- [ ] Add filter enable/disable controls
+- [ ] Implement dynamic pipeline reconfiguration
+- [ ] Add filter parameter controls
+
+### Layer Combination Controls
+- [ ] Add individual layer visibility toggles
+- [ ] Implement configurable layer stacking order
+- [ ] Create layer combination presets
+- [ ] Add layer opacity controls
+
+### User Interface
+- [ ] Add visual controls for layer management
+- [ ] Create filter parameter adjustment UI
+- [ ] Implement real-time pipeline visualization
+- [ ] Add preset management system
