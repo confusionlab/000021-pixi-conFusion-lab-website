@@ -56,10 +56,14 @@ export class RenderTexturePerformanceMonitor {
     private updateInterval: number = 1000; // Update overlay every 1 second
     private lastUpdateTime: number = 0;
     private showOverlay: boolean = true;
+    
+    // Pipeline reference for automatic naming
+    private pipeline?: any; // Will be set to RenderPipeline instance
 
-    constructor(renderer: PIXI.Renderer) {
+    constructor(renderer: PIXI.Renderer, pipeline?: any) {
         this.renderer = renderer;
         this.gl = renderer.gl as WebGL2RenderingContext;
+        this.pipeline = pipeline;
         
         // Check for WebGL timer query support
         this.timerQueryExtension = this.gl.getExtension('EXT_disjoint_timer_query_webgl2');
@@ -304,9 +308,18 @@ export class RenderTexturePerformanceMonitor {
             return 'Screen';
         }
         
-        // Check for custom label property
+        // Check for custom label property first
         if ((renderTexture as any).label) {
             return (renderTexture as any).label;
+        }
+        
+        // Try to find the render texture in the pipeline's resource map
+        if (this.pipeline && this.pipeline.resources) {
+            for (const [name, texture] of this.pipeline.resources) {
+                if (texture === renderTexture) {
+                    return name;
+                }
+            }
         }
         
         return 'RenderTexture';
@@ -454,6 +467,13 @@ export class RenderTexturePerformanceMonitor {
      */
     public setUpdateInterval(interval: number): void {
         this.updateInterval = interval;
+    }
+
+    /**
+     * Set the pipeline reference for automatic naming
+     */
+    public setPipeline(pipeline: any): void {
+        this.pipeline = pipeline;
     }
 
     /**

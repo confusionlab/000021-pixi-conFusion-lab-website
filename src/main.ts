@@ -186,6 +186,9 @@ class Game {
         // Build modular pipeline matching the original ordering
         this.pipeline = new RenderPipeline(this.app);
         
+        // Set the pipeline reference in the render texture monitor
+        this.renderTextureMonitor.setPipeline(this.pipeline);
+        
         // Initialize the combined content and register with pipeline
         this.updateCombinedContent();
         this.pipeline.registerResource('rtMain', this.combinedRenderTexture);

@@ -21,9 +21,27 @@ import { RenderTexturePerformanceMonitor, labelRenderTexture } from './renderTex
 
 // Initialize the monitor (automatically monkey-patches renderer.render)
 const monitor = new RenderTexturePerformanceMonitor(app.renderer);
+
+// If you have a pipeline with a resource map, set it for automatic naming
+monitor.setPipeline(pipeline);
 ```
 
-### 2. Label Your RenderTextures
+### 2. Automatic Naming (Recommended)
+
+The monitor automatically gets render texture names from your pipeline's resource map:
+
+```typescript
+// If you have a pipeline with registered resources like:
+pipeline.registerResource('rtBlob', renderTexture);
+pipeline.registerResource('rtComposite', renderTexture);
+pipeline.registerResource('rtBlurred', renderTexture);
+
+// The monitor will automatically use these names: 'rtBlob', 'rtComposite', 'rtBlurred'
+```
+
+### 3. Manual Labeling (Optional)
+
+You can also manually label render textures if needed:
 
 ```typescript
 // Create a labeled RenderTexture
@@ -37,7 +55,7 @@ const rtComposite = createLabeledRenderTexture(
 );
 ```
 
-### 3. Monitor Performance
+### 4. Monitor Performance
 
 The monitor automatically tracks all render calls. You'll see output like:
 
@@ -48,7 +66,7 @@ The monitor automatically tracks all render calls. You'll see output like:
 [GPU] CompositeRT: 1.92 ms
 ```
 
-### 4. Visual Overlay
+### 5. Visual Overlay
 
 The monitor automatically creates a visual overlay that shows real-time performance data:
 
@@ -67,7 +85,7 @@ monitor.setOverlayVisible(true);  // Show overlay
 monitor.setUpdateInterval(500); // Update every 500ms
 ```
 
-### 5. Get Performance Reports
+### 6. Get Performance Reports
 
 ```typescript
 // Log comprehensive performance report
@@ -97,6 +115,7 @@ new RenderTexturePerformanceMonitor(renderer: PIXI.Renderer)
 #### Methods
 
 - `setEnabled(enabled: boolean)`: Enable/disable monitoring
+- `setPipeline(pipeline: any)`: Set pipeline reference for automatic naming
 - `setOverlayVisible(visible: boolean)`: Show/hide the visual overlay
 - `setUpdateInterval(interval: number)`: Set overlay update interval (ms)
 - `setLogThreshold(threshold: number)`: Set minimum time threshold for logging (ms)
