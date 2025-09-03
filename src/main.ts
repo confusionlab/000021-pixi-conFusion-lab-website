@@ -469,7 +469,7 @@ class Game {
         }
         if (!this.debugSprite) return;
         if (this.debugTextures.length === 0) return;
-        this.debugIndex = ((this.debugIndex % this.debugTextures.length) + this.debugTextures.length) % this.debugTextures.length;
+        this.debugIndex = this.debugTextures.length - 1;
         const selected = this.debugTextures[this.debugIndex];
         this.debugSprite.texture = selected.texture;
     }
