@@ -7,6 +7,7 @@ export class RiveCanvas {
     constructor() {
         // Create canvas element
         this.canvas = document.createElement('canvas');
+        this.canvas.id = 'rive-canvas';
         
         // Set canvas size to match viewport
         this.canvas.width = window.innerWidth;
@@ -48,6 +49,10 @@ export class RiveCanvas {
     private handleResize(): void {
         this.canvas.width = window.innerWidth;
         this.canvas.height = window.innerHeight;
+    }
+
+    public getCanvas(): HTMLCanvasElement {
+        return this.canvas;
     }
 
     public cleanup(): void {

@@ -2,15 +2,17 @@ import * as PIXI from 'pixi.js';
 import { createMainContainer, renderMainContainer, renderShadingContainer, resizeMainContainer, cleanupMainContainer, MainContainerContext } from './mainContainer';
 import { RenderPipeline, createBlobAdapter, createBlurMapAdapter, createBlurredAdapter, createShadingPostAdapter, createCompositeAdapter, createWobbleAdapter } from './pipeline';
 import { RiveCanvas } from './riveCanvas';
+import { RtMainRive } from './rtMainRive';
 
 class Game {
     private app: PIXI.Application;
     private riveCanvas: RiveCanvas;
+    private rtMainRive: RtMainRive;
     private mainCtx?: MainContainerContext;
     private pipeline?: RenderPipeline;
     private blurMapPass?: ReturnType<typeof createBlurMapAdapter>;
     private isResizing: boolean = false;
-    private debugTextures: { name: string; texture: PIXI.RenderTexture }[] = [];
+    private debugTextures: { name: string; texture: PIXI.Texture }[] = [];
     private debugIndex: number = 0;
     private keydownHandler?: (e: KeyboardEvent) => void;
     private mouseX: number = 0;
@@ -30,8 +32,12 @@ class Game {
         // Initialize Rive canvas
         this.riveCanvas = new RiveCanvas();
 
+        // Initialize Rive texture integration with Pixi
+        this.rtMainRive = new RtMainRive(this.app, this.riveCanvas);
+
         // Add the canvas to the DOM
         const canvas = this.app.view as HTMLCanvasElement;
+        canvas.id = 'pixi-canvas';
         document.body.appendChild(canvas);
 
         // Set CSS to use viewport units
@@ -180,11 +186,16 @@ class Game {
         if (this.keydownHandler) {
             document.removeEventListener('keydown', this.keydownHandler);
         }
+        this.rtMainRive.cleanup();
         this.riveCanvas.cleanup();
     }
 
     private refreshDebugTextures(): void {
         this.debugTextures = [];
+        
+        // Add Rive texture first
+        this.debugTextures.push({ name: 'rtMainRive', texture: this.rtMainRive.getTexture() });
+        
         if (this.mainCtx) {
             this.debugTextures.push({ name: 'rtMain', texture: this.mainCtx.rtMain });
             this.debugTextures.push({ name: 'rtShading', texture: this.mainCtx.rtShading });
