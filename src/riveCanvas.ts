@@ -7,6 +7,9 @@ export class RiveCanvas {
     private mouseXProperty: any = null;
     private mouseYProperty: any = null;
     private devicePixelRatio: number = 1;
+    private lastMouseCssX: number = 0;
+    private lastMouseCssY: number = 0;
+    private lastNormalize: boolean = true;
 
     constructor(id: string, passes: number) {
         this.passesValue = passes;
@@ -18,6 +21,9 @@ export class RiveCanvas {
         
         // Set canvas size with consistent dimensions
         this.setCanvasSize();
+        this.lastMouseCssX = window.innerWidth / 2;
+        this.lastMouseCssY = window.innerHeight / 2;
+        this.lastNormalize = true;
         
         // Set CSS to use relative sizing within container
         this.canvas.style.width = '100%';
@@ -73,6 +79,18 @@ export class RiveCanvas {
 
     private handleResize(): void {
         this.setCanvasSize();
+        // Inform Rive drawing surface of the canvas size change when available
+        try {
+            if (this.rive && (this.rive as any).resizeDrawingSurfaceToCanvas) {
+                (this.rive as any).resizeDrawingSurfaceToCanvas();
+            }
+        } catch (e) {
+            console.warn('Rive resizeDrawingSurfaceToCanvas failed (continuing):', e);
+        }
+        // Re-apply last mouse position so normalization recomputes against new size
+        requestAnimationFrame(() => {
+            this.updateMousePosition(this.lastMouseCssX, this.lastMouseCssY, this.lastNormalize);
+        });
     }
 
     private setCanvasSize(): void {
@@ -189,6 +207,10 @@ export class RiveCanvas {
     }
 
     public updateMousePosition(x: number, y: number, normalize: boolean = false): void {
+        // Cache last known CSS-space mouse position and mode for resize reapplication
+        this.lastMouseCssX = x;
+        this.lastMouseCssY = y;
+        this.lastNormalize = normalize;
         // If normalize is requested, compute 0..1 based on the visible artboard region
         // under Fit.Cover + Alignment.Center so screen 0..1 maps 1:1 to the visible area.
         if (normalize) {
