@@ -40,7 +40,7 @@ class Game {
     private pixiSprite: PIXI.Sprite;
     private combinedContainer: PIXI.Container;
     private combinedRenderTexture: PIXI.RenderTexture;
-    private eventOverlay?: HTMLCanvasElement; // Added for event delegation
+    // Removed eventOverlay - using data binding instead
 
     constructor() {
         // Create the PIXI Application with viewport-based sizing
@@ -203,72 +203,35 @@ class Game {
     }
 
     private setupRiveCanvasLayering(): void {
-        this.riveCanvasMain.setZIndex(0); // Main/Silhouette
-        this.riveCanvasShading.setZIndex(1); // Shading
-        this.riveCanvasBlurMap.setZIndex(2); // BlurMap
+        // Set z-index for proper layering
+        this.riveCanvasMain.setZIndex(1);
+        this.riveCanvasShading.setZIndex(2);
+        this.riveCanvasBlurMap.setZIndex(3);
         
-        // Create a transparent overlay canvas to capture all pointer events
-        this.setupEventDelegation();
-    }
-
-    private setupEventDelegation(): void {
-        // Create a transparent overlay canvas that sits on top of all Rive canvases
-        const overlayCanvas = document.createElement('canvas');
-        overlayCanvas.id = 'rive-event-overlay';
-        overlayCanvas.width = window.innerWidth;
-        overlayCanvas.height = window.innerHeight;
-        
-        // Style the overlay to be transparent but capture all events
-        overlayCanvas.style.position = 'absolute';
-        overlayCanvas.style.top = '0';
-        overlayCanvas.style.left = '0';
-        overlayCanvas.style.width = '100vw';
-        overlayCanvas.style.height = '100vh';
-        overlayCanvas.style.zIndex = '10'; // Higher than all Rive canvases
-        overlayCanvas.style.pointerEvents = 'auto';
-        overlayCanvas.style.backgroundColor = 'transparent';
-        
-        // Add to DOM
-        document.body.appendChild(overlayCanvas);
-        
-        // Capture all pointer events and distribute them to all Rive layers
-        overlayCanvas.addEventListener('mousedown', (e) => this.distributePointerEvent('mousedown', e));
-        overlayCanvas.addEventListener('mouseup', (e) => this.distributePointerEvent('mouseup', e));
-        overlayCanvas.addEventListener('mousemove', (e) => this.distributePointerEvent('mousemove', e));
-        overlayCanvas.addEventListener('click', (e) => this.distributePointerEvent('click', e));
-        overlayCanvas.addEventListener('touchstart', (e) => this.distributePointerEvent('touchstart', e));
-        overlayCanvas.addEventListener('touchend', (e) => this.distributePointerEvent('touchend', e));
-        overlayCanvas.addEventListener('touchmove', (e) => this.distributePointerEvent('touchmove', e));
-        
-        // Store reference for cleanup
-        this.eventOverlay = overlayCanvas;
-        
-        console.log('Event delegation overlay created - all Rive layers can now receive pointer events');
-    }
-
-    private distributePointerEvent(eventType: string, event: Event): void {
-        // Create a synthetic event for each Rive canvas
-        const syntheticEvent = new Event(eventType, { bubbles: true, cancelable: true });
-        
-        // Distribute the event to all Rive canvases
-        this.riveCanvasMain.getCanvas().dispatchEvent(syntheticEvent);
-        this.riveCanvasShading.getCanvas().dispatchEvent(syntheticEvent);
-        this.riveCanvasBlurMap.getCanvas().dispatchEvent(syntheticEvent);
-        
-        // Log for debugging
-        console.log(`Distributed ${eventType} event to all Rive layers`);
+        // No need for event delegation overlay anymore - using data binding instead
+        console.log('Rive canvas layering configured - using data binding for mouse coordinates');
     }
 
     private setupMouseTracking(): void {
-        // Track mouse position
+        // Track mouse position and update Rive canvases via data binding
         document.addEventListener('mousemove', (e) => {
             this.mouseX = e.clientX;
             this.mouseY = e.clientY;
+            
+            // Update mouse position in all Rive canvases via data binding
+            this.riveCanvasMain.updateMousePosition(this.mouseX, this.mouseY);
+            this.riveCanvasShading.updateMousePosition(this.mouseX, this.mouseY);
+            this.riveCanvasBlurMap.updateMousePosition(this.mouseX, this.mouseY);
         });
 
         // Initialize mouse position to center of screen
         this.mouseX = window.innerWidth / 2;
         this.mouseY = window.innerHeight / 2;
+        
+        // Set initial mouse position in Rive canvases
+        this.riveCanvasMain.updateMousePosition(this.mouseX, this.mouseY);
+        this.riveCanvasShading.updateMousePosition(this.mouseX, this.mouseY);
+        this.riveCanvasBlurMap.updateMousePosition(this.mouseX, this.mouseY);
     }
 
     private handleResize(): void {
@@ -289,11 +252,7 @@ class Game {
             height: window.innerHeight
         });
 
-        // Resize the event overlay if it exists
-        if (this.eventOverlay) {
-            this.eventOverlay.width = window.innerWidth;
-            this.eventOverlay.height = window.innerHeight;
-        }
+        // Event overlay removed - using data binding instead
 
         // Resize our main container and re-render to texture
         if (this.mainCtx) {
@@ -350,9 +309,7 @@ class Game {
         this.riveCanvasMain.cleanup();
         this.riveCanvasShading.cleanup();
         this.riveCanvasBlurMap.cleanup();
-        if (this.eventOverlay) {
-            this.eventOverlay.remove();
-        }
+        // Event overlay cleanup removed - using data binding instead
     }
 
     private refreshDebugTextures(): void {

@@ -4,6 +4,8 @@ export class RiveCanvas {
     private canvas: HTMLCanvasElement;
     private rive: Rive | null = null;
     private passesValue: number;
+    private mouseXProperty: any = null;
+    private mouseYProperty: any = null;
 
     constructor(id: string, passes: number) {
         this.passesValue = passes;
@@ -40,15 +42,19 @@ export class RiveCanvas {
 
     private async loadRive(): Promise<void> {
         try {
-            // Load the Rive file
+            // Load the Rive file with data binding enabled
             this.rive = new Rive({
                 src: '/rive/pixitest.riv',
                 canvas: this.canvas,
                 autoplay: true,
                 stateMachines: 'State Machine 1', // You can adjust this based on your .riv file
+                autoBind: true, // Enable data binding to get access to view model instance
                 onLoad: () => {
                     // Set the passes input after Rive is loaded
                     this.setPassesInput();
+                    
+                    // Setup data binding for mouse coordinates
+                    this.setupMouseDataBinding();
                 }
             });
             
@@ -139,6 +145,64 @@ export class RiveCanvas {
         }
         if (this.canvas.parentNode) {
             this.canvas.parentNode.removeChild(this.canvas);
+        }
+    }
+
+    private setupMouseDataBinding(): void {
+        if (!this.rive) return;
+
+        try {
+            // Get the auto-bound view model instance
+            const vmi = (this.rive as any).viewModelInstance;
+            
+            if (vmi) {
+                console.log(`Setting up data binding for ${this.canvas.id}`);
+                
+                // Try to get existing mouseX and mouseY properties, or create them if they don't exist
+                try {
+                    this.mouseXProperty = vmi.number("mouseX");
+                    console.log(`Found existing mouseX property in ${this.canvas.id}`);
+                } catch (e) {
+                    console.log(`mouseX property not found in ${this.canvas.id}, will need to be created in Rive editor`);
+                }
+                
+                try {
+                    this.mouseYProperty = vmi.number("mouseY");
+                    console.log(`Found existing mouseY property in ${this.canvas.id}`);
+                } catch (e) {
+                    console.log(`mouseY property not found in ${this.canvas.id}, will need to be created in Rive editor`);
+                }
+                
+                // Log available properties for debugging
+                const properties = vmi.properties;
+                if (properties) {
+                    console.log(`Available properties in ${this.canvas.id}:`, properties.map((p: any) => p.name));
+                }
+                
+            } else {
+                console.warn(`No view model instance available for ${this.canvas.id}`);
+            }
+            
+        } catch (error) {
+            console.warn(`Could not setup mouse data binding for ${this.canvas.id}:`, error);
+        }
+    }
+
+    public updateMousePosition(x: number, y: number): void {
+        if (this.mouseXProperty) {
+            this.mouseXProperty.value = x;
+            // Debug logging (can be removed in production)
+            if (Math.random() < 0.01) { // Log only 1% of updates to avoid spam
+                console.log(`${this.canvas.id}: Updated mouseX to ${x}`);
+            }
+        }
+        
+        if (this.mouseYProperty) {
+            this.mouseYProperty.value = y;
+            // Debug logging (can be removed in production)
+            if (Math.random() < 0.01) { // Log only 1% of updates to avoid spam
+                console.log(`${this.canvas.id}: Updated mouseY to ${y}`);
+            }
         }
     }
 }
