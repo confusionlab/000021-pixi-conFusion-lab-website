@@ -103,9 +103,11 @@ export function createBlobAdapter(name: string, inputKey: string, outputKey: str
             if (!src) return;
             renderBlobPass(app, ctxRef, src);
         },
-        resize: (app) => {
+        resize: (app, resources) => {
             if (!ctxRef) return;
             resizeBlobPass(app, ctxRef);
+            // Re-register the new texture in the resource map
+            resources.set(outputKey, ctxRef.rtBlob);
         },
         cleanup: () => {
             if (!ctxRef) return;
@@ -135,9 +137,11 @@ export function createBlurMapAdapter(name: string, outputKey: string): PassHandl
             updateCirclePosition(app, ctxRef, pointerX, pointerY);
             renderBlurMap(app, ctxRef);
         },
-        resize: (app: PIXI.Application) => {
+        resize: (app: PIXI.Application, resources) => {
             if (!ctxRef) return;
             resizeBlurMapContainer(app, ctxRef);
+            // Re-register the new texture in the resource map
+            resources.set(outputKey, ctxRef.rtBlurMap);
         },
         cleanup: () => {
             if (!ctxRef) return;
@@ -173,9 +177,11 @@ export function createBlurredAdapter(name: string, inputKey: string, blurMapKey:
             if (!src || !blurMap) return;
             renderBlurredPass(app, ctxRef, src, blurMap);
         },
-        resize: (app) => {
+        resize: (app, resources) => {
             if (!ctxRef) return;
             resizeBlurredPass(app, ctxRef);
+            // Re-register the new texture in the resource map
+            resources.set(outputKey, ctxRef.rtBlurred);
         },
         cleanup: () => {
             if (!ctxRef) return;
@@ -206,9 +212,11 @@ export function createWobbleAdapter(name: string, inputKey: string, outputKey: s
             if (!src) return;
             renderWobblePass(app, ctxRef, src);
         },
-        resize: (app: PIXI.Application) => {
+        resize: (app: PIXI.Application, resources) => {
             if (!ctxRef) return;
             resizeWobblePass(app, ctxRef);
+            // Re-register the new texture in the resource map
+            resources.set(outputKey, ctxRef.rtWobble);
         },
         cleanup: () => {
             if (!ctxRef) return;
@@ -277,9 +285,11 @@ export function createCompositeAdapter(name: string, shadingKey: string, alphaKe
             if (!shade || !alpha) return;
             renderCompositePass(app, ctxRef, shade, alpha);
         },
-        resize: (app) => {
+        resize: (app, resources) => {
             if (!ctxRef) return;
             resizeCompositePass(app, ctxRef);
+            // Re-register the new texture in the resource map
+            resources.set(outputKey, ctxRef.rtComposite);
         },
         cleanup: () => {
             if (!ctxRef) return;

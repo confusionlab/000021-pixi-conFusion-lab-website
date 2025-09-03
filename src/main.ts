@@ -228,12 +228,30 @@ class Game {
             if (e.key === 'ArrowRight') {
                 this.debugIndex = (this.debugIndex + 1) % this.debugTextures.length;
                 const selected = this.debugTextures[this.debugIndex];
-                if (this.debugSprite) this.debugSprite.texture = selected.texture;
+                if (this.debugSprite) {
+                    const base = selected && selected.texture ? selected.texture.baseTexture : null;
+                    if (selected && selected.texture && base && base.valid && base.width > 0 && base.height > 0) {
+                        this.debugSprite.texture = selected.texture;
+                        this.debugSprite.visible = true;
+                    } else {
+                        this.debugSprite.texture = PIXI.Texture.EMPTY;
+                        this.debugSprite.visible = false;
+                    }
+                }
                 console.log(`Debug view: ${selected.name} (${this.debugIndex + 1}/${this.debugTextures.length})`);
             } else if (e.key === 'ArrowLeft') {
                 this.debugIndex = (this.debugIndex - 1 + this.debugTextures.length) % this.debugTextures.length;
                 const selected = this.debugTextures[this.debugIndex];
-                if (this.debugSprite) this.debugSprite.texture = selected.texture;
+                if (this.debugSprite) {
+                    const base = selected && selected.texture ? selected.texture.baseTexture : null;
+                    if (selected && selected.texture && base && base.valid && base.width > 0 && base.height > 0) {
+                        this.debugSprite.texture = selected.texture;
+                        this.debugSprite.visible = true;
+                    } else {
+                        this.debugSprite.texture = PIXI.Texture.EMPTY;
+                        this.debugSprite.visible = false;
+                    }
+                }
                 console.log(`Debug view: ${selected.name} (${this.debugIndex + 1}/${this.debugTextures.length})`);
             }
             // Toggle Rive on/off
@@ -405,13 +423,31 @@ class Game {
         }
 
         // Refresh debug textures to use resized render textures
+        const currentDebugIndex = this.debugIndex;
         this.refreshDebugTextures();
+        // Restore the user's debug selection after refresh
+        this.debugIndex = Math.min(currentDebugIndex, this.debugTextures.length - 1);
+        if (this.debugTextures.length > 0) {
+            const selected = this.debugTextures[this.debugIndex];
+            if (this.debugSprite) {
+                const base = selected && selected.texture ? selected.texture.baseTexture : null;
+                if (selected && selected.texture && base && base.valid && base.width > 0 && base.height > 0) {
+                    this.debugSprite.texture = selected.texture;
+                    this.debugSprite.visible = true;
+                } else {
+                    this.debugSprite.texture = PIXI.Texture.EMPTY;
+                    this.debugSprite.visible = false;
+                }
+            }
+        }
 
         // Restore sprite visibility after textures are valid
         if (this.debugSprite && shouldRestoreVisibility) {
             this.debugSprite.visible = true;
         }
         this.isResizing = false;
+        // Recalculate mouse remapping after all sizes/textures are updated
+        this.updateRiveMousePositions();
     }
 
     private cleanup(): void {
@@ -471,7 +507,14 @@ class Game {
         if (this.debugTextures.length === 0) return;
         this.debugIndex = this.debugTextures.length - 1;
         const selected = this.debugTextures[this.debugIndex];
-        this.debugSprite.texture = selected.texture;
+        const base = selected && selected.texture ? selected.texture.baseTexture : null;
+        if (selected && selected.texture && base && base.valid && base.width > 0 && base.height > 0) {
+            this.debugSprite.texture = selected.texture;
+            this.debugSprite.visible = true;
+        } else {
+            this.debugSprite.texture = PIXI.Texture.EMPTY;
+            this.debugSprite.visible = false;
+        }
     }
 
     /**
@@ -486,16 +529,36 @@ class Game {
         return this.perfProfiler.profileFunction('updateCombinedContent', () => {
             // Update sprite textures and visibility based on flags
             if (this.usePixi && this.mainCtx) {
-                this.pixiSprite.texture = this.mainCtx.rtMain;
-                this.pixiSprite.visible = true;
+                const tex = this.mainCtx.rtMain;
+                const base = tex ? tex.baseTexture : null;
+                if (tex && base && base.valid && base.width > 0 && base.height > 0) {
+                    this.pixiSprite.texture = tex;
+                    this.pixiSprite.width = this.combinedRenderTexture.width;
+                    this.pixiSprite.height = this.combinedRenderTexture.height;
+                    this.pixiSprite.visible = true;
+                } else {
+                    this.pixiSprite.texture = PIXI.Texture.EMPTY;
+                    this.pixiSprite.visible = false;
+                }
             } else {
+                this.pixiSprite.texture = PIXI.Texture.EMPTY;
                 this.pixiSprite.visible = false;
             }
             
             if (this.useRive) {
-                this.riveSprite.texture = this.rtMainRive.getTexture();
-                this.riveSprite.visible = true;
+                const tex = this.rtMainRive.getTexture();
+                const base = tex ? tex.baseTexture : null;
+                if (tex && base && base.valid && base.width > 0 && base.height > 0) {
+                    this.riveSprite.texture = tex;
+                    this.riveSprite.width = this.combinedRenderTexture.width;
+                    this.riveSprite.height = this.combinedRenderTexture.height;
+                    this.riveSprite.visible = true;
+                } else {
+                    this.riveSprite.texture = PIXI.Texture.EMPTY;
+                    this.riveSprite.visible = false;
+                }
             } else {
+                this.riveSprite.texture = PIXI.Texture.EMPTY;
                 this.riveSprite.visible = false;
             }
             
@@ -526,16 +589,36 @@ class Game {
         return this.perfProfiler.profileFunction('updateShadingCombinedContent', () => {
         // Update sprite textures and visibility based on flags
         if (this.usePixi && this.mainCtx) {
-            this.shadingPixiSprite.texture = this.mainCtx.rtShading;
-            this.shadingPixiSprite.visible = true;
+            const tex = this.mainCtx.rtShading;
+            const base = tex ? tex.baseTexture : null;
+            if (tex && base && base.valid && base.width > 0 && base.height > 0) {
+                this.shadingPixiSprite.texture = tex;
+                this.shadingPixiSprite.width = this.shadingCombinedRenderTexture.width;
+                this.shadingPixiSprite.height = this.shadingCombinedRenderTexture.height;
+                this.shadingPixiSprite.visible = true;
+            } else {
+                this.shadingPixiSprite.texture = PIXI.Texture.EMPTY;
+                this.shadingPixiSprite.visible = false;
+            }
         } else {
+            this.shadingPixiSprite.texture = PIXI.Texture.EMPTY;
             this.shadingPixiSprite.visible = false;
         }
         
         if (this.useRive) {
-            this.shadingRiveSprite.texture = this.rtShadingRive.getTexture();
-            this.shadingRiveSprite.visible = true;
+            const tex = this.rtShadingRive.getTexture();
+            const base = tex ? tex.baseTexture : null;
+            if (tex && base && base.valid && base.width > 0 && base.height > 0) {
+                this.shadingRiveSprite.texture = tex;
+                this.shadingRiveSprite.width = this.shadingCombinedRenderTexture.width;
+                this.shadingRiveSprite.height = this.shadingCombinedRenderTexture.height;
+                this.shadingRiveSprite.visible = true;
+            } else {
+                this.shadingRiveSprite.texture = PIXI.Texture.EMPTY;
+                this.shadingRiveSprite.visible = false;
+            }
         } else {
+            this.shadingRiveSprite.texture = PIXI.Texture.EMPTY;
             this.shadingRiveSprite.visible = false;
         }
         
@@ -567,8 +650,11 @@ class Game {
         // Update sprite textures and visibility based on flags
         if (this.usePixi && this.pipeline) {
             const pixiBlurMapTexture = this.pipeline.getResource('rtBlurMapPixi');
-            if (pixiBlurMapTexture && pixiBlurMapTexture.baseTexture.valid) {
+            const base = pixiBlurMapTexture ? pixiBlurMapTexture.baseTexture : null;
+            if (pixiBlurMapTexture && base && base.valid && base.width > 0 && base.height > 0) {
                 this.blurMapPixiSprite.texture = pixiBlurMapTexture;
+                this.blurMapPixiSprite.width = this.blurMapCombinedRenderTexture.width;
+                this.blurMapPixiSprite.height = this.blurMapCombinedRenderTexture.height;
                 this.blurMapPixiSprite.visible = true;
             } else {
                 this.blurMapPixiSprite.texture = PIXI.Texture.EMPTY;
@@ -580,9 +666,19 @@ class Game {
         }
         
         if (this.useRive) {
-            this.blurMapRiveSprite.texture = this.rtBlurMapRive.getTexture();
-            this.blurMapRiveSprite.visible = true;
+            const tex = this.rtBlurMapRive.getTexture();
+            const base = tex ? tex.baseTexture : null;
+            if (tex && base && base.valid && base.width > 0 && base.height > 0) {
+                this.blurMapRiveSprite.texture = tex;
+                this.blurMapRiveSprite.width = this.blurMapCombinedRenderTexture.width;
+                this.blurMapRiveSprite.height = this.blurMapCombinedRenderTexture.height;
+                this.blurMapRiveSprite.visible = true;
+            } else {
+                this.blurMapRiveSprite.texture = PIXI.Texture.EMPTY;
+                this.blurMapRiveSprite.visible = false;
+            }
         } else {
+            this.blurMapRiveSprite.texture = PIXI.Texture.EMPTY;
             this.blurMapRiveSprite.visible = false;
         }
         
