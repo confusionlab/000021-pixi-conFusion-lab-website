@@ -169,7 +169,8 @@ class Game {
             if (!this.mainCtx || !this.pipeline) return;
             // Update mouse-driven blur map state and render main/shading sources
             if (this.blurMapPass) {
-                this.blurMapPass.setPointer(this.mouseX, this.mouseY);
+                const p = this.cssToRenderer(this.mouseX, this.mouseY);
+                this.blurMapPass.setPointer(p.x, p.y);
             }
             renderMainContainer(this.app, this.mainCtx);
             renderShadingContainer(this.app, this.mainCtx);
@@ -365,6 +366,16 @@ class Game {
         this.riveCanvasMain.updateMousePosition(this.mouseX, this.mouseY, true);
         this.riveCanvasShading.updateMousePosition(this.mouseX, this.mouseY, true);
         this.riveCanvasBlurMap.updateMousePosition(this.mouseX, this.mouseY, true);
+    }
+
+    private cssToRenderer(cssX: number, cssY: number): { x: number; y: number } {
+        const canvas = this.app.view as HTMLCanvasElement;
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = this.app.renderer.width / rect.width;
+        const scaleY = this.app.renderer.height / rect.height;
+        const x = (cssX - rect.left) * scaleX;
+        const y = (cssY - rect.top) * scaleY;
+        return { x, y };
     }
 
     private handleResize(): void {
