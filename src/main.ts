@@ -80,7 +80,7 @@ class Game {
         const SCALE_RIVE_SHADING = 0.25;  // default keep
         const SCALE_RIVE_BLURMAP = 0.25;  // default keep
         const SCALE_BLOB = 0.5;           // default from rtBlob
-        const SCALE_BLURRED = 0.5;        // default from rtBlurred
+        const SCALE_BLURRED = 0.4;        // tuned for performance from rtBlurred
         const SCALE_BLURMAP_PIXI = 1;   // default from blurMap container adapter usage
 
         // Initialize Rive canvases (explicit render scales)
