@@ -1,6 +1,6 @@
 # Rive Data Binding Setup for Mouse Coordinates
 
-This document explains how to set up data binding in your Rive file to receive mouse coordinates from the Pixi.js application.
+This document explains how to set up data binding in your Rive file to receive mouse coordinates from the Pixi.js application. This project uses @rive-app/canvas for rendering.
 
 ## Overview
 

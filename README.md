@@ -190,7 +190,7 @@ Press **1** for detailed performance analysis including:
 - Minimal garbage collection pressure
 
 ### Browser Compatibility
-- Modern browsers with WebGL support
+- Modern browsers with Canvas support
 - Responsive design for various screen sizes
 - Touch and mouse input support
 

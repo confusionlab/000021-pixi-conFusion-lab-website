@@ -1,4 +1,4 @@
-import { Rive, Layout, Fit, Alignment } from '@rive-app/webgl2';
+import { Rive, Layout, Fit, Alignment } from '@rive-app/canvas';
 import { DEFAULT_MAX_RENDER_DIMENSION, getCappedSize } from './resolution';
 
 export class RiveCanvas {
