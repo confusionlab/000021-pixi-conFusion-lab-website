@@ -1,14 +1,15 @@
 import * as PIXI from 'pixi.js';
 
 // Blur configuration (tuned for a soft falloff)
-const BLUR_RADIUS = 40;    // Strength of blur
-const BLUR_QUALITY = 5;    // Quality vs performance
+const BLUR_RADIUS = 40;    // Strength of blur (reduced for performance)
+const BLUR_QUALITY = 2;    // Quality vs performance (reduced for performance)
 const circleRadius = 60;    // Circle radius in pixels (reduced since we have two circles)
 const orbitRadius = 100;    // Distance from cursor center to circle centers
 const rotationSpeed = 0.02; // Speed of rotation in radians per frame
 
 export interface BlurMapContext {
     container: PIXI.Container;
+    blurContainer: PIXI.Container;
     rtBlurMap: PIXI.RenderTexture;
     sprite: PIXI.Sprite;
     circle1: PIXI.Graphics;
@@ -43,15 +44,17 @@ export function createBlurMapContainer(app: PIXI.Application, renderScale: numbe
     container.scale.set(renderScale);
 
     const background = createBlackBackground(app);
+    
+    // Create a separate container for blurrable elements (more extensible)
+    const blurContainer = new PIXI.Container();
     const circle1 = createWhiteCircle();
     const circle2 = createWhiteCircle();
 
-    // Apply blur to both circles
+    // Apply blur to the blur container (more extensible for future elements)
     const blurFilter = new PIXI.BlurFilter();
     blurFilter.blur = BLUR_RADIUS;
     blurFilter.quality = BLUR_QUALITY;
-    circle1.filters = [blurFilter];
-    circle2.filters = [blurFilter];
+    blurContainer.filters = [blurFilter];
 
     // Position circles initially at center
     circle1.x = app.screen.width / 2;
@@ -59,9 +62,11 @@ export function createBlurMapContainer(app: PIXI.Application, renderScale: numbe
     circle2.x = app.screen.width / 2;
     circle2.y = app.screen.height / 2;
 
+    // Add circles to blur container, background to main container
+    blurContainer.addChild(circle1);
+    blurContainer.addChild(circle2);
     container.addChild(background);
-    container.addChild(circle1);
-    container.addChild(circle2);
+    container.addChild(blurContainer);
 
     const rtBlurMap = PIXI.RenderTexture.create({
         width: Math.max(1, Math.round(app.renderer.width * renderScale)),
@@ -76,6 +81,7 @@ export function createBlurMapContainer(app: PIXI.Application, renderScale: numbe
 
     return { 
         container, 
+        blurContainer,
         rtBlurMap, 
         sprite, 
         circle1, 
