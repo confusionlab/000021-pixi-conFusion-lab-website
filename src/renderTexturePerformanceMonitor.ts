@@ -500,26 +500,23 @@ export class RenderTexturePerformanceMonitor {
             return; // Should not happen, but safety check
         }
 
+        // Update global GPU time
+        this.totalGpuTime += gpuTime;
+
+        // Update label-specific GPU stats
         const stats = this.labelStats.get(label)!;
         stats.totalGpu += gpuTime;
         stats.avgGpu = stats.totalGpu / stats.calls;
     }
 
     private getFpsAndFrameStats(): { fps: number; avgFrameTime: number; minFrameTime: number; maxFrameTime: number; slowFrames: number; verySlowFrames: number; memoryText: string } {
-        const now = performance.now();
-        const delta = now - this.fpsLastTime;
-        
-        let fps = 0;
-        if (delta >= this.fpsUpdateInterval) {
-            fps = (this.fpsFrameCount * 1000) / delta;
-            this.fpsFrameCount = 0;
-            this.fpsLastTime = now;
-        }
-        
         // Calculate frame stats from actual frame durations
         const avgFrameTime = this.frameTimes.length > 0 ? this.frameTimes.reduce((a, b) => a + b, 0) / this.frameTimes.length : 0;
         const minFrameTime = this.frameTimes.length > 0 ? Math.min(...this.frameTimes) : 0;
         const maxFrameTime = this.frameTimes.length > 0 ? Math.max(...this.frameTimes) : 0;
+        
+        // Calculate FPS from average frame time (more accurate)
+        const fps = avgFrameTime > 0 ? 1000 / avgFrameTime : 0;
         
         const slowFrames = this.frameTimes.filter(t => t > this.slowFrameThreshold).length;
         const verySlowFrames = this.frameTimes.filter(t => t > this.verySlowFrameThreshold).length;
