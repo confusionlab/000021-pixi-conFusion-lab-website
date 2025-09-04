@@ -68,6 +68,13 @@ export class RiveCanvas {
                 stateMachines: 'State Machine 1', // You can adjust this based on your .riv file
                 autoBind: true, // Enable data binding to get access to view model instance
                 layout: new Layout({ fit: Fit.Cover, alignment: Alignment.Center }),
+                // Prefer a preserved drawing buffer to allow copying on Safari if needed
+                // Note: webglContextAttributes is ignored by some runtimes, but harmless if unsupported
+                webglContextAttributes: {
+                    preserveDrawingBuffer: true,
+                    alpha: true,
+                    premultipliedAlpha: true,
+                } as any,
                 onLoad: () => {
                     // Set the passes input after Rive is loaded
                     this.setPassesInput();

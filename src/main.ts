@@ -73,7 +73,12 @@ class Game {
             backgroundColor: 0x00ff44,
             resolution: 1, // Force pixel density to 1 for consistency
             autoDensity: false, // Disable auto density to maintain consistent sizing
+            antialias: false, // Better Safari perf
+            backgroundAlpha: 1, // Avoid alpha compositing overhead
+            powerPreference: 'high-performance',
         });
+        // Cap ticker FPS for Safari stability
+        this.app.ticker.maxFPS = 60;
 
         // Centralize and define downscale values
         const SCALE_RIVE_MAIN = 0.5;      // default keep

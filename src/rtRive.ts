@@ -7,16 +7,33 @@ export class RtRive {
     private riveTexture: PIXI.Texture;
     private riveRenderTexture: PIXI.RenderTexture;
     private persistentSprite: PIXI.Sprite;
+    private isSafari: boolean;
+    private sourceCanvas: HTMLCanvasElement;
+    private mirror2dCanvas?: HTMLCanvasElement;
+    private mirror2dCtx?: CanvasRenderingContext2D | null;
 
     constructor(app: PIXI.Application, riveCanvas: RiveCanvas) {
         this.app = app;
         this.riveCanvas = riveCanvas;
+        this.isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
         
         // Get the Rive canvas element
         const riveCanvasElement = this.riveCanvas.getCanvas();
+        this.sourceCanvas = riveCanvasElement;
+        
+        // Safari fallback: mirror WebGL canvas into a 2D canvas to avoid texImage2D issues
+        if (this.isSafari) {
+            const mirror = document.createElement('canvas');
+            mirror.width = riveCanvasElement.width;
+            mirror.height = riveCanvasElement.height;
+            const ctx = mirror.getContext('2d', { alpha: true });
+            this.mirror2dCanvas = mirror;
+            this.mirror2dCtx = ctx;
+            this.sourceCanvas = mirror;
+        }
         
         // Create a texture from the Rive canvas
-        this.riveTexture = PIXI.Texture.from(riveCanvasElement);
+        this.riveTexture = PIXI.Texture.from(this.sourceCanvas);
         
         // Create a render texture with consistent dimensions from PIXI app
         this.riveRenderTexture = PIXI.RenderTexture.create({
@@ -32,6 +49,17 @@ export class RtRive {
         // Keep texture in sync with Rive canvas animation
         this.app.ticker.add(() => {
             try {
+                // Safari: copy Rive WebGL canvas into 2D mirror before updating texture
+                if (this.isSafari && this.mirror2dCanvas && this.mirror2dCtx) {
+                    const src = this.riveCanvas.getCanvas();
+                    if (this.mirror2dCanvas.width !== src.width || this.mirror2dCanvas.height !== src.height) {
+                        this.mirror2dCanvas.width = src.width;
+                        this.mirror2dCanvas.height = src.height;
+                    }
+                    this.mirror2dCtx.clearRect(0, 0, this.mirror2dCanvas.width, this.mirror2dCanvas.height);
+                    this.mirror2dCtx.drawImage(src, 0, 0);
+                }
+
                 // Update the texture each frame so Rive animation is visible in Pixi
                 this.riveTexture.update();
 
@@ -63,6 +91,13 @@ export class RtRive {
         // Update persistent sprite dimensions to match new render texture size
         this.persistentSprite.width = this.app.renderer.width;
         this.persistentSprite.height = this.app.renderer.height;
+
+        // Keep mirror canvas in sync with Rive canvas backing store size
+        if (this.isSafari && this.mirror2dCanvas) {
+            const src = this.riveCanvas.getCanvas();
+            this.mirror2dCanvas.width = src.width;
+            this.mirror2dCanvas.height = src.height;
+        }
     }
 
     public getTexture(): PIXI.Texture {
