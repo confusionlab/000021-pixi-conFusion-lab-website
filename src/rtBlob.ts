@@ -7,6 +7,10 @@ const MATTE_FEATHER = 0.03;    // 0..0.2
 // Blur configuration
 const BLUR_RADIUS = 50;        // Blur strength
 const BLUR_QUALITY = 12;       // Blur quality (higher = better but slower)
+// Render the blur at a lower internal resolution to improve GPU performance.
+// A 0.5 resolution cuts the pixels processed to a quarter while the heavy blur
+// keeps visual fidelity effectively the same.
+const BLUR_RESOLUTION = 0.5;
 
 export interface BlobPassContext {
     rtBlob: PIXI.RenderTexture;
@@ -21,6 +25,8 @@ export function createBlobPass(app: PIXI.Application, sourceTexture: PIXI.Render
     // Use configurable blur settings
     blurFilter.blur = BLUR_RADIUS;
     blurFilter.quality = BLUR_QUALITY;
+    // Downsample the blur processing for a large speed boost without visible loss
+    blurFilter.resolution = BLUR_RESOLUTION;
 
     // Matte choker filter (threshold alpha after blur)
     const matteChokerFragment = `
