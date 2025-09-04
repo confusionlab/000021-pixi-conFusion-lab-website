@@ -7,7 +7,7 @@ export class RiveCanvas {
     private mouseXProperty: any = null;
     private mouseYProperty: any = null;
     private devicePixelRatio: number = 1;
-    private renderScale: number = 1;
+    private renderScale: number = 0.001;
     private lastMouseCssX: number = 0;
     private lastMouseCssY: number = 0;
     private lastNormalize: boolean = true;

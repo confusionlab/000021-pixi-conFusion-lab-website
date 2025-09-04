@@ -1,8 +1,8 @@
 import * as PIXI from 'pixi.js';
 
-import { createBlobPass, renderBlobPass, resizeBlobPass, cleanupBlobPass, BlobPassContext } from './rtBlob';
+import { createBlobPass, renderBlobPass, resizeBlobPass, cleanupBlobPass, BlobPassContext, DEFAULT_BLOB_DOWNSCALE } from './rtBlob';
 import { createBlurMapContainer, renderBlurMap, resizeBlurMapContainer, cleanupBlurMapContainer, BlurMapContext, updateCirclePosition } from './blurMapContainer';
-import { createBlurredPass, renderBlurredPass, resizeBlurredPass, cleanupBlurredPass, BlurredPassContext } from './rtBlurred';
+import { createBlurredPass, renderBlurredPass, resizeBlurredPass, cleanupBlurredPass, BlurredPassContext, DEFAULT_BLURRED_DOWNSCALE } from './rtBlurred';
 import { createShadingPass, renderShadingPass, resizeShadingPass, cleanupShadingPass, ShadingPassContext, DEFAULT_SHADING_BLUR_STRENGTH } from './rtShading';
 import { createCompositePass, renderCompositePass, resizeCompositePass, cleanupCompositePass, CompositePassContext } from './rtComposite';
 import { createWobblePass, renderWobblePass, resizeWobblePass, cleanupWobblePass, WobblePassContext } from './rtWobble';
@@ -82,7 +82,7 @@ export class RenderPipeline {
 
 // Pass Adapters
 
-export function createBlobAdapter(name: string, inputKey: string, outputKey: string): PassHandle<BlobPassContext> {
+export function createBlobAdapter(name: string, inputKey: string, outputKey: string, downscale: number = DEFAULT_BLOB_DOWNSCALE): PassHandle<BlobPassContext> {
     let ctxRef: BlobPassContext | undefined;
     const handle: PassHandle<BlobPassContext> = {
         name,
@@ -92,7 +92,7 @@ export function createBlobAdapter(name: string, inputKey: string, outputKey: str
         create: (app, resources) => {
             const src = resources.get(inputKey);
             if (!src) throw new Error(`BlobAdapter: missing resource ${inputKey}`);
-            const ctx = createBlobPass(app, src);
+            const ctx = createBlobPass(app, src, downscale);
             ctxRef = ctx;
             handle.ctx = ctx;
             resources.set(outputKey, ctx.rtBlob);
@@ -117,7 +117,7 @@ export function createBlobAdapter(name: string, inputKey: string, outputKey: str
     return handle;
 }
 
-export function createBlurMapAdapter(name: string, outputKey: string): PassHandle<BlurMapContext> & { setPointer: (x: number, y: number) => void; } {
+export function createBlurMapAdapter(name: string, outputKey: string, renderScale: number = 1): PassHandle<BlurMapContext> & { setPointer: (x: number, y: number) => void; } {
     let pointerX = 0;
     let pointerY = 0;
     let ctxRef: BlurMapContext | undefined;
@@ -127,7 +127,7 @@ export function createBlurMapAdapter(name: string, outputKey: string): PassHandl
         inputs: [],
         outputs: [outputKey],
         create: (app: PIXI.Application, resources: ResourceMap) => {
-            const ctx = createBlurMapContainer(app);
+            const ctx = createBlurMapContainer(app, renderScale);
             ctxRef = ctx;
             (handle as any).ctx = ctx;
             resources.set(outputKey, ctx.rtBlurMap);
@@ -155,7 +155,7 @@ export function createBlurMapAdapter(name: string, outputKey: string): PassHandl
     return handle;
 }
 
-export function createBlurredAdapter(name: string, inputKey: string, blurMapKey: string, outputKey: string): PassHandle<BlurredPassContext> {
+export function createBlurredAdapter(name: string, inputKey: string, blurMapKey: string, outputKey: string, downscale: number = DEFAULT_BLURRED_DOWNSCALE): PassHandle<BlurredPassContext> {
     let ctxRef: BlurredPassContext | undefined;
     const handle: PassHandle<BlurredPassContext> = {
         name,
@@ -165,7 +165,7 @@ export function createBlurredAdapter(name: string, inputKey: string, blurMapKey:
         create: (app, resources) => {
             const src = resources.get(inputKey);
             if (!src) throw new Error(`BlurredAdapter: missing resource ${inputKey}`);
-            const ctx = createBlurredPass(app, src);
+            const ctx = createBlurredPass(app, src, downscale);
             ctxRef = ctx;
             handle.ctx = ctx;
             resources.set(outputKey, ctx.rtBlurred);

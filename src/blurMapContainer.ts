@@ -16,6 +16,7 @@ export interface BlurMapContext {
     background: PIXI.Graphics;
     blurFilter: PIXI.BlurFilter;
     rotationAngle: number;
+    renderScale: number;
 }
 
 function createWhiteCircle(): PIXI.Graphics {
@@ -35,8 +36,11 @@ function createBlackBackground(app: PIXI.Application): PIXI.Graphics {
     return bg;
 }
 
-export function createBlurMapContainer(app: PIXI.Application): BlurMapContext {
+export function createBlurMapContainer(app: PIXI.Application, renderScale: number = 1): BlurMapContext {
     const container = new PIXI.Container();
+    
+    // Scale the container to render at lower resolution but maintain full size
+    container.scale.set(renderScale);
 
     const background = createBlackBackground(app);
     const circle1 = createWhiteCircle();
@@ -60,13 +64,15 @@ export function createBlurMapContainer(app: PIXI.Application): BlurMapContext {
     container.addChild(circle2);
 
     const rtBlurMap = PIXI.RenderTexture.create({
-        width: app.renderer.width,
-        height: app.renderer.height,
+        width: Math.max(1, Math.round(app.renderer.width * renderScale)),
+        height: Math.max(1, Math.round(app.renderer.height * renderScale)),
     });
 
     const sprite = new PIXI.Sprite(rtBlurMap);
     sprite.x = 0;
     sprite.y = 0;
+    // Upscale to full screen for display
+    sprite.scale.set(1 / renderScale);
 
     return { 
         container, 
@@ -76,7 +82,8 @@ export function createBlurMapContainer(app: PIXI.Application): BlurMapContext {
         circle2, 
         background, 
         blurFilter,
-        rotationAngle: 0
+        rotationAngle: 0,
+        renderScale
     };
 }
 
@@ -101,6 +108,9 @@ export function renderBlurMap(app: PIXI.Application, ctx: BlurMapContext): void 
 }
 
 export function resizeBlurMapContainer(app: PIXI.Application, ctx: BlurMapContext): void {
+    // Update container scale
+    ctx.container.scale.set(ctx.renderScale);
+    
     // Resize background to cover the full screen
     ctx.background.clear();
     ctx.background.beginFill(0x000000);
@@ -127,10 +137,11 @@ export function resizeBlurMapContainer(app: PIXI.Application, ctx: BlurMapContex
     // Recreate the render texture to match new size
     ctx.rtBlurMap.destroy(true);
     ctx.rtBlurMap = PIXI.RenderTexture.create({
-        width: app.renderer.width,
-        height: app.renderer.height,
+        width: Math.max(1, Math.round(app.renderer.width * ctx.renderScale)),
+        height: Math.max(1, Math.round(app.renderer.height * ctx.renderScale)),
     });
     ctx.sprite.texture = ctx.rtBlurMap;
+    ctx.sprite.scale.set(1 / ctx.renderScale);
 }
 
 export function cleanupBlurMapContainer(ctx: BlurMapContext): void {

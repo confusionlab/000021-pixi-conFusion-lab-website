@@ -71,10 +71,18 @@ class Game {
             autoDensity: false, // Disable auto density to maintain consistent sizing
         });
 
-        // Initialize Rive canvases for different layers with their respective passes values
-        this.riveCanvasMain = new RiveCanvas('rive-canvas-main', 1, 0.5);      // Pass 1: Main/Silhouette
-        this.riveCanvasShading = new RiveCanvas('rive-canvas-shading', 2, 0.25); // Pass 2: Shading (downscaled)
-        this.riveCanvasBlurMap = new RiveCanvas('rive-canvas-blurmap', 3, 0.25); // Pass 3: BlurMap (heavily downscaled)
+        // Centralize and define downscale values
+        const SCALE_RIVE_MAIN = 0.5;      // default keep
+        const SCALE_RIVE_SHADING = 0.25;  // default keep
+        const SCALE_RIVE_BLURMAP = 0.25;  // default keep
+        const SCALE_BLOB = 0.5;           // default from rtBlob
+        const SCALE_BLURRED = 0.5;        // default from rtBlurred
+        const SCALE_BLURMAP_PIXI = 0.5;   // default from blurMap container adapter usage
+
+        // Initialize Rive canvases (explicit render scales)
+        this.riveCanvasMain = new RiveCanvas('rive-canvas-main', 1, SCALE_RIVE_MAIN);      // Pass 1: Main/Silhouette
+        this.riveCanvasShading = new RiveCanvas('rive-canvas-shading', 2, SCALE_RIVE_SHADING); // Pass 2: Shading (downscaled)
+        this.riveCanvasBlurMap = new RiveCanvas('rive-canvas-blurmap', 3, SCALE_RIVE_BLURMAP); // Pass 3: BlurMap (heavily downscaled)
 
         // Initialize Rive texture integrations with Pixi for different layers
         this.rtMainRive = new RtRive(this.app, this.riveCanvasMain);
@@ -196,16 +204,16 @@ class Game {
         const shadingPost = createShadingPostAdapter('shadingPost', 'rtShading');
         this.pipeline.addPass(shadingPost);
         // Blob from rtMain -> rtBlob
-        const blobPass = createBlobAdapter('blob', 'rtMain', 'rtBlob');
+        const blobPass = createBlobAdapter('blob', 'rtMain', 'rtBlob', SCALE_BLOB);
         this.pipeline.addPass(blobPass);
         // Wobble from rtBlob -> rtWobble
         const wobblePass = createWobbleAdapter('wobble', 'rtBlob', 'rtWobble');
         this.pipeline.addPass(wobblePass);
         // Blur map generator -> rtBlurMapPixi (mouse-driven)
-        this.blurMapPass = createBlurMapAdapter('blurMap', 'rtBlurMapPixi');
+        this.blurMapPass = createBlurMapAdapter('blurMap', 'rtBlurMapPixi', SCALE_BLURMAP_PIXI);
         this.pipeline.addPass(this.blurMapPass);
         // Progressive blur: rtWobble x rtBlurMap -> rtBlurred
-        const blurredPass = createBlurredAdapter('blurred', 'rtWobble', 'rtBlurMap', 'rtBlurred');
+        const blurredPass = createBlurredAdapter('blurred', 'rtWobble', 'rtBlurMap', 'rtBlurred', SCALE_BLURRED);
         this.pipeline.addPass(blurredPass);
         // Composite: rtShading x rtBlurred -> rtComposite
         const compositePass = createCompositeAdapter('composite', 'rtShading', 'rtBlurred', 'rtComposite');
@@ -495,6 +503,14 @@ class Game {
         this.debugTextures.push({ name: 'rtMainRive', texture: this.rtMainRive.getRenderTexture() });
         this.debugTextures.push({ name: 'rtShadingRive', texture: this.rtShadingRive.getRenderTexture() });
         this.debugTextures.push({ name: 'rtBlurMapRive', texture: this.rtBlurMapRive.getRenderTexture() });
+        
+        // Add individual Pixi blur map texture
+        if (this.pipeline) {
+            const pixiBlurMapTexture = this.pipeline.getResource('rtBlurMapPixi');
+            if (pixiBlurMapTexture) {
+                this.debugTextures.push({ name: 'rtBlurMapPixi', texture: pixiBlurMapTexture });
+            }
+        }
         
         if (this.mainCtx) {
             this.debugTextures.push({ name: 'rtMain', texture: this.mainCtx.rtMain });

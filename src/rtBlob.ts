@@ -7,9 +7,9 @@ const MATTE_FEATHER = 0.03;    // 0..0.2
 // Blur configuration
 const BLUR_RADIUS = 50;        // Blur strength
 const BLUR_QUALITY = 12;       // Blur quality (higher = better but slower)
-// Downscale factor for the blur+matte processing RT
+// Default downscale factor for the blur+matte processing RT
 // e.g., 0.5 renders at half-resolution for a 4x pixel reduction.
-const SCALE = 0.5;
+export const DEFAULT_BLOB_DOWNSCALE = 0.5;
 
 export interface BlobPassContext {
     rtBlob: PIXI.RenderTexture;
@@ -18,13 +18,14 @@ export interface BlobPassContext {
     outputSprite: PIXI.Sprite;
     blurFilter: PIXI.BlurFilter;
     matteFilter: PIXI.Filter;
+    downscale: number;
 }
 
-export function createBlobPass(app: PIXI.Application, sourceTexture: PIXI.RenderTexture): BlobPassContext {
+export function createBlobPass(app: PIXI.Application, sourceTexture: PIXI.RenderTexture, downscale: number = DEFAULT_BLOB_DOWNSCALE): BlobPassContext {
     const blurFilter = new PIXI.BlurFilter();
     // Use configurable blur settings
     // Keep visual radius consistent when downscaling by applying strength in low-res pixels
-    blurFilter.blur = BLUR_RADIUS * SCALE;
+    blurFilter.blur = BLUR_RADIUS * downscale;
     blurFilter.quality = BLUR_QUALITY;
     // Keep blur resolution at 1 since the RT is already downscaled
     blurFilter.resolution = 1;
@@ -59,12 +60,12 @@ export function createBlobPass(app: PIXI.Application, sourceTexture: PIXI.Render
     processingSprite.filters = [blurFilter, matteFilter];
     processingSprite.x = 0;
     processingSprite.y = 0;
-    processingSprite.scale.set(SCALE);
+    processingSprite.scale.set(downscale);
 
     // Low-resolution processing RT
     const rtBlobLow = PIXI.RenderTexture.create({
-        width: Math.max(1, Math.round(app.renderer.width * SCALE)),
-        height: Math.max(1, Math.round(app.renderer.height * SCALE)),
+        width: Math.max(1, Math.round(app.renderer.width * downscale)),
+        height: Math.max(1, Math.round(app.renderer.height * downscale)),
     });
 
     // Full-resolution output RT (exported)
@@ -77,13 +78,13 @@ export function createBlobPass(app: PIXI.Application, sourceTexture: PIXI.Render
     const outputSprite = new PIXI.Sprite(rtBlobLow);
     outputSprite.x = 0;
     outputSprite.y = 0;
-    outputSprite.scale.set(1 / SCALE);
+    outputSprite.scale.set(1 / downscale);
     // Ensure smooth upscaling
     if (outputSprite.texture && outputSprite.texture.baseTexture) {
         outputSprite.texture.baseTexture.scaleMode = PIXI.SCALE_MODES.LINEAR;
     }
 
-    return { rtBlob, rtBlobLow, processingSprite, outputSprite, blurFilter, matteFilter };
+    return { rtBlob, rtBlobLow, processingSprite, outputSprite, blurFilter, matteFilter, downscale };
 }
 
 export function renderBlobPass(app: PIXI.Application, ctx: BlobPassContext, sourceTexture: PIXI.RenderTexture): void {
@@ -106,8 +107,8 @@ export function resizeBlobPass(app: PIXI.Application, ctx: BlobPassContext): voi
     // Destroy and recreate low-res processing RT
     if (ctx.rtBlobLow) ctx.rtBlobLow.destroy(true);
     ctx.rtBlobLow = PIXI.RenderTexture.create({
-        width: Math.max(1, Math.round(app.renderer.width * SCALE)),
-        height: Math.max(1, Math.round(app.renderer.height * SCALE)),
+        width: Math.max(1, Math.round(app.renderer.width * ctx.downscale)),
+        height: Math.max(1, Math.round(app.renderer.height * ctx.downscale)),
     });
 
     // Recreate full-res output RT
@@ -123,8 +124,8 @@ export function resizeBlobPass(app: PIXI.Application, ctx: BlobPassContext): voi
         ctx.outputSprite.texture.baseTexture.scaleMode = PIXI.SCALE_MODES.LINEAR;
     }
     // Maintain transforms after resize
-    ctx.processingSprite.scale.set(SCALE);
-    ctx.outputSprite.scale.set(1 / SCALE);
+    ctx.processingSprite.scale.set(ctx.downscale);
+    ctx.outputSprite.scale.set(1 / ctx.downscale);
 }
 
 export function cleanupBlobPass(ctx: BlobPassContext): void {
