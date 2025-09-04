@@ -2,12 +2,12 @@ import * as PIXI from 'pixi.js';
 
 // Progressive blur tuning
 const BLUR_STRENGTH = 70.0; // blur radius in screen pixels
-const BLUR_QUALITY = 20.0;  // 1..40 effective iterations (higher = smoother & slower)
+const BLUR_QUALITY = 12.0;  // 1..40 effective iterations (higher = smoother & slower)
 // Controls how much random dithering/jitter is used in the blur sampling (0 = none, 1 = full)
-const BLUR_GRAIN = 0.3;
+const BLUR_GRAIN = 0.4;
 // Default downscale factor for the blur render target to improve GPU performance
 // Smaller values increase performance; 0.5 renders at half resolution.
-export const DEFAULT_BLURRED_DOWNSCALE = 0.5;
+export const DEFAULT_BLURRED_DOWNSCALE = 0.4;
 
 export interface BlurredPassContext {
     rtBlurred: PIXI.RenderTexture;
@@ -36,9 +36,9 @@ uniform vec2 uBlurMapSize; // actual pixel size of the blur map texture
 uniform vec4 filterArea; // provided by Pixi to describe the filter frame in pixels (xy = top-left, zw = size)
 uniform vec4 inputSize;  // (width, height, 1/width, 1/height) for the input texture
 
-// Dynamic sampling configuration
-const float BASE_SAMPLES = 16.0;
-const float SAMPLES_PER_PX = 0.8;
+// Dynamic sampling configuration (reduced for performance)
+const float BASE_SAMPLES = 12.0;
+const float SAMPLES_PER_PX = 0.5;
 
 // Golden-angle spiral (no diagonal correlation)
 float hash12(vec2 p){
@@ -60,8 +60,8 @@ vec4 blurRGBA(vec2 uv, sampler2D image, float blurAmount){
     float blurPx = blurAmount * d; // pixels
     if (blurPx <= 1e-5) return texture2D(image, uv);
 
-    // Dynamic iteration count based on blur radius in pixels
-    float iters = clamp(BASE_SAMPLES + SAMPLES_PER_PX * blurPx, 12.0, 160.0);
+    // Dynamic iteration count based on blur radius in pixels (lower max for faster shader)
+    float iters = clamp(BASE_SAMPLES + SAMPLES_PER_PX * blurPx, 12.0, 112.0);
 
     // optional: tiny random phase if you want dithering (scaled continuously by uNoiseGrain 0..1)
     float grain = clamp(uNoiseGrain, 0.0, 1.0);
@@ -81,7 +81,7 @@ vec4 blurRGBA(vec2 uv, sampler2D image, float blurAmount){
     accRgb += center.rgb * w0;
     accA   += center.a   * w0;
 
-    for (float i = 0.0; i < 160.0; i++){
+    for (float i = 0.0; i < 112.0; i++){
         if (i >= iters) break;
         float n     = (i + 0.5) / iters;         // 0..1
         float rPix  = sqrt(n) * blurPx;          // area-uniform radius in pixels
