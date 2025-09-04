@@ -6,6 +6,7 @@ export class RtRive {
     private riveCanvas: RiveCanvas;
     private riveTexture: PIXI.Texture;
     private riveRenderTexture: PIXI.RenderTexture;
+    private persistentSprite: PIXI.Sprite;
 
     constructor(app: PIXI.Application, riveCanvas: RiveCanvas) {
         this.app = app;
@@ -23,6 +24,11 @@ export class RtRive {
             height: app.renderer.height
         });
         
+        // Create persistent sprite once to avoid per-frame object creation/destruction
+        this.persistentSprite = new PIXI.Sprite(this.riveTexture);
+        this.persistentSprite.width = app.renderer.width;
+        this.persistentSprite.height = app.renderer.height;
+        
         // Keep texture in sync with Rive canvas animation
         this.app.ticker.add(() => {
             try {
@@ -34,12 +40,8 @@ export class RtRive {
                     return; // Skip this frame while texture is not ready (e.g., during resize)
                 }
 
-                // Render the updated texture to the render texture
-                const sprite = new PIXI.Sprite(this.riveTexture);
-                sprite.width = app.renderer.width;
-                sprite.height = app.renderer.height;
-                this.app.renderer.render(sprite, { renderTexture: this.riveRenderTexture });
-                sprite.destroy();
+                // Render the updated texture to the render texture using persistent sprite
+                this.app.renderer.render(this.persistentSprite, { renderTexture: this.riveRenderTexture });
             } catch (err) {
                 // Guard against transient WebGL/texture errors during resize/context loss
                 // Silently skip the frame to keep the app responsive
@@ -57,6 +59,10 @@ export class RtRive {
             width: this.app.renderer.width,
             height: this.app.renderer.height
         });
+        
+        // Update persistent sprite dimensions to match new render texture size
+        this.persistentSprite.width = this.app.renderer.width;
+        this.persistentSprite.height = this.app.renderer.height;
     }
 
     public getTexture(): PIXI.Texture {
@@ -69,6 +75,7 @@ export class RtRive {
 
     public cleanup(): void {
         // Note: We don't cleanup riveCanvas here since it's managed externally
+        this.persistentSprite.destroy();
         this.riveTexture.destroy();
         this.riveRenderTexture.destroy();
     }
