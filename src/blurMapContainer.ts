@@ -1,7 +1,7 @@
 import * as PIXI from 'pixi.js';
 
 // Blur configuration (tuned for a soft falloff)
-const BLUR_RADIUS = 40;    // Strength of blur (reduced for performance)
+const BLUR_RADIUS = 0;    // Strength of blur (reduced for performance)
 const BLUR_QUALITY = 2;    // Quality vs performance (reduced for performance)
 const circleRadius = 60;    // Circle radius in pixels (reduced since we have two circles)
 const orbitRadius = 100;    // Distance from cursor center to circle centers
