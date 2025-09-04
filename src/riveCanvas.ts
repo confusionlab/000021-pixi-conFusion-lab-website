@@ -51,6 +51,9 @@ export class RiveCanvas {
             document.body.appendChild(this.canvas); // Fallback
         }
         
+        // Pre-create a WebGL context with Safari-friendly attributes so the runtime reuses it
+        this.ensureWebGLContextAttributes();
+        
         // Load and display Rive content
         this.loadRive();
         
@@ -114,6 +117,38 @@ export class RiveCanvas {
         
         // CSS size stays 100% to upscale in layout
         // No need to update CSS size here since it's relative
+    }
+
+    private ensureWebGLContextAttributes(): void {
+        try {
+            const ua = navigator.userAgent;
+            const isWebKit = /AppleWebKit/i.test(ua);
+            const isChromeFamily = /(Chrome|CriOS|Edg\//i).test(ua);
+            const isFirefoxiOS = /FxiOS/i.test(ua);
+            const isSafariLike = isWebKit && !isChromeFamily && !isFirefoxiOS;
+
+            const attrs: WebGLContextAttributes = {
+                preserveDrawingBuffer: isSafariLike, // helps when using canvas as a source texture
+                alpha: true,
+                antialias: false,
+                premultipliedAlpha: true,
+                depth: false,
+                stencil: false,
+                powerPreference: 'high-performance'
+            } as WebGLContextAttributes;
+
+            // If a context already exists, do nothing
+            // Otherwise create one so Rive will reuse it with our attributes
+            const existing: any = (this.canvas as any).getContext && ((this.canvas.getContext('webgl2') as any) || (this.canvas.getContext('webgl') as any));
+            if (!existing) {
+                const gl2 = this.canvas.getContext('webgl2', attrs as any);
+                if (!gl2) {
+                    this.canvas.getContext('webgl', attrs as any);
+                }
+            }
+        } catch (_) {
+            // Ignore if context creation fails; Rive will handle its own
+        }
     }
 
     public getCanvas(): HTMLCanvasElement {

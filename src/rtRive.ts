@@ -7,16 +7,39 @@ export class RtRive {
     private riveTexture: PIXI.Texture;
     private riveRenderTexture: PIXI.RenderTexture;
     private persistentSprite: PIXI.Sprite;
+    private isSafariLike: boolean;
+    private useCanvasCopyFallback: boolean;
+    private copyCanvas?: HTMLCanvasElement;
+    private copyCtx2d?: CanvasRenderingContext2D | null;
 
     constructor(app: PIXI.Application, riveCanvas: RiveCanvas) {
         this.app = app;
         this.riveCanvas = riveCanvas;
+        const ua = navigator.userAgent;
+        const isWebKit = /AppleWebKit/i.test(ua);
+        const isChromeFamily = /(Chrome|CriOS|Edg\//i).test(ua);
+        const isFirefoxiOS = /FxiOS/i.test(ua);
+        this.isSafariLike = isWebKit && !isChromeFamily && !isFirefoxiOS;
+        this.useCanvasCopyFallback = this.isSafariLike;
         
         // Get the Rive canvas element
         const riveCanvasElement = this.riveCanvas.getCanvas();
-        
-        // Create a texture from the Rive canvas
-        this.riveTexture = PIXI.Texture.from(riveCanvasElement);
+
+        // On Safari/WebKit, using a WebGL canvas directly as a Pixi texture can fail to update.
+        // Fallback: blit the Rive canvas into a 2D canvas each frame and use that as the source.
+        if (this.useCanvasCopyFallback) {
+            this.copyCanvas = document.createElement('canvas');
+            this.copyCanvas.width = Math.max(1, riveCanvasElement.width);
+            this.copyCanvas.height = Math.max(1, riveCanvasElement.height);
+            this.copyCtx2d = this.copyCanvas.getContext('2d', { willReadFrequently: false });
+            if (!this.copyCtx2d) {
+                // If 2D context is unavailable, fall back to direct canvas texture
+                this.useCanvasCopyFallback = false;
+            }
+        }
+
+        // Create a texture from the chosen source
+        this.riveTexture = PIXI.Texture.from(this.useCanvasCopyFallback && this.copyCanvas ? this.copyCanvas : riveCanvasElement);
         
         // Create a render texture with consistent dimensions from PIXI app
         this.riveRenderTexture = PIXI.RenderTexture.create({
@@ -32,7 +55,18 @@ export class RtRive {
         // Keep texture in sync with Rive canvas animation
         this.app.ticker.add(() => {
             try {
-                // Update the texture each frame so Rive animation is visible in Pixi
+                if (this.useCanvasCopyFallback && this.copyCtx2d && this.copyCanvas) {
+                    // Resize copy canvas if Rive canvas backing size changed (e.g., on resize)
+                    if (this.copyCanvas.width !== riveCanvasElement.width || this.copyCanvas.height !== riveCanvasElement.height) {
+                        this.copyCanvas.width = Math.max(1, riveCanvasElement.width);
+                        this.copyCanvas.height = Math.max(1, riveCanvasElement.height);
+                    }
+                    // Blit current Rive frame into 2D canvas
+                    this.copyCtx2d.clearRect(0, 0, this.copyCanvas.width, this.copyCanvas.height);
+                    this.copyCtx2d.drawImage(riveCanvasElement, 0, 0);
+                }
+
+                // Update the Pixi texture each frame so Rive animation is visible in Pixi
                 this.riveTexture.update();
 
                 const base = this.riveTexture.baseTexture;
@@ -63,6 +97,13 @@ export class RtRive {
         // Update persistent sprite dimensions to match new render texture size
         this.persistentSprite.width = this.app.renderer.width;
         this.persistentSprite.height = this.app.renderer.height;
+
+        // Keep copy canvas in sync with Rive canvas backing size
+        if (this.useCanvasCopyFallback && this.copyCanvas) {
+            const riveCanvasElement = this.riveCanvas.getCanvas();
+            this.copyCanvas.width = Math.max(1, riveCanvasElement.width);
+            this.copyCanvas.height = Math.max(1, riveCanvasElement.height);
+        }
     }
 
     public getTexture(): PIXI.Texture {

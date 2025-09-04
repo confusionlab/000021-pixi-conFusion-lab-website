@@ -67,13 +67,23 @@ class Game {
         this.maxRenderDimension = maxRenderDimension;
         // Create the PIXI Application with consistent sizing and pixel density
         const capped = getCappedSize(window.innerWidth, window.innerHeight, this.maxRenderDimension);
+        const ua = navigator.userAgent;
+        const isWebKit = /AppleWebKit/i.test(ua);
+        const isChromeFamily = /(Chrome|CriOS|Edg\//i).test(ua);
+        const isFirefoxiOS = /FxiOS/i.test(ua);
+        const isSafariLike = isWebKit && !isChromeFamily && !isFirefoxiOS;
+
         this.app = new PIXI.Application({
             width: capped.width,
             height: capped.height,
             backgroundColor: 0x00ff44,
             resolution: 1, // Force pixel density to 1 for consistency
             autoDensity: false, // Disable auto density to maintain consistent sizing
-        });
+            antialias: false,
+            useContextAlpha: false,
+            powerPreference: isSafariLike ? 'high-performance' : 'default',
+            hello: false
+        } as any);
 
         // Centralize and define downscale values
         const SCALE_RIVE_MAIN = 0.5;      // default keep
