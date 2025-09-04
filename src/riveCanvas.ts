@@ -1,4 +1,5 @@
 import { Rive, Layout, Fit, Alignment } from '@rive-app/webgl2';
+import { DEFAULT_MAX_RENDER_DIMENSION, getCappedSize } from './resolution';
 
 export class RiveCanvas {
     private canvas: HTMLCanvasElement;
@@ -8,14 +9,16 @@ export class RiveCanvas {
     private mouseYProperty: any = null;
     private devicePixelRatio: number = 1;
     private renderScale: number = 0.001;
+    private maxRenderDimension: number = DEFAULT_MAX_RENDER_DIMENSION;
     private lastMouseCssX: number = 0;
     private lastMouseCssY: number = 0;
     private lastNormalize: boolean = true;
 
-    constructor(id: string, passes: number, renderScale: number = 1) {
+    constructor(id: string, passes: number, renderScale: number = 1, maxRenderDimension: number = DEFAULT_MAX_RENDER_DIMENSION) {
         this.passesValue = passes;
         this.devicePixelRatio = 1; // Force pixel density to 1 for consistency
         this.renderScale = Math.max(0.1, Math.min(renderScale, 1));
+        this.maxRenderDimension = maxRenderDimension;
         
         // Create canvas element
         this.canvas = document.createElement('canvas');
@@ -96,9 +99,10 @@ export class RiveCanvas {
     }
 
     private setCanvasSize(): void {
-        // Set the actual canvas size to a fraction of the PIXI dimensions
-        this.canvas.width = Math.max(1, Math.round(window.innerWidth * this.renderScale));
-        this.canvas.height = Math.max(1, Math.round(window.innerHeight * this.renderScale));
+        // Cap the canvas backing resolution by maxRenderDimension
+        const capped = getCappedSize(window.innerWidth, window.innerHeight, this.maxRenderDimension);
+        this.canvas.width = Math.max(1, Math.round(capped.width * this.renderScale));
+        this.canvas.height = Math.max(1, Math.round(capped.height * this.renderScale));
         
         // CSS size stays 100% to upscale in layout
         // No need to update CSS size here since it's relative

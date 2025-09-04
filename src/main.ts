@@ -5,6 +5,7 @@ import type { ShadingPassContext } from './rtShading';
 import { RiveCanvas } from './riveCanvas';
 import { RtRive } from './rtRive';
 import { RenderTexturePerformanceMonitor, labelRenderTexture } from './renderTexturePerformanceMonitor';
+import { getCappedSize, DEFAULT_MAX_RENDER_DIMENSION } from './resolution';
 
 /*
  * Keyboard Controls:
@@ -60,12 +61,15 @@ class Game {
     private blurMapCombinedRenderTexture: PIXI.RenderTexture;
     // Removed eventOverlay - using data binding instead
     private renderTextureMonitor: RenderTexturePerformanceMonitor;
+    private maxRenderDimension: number;
 
-    constructor() {
+    constructor(maxRenderDimension: number = DEFAULT_MAX_RENDER_DIMENSION) {
+        this.maxRenderDimension = maxRenderDimension;
         // Create the PIXI Application with consistent sizing and pixel density
+        const capped = getCappedSize(window.innerWidth, window.innerHeight, this.maxRenderDimension);
         this.app = new PIXI.Application({
-            width: window.innerWidth,
-            height: window.innerHeight,
+            width: capped.width,
+            height: capped.height,
             backgroundColor: 0x00ff44,
             resolution: 1, // Force pixel density to 1 for consistency
             autoDensity: false, // Disable auto density to maintain consistent sizing
@@ -80,9 +84,9 @@ class Game {
         const SCALE_BLURMAP_PIXI = 0.5;   // default from blurMap container adapter usage
 
         // Initialize Rive canvases (explicit render scales)
-        this.riveCanvasMain = new RiveCanvas('rive-canvas-main', 1, SCALE_RIVE_MAIN);      // Pass 1: Main/Silhouette
-        this.riveCanvasShading = new RiveCanvas('rive-canvas-shading', 2, SCALE_RIVE_SHADING); // Pass 2: Shading (downscaled)
-        this.riveCanvasBlurMap = new RiveCanvas('rive-canvas-blurmap', 3, SCALE_RIVE_BLURMAP); // Pass 3: BlurMap (heavily downscaled)
+        this.riveCanvasMain = new RiveCanvas('rive-canvas-main', 1, SCALE_RIVE_MAIN, this.maxRenderDimension);      // Pass 1: Main/Silhouette
+        this.riveCanvasShading = new RiveCanvas('rive-canvas-shading', 2, SCALE_RIVE_SHADING, this.maxRenderDimension); // Pass 2: Shading (downscaled)
+        this.riveCanvasBlurMap = new RiveCanvas('rive-canvas-blurmap', 3, SCALE_RIVE_BLURMAP, this.maxRenderDimension); // Pass 3: BlurMap (heavily downscaled)
 
         // Initialize Rive texture integrations with Pixi for different layers
         this.rtMainRive = new RtRive(this.app, this.riveCanvasMain);
@@ -366,7 +370,8 @@ class Game {
     private handleResize(): void {
         // Update the renderer size to match the viewport
         this.isResizing = true;
-        this.app.renderer.resize(window.innerWidth, window.innerHeight);
+        const capped = getCappedSize(window.innerWidth, window.innerHeight, this.maxRenderDimension);
+        this.app.renderer.resize(capped.width, capped.height);
 
         // Temporarily hide debug sprite to avoid rendering a destroyed texture during resize
         const shouldRestoreVisibility = !!this.debugSprite && this.debugSprite.visible;
