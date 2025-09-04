@@ -203,10 +203,8 @@ class Game {
         this.pipeline.registerResource('rtShading', this.shadingCombinedRenderTexture);
         this.pipeline.registerResource('rtBlurMap', this.blurMapCombinedRenderTexture);
         
-        // Register Rive render textures for debug/consumption
-        this.pipeline.registerResource('rtMainRive', this.rtMainRive.getRenderTexture());
-        this.pipeline.registerResource('rtShadingRive', this.rtShadingRive.getRenderTexture());
-        this.pipeline.registerResource('rtBlurMapRive', this.rtBlurMapRive.getRenderTexture());
+        // Note: Individual Rive render textures are no longer registered for debugging
+        // Only the combined versions (Pixi + Rive) are used for cleaner debugging
 
         // Passes: shading blur (in-place on rtShading)
         const shadingPost = createShadingPostAdapter('shadingPost', 'rtShading');
@@ -441,10 +439,8 @@ class Game {
             this.pipeline.registerResource('rtShading', this.shadingCombinedRenderTexture);
             this.pipeline.registerResource('rtBlurMap', this.blurMapCombinedRenderTexture);
 
-            // Re-register Rive render textures which were recreated on resize
-            this.pipeline.registerResource('rtMainRive', this.rtMainRive.getRenderTexture());
-            this.pipeline.registerResource('rtShadingRive', this.rtShadingRive.getRenderTexture());
-            this.pipeline.registerResource('rtBlurMapRive', this.rtBlurMapRive.getRenderTexture());
+            // Note: Individual Rive render textures are no longer registered for debugging
+            // Only the combined versions (Pixi + Rive) are used for cleaner debugging
 
             // Ensure shading pass uses the new shading texture
             const shadingCtx = this.pipeline.getPassContext<ShadingPassContext>('shadingPost');
@@ -534,34 +530,22 @@ class Game {
     private refreshDebugTextures(): void {
         this.debugTextures = [];
         
-        // Add Rive textures first
-        this.debugTextures.push({ name: 'rtMainRive', texture: this.rtMainRive.getRenderTexture() });
-        this.debugTextures.push({ name: 'rtShadingRive', texture: this.rtShadingRive.getRenderTexture() });
-        this.debugTextures.push({ name: 'rtBlurMapRive', texture: this.rtBlurMapRive.getRenderTexture() });
+        // Add combined textures (Pixi + Rive) for main, shading, and blurmap
+        this.debugTextures.push({ name: 'rtMain (Combined)', texture: this.combinedRenderTexture });
+        this.debugTextures.push({ name: 'rtShading (Combined)', texture: this.shadingCombinedRenderTexture });
+        this.debugTextures.push({ name: 'rtBlurMap (Combined)', texture: this.blurMapCombinedRenderTexture });
         
-        // Add individual Pixi blur map texture
-        if (this.pipeline) {
-            const pixiBlurMapTexture = this.pipeline.getResource('rtBlurMapPixi');
-            if (pixiBlurMapTexture) {
-                this.debugTextures.push({ name: 'rtBlurMapPixi', texture: pixiBlurMapTexture });
-            }
-        }
-        
-        if (this.mainCtx) {
-            this.debugTextures.push({ name: 'rtMain', texture: this.mainCtx.rtMain });
-            this.debugTextures.push({ name: 'rtShading', texture: this.shadingCombinedRenderTexture });
-            this.debugTextures.push({ name: 'rtBlurMap', texture: this.blurMapCombinedRenderTexture });
-        }
+        // Add individual post-processing render textures
         if (this.pipeline) {
             const fromPipeline = this.pipeline.getDebugTextures();
-            // Keep stable ordering where possible
-            // Note: rtBlurMap is now handled by the combined texture above
+            // Keep stable ordering for post-processing RTs
             const order = ['rtBlob', 'rtWobble', 'rtBlurred', 'rtComposite'];
             order.forEach((name) => {
                 const found = fromPipeline.find(t => t.name === name);
                 if (found) this.debugTextures.push(found);
             });
         }
+        
         if (!this.debugSprite) return;
         if (this.debugTextures.length === 0) return;
         this.debugIndex = this.debugTextures.length - 1;
