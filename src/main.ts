@@ -241,6 +241,9 @@ class Game {
                     const base = selected && selected.texture ? selected.texture.baseTexture : null;
                     if (selected && selected.texture && base && base.valid && base.width > 0 && base.height > 0) {
                         this.debugSprite.texture = selected.texture;
+                        this.debugSprite.width = this.app.renderer.width;
+                        this.debugSprite.height = this.app.renderer.height;
+                        base.scaleMode = PIXI.SCALE_MODES.LINEAR;
                         this.debugSprite.visible = true;
                     } else {
                         this.debugSprite.texture = PIXI.Texture.EMPTY;
@@ -255,6 +258,9 @@ class Game {
                     const base = selected && selected.texture ? selected.texture.baseTexture : null;
                     if (selected && selected.texture && base && base.valid && base.width > 0 && base.height > 0) {
                         this.debugSprite.texture = selected.texture;
+                        this.debugSprite.width = this.app.renderer.width;
+                        this.debugSprite.height = this.app.renderer.height;
+                        base.scaleMode = PIXI.SCALE_MODES.LINEAR;
                         this.debugSprite.visible = true;
                     } else {
                         this.debugSprite.texture = PIXI.Texture.EMPTY;
@@ -448,6 +454,9 @@ class Game {
                 const base = selected && selected.texture ? selected.texture.baseTexture : null;
                 if (selected && selected.texture && base && base.valid && base.width > 0 && base.height > 0) {
                     this.debugSprite.texture = selected.texture;
+                    this.debugSprite.width = this.app.renderer.width;
+                    this.debugSprite.height = this.app.renderer.height;
+                    base.scaleMode = PIXI.SCALE_MODES.LINEAR;
                     this.debugSprite.visible = true;
                 } else {
                     this.debugSprite.texture = PIXI.Texture.EMPTY;
