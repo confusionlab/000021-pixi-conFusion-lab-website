@@ -30,13 +30,15 @@ export class RiveCanvas {
         this.lastMouseCssY = window.innerHeight / 2;
         this.lastNormalize = true;
         
-        // Set CSS to use relative sizing within container
-        this.canvas.style.width = '100%';
-        this.canvas.style.height = '100%';
+        // Set CSS size to match capped resolution to avoid expensive scaling
+        const capped = getCappedSize(window.innerWidth, window.innerHeight, this.maxRenderDimension);
+        this.canvas.style.width = `${capped.width}px`;
+        this.canvas.style.height = `${capped.height}px`;
         this.canvas.style.display = 'block';
         this.canvas.style.position = 'absolute';
         this.canvas.style.top = '0';
         this.canvas.style.left = '0';
+        this.canvas.style.margin = 'auto'; // Center the canvas
         this.canvas.style.pointerEvents = 'none'; // Disable pointer events on individual canvases
         // this.canvas.style.visibility = 'hidden';
         this.canvas.style.opacity = '0';
@@ -84,6 +86,12 @@ export class RiveCanvas {
 
     private handleResize(): void {
         this.setCanvasSize();
+        
+        // Update CSS size to match capped resolution
+        const capped = getCappedSize(window.innerWidth, window.innerHeight, this.maxRenderDimension);
+        this.canvas.style.width = `${capped.width}px`;
+        this.canvas.style.height = `${capped.height}px`;
+        
         // Inform Rive drawing surface of the canvas size change when available
         try {
             if (this.rive && (this.rive as any).resizeDrawingSurfaceToCanvas) {

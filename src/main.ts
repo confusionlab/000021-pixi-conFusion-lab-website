@@ -145,10 +145,11 @@ class Game {
             document.body.appendChild(canvas); // Fallback
         }
 
-        // Set CSS to use relative sizing within container
-        canvas.style.width = '100%';
-        canvas.style.height = '100%';
+        // Set CSS size to match capped resolution to avoid expensive scaling
+        canvas.style.width = `${capped.width}px`;
+        canvas.style.height = `${capped.height}px`;
         canvas.style.display = 'block';
+        canvas.style.margin = 'auto'; // Center the canvas
 
         // Create integrated performance monitor
         this.renderTextureMonitor = new RenderTexturePerformanceMonitor(this.app.renderer as PIXI.Renderer);
@@ -171,6 +172,8 @@ class Game {
             if (this.blurMapPass) {
                 const p = this.cssToRenderer(this.mouseX, this.mouseY);
                 this.blurMapPass.setPointer(p.x, p.y);
+                // Debug: uncomment to see coordinate conversion
+                // console.log(`CSS: ${this.mouseX},${this.mouseY} → Renderer: ${p.x},${p.y}`);
             }
             renderMainContainer(this.app, this.mainCtx);
             renderShadingContainer(this.app, this.mainCtx);
@@ -320,6 +323,8 @@ class Game {
 
         // Log initial state
         console.log('🎮 Game initialized with performance monitoring');
+        console.log(`📐 Renderer size: ${this.app.renderer.width}x${this.app.renderer.height} (max: ${this.maxRenderDimension})`);
+        console.log(`🖥️ Window size: ${window.innerWidth}x${window.innerHeight}`);
         console.log('📊 Performance shortcuts:');
         console.log('  1 - Detailed performance report');
         console.log('  2 - Monitor performance report');
@@ -383,6 +388,11 @@ class Game {
         this.isResizing = true;
         const capped = getCappedSize(window.innerWidth, window.innerHeight, this.maxRenderDimension);
         this.app.renderer.resize(capped.width, capped.height);
+        
+        // Update CSS canvas size to match capped resolution
+        const canvas = this.app.view as HTMLCanvasElement;
+        canvas.style.width = `${capped.width}px`;
+        canvas.style.height = `${capped.height}px`;
 
         // Temporarily hide debug sprite to avoid rendering a destroyed texture during resize
         const shouldRestoreVisibility = !!this.debugSprite && this.debugSprite.visible;
