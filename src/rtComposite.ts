@@ -1,7 +1,8 @@
 import * as PIXI from 'pixi.js';
 
-// Path to the grayscale watercolor texture used for soft-light overlay
-const OVERLAY_IMAGE_PATH = './Seamless_01_CompBW.jpeg';
+// Paths to the grayscale watercolor texture used for soft-light overlay
+const OVERLAY_IMAGE_PATH_WEBP = './Seamless_01_CompBW.webp';
+const OVERLAY_IMAGE_PATH_JPEG = './Seamless_01_CompBW.jpeg';
 
 // Size in pixels for the overlay image tiling (both width and height)
 const DEFAULT_TILE_SIZE_PX = 320.0;
@@ -37,19 +38,19 @@ export interface CompositePassContext {
  * grayscale watercolor texture over the grayscale input.
  */
 export function createCompositePass(app: PIXI.Application, shadingTexture: PIXI.RenderTexture, alphaMapTexture: PIXI.RenderTexture): CompositePassContext {
-    // Create or fetch the overlay texture with proper setup
-    const overlayTexture = PIXI.Texture.from(OVERLAY_IMAGE_PATH);
-    
-    // Set up texture properties for proper tiling and sampling
+    // Prefer WebP if supported, otherwise JPEG
+    const supportsWebP = (() => {
+        try {
+            const c = document.createElement('canvas');
+            return c.toDataURL('image/webp').indexOf('data:image/webp') === 0;
+        } catch {
+            return false;
+        }
+    })();
+    const overlayPath = supportsWebP ? OVERLAY_IMAGE_PATH_WEBP : OVERLAY_IMAGE_PATH_JPEG;
+    const overlayTexture: PIXI.Texture = PIXI.Texture.from(overlayPath);
     overlayTexture.baseTexture.wrapMode = PIXI.WRAP_MODES.REPEAT;
     overlayTexture.baseTexture.scaleMode = PIXI.SCALE_MODES.LINEAR;
-    
-    // Add error handling for texture loading
-    overlayTexture.baseTexture.on('error', (error) => {
-        console.error('Failed to load overlay texture:', error);
-    });
-    
-
 
     const frag = `
         precision highp float;

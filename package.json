@@ -4,13 +4,15 @@
   "description": "A simple Pixi.js project with TypeScript",
   "main": "dist/bundle.js",
   "scripts": {
-    "build": "webpack --mode production",
-    "dev": "webpack --mode development --watch",
-    "start": "webpack serve --mode development"
+    "optimize:images": "node scripts/optimize-images.js",
+    "build": "npm run optimize:images && webpack --mode production",
+    "dev": "npm run optimize:images && webpack --mode development --watch",
+    "start": "npm run optimize:images && webpack serve --mode development"
   },
   "devDependencies": {
     "copy-webpack-plugin": "^13.0.1",
     "html-webpack-plugin": "^5.0.0",
+    "sharp": "^0.33.5",
     "ts-loader": "^9.0.0",
     "typescript": "^5.0.0",
     "webpack": "^5.0.0",
