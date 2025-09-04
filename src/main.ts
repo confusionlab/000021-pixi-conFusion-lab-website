@@ -72,14 +72,19 @@ class Game {
         });
 
         // Initialize Rive canvases for different layers with their respective passes values
-        this.riveCanvasMain = new RiveCanvas('rive-canvas-main', 1);      // Pass 1: Main/Silhouette
-        this.riveCanvasShading = new RiveCanvas('rive-canvas-shading', 2); // Pass 2: Shading
-        this.riveCanvasBlurMap = new RiveCanvas('rive-canvas-blurmap', 3); // Pass 3: BlurMap
+        this.riveCanvasMain = new RiveCanvas('rive-canvas-main', 1, 0.5);      // Pass 1: Main/Silhouette
+        this.riveCanvasShading = new RiveCanvas('rive-canvas-shading', 2, 0.25); // Pass 2: Shading (downscaled)
+        this.riveCanvasBlurMap = new RiveCanvas('rive-canvas-blurmap', 3, 0.25); // Pass 3: BlurMap (heavily downscaled)
 
         // Initialize Rive texture integrations with Pixi for different layers
         this.rtMainRive = new RtRive(this.app, this.riveCanvasMain);
         this.rtShadingRive = new RtRive(this.app, this.riveCanvasShading);
         this.rtBlurMapRive = new RtRive(this.app, this.riveCanvasBlurMap);
+
+        // Prewarm to eliminate first-use spikes
+        this.rtMainRive.prewarm();
+        this.rtShadingRive.prewarm();
+        this.rtBlurMapRive.prewarm();
 
         // Initialize persistent sprites and container for combining content
         this.combinedContainer = new PIXI.Container();

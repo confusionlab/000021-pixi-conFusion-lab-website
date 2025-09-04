@@ -73,6 +73,15 @@ export class RtRive {
         return this.riveRenderTexture;
     }
 
+    public prewarm(): void {
+        try {
+            this.riveTexture.update();
+            const base = this.riveTexture.baseTexture;
+            if (!base || !base.valid || base.width === 0 || base.height === 0) return;
+            this.app.renderer.render(this.persistentSprite, { renderTexture: this.riveRenderTexture });
+        } catch {}
+    }
+
     public cleanup(): void {
         // Note: We don't cleanup riveCanvas here since it's managed externally
         this.persistentSprite.destroy();
