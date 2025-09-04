@@ -1,10 +1,13 @@
 import * as PIXI from 'pixi.js';
 
 // Progressive blur tuning
-const BLUR_STRENGTH = 70.0; // blur radius in pixels
+const BLUR_STRENGTH = 70.0; // blur radius in screen pixels
 const BLUR_QUALITY = 20.0;  // 1..40 effective iterations (higher = smoother & slower)
 // Controls how much random dithering/jitter is used in the blur sampling (0 = none, 1 = full)
 const BLUR_GRAIN = 0.3;
+// Downscale factor for the blur render target to improve GPU performance
+// Smaller values increase performance; 0.5 renders at half resolution.
+const BLUR_RT_SCALE = 0.5;
 
 export interface BlurredPassContext {
     rtBlurred: PIXI.RenderTexture;
@@ -105,7 +108,8 @@ void main(void) {
     const progressiveBlurFilter = new PIXI.Filter(undefined, blurFrag, {
         uViewportSize: [app.renderer.width, app.renderer.height],
         uTime: 0,
-        uBlurStrength: BLUR_STRENGTH,
+        // Strength is expressed in screen pixels; scale for downsampled buffer
+        uBlurStrength: BLUR_STRENGTH * BLUR_RT_SCALE,
         uBlurQuality: BLUR_QUALITY,
         uNoiseGrain: BLUR_GRAIN,
         uBlurMap: PIXI.Texture.WHITE,
@@ -113,15 +117,19 @@ void main(void) {
 
     const inputSprite = new PIXI.Sprite(sourceTexture);
     inputSprite.filters = [progressiveBlurFilter];
+    // Scale down input sprite so the full-resolution source fits the smaller RT
+    inputSprite.scale.set(BLUR_RT_SCALE);
 
     const rtBlurred = PIXI.RenderTexture.create({
-        width: app.renderer.width,
-        height: app.renderer.height,
+        width: app.renderer.width * BLUR_RT_SCALE,
+        height: app.renderer.height * BLUR_RT_SCALE,
     });
 
     const outputSprite = new PIXI.Sprite(rtBlurred);
     outputSprite.x = 0;
     outputSprite.y = 0;
+    // Upscale back to screen size when displaying/debugging the blurred texture
+    outputSprite.scale.set(1 / BLUR_RT_SCALE);
 
     return { rtBlurred, inputSprite, outputSprite, progressiveBlurFilter };
 }
@@ -138,7 +146,8 @@ export function renderBlurredPass(app: PIXI.Application, ctx: BlurredPassContext
     // Animate uniforms and keep viewport in sync
     (ctx.progressiveBlurFilter.uniforms as any).uTime += 0.016;
     (ctx.progressiveBlurFilter.uniforms as any).uViewportSize = [app.renderer.width, app.renderer.height];
-    (ctx.progressiveBlurFilter.uniforms as any).uBlurStrength = BLUR_STRENGTH;
+    // Apply scaled blur strength so the final blur radius stays constant on screen
+    (ctx.progressiveBlurFilter.uniforms as any).uBlurStrength = BLUR_STRENGTH * BLUR_RT_SCALE;
     (ctx.progressiveBlurFilter.uniforms as any).uBlurQuality = BLUR_QUALITY;
     (ctx.progressiveBlurFilter.uniforms as any).uNoiseGrain = BLUR_GRAIN;
     // Ensure linear sampling on blur map
@@ -153,13 +162,16 @@ export function resizeBlurredPass(app: PIXI.Application, ctx: BlurredPassContext
     ctx.outputSprite.texture = PIXI.Texture.EMPTY;
     ctx.rtBlurred.destroy(true);
     ctx.rtBlurred = PIXI.RenderTexture.create({
-        width: app.renderer.width,
-        height: app.renderer.height,
+        width: app.renderer.width * BLUR_RT_SCALE,
+        height: app.renderer.height * BLUR_RT_SCALE,
     });
     ctx.outputSprite.texture = ctx.rtBlurred;
+    ctx.outputSprite.scale.set(1 / BLUR_RT_SCALE);
+    ctx.inputSprite.scale.set(BLUR_RT_SCALE);
 
-    // Also refresh uniform for viewport size
+    // Also refresh uniform for viewport size and scaled blur strength
     (ctx.progressiveBlurFilter.uniforms as any).uViewportSize = [app.renderer.width, app.renderer.height];
+    (ctx.progressiveBlurFilter.uniforms as any).uBlurStrength = BLUR_STRENGTH * BLUR_RT_SCALE;
 }
 
 export function cleanupBlurredPass(ctx: BlurredPassContext): void {
