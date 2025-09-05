@@ -1,4 +1,6 @@
 // Generalized scene configuration that can be used by any scene
+import type * as PIXI from 'pixi.js';
+
 export interface SceneConfig {
 	// Rive and overlay URLs
 	riveFileUrl: string;
@@ -56,4 +58,7 @@ export interface SceneConfig {
 	blurMapCircleRadius: number;
 	blurMapOrbitRadius: number;
 	blurMapRotationSpeed: number;
+
+	// Optional: scene-provided Pixi container factory for unified tagging per scene
+	createScenePixiContainer?: (app: PIXI.Application) => PIXI.Container;
 }

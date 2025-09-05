@@ -1,5 +1,6 @@
 import { mountPixiRive } from '../pipeline/engine';
 import type { SceneConfig } from '../pipeline/sceneConfig';
+import * as PIXI from 'pixi.js';
 
 declare global {
 	interface Window {
@@ -10,6 +11,49 @@ declare global {
 }
 
 declare const __DEV__: boolean;
+
+function createSimpleTaggedScene(app: PIXI.Application): PIXI.Container {
+    console.log('🎬 Creating simple tagged scene with renderer size:', app.renderer.width, 'x', app.renderer.height);
+    const container = new PIXI.Container();
+    const centerX = app.renderer.width / 2;
+    const centerY = app.renderer.height / 2;
+
+    // Black circle for main
+    const mainCircle = new PIXI.Graphics();
+    mainCircle.name = 'main';
+    mainCircle.beginFill(0x000000);
+    mainCircle.drawCircle(0, 0, 120);
+    mainCircle.endFill();
+    mainCircle.x = centerX - 200;
+    mainCircle.y = centerY;
+    container.addChild(mainCircle);
+    console.log('🎬 Added main circle at', mainCircle.x, mainCircle.y);
+
+    // Red circle for shading
+    const shadingCircle = new PIXI.Graphics();
+    shadingCircle.name = 'shading';
+    shadingCircle.beginFill(0xff0000);
+    shadingCircle.drawCircle(0, 0, 120);
+    shadingCircle.endFill();
+    shadingCircle.x = centerX;
+    shadingCircle.y = centerY;
+    container.addChild(shadingCircle);
+    console.log('🎬 Added shading circle at', shadingCircle.x, shadingCircle.y);
+
+    // Blue circle for blurMap
+    const blurMapCircle = new PIXI.Graphics();
+    blurMapCircle.name = 'blurMap';
+    blurMapCircle.beginFill(0x0000ff);
+    blurMapCircle.drawCircle(0, 0, 120);
+    blurMapCircle.endFill();
+    blurMapCircle.x = centerX + 200;
+    blurMapCircle.y = centerY;
+    container.addChild(blurMapCircle);
+    console.log('🎬 Added blurMap circle at', blurMapCircle.x, blurMapCircle.y);
+
+    console.log('🎬 Scene container created with', container.children.length, 'children');
+    return container;
+}
 
 // Default configuration for homeScene
 const HOME_SCENE_CONFIG: SceneConfig = {
@@ -69,6 +113,9 @@ const HOME_SCENE_CONFIG: SceneConfig = {
 	blurMapCircleRadius: 60,
 	blurMapOrbitRadius: 100,
 	blurMapRotationSpeed: 0.02,
+
+	// Provide scene-level Pixi content
+	createScenePixiContainer: createSimpleTaggedScene,
 };
 
 export function initPixiRiveScenes(): void {

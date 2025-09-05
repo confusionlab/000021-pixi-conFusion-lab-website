@@ -1,6 +1,5 @@
 import * as PIXI from 'pixi.js';
-import { createMainContainer, renderMainContainer, renderShadingContainer, resizeMainContainer, cleanupMainContainer, MainContainerContext } from '../mainContainer';
-import { RenderPipeline, createBlobAdapter, createBlurMapAdapter, createBlurredAdapter, createShadingPostAdapter, createCompositeAdapter, createWobbleAdapter } from './renderAdapters';
+import { RenderPipeline, createBlobAdapter, createBlurredAdapter, createShadingPostAdapter, createCompositeAdapter, createWobbleAdapter } from './renderAdapters';
 import type { ShadingPassContext } from '../rt/rtShading';
 import { RiveCanvas } from './riveCanvas';
 import { RtRive } from '../rt/rtRive';
@@ -46,9 +45,7 @@ export class Engine {
     private rtMainRive: RtRive;
     private rtShadingRive: RtRive;
     private rtBlurMapRive: RtRive;
-    private mainCtx?: MainContainerContext;
     private pipeline?: RenderPipeline;
-    private blurMapPass?: ReturnType<typeof createBlurMapAdapter>;
     private isResizing: boolean = false;
     private debugTextures: { name: string; texture: PIXI.Texture }[] = [];
     private debugIndex: number = 0;
@@ -77,6 +74,12 @@ export class Engine {
     private blurMapPixiSprite: PIXI.Sprite;
     private blurMapCombinedContainer: PIXI.Container;
     private blurMapCombinedRenderTexture: PIXI.RenderTexture;
+    // Unified scene-level Pixi content
+    private sceneContainer?: PIXI.Container;
+    private rtPixiMain?: PIXI.RenderTexture;
+    private rtPixiShading?: PIXI.RenderTexture;
+    private rtPixiBlurMapPixi?: PIXI.RenderTexture;
+    private animationFrameId?: number;
     // Removed eventOverlay - using data binding instead
     private renderTextureMonitor?: any; // Type will be resolved dynamically in dev mode
     private finalOutputSprite?: PIXI.Sprite; // Production sprite to display final composite
@@ -213,41 +216,42 @@ export class Engine {
         // Setup Rive canvas layering and event delegation
         this.setupRiveCanvasLayering();
 
-        // Create main container and render to texture
-        this.mainCtx = createMainContainer(this.app, () => {
-            if (this.isResizing) return;
-            if (!this.mainCtx || !this.pipeline) return;
-            // Update mouse-driven blur map state and render main/shading sources
-            if (this.blurMapPass) {
-                const p = this.cssToRenderer(this.mouseX, this.mouseY);
-                this.blurMapPass.setPointer(p.x, p.y);
-                // Debug: uncomment to see coordinate conversion
-                // console.log(`CSS: ${this.mouseX},${this.mouseY} → Renderer: ${p.x},${p.y}`);
-            }
-            renderMainContainer(this.app, this.mainCtx);
-            renderShadingContainer(this.app, this.mainCtx);
-            // Update the combined content with fresh textures
-            this.updateCombinedContent();
-            this.updateShadingCombinedContent();
-            this.updateBlurMapCombinedContent();
-            // Execute post-process pipeline in order
-            this.pipeline.renderAll();
-            
-            // Update production output sprite with final composite
-            if (!__DEV__ && this.finalOutputSprite && this.pipeline) {
-                const compositeTexture = this.pipeline.getResource('rtComposite');
-                if (compositeTexture) {
-                    this.finalOutputSprite.texture = compositeTexture;
+        // Create unified scene-level Pixi container (per-scene)
+        try {
+            const createScene = (config.createScenePixiContainer as any);
+            console.log('🎬 createScenePixiContainer type:', typeof createScene);
+            console.log('🎬 createScenePixiContainer value:', createScene);
+            if (typeof createScene === 'function') {
+                console.log('🎬 Calling createScene function...');
+                this.sceneContainer = createScene(this.app);
+                console.log('🎬 Scene container created with', this.sceneContainer?.children.length || 0, 'children');
+                if (this.sceneContainer && this.sceneContainer.children.length > 0) {
+                    this.sceneContainer.children.forEach((child, i) => {
+                        console.log(`🎬 Child ${i}: name="${(child as any).name}", visible=${child.visible}`);
+                    });
                 }
+            } else {
+                this.sceneContainer = new PIXI.Container();
+                console.log('🎬 Empty scene container created (no createScenePixiContainer provided)');
             }
-        });
-        renderMainContainer(this.app, this.mainCtx);
-        renderShadingContainer(this.app, this.mainCtx);
+        } catch (error) {
+            console.error('🎬 Error creating scene container:', error);
+            this.sceneContainer = new PIXI.Container();
+        }
+        // Create per-layer Pixi render textures (main, shading, blurMapPixi)
+        this.rtPixiMain = PIXI.RenderTexture.create({ width: this.app.renderer.width, height: this.app.renderer.height });
+        this.rtPixiShading = PIXI.RenderTexture.create({ width: this.app.renderer.width, height: this.app.renderer.height });
+        this.rtPixiBlurMapPixi = PIXI.RenderTexture.create({ width: this.app.renderer.width, height: this.app.renderer.height });
 
         // Build modular pipeline matching the original ordering
         this.pipeline = new RenderPipeline(this.app);
         
         // Pipeline reference will be set in initializePerformanceMonitor after async loading
+        
+        // Do initial render of scene container to populate Pixi render textures
+        console.log('🎬 About to render scene to textures...');
+        this.renderSceneToTextures();
+        console.log('🎬 Scene rendered to textures');
         
         // Initialize the combined content and register with pipeline
         this.updateCombinedContent();
@@ -258,6 +262,10 @@ export class Engine {
         this.updateBlurMapCombinedContent();
         this.pipeline.registerResource('rtShading', this.shadingCombinedRenderTexture);
         this.pipeline.registerResource('rtBlurMap', this.blurMapCombinedRenderTexture);
+        // Register Pixi blurmap source texture produced by the scene
+        if (this.rtPixiBlurMapPixi) {
+            this.pipeline.registerResource('rtBlurMapPixi', this.rtPixiBlurMapPixi);
+        }
         
         // Note: Individual Rive render textures are no longer registered for debugging
         // Only the combined versions (Pixi + Rive) are used for cleaner debugging
@@ -284,15 +292,6 @@ export class Engine {
             speed: config.wobbleSpeed,
         });
         this.pipeline.addPass(wobblePass);
-        // Blur map generator -> rtBlurMapPixi (mouse-driven)
-        this.blurMapPass = createBlurMapAdapter('blurMap', 'rtBlurMapPixi', SCALE_BLURMAP_PIXI, {
-            blurRadius: config.blurMapBlurRadius,
-            blurQuality: config.blurMapBlurQuality,
-            circleRadius: config.blurMapCircleRadius,
-            orbitRadius: config.blurMapOrbitRadius,
-            rotationSpeed: config.blurMapRotationSpeed,
-        });
-        this.pipeline.addPass(this.blurMapPass);
         // Progressive blur: rtWobble x rtBlurMap -> rtBlurred
         const blurredPass = createBlurredAdapter('blurred', 'rtWobble', 'rtBlurMap', 'rtBlurred', SCALE_BLURRED, {
             blurStrength: config.blurredStrength,
@@ -505,6 +504,78 @@ export class Engine {
             } catch {}
         }
 
+        // Start unified animation loop for scene + pipeline
+        this.startAnimationLoop();
+    }
+
+    private renderSceneToTextures(): void {
+        if (!this.sceneContainer) {
+            console.log('🎬 No scene container to render');
+            return;
+        }
+        
+        console.log('🎬 Scene container has', this.sceneContainer.children.length, 'children');
+        
+        const renderSceneLayer = (tag: string, target: PIXI.RenderTexture | undefined) => {
+            if (!this.sceneContainer || !target) {
+                console.log(`🎬 Cannot render ${tag}: container=${!!this.sceneContainer}, target=${!!target}`);
+                return;
+            }
+            const children = this.sceneContainer.children as PIXI.DisplayObject[];
+            const prev: boolean[] = [];
+            let found = false;
+            for (let i = 0; i < children.length; i++) {
+                const child = children[i] as any;
+                prev[i] = child.visible !== false;
+                const n: string = typeof child.name === 'string' ? child.name : '';
+                console.log(`🎬 Child ${i}: name="${n}", tag="${tag}", match=${n === tag}`);
+                if (n === tag) found = true;
+                child.visible = (n === tag);
+            }
+            if (found) {
+                this.app.renderer.render(this.sceneContainer, { renderTexture: target, clear: true });
+                console.log(`🎬 Rendered ${tag} layer to texture (${target.width}x${target.height})`);
+            } else {
+                console.log(`🎬 No ${tag} layer found in scene container`);
+            }
+            for (let i = 0; i < children.length; i++) {
+                const child = children[i] as any;
+                child.visible = prev[i];
+            }
+        };
+        
+        // Render scene-provided layers
+        renderSceneLayer('main', this.rtPixiMain);
+        renderSceneLayer('shading', this.rtPixiShading);
+        renderSceneLayer('blurMap', this.rtPixiBlurMapPixi);
+    }
+
+    private startAnimationLoop(): void {
+        const tick = () => {
+            if (this.isResizing) {
+                this.animationFrameId = requestAnimationFrame(tick);
+                return;
+            }
+            // Render scene-provided layers
+            this.renderSceneToTextures();
+            // Update combined content
+            this.updateCombinedContent();
+            this.updateShadingCombinedContent();
+            this.updateBlurMapCombinedContent();
+            // Execute post-process pipeline in order
+            if (this.pipeline) {
+                this.pipeline.renderAll();
+            }
+            // Update production output sprite with final composite
+            if (!__DEV__ && this.finalOutputSprite && this.pipeline) {
+                const compositeTexture = this.pipeline.getResource('rtComposite');
+                if (compositeTexture) {
+                    this.finalOutputSprite.texture = compositeTexture;
+                }
+            }
+            this.animationFrameId = requestAnimationFrame(tick);
+        };
+        this.animationFrameId = requestAnimationFrame(tick);
     }
 
     private async initializePerformanceMonitor(): Promise<void> {
@@ -631,12 +702,18 @@ export class Engine {
 
         // Event overlay removed - using data binding instead
 
-        // Resize our main container and re-render to texture
-        if (this.mainCtx) {
-            resizeMainContainer(this.app, this.mainCtx);
-            renderMainContainer(this.app, this.mainCtx);
-            renderShadingContainer(this.app, this.mainCtx);
-            // No-op here; shading post handled by pipeline resize below
+        // Resize unified scene render targets
+        if (this.rtPixiMain) {
+            this.rtPixiMain.destroy(true);
+            this.rtPixiMain = PIXI.RenderTexture.create({ width: this.app.renderer.width, height: this.app.renderer.height });
+        }
+        if (this.rtPixiShading) {
+            this.rtPixiShading.destroy(true);
+            this.rtPixiShading = PIXI.RenderTexture.create({ width: this.app.renderer.width, height: this.app.renderer.height });
+        }
+        if (this.rtPixiBlurMapPixi) {
+            this.rtPixiBlurMapPixi.destroy(true);
+            this.rtPixiBlurMapPixi = PIXI.RenderTexture.create({ width: this.app.renderer.width, height: this.app.renderer.height });
         }
 
         // Ensure Rive render targets stay in sync with new renderer dimensions
@@ -645,11 +722,14 @@ export class Engine {
         this.rtBlurMapRive.resize();
 
         // Update pipeline resource keys to point to resized textures
-        if (this.pipeline && this.mainCtx) {
+        if (this.pipeline) {
             // Register resized render textures so pipeline passes reference valid data
             this.pipeline.registerResource('rtMain', this.combinedRenderTexture);
             this.pipeline.registerResource('rtShading', this.shadingCombinedRenderTexture);
             this.pipeline.registerResource('rtBlurMap', this.blurMapCombinedRenderTexture);
+            if (this.rtPixiBlurMapPixi) {
+                this.pipeline.registerResource('rtBlurMapPixi', this.rtPixiBlurMapPixi);
+            }
 
             // Note: Individual Rive render textures are no longer registered for debugging
             // Only the combined versions (Pixi + Rive) are used for cleaner debugging
@@ -665,8 +745,6 @@ export class Engine {
             this.pipeline.resizeAll();
 
             // Re-render containers and update combined textures
-            renderMainContainer(this.app, this.mainCtx);
-            renderShadingContainer(this.app, this.mainCtx);
             this.updateCombinedContent();
             this.updateShadingCombinedContent();
             this.updateBlurMapCombinedContent();
@@ -736,9 +814,7 @@ export class Engine {
     }
 
     private cleanup(): void {
-        if (this.mainCtx) {
-            cleanupMainContainer(this.mainCtx);
-        }
+        if (this.animationFrameId) cancelAnimationFrame(this.animationFrameId);
         if (this.pipeline) {
             this.pipeline.cleanupAll();
         }
@@ -755,6 +831,11 @@ export class Engine {
         this.shadingCombinedRenderTexture.destroy(true);
         this.blurMapCombinedContainer.destroy({ children: true });
         this.blurMapCombinedRenderTexture.destroy(true);
+        // Clean up unified scene textures
+        this.rtPixiMain?.destroy(true);
+        this.rtPixiShading?.destroy(true);
+        this.rtPixiBlurMapPixi?.destroy(true);
+        this.sceneContainer?.destroy({ children: true });
         
         // Clean up debug sprite (development only)
         if (__DEV__ && this.debugSprite) {
@@ -775,6 +856,17 @@ export class Engine {
         if (!__DEV__) return;
         
         this.debugTextures = [];
+        
+        // Add individual Pixi render textures for debugging
+        if (this.rtPixiMain) {
+            this.debugTextures.push({ name: 'rtPixiMain', texture: this.rtPixiMain });
+        }
+        if (this.rtPixiShading) {
+            this.debugTextures.push({ name: 'rtPixiShading', texture: this.rtPixiShading });
+        }
+        if (this.rtPixiBlurMapPixi) {
+            this.debugTextures.push({ name: 'rtPixiBlurMapPixi', texture: this.rtPixiBlurMapPixi });
+        }
         
         // Add combined textures (Pixi + Rive) for main, shading, and blurmap
         this.debugTextures.push({ name: 'rtMain (Combined)', texture: this.combinedRenderTexture });
@@ -818,8 +910,8 @@ export class Engine {
         // Ensure Rive canvas-based texture is up-to-date before composing
         this.rtMainRive.updateTexture();
         // Update sprite textures and visibility based on flags
-        if (this.usePixi && this.mainCtx) {
-            const tex = this.mainCtx.rtMain;
+        if (this.usePixi && this.rtPixiMain) {
+            const tex = this.rtPixiMain;
             const base = tex ? tex.baseTexture : null;
             if (tex && base && base.valid && base.width > 0 && base.height > 0) {
                 this.pixiSprite.texture = tex;
@@ -878,8 +970,8 @@ export class Engine {
         // Ensure Rive canvas-based texture is up-to-date before composing
         this.rtShadingRive.updateTexture();
         // Update sprite textures and visibility based on flags
-        if (this.usePixi && this.mainCtx) {
-            const tex = this.mainCtx.rtShading;
+        if (this.usePixi && this.rtPixiShading) {
+            const tex = this.rtPixiShading;
             const base = tex ? tex.baseTexture : null;
             if (tex && base && base.valid && base.width > 0 && base.height > 0) {
                 this.shadingPixiSprite.texture = tex;
