@@ -10,7 +10,7 @@ const glob = require('glob');
  */
 
 const SCENES_DIR = path.join(__dirname, '../src/scenes');
-const EMBEDS_DIR = path.join(__dirname, '../webflow-embeds');
+const EMBEDS_DIR = path.join(__dirname, '../dist');
 
 // Ensure embeds directory exists
 if (!fs.existsSync(EMBEDS_DIR)) {
@@ -47,21 +47,21 @@ sceneFiles.forEach(sceneFile => {
 </div>
 
 <!-- Load the scene script -->
-<script type="module">
-    // Load the ${sceneName} module
-    import('https://confusion-lab-graphics.vercel.app/${sceneName}.js').then(module => {
-        // Initialize the scene
+<script type="module" src="https://pixi-confusion.vercel.app/${sceneName}.js"></script>
+<script>
+    console.log('Embed script starting...');
+    
+    // Wait for the module to load
+    setTimeout(() => {
+        console.log('Checking for pixiRiveScene:', window.pixiRiveScene);
+        
         if (window.pixiRiveScene && window.pixiRiveScene.initPixiRiveScenes) {
+            console.log('Initializing scenes...');
             window.pixiRiveScene.initPixiRiveScenes();
+        } else {
+            console.error('pixiRiveScene not found or initPixiRiveScenes method missing');
         }
-    }).catch(error => {
-        console.error('Failed to load ${sceneName}:', error);
-    });
-</script>
-
-<!-- Fallback for non-module browsers -->
-<script nomodule>
-    console.warn('This browser does not support ES modules. Please use a modern browser.');
+    }, 1000);
 </script>`;
 
     // Write the embed file
@@ -71,7 +71,7 @@ sceneFiles.forEach(sceneFile => {
 
 console.log(`\nGenerated ${sceneFiles.length} Webflow embed files in: ${EMBEDS_DIR}`);
 console.log('\nTo use these embeds in Webflow:');
-console.log('1. Copy the content from any *-embed.html file');
+console.log('1. Copy the content from any *-embed.html file in the dist folder');
 console.log('2. Add an HTML Embed element to your Webflow page');
 console.log('3. Paste the copied content into the embed element');
-console.log('4. Make sure your built JS files are accessible from your Webflow site');
+console.log('4. The JS files are automatically deployed to your CDN');
