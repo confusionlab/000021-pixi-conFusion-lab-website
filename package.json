@@ -5,9 +5,11 @@
   "main": "dist/bundle.js",
   "scripts": {
     "optimize:images": "node scripts/optimize-images.js",
-    "build": "npm run optimize:images && webpack --mode production",
+    "build": "npm run optimize:images && webpack --mode production && npm run generate:embeds",
     "dev": "npm run optimize:images && webpack --mode development --watch",
-    "start": "npm run optimize:images && webpack serve --mode development"
+    "start": "npm run optimize:images && webpack serve --mode development",
+    "generate:embeds": "node scripts/generate-webflow-embeds.js",
+    "create:scene": "node scripts/create-scene.js"
   },
   "devDependencies": {
     "glob": "^10.3.10",

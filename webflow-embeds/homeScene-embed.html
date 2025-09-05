@@ -1,0 +1,29 @@
+<!-- Webflow HTML Embed for homeScene Scene -->
+<!-- Add this code to a Webflow HTML Embed element -->
+
+<!-- Container for the Pixi.js scene -->
+<div 
+    id="home-scene-container" 
+    data-pixi-rive
+    style="width: 100%; height: 100vh; position: relative; overflow: hidden;"
+>
+    <!-- The Pixi.js canvas will be automatically inserted here -->
+</div>
+
+<!-- Load the scene script -->
+<script type="module">
+    // Load the homeScene module
+    import('./homeScene.js').then(module => {
+        // Initialize the scene
+        if (window.pixiRiveScene && window.pixiRiveScene.initPixiRiveScenes) {
+            window.pixiRiveScene.initPixiRiveScenes();
+        }
+    }).catch(error => {
+        console.error('Failed to load homeScene:', error);
+    });
+</script>
+
+<!-- Fallback for non-module browsers -->
+<script nomodule>
+    console.warn('This browser does not support ES modules. Please use a modern browser.');
+</script>
