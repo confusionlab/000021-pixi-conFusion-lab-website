@@ -1,10 +1,10 @@
 import * as PIXI from 'pixi.js';
-import { createMainContainer, renderMainContainer, renderShadingContainer, resizeMainContainer, cleanupMainContainer, MainContainerContext } from './mainContainer';
+import { createMainContainer, renderMainContainer, renderShadingContainer, resizeMainContainer, cleanupMainContainer, MainContainerContext } from '../mainContainer';
 import { RenderPipeline, createBlobAdapter, createBlurMapAdapter, createBlurredAdapter, createShadingPostAdapter, createCompositeAdapter, createWobbleAdapter } from './pipeline';
-import type { ShadingPassContext } from './rtShading';
+import type { ShadingPassContext } from '../rt/rtShading';
 import { RiveCanvas } from './riveCanvas';
-import { RtRive } from './rtRive';
-import { labelRenderTexture } from './renderTexturePerformanceMonitor';
+import { RtRive } from '../rt/rtRive';
+import { labelRenderTexture } from '../dev/renderTexturePerformanceMonitor';
 import { getCappedSize, DEFAULT_MAX_RENDER_DIMENSION } from './resolution';
 import type { SceneConfig } from './sceneConfig';
 
@@ -411,7 +411,7 @@ export class Game {
         if (!__DEV__) return;
         
         try {
-            const { RenderTexturePerformanceMonitor } = await import('./renderTexturePerformanceMonitor');
+            const { RenderTexturePerformanceMonitor } = await import('../dev/renderTexturePerformanceMonitor');
             this.renderTextureMonitor = new RenderTexturePerformanceMonitor(this.app.renderer as PIXI.Renderer);
             
             // Set the pipeline reference after initialization

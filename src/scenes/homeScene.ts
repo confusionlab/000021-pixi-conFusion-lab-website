@@ -1,5 +1,5 @@
-import { mountPixiRive } from '../main';
-import type { SceneConfig } from '../sceneConfig';
+import { mountPixiRive } from '../pipeline/main';
+import type { SceneConfig } from '../pipeline/sceneConfig';
 
 declare global {
 	interface Window {
