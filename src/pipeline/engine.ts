@@ -227,11 +227,9 @@ export class Engine {
             renderMainContainer(this.app, this.mainCtx);
             renderShadingContainer(this.app, this.mainCtx);
             // Update the combined content with fresh textures
-            console.log('🔄 Updating combined content...');
             this.updateCombinedContent();
             this.updateShadingCombinedContent();
             this.updateBlurMapCombinedContent();
-            console.log('✅ Combined content updated');
             // Execute post-process pipeline in order
             this.pipeline.renderAll();
             
@@ -240,7 +238,6 @@ export class Engine {
                 const compositeTexture = this.pipeline.getResource('rtComposite');
                 if (compositeTexture) {
                     this.finalOutputSprite.texture = compositeTexture;
-                    console.log('🎭 Updated production output sprite with composite texture');
                 }
             }
         });
