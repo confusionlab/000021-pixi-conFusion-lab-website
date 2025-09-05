@@ -47,9 +47,12 @@ export class RenderPipeline {
     }
 
     public renderAll(): void {
+        console.log('🎨 Pipeline renderAll starting...');
         for (const p of this.passes) {
+            console.log(`🎨 Rendering pass: ${p.name}`);
             p.render(this.app, this.resources);
         }
+        console.log('🎨 Pipeline renderAll complete');
     }
 
     public resizeAll(): void {

@@ -72,9 +72,12 @@ const HOME_SCENE_CONFIG: SceneConfig = {
 };
 
 export function initPixiRiveScenes(): void {
+	console.log('🎬 initPixiRiveScenes called');
 	const nodes = document.querySelectorAll('[data-pixi-rive]');
+	console.log(`🎬 Found ${nodes.length} nodes with data-pixi-rive`);
 	nodes.forEach((node) => {
 		if (!(node instanceof HTMLElement)) return;
+		console.log('🎬 Mounting PixiRive to node:', node);
 		mountPixiRive(node, undefined, HOME_SCENE_CONFIG);
 	});
 }

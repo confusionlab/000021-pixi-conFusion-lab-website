@@ -60,7 +60,8 @@ module.exports = (env, argv) => {
                   defaults: true,
                   passes: 2,
                   dead_code: true,
-                  drop_console: true,
+                  // Keep console logs in production to aid diagnostics
+                  drop_console: false,
                   drop_debugger: true,
                   global_defs: {
                     __DEV__: false,

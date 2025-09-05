@@ -83,6 +83,7 @@ export class Engine {
     private resizeDebounceId: number | null = null;
 
     constructor(mountContainer?: HTMLElement, maxRenderDimension: number = DEFAULT_MAX_RENDER_DIMENSION, sceneConfig?: Partial<SceneConfig>) {
+        console.log('🚀 Engine constructor called', { mountContainer, maxRenderDimension, __DEV__ });
         this.maxRenderDimension = maxRenderDimension;
         
         // Apply scene configuration with defaults
@@ -223,9 +224,11 @@ export class Engine {
             renderMainContainer(this.app, this.mainCtx);
             renderShadingContainer(this.app, this.mainCtx);
             // Update the combined content with fresh textures
+            console.log('🔄 Updating combined content...');
             this.updateCombinedContent();
             this.updateShadingCombinedContent();
             this.updateBlurMapCombinedContent();
+            console.log('✅ Combined content updated');
             // Execute post-process pipeline in order
             this.pipeline.renderAll();
         });
@@ -432,6 +435,58 @@ export class Engine {
             console.log(`  - Combined Main: ${this.combinedRenderTexture.width}x${this.combinedRenderTexture.height}`);
             console.log(`  - Combined Shading: ${this.shadingCombinedRenderTexture.width}x${this.shadingCombinedRenderTexture.height}`);
             console.log(`  - Combined BlurMap: ${this.blurMapCombinedRenderTexture.width}x${this.blurMapCombinedRenderTexture.height}`);
+
+            // Optional production diagnostics via URL param ?debug=1
+            try {
+                const params = new URLSearchParams(window.location.search);
+                const debugEnabled = params.has('debug');
+                if (debugEnabled) {
+                    console.log('[debug] Production diagnostics enabled');
+                    // Periodically report resource validity to catch when a texture turns transparent/invalid
+                    let tick = 0;
+                    const logEvery = 60; // roughly once per second at 60fps
+                    const diag = () => {
+                        tick++;
+                        if (tick % logEvery === 0) {
+                            const getInfo = (tex: PIXI.RenderTexture | PIXI.Texture | undefined) => {
+                                if (!tex) return 'none';
+                                const t: any = tex;
+                                const base = t.baseTexture || (t.texture ? t.texture.baseTexture : undefined);
+                                const valid = !!(base && base.valid && base.width > 0 && base.height > 0);
+                                return `${valid ? 'valid' : 'invalid'} ${base ? base.width : 0}x${base ? base.height : 0}`;
+                            };
+                            const rp = this.pipeline;
+                            const res = rp ? {
+                                rtMain: rp.getResource('rtMain'),
+                                rtShading: rp.getResource('rtShading'),
+                                rtBlob: rp.getResource('rtBlob'),
+                                rtWobble: rp.getResource('rtWobble'),
+                                rtBlurMap: rp.getResource('rtBlurMap'),
+                                rtBlurMapPixi: rp.getResource('rtBlurMapPixi'),
+                                rtBlurred: rp.getResource('rtBlurred'),
+                                rtComposite: rp.getResource('rtComposite'),
+                            } : undefined;
+                            console.log('[debug] RT status', {
+                                combinedMain: getInfo(this.combinedRenderTexture),
+                                combinedShading: getInfo(this.shadingCombinedRenderTexture),
+                                combinedBlurMap: getInfo(this.blurMapCombinedRenderTexture),
+                                pipeline: res ? {
+                                    rtMain: getInfo(res.rtMain),
+                                    rtShading: getInfo(res.rtShading),
+                                    rtBlob: getInfo(res.rtBlob),
+                                    rtWobble: getInfo(res.rtWobble),
+                                    rtBlurMap: getInfo(res.rtBlurMap),
+                                    rtBlurMapPixi: getInfo(res.rtBlurMapPixi),
+                                    rtBlurred: getInfo(res.rtBlurred),
+                                    rtComposite: getInfo(res.rtComposite),
+                                } : 'no pipeline',
+                            });
+                        }
+                        requestAnimationFrame(diag);
+                    };
+                    requestAnimationFrame(diag);
+                }
+            } catch {}
         }
 
     }
