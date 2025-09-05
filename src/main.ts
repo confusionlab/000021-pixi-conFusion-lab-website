@@ -10,7 +10,7 @@ import { getCappedSize, DEFAULT_MAX_RENDER_DIMENSION } from './resolution';
 declare const __DEV__: boolean;
 
 // Configuration variables - modify these to change the Rive file and overlay image
-const RIVE_FILE_URL = 'http://confusion-lab-graphics.vercel.app/rive/confusion_lab_landing_page.riv';
+const RIVE_FILE_URL = 'https://confusion-lab-graphics.vercel.app/rive/confusion_lab_landing_page.riv';
 const OVERLAY_IMAGE_URL = 'https://confusion-lab-graphics.vercel.app/Seamless_01_CompBW.webp';
 
 /*
