@@ -16,7 +16,7 @@ export class RiveCanvas {
     private resizeDebounceId: number | null = null;
     private isPaused: boolean = false;
 
-    constructor(id: string, passes: number, renderScale: number = 1, maxRenderDimension: number = DEFAULT_MAX_RENDER_DIMENSION) {
+    constructor(id: string, passes: number, renderScale: number = 1, maxRenderDimension: number = DEFAULT_MAX_RENDER_DIMENSION, mountContainer?: HTMLElement) {
         this.passesValue = passes;
         this.devicePixelRatio = 1; // Force pixel density to 1 for consistency
         this.renderScale = Math.max(0.1, Math.min(renderScale, 1));
@@ -45,8 +45,8 @@ export class RiveCanvas {
         // this.canvas.style.visibility = 'hidden';
         this.canvas.style.opacity = '0';
 
-        // Add canvas to container div instead of document.body
-        const container = document.getElementById('canvas-container');
+        // Add canvas to provided container if available, otherwise fallback
+        const container = mountContainer || document.getElementById('canvas-container');
         if (container) {
             container.appendChild(this.canvas);
         } else {

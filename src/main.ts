@@ -7,6 +7,8 @@ import { RtRive } from './rtRive';
 import { RenderTexturePerformanceMonitor, labelRenderTexture } from './renderTexturePerformanceMonitor';
 import { getCappedSize, DEFAULT_MAX_RENDER_DIMENSION } from './resolution';
 
+declare const __DEV__: boolean;
+
 /*
  * Keyboard Controls:
  * Arrow Keys: Cycle through debug textures
@@ -20,7 +22,7 @@ import { getCappedSize, DEFAULT_MAX_RENDER_DIMENSION } from './resolution';
  * 4: Toggle performance overlay visibility
  */
 
-class Game {
+export class Game {
     private app: PIXI.Application;
     private riveCanvasMain: RiveCanvas;
     private riveCanvasShading: RiveCanvas;
@@ -64,7 +66,7 @@ class Game {
     private maxRenderDimension: number;
     private resizeDebounceId: number | null = null;
 
-    constructor(maxRenderDimension: number = DEFAULT_MAX_RENDER_DIMENSION) {
+    constructor(mountContainer?: HTMLElement, maxRenderDimension: number = DEFAULT_MAX_RENDER_DIMENSION) {
         this.maxRenderDimension = maxRenderDimension;
         // Create the PIXI Application with consistent sizing and pixel density
         const capped = getCappedSize(window.innerWidth, window.innerHeight, this.maxRenderDimension);
@@ -86,9 +88,9 @@ class Game {
         const SCALE_BLURMAP_PIXI = 1;   // default from blurMap container adapter usage
 
         // Initialize Rive canvases (explicit render scales)
-        this.riveCanvasMain = new RiveCanvas('rive-canvas-main', 1, SCALE_RIVE_MAIN, this.maxRenderDimension);      // Pass 1: Main/Silhouette
-        this.riveCanvasShading = new RiveCanvas('rive-canvas-shading', 2, SCALE_RIVE_SHADING, this.maxRenderDimension); // Pass 2: Shading (downscaled)
-        this.riveCanvasBlurMap = new RiveCanvas('rive-canvas-blurmap', 3, SCALE_RIVE_BLURMAP, this.maxRenderDimension); // Pass 3: BlurMap (heavily downscaled)
+        this.riveCanvasMain = new RiveCanvas('rive-canvas-main', 1, SCALE_RIVE_MAIN, this.maxRenderDimension, mountContainer);      // Pass 1: Main/Silhouette
+        this.riveCanvasShading = new RiveCanvas('rive-canvas-shading', 2, SCALE_RIVE_SHADING, this.maxRenderDimension, mountContainer); // Pass 2: Shading (downscaled)
+        this.riveCanvasBlurMap = new RiveCanvas('rive-canvas-blurmap', 3, SCALE_RIVE_BLURMAP, this.maxRenderDimension, mountContainer); // Pass 3: BlurMap (heavily downscaled)
 
         // Initialize Rive texture integrations with Pixi for different layers
         this.rtMainRive = new RtRive(this.app, this.riveCanvasMain);
@@ -140,9 +142,9 @@ class Game {
         // Add the PIXI canvas to the container div
         const canvas = this.app.view as HTMLCanvasElement;
         canvas.id = 'pixi-canvas';
-        const container = document.getElementById('canvas-container');
-        if (container) {
-            container.appendChild(canvas);
+        const containerEl = mountContainer || document.getElementById('canvas-container');
+        if (containerEl) {
+            containerEl.appendChild(canvas);
         } else {
             document.body.appendChild(canvas); // Fallback
         }
@@ -238,100 +240,104 @@ class Game {
         this.debugSprite.y = 0;
         this.app.stage.addChild(this.debugSprite);
         this.refreshDebugTextures();
-        this.keydownHandler = (e: KeyboardEvent) => {
-            if (this.debugTextures.length === 0) return;
-            
-            // Debug texture cycling
-            if (e.key === 'ArrowRight') {
-                this.debugIndex = (this.debugIndex + 1) % this.debugTextures.length;
-                const selected = this.debugTextures[this.debugIndex];
-                if (this.debugSprite) {
-                    const base = selected && selected.texture ? selected.texture.baseTexture : null;
-                    if (selected && selected.texture && base && base.valid && base.width > 0 && base.height > 0) {
-                        this.debugSprite.texture = selected.texture;
-                        this.debugSprite.width = this.app.renderer.width;
-                        this.debugSprite.height = this.app.renderer.height;
-                        base.scaleMode = PIXI.SCALE_MODES.LINEAR;
-                        this.debugSprite.visible = true;
-                    } else {
-                        this.debugSprite.texture = PIXI.Texture.EMPTY;
-                        this.debugSprite.visible = false;
+        if (__DEV__) {
+            this.keydownHandler = (e: KeyboardEvent) => {
+                if (this.debugTextures.length === 0) return;
+                
+                // Debug texture cycling
+                if (e.key === 'ArrowRight') {
+                    this.debugIndex = (this.debugIndex + 1) % this.debugTextures.length;
+                    const selected = this.debugTextures[this.debugIndex];
+                    if (this.debugSprite) {
+                        const base = selected && selected.texture ? selected.texture.baseTexture : null;
+                        if (selected && selected.texture && base && base.valid && base.width > 0 && base.height > 0) {
+                            this.debugSprite.texture = selected.texture;
+                            this.debugSprite.width = this.app.renderer.width;
+                            this.debugSprite.height = this.app.renderer.height;
+                            base.scaleMode = PIXI.SCALE_MODES.LINEAR;
+                            this.debugSprite.visible = true;
+                        } else {
+                            this.debugSprite.texture = PIXI.Texture.EMPTY;
+                            this.debugSprite.visible = false;
+                        }
                     }
-                }
-                console.log(`Debug view: ${selected.name} (${this.debugIndex + 1}/${this.debugTextures.length})`);
-            } else if (e.key === 'ArrowLeft') {
-                this.debugIndex = (this.debugIndex - 1 + this.debugTextures.length) % this.debugTextures.length;
-                const selected = this.debugTextures[this.debugIndex];
-                if (this.debugSprite) {
-                    const base = selected && selected.texture ? selected.texture.baseTexture : null;
-                    if (selected && selected.texture && base && base.valid && base.width > 0 && base.height > 0) {
-                        this.debugSprite.texture = selected.texture;
-                        this.debugSprite.width = this.app.renderer.width;
-                        this.debugSprite.height = this.app.renderer.height;
-                        base.scaleMode = PIXI.SCALE_MODES.LINEAR;
-                        this.debugSprite.visible = true;
-                    } else {
-                        this.debugSprite.texture = PIXI.Texture.EMPTY;
-                        this.debugSprite.visible = false;
+                    console.log(`Debug view: ${selected.name} (${this.debugIndex + 1}/${this.debugTextures.length})`);
+                } else if (e.key === 'ArrowLeft') {
+                    this.debugIndex = (this.debugIndex - 1 + this.debugTextures.length) % this.debugTextures.length;
+                    const selected = this.debugTextures[this.debugIndex];
+                    if (this.debugSprite) {
+                        const base = selected && selected.texture ? selected.texture.baseTexture : null;
+                        if (selected && selected.texture && base && base.valid && base.width > 0 && base.height > 0) {
+                            this.debugSprite.texture = selected.texture;
+                            this.debugSprite.width = this.app.renderer.width;
+                            this.debugSprite.height = this.app.renderer.height;
+                            base.scaleMode = PIXI.SCALE_MODES.LINEAR;
+                            this.debugSprite.visible = true;
+                        } else {
+                            this.debugSprite.texture = PIXI.Texture.EMPTY;
+                            this.debugSprite.visible = false;
+                        }
                     }
+                    console.log(`Debug view: ${selected.name} (${this.debugIndex + 1}/${this.debugTextures.length})`);
                 }
-                console.log(`Debug view: ${selected.name} (${this.debugIndex + 1}/${this.debugTextures.length})`);
-            }
-            // Toggle Rive on/off
-            else if (e.key === 'r' || e.key === 'R') {
-                this.useRive = !this.useRive;
-                console.log(`Rive ${this.useRive ? 'enabled' : 'disabled'}`);
-                this.updateCombinedContent();
-            }
-            // Toggle Pixi on/off
-            else if (e.key === 'p' || e.key === 'P') {
-                this.usePixi = !this.usePixi;
-                console.log(`Pixi ${this.usePixi ? 'enabled' : 'disabled'}`);
-                this.updateCombinedContent();
-            }
-            // Toggle which is on top
-            else if (e.key === 't' || e.key === 'T') {
-                this.riveOnTop = !this.riveOnTop;
-                console.log(`Rive is now ${this.riveOnTop ? 'on top' : 'on bottom'}`);
-                this.updateCombinedContent();
-            }
-            // Show current state
-            else if (e.key === 's' || e.key === 'S') {
-                console.log(`Current state: Rive=${this.useRive}, Pixi=${this.usePixi}, RiveOnTop=${this.riveOnTop}`);
-            }
-            // Performance monitoring shortcuts
-            else if (e.key === '1') {
-                this.renderTextureMonitor.logPerformanceReport();
-            } else if (e.key === '2') {
-                this.renderTextureMonitor.clear();
-                console.log('Performance data cleared');
-            } else if (e.key === '3') {
-                const stats = this.renderTextureMonitor.getStatistics();
-                const newState = stats.totalCalls === 0; // If no calls yet, enable it
-                this.renderTextureMonitor.setEnabled(newState);
-                console.log(`Performance monitoring ${newState ? 'enabled' : 'disabled'}`);
-            } else if (e.key === '4') {
-                const isVisible = this.renderTextureMonitor.getStatistics().totalCalls > 0; // Simple check
-                this.renderTextureMonitor.setOverlayVisible(!isVisible);
-                console.log(`Performance overlay ${!isVisible ? 'shown' : 'hidden'}`);
-            }
-        };
-        document.addEventListener('keydown', this.keydownHandler);
+                // Toggle Rive on/off
+                else if (e.key === 'r' || e.key === 'R') {
+                    this.useRive = !this.useRive;
+                    console.log(`Rive ${this.useRive ? 'enabled' : 'disabled'}`);
+                    this.updateCombinedContent();
+                }
+                // Toggle Pixi on/off
+                else if (e.key === 'p' || e.key === 'P') {
+                    this.usePixi = !this.usePixi;
+                    console.log(`Pixi ${this.usePixi ? 'enabled' : 'disabled'}`);
+                    this.updateCombinedContent();
+                }
+                // Toggle which is on top
+                else if (e.key === 't' || e.key === 'T') {
+                    this.riveOnTop = !this.riveOnTop;
+                    console.log(`Rive is now ${this.riveOnTop ? 'on top' : 'on bottom'}`);
+                    this.updateCombinedContent();
+                }
+                // Show current state
+                else if (e.key === 's' || e.key === 'S') {
+                    console.log(`Current state: Rive=${this.useRive}, Pixi=${this.usePixi}, RiveOnTop=${this.riveOnTop}`);
+                }
+                // Performance monitoring shortcuts
+                else if (e.key === '1') {
+                    this.renderTextureMonitor.logPerformanceReport();
+                } else if (e.key === '2') {
+                    this.renderTextureMonitor.clear();
+                    console.log('Performance data cleared');
+                } else if (e.key === '3') {
+                    const stats = this.renderTextureMonitor.getStatistics();
+                    const newState = stats.totalCalls === 0; // If no calls yet, enable it
+                    this.renderTextureMonitor.setEnabled(newState);
+                    console.log(`Performance monitoring ${newState ? 'enabled' : 'disabled'}`);
+                } else if (e.key === '4') {
+                    const isVisible = this.renderTextureMonitor.getStatistics().totalCalls > 0; // Simple check
+                    this.renderTextureMonitor.setOverlayVisible(!isVisible);
+                    console.log(`Performance overlay ${!isVisible ? 'shown' : 'hidden'}`);
+                }
+            };
+            document.addEventListener('keydown', this.keydownHandler);
+        }
 
         // Handle page unload for cleanup
         window.addEventListener('beforeunload', () => this.cleanup());
 
-        // Log initial state
-        console.log('🎮 Game initialized with performance monitoring');
-        console.log(`📐 Renderer size: ${this.app.renderer.width}x${this.app.renderer.height} (max: ${this.maxRenderDimension})`);
-        console.log(`🖥️ Window size: ${window.innerWidth}x${window.innerHeight}`);
-        console.log('📊 Performance shortcuts:');
-        console.log('  1 - Detailed performance report');
-        console.log('  2 - Monitor performance report');
-        console.log('  3 - Toggle profiling on/off');
-        console.log('  4 - Clear performance data');
-        console.log('  5 - Render texture performance report');
-        console.log('  6 - Toggle render texture monitoring');
+        if (__DEV__) {
+            // Log initial state
+            console.log('🎮 Game initialized with performance monitoring');
+            console.log(`📐 Renderer size: ${this.app.renderer.width}x${this.app.renderer.height} (max: ${this.maxRenderDimension})`);
+            console.log(`🖥️ Window size: ${window.innerWidth}x${window.innerHeight}`);
+            console.log('📊 Performance shortcuts:');
+            console.log('  1 - Detailed performance report');
+            console.log('  2 - Monitor performance report');
+            console.log('  3 - Toggle profiling on/off');
+            console.log('  4 - Clear performance data');
+            console.log('  5 - Render texture performance report');
+            console.log('  6 - Toggle render texture monitoring');
+        }
         console.log('  7 - Toggle render texture overlay visibility');
 
     }
@@ -795,7 +801,13 @@ class Game {
     }
 }
 
-// Start the game when the page loads
-window.addEventListener('load', () => {
-    new Game();
-});
+// Dev-only autorun for local testing
+if (typeof __DEV__ !== 'undefined' && __DEV__) {
+    window.addEventListener('load', () => {
+        new Game();
+    });
+}
+
+export function mountPixiRive(container: HTMLElement, maxRenderDimension?: number): Game {
+    return new Game(container, maxRenderDimension);
+}
