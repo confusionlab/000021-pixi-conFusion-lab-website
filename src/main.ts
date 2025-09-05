@@ -6,12 +6,13 @@ import { RiveCanvas } from './riveCanvas';
 import { RtRive } from './rtRive';
 import { labelRenderTexture } from './renderTexturePerformanceMonitor';
 import { getCappedSize, DEFAULT_MAX_RENDER_DIMENSION } from './resolution';
+import type { HomeSceneConfig } from './scenes/homeScene';
 
 declare const __DEV__: boolean;
 
-// Configuration variables - modify these to change the Rive file and overlay image
-const RIVE_FILE_URL = 'https://confusion-lab-graphics.vercel.app/rive/confusion_lab_landing_page.riv';
-const OVERLAY_IMAGE_URL = 'https://confusion-lab-graphics.vercel.app/Seamless_01_CompBW.webp';
+// Default configuration for backward compatibility
+const DEFAULT_RIVE_FILE_URL = 'https://confusion-lab-graphics.vercel.app/rive/confusion_lab_landing_page.riv';
+const DEFAULT_OVERLAY_IMAGE_URL = 'https://confusion-lab-graphics.vercel.app/Seamless_01_CompBW.webp';
 
 /*
  * Keyboard Controls:
@@ -45,9 +46,9 @@ export class Game {
     private mouseY: number = 0;
     private mouseUpdateScheduled: boolean = false;
     private debugSprite?: PIXI.Sprite;
-    private useRive: boolean = true; // Flag to enable/disable Rive
-    private usePixi: boolean = true; // Flag to enable/disable Pixi main container
-    private riveOnTop: boolean = true; // Flag to control which is on top (true = Rive on top, false = Pixi on top)
+    private useRive: boolean; // Flag to enable/disable Rive
+    private usePixi: boolean; // Flag to enable/disable Pixi main container
+    private riveOnTop: boolean; // Flag to control which is on top (true = Rive on top, false = Pixi on top)
     
     // Persistent sprites for combining content (performance optimized - no per-frame object creation)
     private riveSprite: PIXI.Sprite;
@@ -70,31 +71,54 @@ export class Game {
     private maxRenderDimension: number;
     private resizeDebounceId: number | null = null;
 
-    constructor(mountContainer?: HTMLElement, maxRenderDimension: number = DEFAULT_MAX_RENDER_DIMENSION, riveFileUrl: string = RIVE_FILE_URL, overlayImageUrl?: string) {
+    constructor(mountContainer?: HTMLElement, maxRenderDimension: number = DEFAULT_MAX_RENDER_DIMENSION, sceneConfig?: Partial<HomeSceneConfig>) {
         this.maxRenderDimension = maxRenderDimension;
+        
+        // Apply scene configuration with defaults
+        const config = {
+            riveFileUrl: DEFAULT_RIVE_FILE_URL,
+            overlayImageUrl: DEFAULT_OVERLAY_IMAGE_URL,
+            scaleRiveMain: 0.5,
+            scaleRiveShading: 0.25,
+            scaleRiveBlurMap: 0.25,
+            scaleBlob: 0.5,
+            scaleBlurred: 0.4,
+            scaleBlurMapPixi: 1,
+            useRive: true,
+            usePixi: true,
+            riveOnTop: true,
+            backgroundColor: 0x00ff44,
+            powerPreference: 'high-performance' as const,
+            ...sceneConfig
+        };
+        
+        // Set instance variables from config
+        this.useRive = config.useRive;
+        this.usePixi = config.usePixi;
+        this.riveOnTop = config.riveOnTop;
         // Create the PIXI Application with consistent sizing and pixel density
         const capped = getCappedSize(window.innerWidth, window.innerHeight, this.maxRenderDimension);
         this.app = new PIXI.Application({
             width: capped.width,
             height: capped.height,
-            backgroundColor: 0x00ff44,
+            backgroundColor: config.backgroundColor,
             resolution: 1, // Force pixel density to 1 for consistency
             autoDensity: false, // Disable auto density to maintain consistent sizing
-            powerPreference: 'high-performance',
+            powerPreference: config.powerPreference,
         });
 
-        // Centralize and define downscale values
-        const SCALE_RIVE_MAIN = 0.5;      // default keep
-        const SCALE_RIVE_SHADING = 0.25;  // default keep
-        const SCALE_RIVE_BLURMAP = 0.25;  // default keep
-        const SCALE_BLOB = 0.5;           // default from rtBlob
-        const SCALE_BLURRED = 0.4;        // tuned for performance from rtBlurred
-        const SCALE_BLURMAP_PIXI = 1;   // default from blurMap container adapter usage
+        // Use scale values from scene configuration
+        const SCALE_RIVE_MAIN = config.scaleRiveMain;
+        const SCALE_RIVE_SHADING = config.scaleRiveShading;
+        const SCALE_RIVE_BLURMAP = config.scaleRiveBlurMap;
+        const SCALE_BLOB = config.scaleBlob;
+        const SCALE_BLURRED = config.scaleBlurred;
+        const SCALE_BLURMAP_PIXI = config.scaleBlurMapPixi;
 
         // Initialize Rive canvases (explicit render scales)
-        this.riveCanvasMain = new RiveCanvas('rive-canvas-main', 1, SCALE_RIVE_MAIN, this.maxRenderDimension, mountContainer, riveFileUrl);      // Pass 1: Main/Silhouette
-        this.riveCanvasShading = new RiveCanvas('rive-canvas-shading', 2, SCALE_RIVE_SHADING, this.maxRenderDimension, mountContainer, riveFileUrl); // Pass 2: Shading (downscaled)
-        this.riveCanvasBlurMap = new RiveCanvas('rive-canvas-blurmap', 3, SCALE_RIVE_BLURMAP, this.maxRenderDimension, mountContainer, riveFileUrl); // Pass 3: BlurMap (heavily downscaled)
+        this.riveCanvasMain = new RiveCanvas('rive-canvas-main', 1, SCALE_RIVE_MAIN, this.maxRenderDimension, mountContainer, config.riveFileUrl);      // Pass 1: Main/Silhouette
+        this.riveCanvasShading = new RiveCanvas('rive-canvas-shading', 2, SCALE_RIVE_SHADING, this.maxRenderDimension, mountContainer, config.riveFileUrl); // Pass 2: Shading (downscaled)
+        this.riveCanvasBlurMap = new RiveCanvas('rive-canvas-blurmap', 3, SCALE_RIVE_BLURMAP, this.maxRenderDimension, mountContainer, config.riveFileUrl); // Pass 3: BlurMap (heavily downscaled)
 
         // Initialize Rive texture integrations with Pixi for different layers
         this.rtMainRive = new RtRive(this.app, this.riveCanvasMain);
@@ -216,22 +240,52 @@ export class Game {
         // Only the combined versions (Pixi + Rive) are used for cleaner debugging
 
         // Passes: shading blur (in-place on rtShading)
-        const shadingPost = createShadingPostAdapter('shadingPost', 'rtShading');
+        const shadingPost = createShadingPostAdapter('shadingPost', 'rtShading', {
+            blurStrength: config.shadingBlurStrength,
+            backgroundColor: config.shadingBackgroundColor,
+            blurQuality: config.shadingBlurQuality,
+        });
         this.pipeline.addPass(shadingPost);
         // Blob from rtMain -> rtBlob
-        const blobPass = createBlobAdapter('blob', 'rtMain', 'rtBlob', SCALE_BLOB);
+        const blobPass = createBlobAdapter('blob', 'rtMain', 'rtBlob', SCALE_BLOB, {
+            blurRadius: config.blobBlurRadius,
+            blurQuality: config.blobBlurQuality,
+            matteThreshold: config.blobMatteThreshold,
+            matteFeather: config.blobMatteFeather,
+        });
         this.pipeline.addPass(blobPass);
         // Wobble from rtBlob -> rtWobble
-        const wobblePass = createWobbleAdapter('wobble', 'rtBlob', 'rtWobble');
+        const wobblePass = createWobbleAdapter('wobble', 'rtBlob', 'rtWobble', {
+            strengthPx: config.wobbleStrengthPx,
+            scale: config.wobbleScale,
+            speed: config.wobbleSpeed,
+        });
         this.pipeline.addPass(wobblePass);
         // Blur map generator -> rtBlurMapPixi (mouse-driven)
-        this.blurMapPass = createBlurMapAdapter('blurMap', 'rtBlurMapPixi', SCALE_BLURMAP_PIXI);
+        this.blurMapPass = createBlurMapAdapter('blurMap', 'rtBlurMapPixi', SCALE_BLURMAP_PIXI, {
+            blurRadius: config.blurMapBlurRadius,
+            blurQuality: config.blurMapBlurQuality,
+            circleRadius: config.blurMapCircleRadius,
+            orbitRadius: config.blurMapOrbitRadius,
+            rotationSpeed: config.blurMapRotationSpeed,
+        });
         this.pipeline.addPass(this.blurMapPass);
         // Progressive blur: rtWobble x rtBlurMap -> rtBlurred
-        const blurredPass = createBlurredAdapter('blurred', 'rtWobble', 'rtBlurMap', 'rtBlurred', SCALE_BLURRED);
+        const blurredPass = createBlurredAdapter('blurred', 'rtWobble', 'rtBlurMap', 'rtBlurred', SCALE_BLURRED, {
+            blurStrength: config.blurredStrength,
+            blurQuality: config.blurredQuality,
+            noiseGrain: config.blurredNoiseGrain,
+        });
         this.pipeline.addPass(blurredPass);
         // Composite: rtShading x rtBlurred -> rtComposite
-        const compositePass = createCompositeAdapter('composite', 'rtShading', 'rtBlurred', 'rtComposite', overlayImageUrl || OVERLAY_IMAGE_URL);
+        const compositePass = createCompositeAdapter('composite', 'rtShading', 'rtBlurred', 'rtComposite', config.overlayImageUrl, {
+            tileSizePx: config.compositeTileSizePx,
+            overlayStrength: config.compositeOverlayStrength,
+            baseMidLift: config.compositeBaseMidLift,
+            backgroundColor: config.compositeBackgroundColor,
+            debugOverlayOnly: config.compositeDebugOverlayOnly,
+            fps: config.compositeFps,
+        });
         this.pipeline.addPass(compositePass);
 
         // Initialize all passes once
@@ -844,6 +898,6 @@ if (typeof __DEV__ !== 'undefined' && __DEV__) {
     });
 }
 
-export function mountPixiRive(container: HTMLElement, maxRenderDimension?: number, riveFileUrl?: string, overlayImageUrl?: string): Game {
-    return new Game(container, maxRenderDimension, riveFileUrl, overlayImageUrl);
+export function mountPixiRive(container: HTMLElement, maxRenderDimension?: number, sceneConfig?: Partial<HomeSceneConfig>): Game {
+    return new Game(container, maxRenderDimension, sceneConfig);
 }

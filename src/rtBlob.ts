@@ -7,6 +7,7 @@ const MATTE_FEATHER = 0.03;    // 0..0.2
 // Blur configuration
 const BLUR_RADIUS = 50;        // Blur strength
 const BLUR_QUALITY = 12;       // Blur quality (higher = better but slower)
+
 // Default downscale factor for the blur+matte processing RT
 // e.g., 0.5 renders at half-resolution for a 4x pixel reduction.
 export const DEFAULT_BLOB_DOWNSCALE = 0.5;
@@ -21,12 +22,21 @@ export interface BlobPassContext {
     downscale: number;
 }
 
-export function createBlobPass(app: PIXI.Application, sourceTexture: PIXI.RenderTexture, downscale: number = DEFAULT_BLOB_DOWNSCALE): BlobPassContext {
+export interface BlobPassOptions {
+    blurRadius?: number;
+    blurQuality?: number;
+    matteThreshold?: number;
+    matteFeather?: number;
+}
+
+export function createBlobPass(app: PIXI.Application, sourceTexture: PIXI.RenderTexture, downscale: number = DEFAULT_BLOB_DOWNSCALE, opts?: BlobPassOptions): BlobPassContext {
     const blurFilter = new PIXI.BlurFilter();
     // Use configurable blur settings
     // Keep visual radius consistent when downscaling by applying strength in low-res pixels
-    blurFilter.blur = BLUR_RADIUS * downscale;
-    blurFilter.quality = BLUR_QUALITY;
+    const effectiveBlurRadius = typeof opts?.blurRadius === 'number' ? opts.blurRadius : BLUR_RADIUS;
+    const effectiveBlurQuality = typeof opts?.blurQuality === 'number' ? opts.blurQuality : BLUR_QUALITY;
+    blurFilter.blur = effectiveBlurRadius * downscale;
+    blurFilter.quality = effectiveBlurQuality;
     // Keep blur resolution at 1 since the RT is already downscaled
     blurFilter.resolution = 1;
     // Avoid extra padding work; assume edges allow minimal padding
@@ -51,8 +61,8 @@ export function createBlobPass(app: PIXI.Application, sourceTexture: PIXI.Render
         }
     `;
     const matteFilter = new PIXI.Filter(undefined, matteChokerFragment, {
-        uThreshold: MATTE_THRESHOLD,
-        uFeather: MATTE_FEATHER,
+        uThreshold: typeof opts?.matteThreshold === 'number' ? opts.matteThreshold : MATTE_THRESHOLD,
+        uFeather: typeof opts?.matteFeather === 'number' ? opts.matteFeather : MATTE_FEATHER,
     });
 
     // Create processing sprite and scale down to match low-res RT
