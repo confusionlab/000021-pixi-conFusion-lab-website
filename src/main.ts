@@ -4,7 +4,7 @@ import { RenderPipeline, createBlobAdapter, createBlurMapAdapter, createBlurredA
 import type { ShadingPassContext } from './rtShading';
 import { RiveCanvas } from './riveCanvas';
 import { RtRive } from './rtRive';
-import { RenderTexturePerformanceMonitor, labelRenderTexture } from './renderTexturePerformanceMonitor';
+import { labelRenderTexture } from './renderTexturePerformanceMonitor';
 import { getCappedSize, DEFAULT_MAX_RENDER_DIMENSION } from './resolution';
 
 declare const __DEV__: boolean;
@@ -66,7 +66,7 @@ export class Game {
     private blurMapCombinedContainer: PIXI.Container;
     private blurMapCombinedRenderTexture: PIXI.RenderTexture;
     // Removed eventOverlay - using data binding instead
-    private renderTextureMonitor?: RenderTexturePerformanceMonitor;
+    private renderTextureMonitor?: any; // Type will be resolved dynamically in dev mode
     private maxRenderDimension: number;
     private resizeDebounceId: number | null = null;
 
@@ -161,7 +161,7 @@ export class Game {
 
         // Create integrated performance monitor (development only)
         if (__DEV__) {
-            this.renderTextureMonitor = new RenderTexturePerformanceMonitor(this.app.renderer as PIXI.Renderer);
+            this.initializePerformanceMonitor();
         }
 
         // Handle resize events (debounced to avoid thrashing during interactive resize)
@@ -200,10 +200,7 @@ export class Game {
         // Build modular pipeline matching the original ordering
         this.pipeline = new RenderPipeline(this.app);
         
-        // Set the pipeline reference in the render texture monitor (development only)
-        if (__DEV__ && this.renderTextureMonitor) {
-            this.renderTextureMonitor.setPipeline(this.pipeline);
-        }
+        // Pipeline reference will be set in initializePerformanceMonitor after async loading
         
         // Initialize the combined content and register with pipeline
         this.updateCombinedContent();
@@ -354,6 +351,22 @@ export class Game {
             console.log('  7 - Toggle render texture overlay visibility');
         }
 
+    }
+
+    private async initializePerformanceMonitor(): Promise<void> {
+        if (!__DEV__) return;
+        
+        try {
+            const { RenderTexturePerformanceMonitor } = await import('./renderTexturePerformanceMonitor');
+            this.renderTextureMonitor = new RenderTexturePerformanceMonitor(this.app.renderer as PIXI.Renderer);
+            
+            // Set the pipeline reference after initialization
+            if (this.pipeline) {
+                this.renderTextureMonitor.setPipeline(this.pipeline);
+            }
+        } catch (error) {
+            console.warn('Failed to load performance monitor:', error);
+        }
     }
 
     private onResize(): void {
