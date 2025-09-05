@@ -23,6 +23,18 @@ const connectionDistanceLimit = 300; // Max distance to draw a line between circ
 const connectionMaxThickness = 27; // Maximum line thickness (in pixels)
 const connectionModulationRange = 92; // Percentage of distance limit where thickness reaches 100% (0-100)
 
+function destroyAndRemoveChildren(container: PIXI.Container): void {
+    // Remove and destroy all children to free GPU resources
+    for (let i = container.children.length - 1; i >= 0; i--) {
+        const child = container.removeChildAt(i);
+        // @ts-ignore - DisplayObject has destroy in Pixi
+        if (child && typeof (child as any).destroy === 'function') {
+            // Destroy child and its descendants
+            (child as any).destroy({ children: true });
+        }
+    }
+}
+
 export interface MainContainerContext {
     container: PIXI.Container;
     rtMain: PIXI.RenderTexture;
@@ -232,7 +244,7 @@ export function renderShadingContainer(app: PIXI.Application, ctx: MainContainer
     // Ensure shading container has background and one circle per grid circle
     const desiredCount = gridCirclesContainer.children.length;
     if (ctx.shadingContainer.children.length !== desiredCount + 1) { // +1 for background
-        ctx.shadingContainer.removeChildren();
+        destroyAndRemoveChildren(ctx.shadingContainer);
         
         // Add background first (so it renders behind everything)
         const background = new PIXI.Graphics();
@@ -283,7 +295,7 @@ export function resizeMainContainer(app: PIXI.Application, ctx: MainContainerCon
     // Clear and recreate the grid circles
     const gridCircles = ctx.container.children[1] as PIXI.Container | undefined;
     if (gridCircles) {
-        gridCircles.removeChildren();
+        destroyAndRemoveChildren(gridCircles);
         
         const width = app.screen.width;
         const height = app.screen.height;
@@ -343,7 +355,7 @@ export function resizeMainContainer(app: PIXI.Application, ctx: MainContainerCon
         width: app.renderer.width,
         height: app.renderer.height,
     });
-    ctx.shadingContainer.removeChildren();
+    destroyAndRemoveChildren(ctx.shadingContainer);
 }
 
 export function cleanupMainContainer(ctx: MainContainerContext): void {

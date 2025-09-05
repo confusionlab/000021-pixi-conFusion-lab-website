@@ -13,6 +13,8 @@ export class RiveCanvas {
     private lastMouseCssX: number = 0;
     private lastMouseCssY: number = 0;
     private lastNormalize: boolean = true;
+    private resizeDebounceId: number | null = null;
+    private isPaused: boolean = false;
 
     constructor(id: string, passes: number, renderScale: number = 1, maxRenderDimension: number = DEFAULT_MAX_RENDER_DIMENSION) {
         this.passesValue = passes;
@@ -54,8 +56,8 @@ export class RiveCanvas {
         // Load and display Rive content
         this.loadRive();
         
-        // Handle resize events
-        window.addEventListener('resize', () => this.handleResize());
+        // Handle resize events (debounced)
+        window.addEventListener('resize', () => this.onResize());
     }
 
     private async loadRive(): Promise<void> {
@@ -74,6 +76,12 @@ export class RiveCanvas {
                     
                     // Setup data binding for mouse coordinates
                     this.setupMouseDataBinding();
+                    // Enforce DPR 1 if supported to keep render cost stable
+                    try {
+                        if (this.rive && typeof (this.rive as any).setDevicePixelRatio === 'function') {
+                            (this.rive as any).setDevicePixelRatio(1);
+                        }
+                    } catch {}
                 }
             });
             
@@ -84,6 +92,16 @@ export class RiveCanvas {
         }
     }
 
+    private onResize(): void {
+        if (this.resizeDebounceId !== null) {
+            clearTimeout(this.resizeDebounceId);
+        }
+        this.resizeDebounceId = window.setTimeout(() => {
+            this.resizeDebounceId = null;
+            this.handleResize();
+        }, 200);
+    }
+
     private handleResize(): void {
         this.setCanvasSize();
         
@@ -92,18 +110,36 @@ export class RiveCanvas {
         this.canvas.style.width = `${capped.width}px`;
         this.canvas.style.height = `${capped.height}px`;
         
-        // Inform Rive drawing surface of the canvas size change when available
+        // Avoid resizing drawing surface to CSS DPR; keep DPR at 1 if supported
         try {
-            if (this.rive && (this.rive as any).resizeDrawingSurfaceToCanvas) {
-                (this.rive as any).resizeDrawingSurfaceToCanvas();
+            if (this.rive && typeof (this.rive as any).setDevicePixelRatio === 'function') {
+                (this.rive as any).setDevicePixelRatio(1);
             }
-        } catch (e) {
-            console.warn('Rive resizeDrawingSurfaceToCanvas failed (continuing):', e);
-        }
+        } catch {}
         // Re-apply last mouse position so normalization recomputes against new size
         requestAnimationFrame(() => {
             this.updateMousePosition(this.lastMouseCssX, this.lastMouseCssY, this.lastNormalize);
         });
+    }
+
+    public pause(): void {
+        this.isPaused = true;
+        try {
+            if (this.rive && typeof (this.rive as any).pause === 'function') {
+                (this.rive as any).pause();
+            } else if (this.rive && typeof (this.rive as any).stop === 'function') {
+                (this.rive as any).stop();
+            }
+        } catch {}
+    }
+
+    public resume(): void {
+        this.isPaused = false;
+        try {
+            if (this.rive && typeof (this.rive as any).play === 'function') {
+                (this.rive as any).play();
+            }
+        } catch {}
     }
 
     private setCanvasSize(): void {

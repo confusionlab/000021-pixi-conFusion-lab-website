@@ -62,6 +62,7 @@ class Game {
     // Removed eventOverlay - using data binding instead
     private renderTextureMonitor: RenderTexturePerformanceMonitor;
     private maxRenderDimension: number;
+    private resizeDebounceId: number | null = null;
 
     constructor(maxRenderDimension: number = DEFAULT_MAX_RENDER_DIMENSION) {
         this.maxRenderDimension = maxRenderDimension;
@@ -73,6 +74,7 @@ class Game {
             backgroundColor: 0x00ff44,
             resolution: 1, // Force pixel density to 1 for consistency
             autoDensity: false, // Disable auto density to maintain consistent sizing
+            powerPreference: 'high-performance',
         });
 
         // Centralize and define downscale values
@@ -154,9 +156,9 @@ class Game {
         // Create integrated performance monitor
         this.renderTextureMonitor = new RenderTexturePerformanceMonitor(this.app.renderer as PIXI.Renderer);
 
-        // Handle resize events
+        // Handle resize events (debounced to avoid thrashing during interactive resize)
         this.handleResize();
-        window.addEventListener('resize', () => this.handleResize());
+        window.addEventListener('resize', () => this.onResize());
 
         // Setup mouse tracking
         this.setupMouseTracking();
@@ -334,6 +336,19 @@ class Game {
 
     }
 
+    private onResize(): void {
+        // Mark as resizing immediately so per-frame work can early-out
+        this.isResizing = true;
+        if (this.resizeDebounceId !== null) {
+            clearTimeout(this.resizeDebounceId);
+        }
+        // Coalesce multiple resize events into a single heavy resize
+        this.resizeDebounceId = window.setTimeout(() => {
+            this.resizeDebounceId = null;
+            this.handleResize();
+        }, 200);
+    }
+
     private setupRiveCanvasLayering(): void {
         // Z-index is now managed by CSS for consistent layering
         // No need for event delegation overlay anymore - using data binding instead
@@ -382,6 +397,11 @@ class Game {
     }
 
     private handleResize(): void {
+        // Pause Rive during heavy resize work
+        this.riveCanvasMain.pause();
+        this.riveCanvasShading.pause();
+        this.riveCanvasBlurMap.pause();
+
         // Update the renderer size to match the viewport
         this.isResizing = true;
         const capped = getCappedSize(window.innerWidth, window.innerHeight, this.maxRenderDimension);
@@ -431,6 +451,11 @@ class Game {
             renderShadingContainer(this.app, this.mainCtx);
             // No-op here; shading post handled by pipeline resize below
         }
+
+        // Ensure Rive render targets stay in sync with new renderer dimensions
+        this.rtMainRive.resize();
+        this.rtShadingRive.resize();
+        this.rtBlurMapRive.resize();
 
         // Update pipeline resource keys to point to resized textures
         if (this.pipeline && this.mainCtx) {
@@ -491,9 +516,34 @@ class Game {
         if (this.debugSprite && shouldRestoreVisibility) {
             this.debugSprite.visible = true;
         }
+        // Proactively free unused GPU resources and reset GL state (helps Safari)
+        try {
+            const r: any = (this.app.renderer as any);
+            if (r && r.textureGC && typeof r.textureGC.run === 'function') {
+                r.textureGC.run();
+            }
+            if (r && typeof r.reset === 'function') {
+                r.reset();
+            }
+        } catch {}
+
         this.isResizing = false;
         // Recalculate mouse remapping after all sizes/textures are updated
         this.updateRiveMousePositions();
+
+        // Warm-up one frame after resize and resume Rive playback
+        requestAnimationFrame(() => {
+            try {
+                this.updateCombinedContent();
+                this.updateShadingCombinedContent();
+                this.updateBlurMapCombinedContent();
+                if (this.pipeline) this.pipeline.renderAll();
+            } finally {
+                this.riveCanvasMain.resume();
+                this.riveCanvasShading.resume();
+                this.riveCanvasBlurMap.resume();
+            }
+        });
     }
 
     private cleanup(): void {
@@ -569,6 +619,8 @@ class Game {
      * - Single render pass to update the combined texture
      */
     private updateCombinedContent(): void {
+        // Ensure Rive canvas-based texture is up-to-date before composing
+        this.rtMainRive.updateTexture();
         // Update sprite textures and visibility based on flags
         if (this.usePixi && this.mainCtx) {
             const tex = this.mainCtx.rtMain;
@@ -627,6 +679,8 @@ class Game {
      * Follows the same pattern as updateCombinedContent for consistency and performance.
      */
     private updateShadingCombinedContent(): void {
+        // Ensure Rive canvas-based texture is up-to-date before composing
+        this.rtShadingRive.updateTexture();
         // Update sprite textures and visibility based on flags
         if (this.usePixi && this.mainCtx) {
             const tex = this.mainCtx.rtShading;
@@ -685,6 +739,8 @@ class Game {
      * Follows the same pattern as updateCombinedContent for consistency and performance.
      */
     private updateBlurMapCombinedContent(): void {
+        // Ensure Rive canvas-based texture is up-to-date before composing
+        this.rtBlurMapRive.updateTexture();
         // Update sprite textures and visibility based on flags
         if (this.usePixi && this.pipeline) {
             const pixiBlurMapTexture = this.pipeline.getResource('rtBlurMapPixi');
