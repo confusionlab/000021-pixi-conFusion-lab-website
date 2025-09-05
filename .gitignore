@@ -100,3 +100,4 @@ temp/
 
 # Pixi.js specific
 *.pixi
+.vercel

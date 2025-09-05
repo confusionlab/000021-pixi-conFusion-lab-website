@@ -15,12 +15,14 @@ export class RiveCanvas {
     private lastNormalize: boolean = true;
     private resizeDebounceId: number | null = null;
     private isPaused: boolean = false;
+    private riveFileUrl: string;
 
-    constructor(id: string, passes: number, renderScale: number = 1, maxRenderDimension: number = DEFAULT_MAX_RENDER_DIMENSION) {
+    constructor(id: string, passes: number, renderScale: number = 1, maxRenderDimension: number = DEFAULT_MAX_RENDER_DIMENSION, mountContainer?: HTMLElement, riveFileUrl: string = '/rive/pixitest.riv') {
         this.passesValue = passes;
         this.devicePixelRatio = 1; // Force pixel density to 1 for consistency
         this.renderScale = Math.max(0.1, Math.min(renderScale, 1));
         this.maxRenderDimension = maxRenderDimension;
+        this.riveFileUrl = riveFileUrl;
         
         // Create canvas element
         this.canvas = document.createElement('canvas');
@@ -45,8 +47,8 @@ export class RiveCanvas {
         // this.canvas.style.visibility = 'hidden';
         this.canvas.style.opacity = '0';
 
-        // Add canvas to container div instead of document.body
-        const container = document.getElementById('canvas-container');
+        // Add canvas to provided container if available, otherwise fallback
+        const container = mountContainer || document.getElementById('canvas-container');
         if (container) {
             container.appendChild(this.canvas);
         } else {
@@ -64,7 +66,7 @@ export class RiveCanvas {
         try {
             // Load the Rive file with data binding enabled
             this.rive = new Rive({
-                src: '/rive/pixitest.riv',
+                src: this.riveFileUrl,
                 canvas: this.canvas,
                 autoplay: true,
                 stateMachines: 'State Machine 1', // You can adjust this based on your .riv file

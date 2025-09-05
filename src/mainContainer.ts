@@ -1,5 +1,5 @@
 import * as PIXI from 'pixi.js';
-import { DEFAULT_SHADING_BACKGROUND_COLOR } from './rtShading';
+import { DEFAULT_SHADING_BACKGROUND_COLOR } from './rt/rtShading';
 
 // Animation configuration
 

@@ -3,6 +3,7 @@ import * as PIXI from 'pixi.js';
 // Shading blur configuration
 export const DEFAULT_SHADING_BLUR_STRENGTH = 50; // pixels
 export const DEFAULT_SHADING_BACKGROUND_COLOR = 0xBBC7CF; // background color for shading pass
+export const DEFAULT_SHADING_BLUR_QUALITY = 8; // moderate quality for performance
 
 export interface ShadingPassContext {
     rtShading: PIXI.RenderTexture;
@@ -12,12 +13,13 @@ export interface ShadingPassContext {
     blurFilter: PIXI.BlurFilter;
     blurStrength: number;
     backgroundColor: number;
+    blurQuality: number;
 }
 
-export function createShadingPass(app: PIXI.Application, shadingTexture: PIXI.RenderTexture, blurStrength: number = DEFAULT_SHADING_BLUR_STRENGTH, backgroundColor: number = DEFAULT_SHADING_BACKGROUND_COLOR): ShadingPassContext {
+export function createShadingPass(app: PIXI.Application, shadingTexture: PIXI.RenderTexture, blurStrength: number = DEFAULT_SHADING_BLUR_STRENGTH, backgroundColor: number = DEFAULT_SHADING_BACKGROUND_COLOR, blurQuality: number = DEFAULT_SHADING_BLUR_QUALITY): ShadingPassContext {
     const blurFilter = new PIXI.BlurFilter();
     blurFilter.blur = blurStrength;
-    blurFilter.quality = 8; // moderate quality for performance
+    blurFilter.quality = blurQuality; // configurable quality
 
     const sourceSprite = new PIXI.Sprite(shadingTexture);
     sourceSprite.filters = [blurFilter];
@@ -37,6 +39,7 @@ export function createShadingPass(app: PIXI.Application, shadingTexture: PIXI.Re
         blurFilter,
         blurStrength,
         backgroundColor,
+        blurQuality,
     };
 }
 
@@ -50,6 +53,7 @@ export function renderShadingPass(app: PIXI.Application, ctx: ShadingPassContext
     }
     // Update blur strength if changed
     ctx.blurFilter.blur = ctx.blurStrength;
+    ctx.blurFilter.quality = ctx.blurQuality;
 
     // Pass 1: blur shading into tempRT
     app.renderer.render(ctx.sourceSprite, { renderTexture: ctx.tempRT, clear: true });

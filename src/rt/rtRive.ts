@@ -1,5 +1,5 @@
 import * as PIXI from 'pixi.js';
-import { RiveCanvas } from './riveCanvas';
+import { RiveCanvas } from '../pipeline/riveCanvas';
 
 export class RtRive {
     private app: PIXI.Application;

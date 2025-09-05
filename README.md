@@ -136,23 +136,26 @@ Press **1** for detailed performance analysis including:
 ## Project Structure
 
 ### Core Files
-- `src/main.ts` - Main application entry point and layer management
-- `src/pipeline.ts` - Modular render pipeline system
-- `src/riveCanvas.ts` - Rive animation integration
+- `src/pipeline/engine.ts` - Main application entry point and layer management
+- `src/pipeline/renderAdapters.ts` - Modular render pipeline system and pass adapters
+- `src/pipeline/riveCanvas.ts` - Rive animation integration
 
-### Performance Monitoring
-- `src/performanceMonitor.ts` - Enhanced FPS and memory monitoring
-- `src/performanceProfiler.ts` - Comprehensive performance profiling and bottleneck detection
+### Performance Monitoring (dev/)
+- `src/dev/performanceMonitor.ts` - Enhanced FPS and memory monitoring
+- `src/dev/performanceProfiler.ts` - Comprehensive performance profiling and bottleneck detection
+- `src/dev/renderTexturePerformanceMonitor.ts` - Render texture performance monitoring
+
+### Core Components
 - `src/mainContainer.ts` - Main Pixi container management
-
-### Render Targets
-- `src/rtMainRive.ts` - Main Rive texture integration
-- `src/rtShading.ts` - Shading layer processing
-- `src/rtBlob.ts` - Blob filter implementation
-- `src/rtWobble.ts` - Wobble filter implementation
-- `src/rtBlurred.ts` - Blurred filter implementation
-- `src/rtComposite.ts` - Composite filter implementation
 - `src/blurMapContainer.ts` - BlurMap generation and management
+
+### Render Textures & Filters (rt/)
+- `src/rt/rtRive.ts` - Rive texture integration
+- `src/rt/rtShading.ts` - Shading layer processing
+- `src/rt/rtBlob.ts` - Blob filter implementation
+- `src/rt/rtWobble.ts` - Wobble filter implementation
+- `src/rt/rtBlurred.ts` - Blurred filter implementation
+- `src/rt/rtComposite.ts` - Composite filter implementation
 
 ### Configuration
 - `webpack.config.js` - Webpack configuration

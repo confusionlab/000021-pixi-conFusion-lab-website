@@ -3,9 +3,9 @@ import * as PIXI from 'pixi.js';
 // Blur configuration (tuned for a soft falloff)
 const BLUR_RADIUS = 0;    // Strength of blur (reduced for performance)
 const BLUR_QUALITY = 2;    // Quality vs performance (reduced for performance)
-const circleRadius = 60;    // Circle radius in pixels (reduced since we have two circles)
-const orbitRadius = 100;    // Distance from cursor center to circle centers
-const rotationSpeed = 0.02; // Speed of rotation in radians per frame
+const DEFAULT_CIRCLE_RADIUS = 60;    // Circle radius in pixels (reduced since we have two circles)
+const DEFAULT_ORBIT_RADIUS = 100;    // Distance from cursor center to circle centers
+const DEFAULT_ROTATION_SPEED = 0.02; // Speed of rotation in radians per frame
 
 export interface BlurMapContext {
     container: PIXI.Container;
@@ -18,11 +18,13 @@ export interface BlurMapContext {
     blurFilter: PIXI.BlurFilter;
     rotationAngle: number;
     renderScale: number;
+    circleRadiusPx: number;
+    orbitRadiusPx: number;
+    rotationSpeed: number;
 }
 
-function createWhiteCircle(): PIXI.Graphics {
+function createWhiteCircle(radius: number): PIXI.Graphics {
     const circle = new PIXI.Graphics();
-    const radius = circleRadius;
     circle.beginFill(0xffffff); // white circle
     circle.drawCircle(0, 0, radius);
     circle.endFill();
@@ -37,7 +39,15 @@ function createBlackBackground(app: PIXI.Application): PIXI.Graphics {
     return bg;
 }
 
-export function createBlurMapContainer(app: PIXI.Application, renderScale: number = 1): BlurMapContext {
+export interface BlurMapOptions {
+    blurRadius?: number;
+    blurQuality?: number;
+    circleRadius?: number;
+    orbitRadius?: number;
+    rotationSpeed?: number;
+}
+
+export function createBlurMapContainer(app: PIXI.Application, renderScale: number = 1, opts?: BlurMapOptions): BlurMapContext {
     const container = new PIXI.Container();
     
     // Scale the container to render at lower resolution but maintain full size
@@ -47,13 +57,16 @@ export function createBlurMapContainer(app: PIXI.Application, renderScale: numbe
     
     // Create a separate container for blurrable elements (more extensible)
     const blurContainer = new PIXI.Container();
-    const circle1 = createWhiteCircle();
-    const circle2 = createWhiteCircle();
+    const configuredRadius = typeof opts?.circleRadius === 'number' ? opts.circleRadius : DEFAULT_CIRCLE_RADIUS;
+    const configuredOrbit = typeof opts?.orbitRadius === 'number' ? opts.orbitRadius : DEFAULT_ORBIT_RADIUS;
+    const configuredRotationSpeed = typeof opts?.rotationSpeed === 'number' ? opts.rotationSpeed : DEFAULT_ROTATION_SPEED;
+    const circle1 = createWhiteCircle(configuredRadius);
+    const circle2 = createWhiteCircle(configuredRadius);
 
     // Apply blur to the blur container (more extensible for future elements)
     const blurFilter = new PIXI.BlurFilter();
-    blurFilter.blur = BLUR_RADIUS;
-    blurFilter.quality = BLUR_QUALITY;
+    blurFilter.blur = typeof opts?.blurRadius === 'number' ? opts.blurRadius : BLUR_RADIUS;
+    blurFilter.quality = typeof opts?.blurQuality === 'number' ? opts.blurQuality : BLUR_QUALITY;
     blurContainer.filters = [blurFilter];
 
     // Position circles initially at center
@@ -89,23 +102,26 @@ export function createBlurMapContainer(app: PIXI.Application, renderScale: numbe
         background, 
         blurFilter,
         rotationAngle: 0,
-        renderScale
+        renderScale,
+        circleRadiusPx: configuredRadius,
+        orbitRadiusPx: configuredOrbit,
+        rotationSpeed: configuredRotationSpeed,
     };
 }
 
 export function updateCirclePosition(app: PIXI.Application, ctx: BlurMapContext, mouseX: number, mouseY: number): void {
     // Update rotation angle
-    ctx.rotationAngle += rotationSpeed;
+    ctx.rotationAngle += ctx.rotationSpeed;
     
     // Calculate positions for both circles orbiting around the cursor
     const angle1 = ctx.rotationAngle;
     const angle2 = ctx.rotationAngle + Math.PI; // Second circle opposite to first
     
-    ctx.circle1.x = mouseX + Math.cos(angle1) * orbitRadius;
-    ctx.circle1.y = mouseY + Math.sin(angle1) * orbitRadius;
+    ctx.circle1.x = mouseX + Math.cos(angle1) * ctx.orbitRadiusPx;
+    ctx.circle1.y = mouseY + Math.sin(angle1) * ctx.orbitRadiusPx;
     
-    ctx.circle2.x = mouseX + Math.cos(angle2) * orbitRadius;
-    ctx.circle2.y = mouseY + Math.sin(angle2) * orbitRadius;
+    ctx.circle2.x = mouseX + Math.cos(angle2) * ctx.orbitRadiusPx;
+    ctx.circle2.y = mouseY + Math.sin(angle2) * ctx.orbitRadiusPx;
 }
 
 export function renderBlurMap(app: PIXI.Application, ctx: BlurMapContext): void {
@@ -124,7 +140,7 @@ export function resizeBlurMapContainer(app: PIXI.Application, ctx: BlurMapContex
     ctx.background.endFill();
 
     // Resize and reposition both circles
-    const radius = circleRadius;
+    const radius = ctx.circleRadiusPx;
     
     ctx.circle1.clear();
     ctx.circle1.beginFill(0xffffff);

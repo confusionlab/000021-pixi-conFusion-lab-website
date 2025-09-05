@@ -1,11 +1,11 @@
 import * as PIXI from 'pixi.js';
 
-import { createBlobPass, renderBlobPass, resizeBlobPass, cleanupBlobPass, BlobPassContext, DEFAULT_BLOB_DOWNSCALE } from './rtBlob';
-import { createBlurMapContainer, renderBlurMap, resizeBlurMapContainer, cleanupBlurMapContainer, BlurMapContext, updateCirclePosition } from './blurMapContainer';
-import { createBlurredPass, renderBlurredPass, resizeBlurredPass, cleanupBlurredPass, BlurredPassContext, DEFAULT_BLURRED_DOWNSCALE } from './rtBlurred';
-import { createShadingPass, renderShadingPass, resizeShadingPass, cleanupShadingPass, ShadingPassContext, DEFAULT_SHADING_BLUR_STRENGTH } from './rtShading';
-import { createCompositePass, renderCompositePass, resizeCompositePass, cleanupCompositePass, CompositePassContext } from './rtComposite';
-import { createWobblePass, renderWobblePass, resizeWobblePass, cleanupWobblePass, WobblePassContext } from './rtWobble';
+import { createBlobPass, renderBlobPass, resizeBlobPass, cleanupBlobPass, BlobPassContext, DEFAULT_BLOB_DOWNSCALE } from '../rt/rtBlob';
+import { createBlurMapContainer, renderBlurMap, resizeBlurMapContainer, cleanupBlurMapContainer, BlurMapContext, updateCirclePosition } from '../blurMapContainer';
+import { createBlurredPass, renderBlurredPass, resizeBlurredPass, cleanupBlurredPass, BlurredPassContext, DEFAULT_BLURRED_DOWNSCALE } from '../rt/rtBlurred';
+import { createShadingPass, renderShadingPass, resizeShadingPass, cleanupShadingPass, ShadingPassContext, DEFAULT_SHADING_BLUR_STRENGTH, DEFAULT_SHADING_BLUR_QUALITY } from '../rt/rtShading';
+import { createCompositePass, renderCompositePass, resizeCompositePass, cleanupCompositePass, CompositePassContext } from '../rt/rtComposite';
+import { createWobblePass, renderWobblePass, resizeWobblePass, cleanupWobblePass, WobblePassContext } from '../rt/rtWobble';
 
 export type ResourceMap = Map<string, PIXI.RenderTexture>;
 
@@ -82,7 +82,7 @@ export class RenderPipeline {
 
 // Pass Adapters
 
-export function createBlobAdapter(name: string, inputKey: string, outputKey: string, downscale: number = DEFAULT_BLOB_DOWNSCALE): PassHandle<BlobPassContext> {
+export function createBlobAdapter(name: string, inputKey: string, outputKey: string, downscale: number = DEFAULT_BLOB_DOWNSCALE, opts?: { blurRadius?: number; blurQuality?: number; matteThreshold?: number; matteFeather?: number; }): PassHandle<BlobPassContext> {
     let ctxRef: BlobPassContext | undefined;
     const handle: PassHandle<BlobPassContext> = {
         name,
@@ -92,7 +92,7 @@ export function createBlobAdapter(name: string, inputKey: string, outputKey: str
         create: (app, resources) => {
             const src = resources.get(inputKey);
             if (!src) throw new Error(`BlobAdapter: missing resource ${inputKey}`);
-            const ctx = createBlobPass(app, src, downscale);
+            const ctx = createBlobPass(app, src, downscale, opts);
             ctxRef = ctx;
             handle.ctx = ctx;
             resources.set(outputKey, ctx.rtBlob);
@@ -117,7 +117,7 @@ export function createBlobAdapter(name: string, inputKey: string, outputKey: str
     return handle;
 }
 
-export function createBlurMapAdapter(name: string, outputKey: string, renderScale: number = 1): PassHandle<BlurMapContext> & { setPointer: (x: number, y: number) => void; } {
+export function createBlurMapAdapter(name: string, outputKey: string, renderScale: number = 1, opts?: { blurRadius?: number; blurQuality?: number; circleRadius?: number; orbitRadius?: number; rotationSpeed?: number; }): PassHandle<BlurMapContext> & { setPointer: (x: number, y: number) => void; } {
     let pointerX = 0;
     let pointerY = 0;
     let ctxRef: BlurMapContext | undefined;
@@ -127,7 +127,7 @@ export function createBlurMapAdapter(name: string, outputKey: string, renderScal
         inputs: [],
         outputs: [outputKey],
         create: (app: PIXI.Application, resources: ResourceMap) => {
-            const ctx = createBlurMapContainer(app, renderScale);
+            const ctx = createBlurMapContainer(app, renderScale, opts);
             ctxRef = ctx;
             (handle as any).ctx = ctx;
             resources.set(outputKey, ctx.rtBlurMap);
@@ -155,7 +155,7 @@ export function createBlurMapAdapter(name: string, outputKey: string, renderScal
     return handle;
 }
 
-export function createBlurredAdapter(name: string, inputKey: string, blurMapKey: string, outputKey: string, downscale: number = DEFAULT_BLURRED_DOWNSCALE): PassHandle<BlurredPassContext> {
+export function createBlurredAdapter(name: string, inputKey: string, blurMapKey: string, outputKey: string, downscale: number = DEFAULT_BLURRED_DOWNSCALE, opts?: { blurStrength?: number; blurQuality?: number; noiseGrain?: number; }): PassHandle<BlurredPassContext> {
     let ctxRef: BlurredPassContext | undefined;
     const handle: PassHandle<BlurredPassContext> = {
         name,
@@ -165,7 +165,7 @@ export function createBlurredAdapter(name: string, inputKey: string, blurMapKey:
         create: (app, resources) => {
             const src = resources.get(inputKey);
             if (!src) throw new Error(`BlurredAdapter: missing resource ${inputKey}`);
-            const ctx = createBlurredPass(app, src, downscale);
+            const ctx = createBlurredPass(app, src, downscale, opts);
             ctxRef = ctx;
             handle.ctx = ctx;
             resources.set(outputKey, ctx.rtBlurred);
@@ -232,7 +232,7 @@ export function createWobbleAdapter(name: string, inputKey: string, outputKey: s
     return handle;
 }
 
-export function createShadingPostAdapter(name: string, shadingKey: string): PassHandle<ShadingPassContext> {
+export function createShadingPostAdapter(name: string, shadingKey: string, opts?: { blurStrength?: number; backgroundColor?: number; blurQuality?: number }): PassHandle<ShadingPassContext> {
     let ctxRef: ShadingPassContext | undefined;
     const handle: PassHandle<ShadingPassContext> = {
         name,
@@ -242,7 +242,10 @@ export function createShadingPostAdapter(name: string, shadingKey: string): Pass
         create: (app, resources) => {
             const shading = resources.get(shadingKey);
             if (!shading) throw new Error(`ShadingPostAdapter: missing resource ${shadingKey}`);
-            const ctx = createShadingPass(app, shading, DEFAULT_SHADING_BLUR_STRENGTH);
+            const strength = typeof opts?.blurStrength === 'number' ? opts.blurStrength : DEFAULT_SHADING_BLUR_STRENGTH;
+            const quality = typeof opts?.blurQuality === 'number' ? opts.blurQuality : DEFAULT_SHADING_BLUR_QUALITY;
+            const bg = typeof opts?.backgroundColor === 'number' ? opts.backgroundColor : undefined;
+            const ctx = createShadingPass(app, shading, strength, bg as any, quality);
             ctxRef = ctx;
             handle.ctx = ctx;
         },
@@ -262,7 +265,7 @@ export function createShadingPostAdapter(name: string, shadingKey: string): Pass
     return handle;
 }
 
-export function createCompositeAdapter(name: string, shadingKey: string, alphaKey: string, outputKey: string): PassHandle<CompositePassContext> {
+export function createCompositeAdapter(name: string, shadingKey: string, alphaKey: string, outputKey: string, overlayImageUrl?: string, opts?: { tileSizePx?: number; overlayStrength?: number; baseMidLift?: number; backgroundColor?: number; debugOverlayOnly?: boolean; fps?: number; }): PassHandle<CompositePassContext> {
     let ctxRef: CompositePassContext | undefined;
     const handle: PassHandle<CompositePassContext> = {
         name,
@@ -273,7 +276,7 @@ export function createCompositeAdapter(name: string, shadingKey: string, alphaKe
             const shade = resources.get(shadingKey);
             const alpha = resources.get(alphaKey);
             if (!shade || !alpha) throw new Error(`CompositeAdapter: missing resource(s)`);
-            const ctx = createCompositePass(app, shade, alpha);
+            const ctx = createCompositePass(app, shade, alpha, overlayImageUrl, opts);
             ctxRef = ctx;
             handle.ctx = ctx;
             resources.set(outputKey, ctx.rtComposite);

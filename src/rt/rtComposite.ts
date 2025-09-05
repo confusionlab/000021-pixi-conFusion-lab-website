@@ -33,13 +33,22 @@ export interface CompositePassContext {
     fps: number;
 }
 
+export interface CompositePassOptions {
+    tileSizePx?: number;
+    overlayStrength?: number;
+    baseMidLift?: number;
+    backgroundColor?: number;
+    debugOverlayOnly?: boolean;
+    fps?: number;
+}
+
 /**
  * Create a composite pass that applies a soft-light overlay of a tiled
  * grayscale watercolor texture over the grayscale input.
  */
-export function createCompositePass(app: PIXI.Application, shadingTexture: PIXI.RenderTexture, alphaMapTexture: PIXI.RenderTexture): CompositePassContext {
-    // Use JPEG for now to avoid loading issues
-    const overlayPath = OVERLAY_IMAGE_PATH_JPEG;
+export function createCompositePass(app: PIXI.Application, shadingTexture: PIXI.RenderTexture, alphaMapTexture: PIXI.RenderTexture, overlayImageUrl?: string, opts?: CompositePassOptions): CompositePassContext {
+    // Use provided URL or fallback to default JPEG
+    const overlayPath = overlayImageUrl || OVERLAY_IMAGE_PATH_WEBP;
     const overlayTexture: PIXI.Texture = PIXI.Texture.from(overlayPath);
     overlayTexture.baseTexture.wrapMode = PIXI.WRAP_MODES.REPEAT;
     overlayTexture.baseTexture.scaleMode = PIXI.SCALE_MODES.LINEAR;
@@ -104,19 +113,25 @@ export function createCompositePass(app: PIXI.Application, shadingTexture: PIXI.
         }
     `;
 
+    const tileSizePx = typeof opts?.tileSizePx === 'number' ? opts.tileSizePx : DEFAULT_TILE_SIZE_PX;
+    const overlayStrength = typeof opts?.overlayStrength === 'number' ? opts.overlayStrength : DEFAULT_OVERLAY_STRENGTH;
+    const baseMidLift = typeof opts?.baseMidLift === 'number' ? opts.baseMidLift : DEFAULT_BASE_MID_LIFT;
+    const backgroundColor = typeof opts?.backgroundColor === 'number' ? opts.backgroundColor : DEFAULT_BACKGROUND_COLOR;
+    const debugOverlayOnly = typeof opts?.debugOverlayOnly === 'boolean' ? opts.debugOverlayOnly : DEBUG_OVERLAY_ONLY;
+
     const compositeFilter = new PIXI.Filter(undefined, frag, {
         uShading: shadingTexture,
         uAlphaMap: alphaMapTexture,
         uOverlay: overlayTexture,
-        uTileSizePx: DEFAULT_TILE_SIZE_PX,
-        uOverlayStrength: DEFAULT_OVERLAY_STRENGTH,
-        uBaseMidLift: DEFAULT_BASE_MID_LIFT,
+        uTileSizePx: tileSizePx,
+        uOverlayStrength: overlayStrength,
+        uBaseMidLift: baseMidLift,
         uBackgroundColor: [
-            ((DEFAULT_BACKGROUND_COLOR >> 16) & 0xff) / 255.0,
-            ((DEFAULT_BACKGROUND_COLOR >> 8) & 0xff) / 255.0,
-            (DEFAULT_BACKGROUND_COLOR & 0xff) / 255.0,
+            ((backgroundColor >> 16) & 0xff) / 255.0,
+            ((backgroundColor >> 8) & 0xff) / 255.0,
+            (backgroundColor & 0xff) / 255.0,
         ],
-        uDebugOverlayOnly: DEBUG_OVERLAY_ONLY,
+        uDebugOverlayOnly: debugOverlayOnly,
         uTileRot: [1.0, 0.0],
         uTileOffset: [0.0, 0.0],
     });
@@ -148,7 +163,7 @@ export function createCompositePass(app: PIXI.Application, shadingTexture: PIXI.
         }
     }
 
-    const fps = DEFAULT_FPS;
+    const fps = typeof opts?.fps === 'number' ? opts.fps : DEFAULT_FPS;
     const framesPerVariant = Math.round(fps / 10); // change every 0.1 seconds
 
     return {
