@@ -36,6 +36,10 @@ export class RenderPipeline {
         this.resources.set(key, texture);
     }
 
+    public getResource(key: string): PIXI.RenderTexture | undefined {
+        return this.resources.get(key);
+    }
+
     public addPass<TCtx>(pass: PassHandle<TCtx>): void {
         this.passes.push(pass);
     }
@@ -67,9 +71,6 @@ export class RenderPipeline {
         }
     }
 
-    public getResource(name: string): PIXI.RenderTexture | undefined {
-        return this.resources.get(name);
-    }
 
     public getDebugTextures(): { name: string; texture: PIXI.RenderTexture }[] {
         const items: { name: string; texture: PIXI.RenderTexture }[] = [];

@@ -79,6 +79,7 @@ export class Engine {
     private blurMapCombinedRenderTexture: PIXI.RenderTexture;
     // Removed eventOverlay - using data binding instead
     private renderTextureMonitor?: any; // Type will be resolved dynamically in dev mode
+    private finalOutputSprite?: PIXI.Sprite; // Production sprite to display final composite
     private maxRenderDimension: number;
     private resizeDebounceId: number | null = null;
 
@@ -231,6 +232,15 @@ export class Engine {
             console.log('✅ Combined content updated');
             // Execute post-process pipeline in order
             this.pipeline.renderAll();
+            
+            // Update production output sprite with final composite
+            if (!__DEV__ && this.finalOutputSprite && this.pipeline) {
+                const compositeTexture = this.pipeline.getResource('rtComposite');
+                if (compositeTexture) {
+                    this.finalOutputSprite.texture = compositeTexture;
+                    console.log('🎭 Updated production output sprite with composite texture');
+                }
+            }
         });
         renderMainContainer(this.app, this.mainCtx);
         renderShadingContainer(this.app, this.mainCtx);
@@ -314,6 +324,13 @@ export class Engine {
             this.debugSprite.y = 0;
             this.app.stage.addChild(this.debugSprite);
             this.refreshDebugTextures();
+        } else {
+            // Production mode: Create sprite to display final composite output
+            this.finalOutputSprite = new PIXI.Sprite();
+            this.finalOutputSprite.x = 0;
+            this.finalOutputSprite.y = 0;
+            this.app.stage.addChild(this.finalOutputSprite);
+            console.log('🎭 Production output sprite created');
         }
         if (__DEV__) {
             this.keydownHandler = (e: KeyboardEvent) => {
