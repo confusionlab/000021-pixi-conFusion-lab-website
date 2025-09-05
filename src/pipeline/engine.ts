@@ -190,11 +190,13 @@ export class Engine {
             document.body.appendChild(canvas); // Fallback
         }
 
-        // Set CSS size to match capped resolution to avoid expensive scaling
-        canvas.style.width = `${capped.width}px`;
-        canvas.style.height = `${capped.height}px`;
+        // Set CSS size to fill parent container while keeping internal resolution capped for performance
+        canvas.style.width = '100%';
+        canvas.style.height = '100%';
         canvas.style.display = 'block';
-        canvas.style.margin = 'auto'; // Center the canvas
+        canvas.style.position = 'absolute';
+        canvas.style.top = '0';
+        canvas.style.left = '0';
 
         // Create integrated performance monitor (development only)
         if (__DEV__) {
@@ -595,10 +597,10 @@ export class Engine {
         const capped = getCappedSize(window.innerWidth, window.innerHeight, this.maxRenderDimension);
         this.app.renderer.resize(capped.width, capped.height);
         
-        // Update CSS canvas size to match capped resolution
+        // Update CSS canvas size to fill parent container
         const canvas = this.app.view as HTMLCanvasElement;
-        canvas.style.width = `${capped.width}px`;
-        canvas.style.height = `${capped.height}px`;
+        canvas.style.width = '100%';
+        canvas.style.height = '100%';
 
         // Temporarily hide debug sprite to avoid rendering a destroyed texture during resize
         const shouldRestoreVisibility = !!this.debugSprite && this.debugSprite.visible;
