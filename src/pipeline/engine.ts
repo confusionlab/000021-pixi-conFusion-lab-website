@@ -1,6 +1,6 @@
 import * as PIXI from 'pixi.js';
 import { createMainContainer, renderMainContainer, renderShadingContainer, resizeMainContainer, cleanupMainContainer, MainContainerContext } from '../mainContainer';
-import { RenderPipeline, createBlobAdapter, createBlurMapAdapter, createBlurredAdapter, createShadingPostAdapter, createCompositeAdapter, createWobbleAdapter } from './pipeline';
+import { RenderPipeline, createBlobAdapter, createBlurMapAdapter, createBlurredAdapter, createShadingPostAdapter, createCompositeAdapter, createWobbleAdapter } from './renderAdapters';
 import type { ShadingPassContext } from '../rt/rtShading';
 import { RiveCanvas } from './riveCanvas';
 import { RtRive } from '../rt/rtRive';
@@ -27,7 +27,7 @@ const DEFAULT_OVERLAY_IMAGE_URL = 'https://confusion-lab-graphics.vercel.app/Sea
  * 4: Toggle performance overlay visibility
  */
 
-export class Game {
+export class Engine {
     private app: PIXI.Application;
     private riveCanvasMain: RiveCanvas;
     private riveCanvasShading: RiveCanvas;
@@ -894,10 +894,10 @@ export class Game {
 // Dev-only autorun for local testing
 if (typeof __DEV__ !== 'undefined' && __DEV__) {
     window.addEventListener('load', () => {
-        new Game();
+        new Engine();
     });
 }
 
-export function mountPixiRive(container: HTMLElement, maxRenderDimension?: number, sceneConfig?: Partial<SceneConfig>): Game {
-    return new Game(container, maxRenderDimension, sceneConfig);
+export function mountPixiRive(container: HTMLElement, maxRenderDimension?: number, sceneConfig?: Partial<SceneConfig>): Engine {
+    return new Engine(container, maxRenderDimension, sceneConfig);
 }

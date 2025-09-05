@@ -136,9 +136,9 @@ Press **1** for detailed performance analysis including:
 ## Project Structure
 
 ### Core Files
-- `src/main.ts` - Main application entry point and layer management
-- `src/pipeline.ts` - Modular render pipeline system
-- `src/riveCanvas.ts` - Rive animation integration
+- `src/pipeline/engine.ts` - Main application entry point and layer management
+- `src/pipeline/renderAdapters.ts` - Modular render pipeline system and pass adapters
+- `src/pipeline/riveCanvas.ts` - Rive animation integration
 
 ### Performance Monitoring (dev/)
 - `src/dev/performanceMonitor.ts` - Enhanced FPS and memory monitoring

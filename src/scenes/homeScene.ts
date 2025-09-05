@@ -1,4 +1,4 @@
-import { mountPixiRive } from '../pipeline/main';
+import { mountPixiRive } from '../pipeline/engine';
 import type { SceneConfig } from '../pipeline/sceneConfig';
 
 declare global {
