@@ -6,7 +6,7 @@ import { RiveCanvas } from './riveCanvas';
 import { RtRive } from './rtRive';
 import { labelRenderTexture } from './renderTexturePerformanceMonitor';
 import { getCappedSize, DEFAULT_MAX_RENDER_DIMENSION } from './resolution';
-import type { HomeSceneConfig } from './scenes/homeScene';
+import type { SceneConfig } from './sceneConfig';
 
 declare const __DEV__: boolean;
 
@@ -71,7 +71,7 @@ export class Game {
     private maxRenderDimension: number;
     private resizeDebounceId: number | null = null;
 
-    constructor(mountContainer?: HTMLElement, maxRenderDimension: number = DEFAULT_MAX_RENDER_DIMENSION, sceneConfig?: Partial<HomeSceneConfig>) {
+    constructor(mountContainer?: HTMLElement, maxRenderDimension: number = DEFAULT_MAX_RENDER_DIMENSION, sceneConfig?: Partial<SceneConfig>) {
         this.maxRenderDimension = maxRenderDimension;
         
         // Apply scene configuration with defaults
@@ -898,6 +898,6 @@ if (typeof __DEV__ !== 'undefined' && __DEV__) {
     });
 }
 
-export function mountPixiRive(container: HTMLElement, maxRenderDimension?: number, sceneConfig?: Partial<HomeSceneConfig>): Game {
+export function mountPixiRive(container: HTMLElement, maxRenderDimension?: number, sceneConfig?: Partial<SceneConfig>): Game {
     return new Game(container, maxRenderDimension, sceneConfig);
 }

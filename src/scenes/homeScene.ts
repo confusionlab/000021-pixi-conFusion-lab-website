@@ -1,4 +1,5 @@
 import { mountPixiRive } from '../main';
+import type { SceneConfig } from '../sceneConfig';
 
 declare global {
 	interface Window {
@@ -10,68 +11,8 @@ declare global {
 
 declare const __DEV__: boolean;
 
-// Scene-specific configuration for homeScene
-export interface HomeSceneConfig {
-	// Rive and overlay URLs
-	riveFileUrl: string;
-	overlayImageUrl: string;
-	
-	// Rendering scales for different passes
-	scaleRiveMain: number;
-	scaleRiveShading: number;
-	scaleRiveBlurMap: number;
-	scaleBlob: number;
-	scaleBlurred: number;
-	scaleBlurMapPixi: number;
-	
-	// Layer control flags
-	useRive: boolean;
-	usePixi: boolean;
-	riveOnTop: boolean;
-	
-	// PIXI Application settings
-	backgroundColor: number;
-	powerPreference: 'high-performance' | 'low-power' | 'default';
-
-	// Blob pass params
-	blobBlurRadius: number;
-	blobBlurQuality: number;
-	blobMatteThreshold: number;
-	blobMatteFeather: number;
-
-	// Wobble pass params
-	wobbleStrengthPx: number;
-	wobbleScale: number;
-	wobbleSpeed: number;
-
-	// Blurred pass params
-	blurredStrength: number;
-	blurredQuality: number;
-	blurredNoiseGrain: number;
-
-	// Composite pass params
-	compositeTileSizePx: number;
-	compositeOverlayStrength: number; // 0..1
-	compositeBaseMidLift: number;     // 0..1
-	compositeBackgroundColor: number;
-	compositeDebugOverlayOnly: boolean;
-	compositeFps: number;
-
-	// Shading post params
-	shadingBlurStrength: number;
-	shadingBackgroundColor: number;
-	shadingBlurQuality: number;
-
-	// BlurMap generator params
-	blurMapBlurRadius: number;
-	blurMapBlurQuality: number;
-	blurMapCircleRadius: number;
-	blurMapOrbitRadius: number;
-	blurMapRotationSpeed: number;
-}
-
 // Default configuration for homeScene
-const HOME_SCENE_CONFIG: HomeSceneConfig = {
+const HOME_SCENE_CONFIG: SceneConfig = {
 	// Rive and overlay URLs
 	riveFileUrl: 'https://confusion-lab-graphics.vercel.app/rive/confusion_lab_landing_page.riv',
 	overlayImageUrl: 'https://confusion-lab-graphics.vercel.app/Seamless_01_CompBW.webp',
