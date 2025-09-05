@@ -66,7 +66,7 @@ export class Game {
     private blurMapCombinedContainer: PIXI.Container;
     private blurMapCombinedRenderTexture: PIXI.RenderTexture;
     // Removed eventOverlay - using data binding instead
-    private renderTextureMonitor: RenderTexturePerformanceMonitor;
+    private renderTextureMonitor?: RenderTexturePerformanceMonitor;
     private maxRenderDimension: number;
     private resizeDebounceId: number | null = null;
 
@@ -159,8 +159,10 @@ export class Game {
         canvas.style.display = 'block';
         canvas.style.margin = 'auto'; // Center the canvas
 
-        // Create integrated performance monitor
-        this.renderTextureMonitor = new RenderTexturePerformanceMonitor(this.app.renderer as PIXI.Renderer);
+        // Create integrated performance monitor (development only)
+        if (__DEV__) {
+            this.renderTextureMonitor = new RenderTexturePerformanceMonitor(this.app.renderer as PIXI.Renderer);
+        }
 
         // Handle resize events (debounced to avoid thrashing during interactive resize)
         this.handleResize();
@@ -198,8 +200,10 @@ export class Game {
         // Build modular pipeline matching the original ordering
         this.pipeline = new RenderPipeline(this.app);
         
-        // Set the pipeline reference in the render texture monitor
-        this.renderTextureMonitor.setPipeline(this.pipeline);
+        // Set the pipeline reference in the render texture monitor (development only)
+        if (__DEV__ && this.renderTextureMonitor) {
+            this.renderTextureMonitor.setPipeline(this.pipeline);
+        }
         
         // Initialize the combined content and register with pipeline
         this.updateCombinedContent();
@@ -236,14 +240,16 @@ export class Game {
         // Initialize all passes once
         this.pipeline.createAll();
 
-        // Setup debug texture cycling (default to rtMainRive - first in the array)
-        this.debugIndex = 0;
-        // Stage a dedicated debug sprite
-        this.debugSprite = new PIXI.Sprite();
-        this.debugSprite.x = 0;
-        this.debugSprite.y = 0;
-        this.app.stage.addChild(this.debugSprite);
-        this.refreshDebugTextures();
+        // Setup debug texture cycling (development only)
+        if (__DEV__) {
+            this.debugIndex = 0;
+            // Stage a dedicated debug sprite
+            this.debugSprite = new PIXI.Sprite();
+            this.debugSprite.x = 0;
+            this.debugSprite.y = 0;
+            this.app.stage.addChild(this.debugSprite);
+            this.refreshDebugTextures();
+        }
         if (__DEV__) {
             this.keydownHandler = (e: KeyboardEvent) => {
                 if (this.debugTextures.length === 0) return;
@@ -306,21 +312,25 @@ export class Game {
                 else if (e.key === 's' || e.key === 'S') {
                     console.log(`Current state: Rive=${this.useRive}, Pixi=${this.usePixi}, RiveOnTop=${this.riveOnTop}`);
                 }
-                // Performance monitoring shortcuts
+                // Performance monitoring shortcuts (development only)
                 else if (e.key === '1') {
-                    this.renderTextureMonitor.logPerformanceReport();
+                    this.renderTextureMonitor?.logPerformanceReport();
                 } else if (e.key === '2') {
-                    this.renderTextureMonitor.clear();
+                    this.renderTextureMonitor?.clear();
                     console.log('Performance data cleared');
                 } else if (e.key === '3') {
-                    const stats = this.renderTextureMonitor.getStatistics();
-                    const newState = stats.totalCalls === 0; // If no calls yet, enable it
-                    this.renderTextureMonitor.setEnabled(newState);
-                    console.log(`Performance monitoring ${newState ? 'enabled' : 'disabled'}`);
+                    if (this.renderTextureMonitor) {
+                        const stats = this.renderTextureMonitor.getStatistics();
+                        const newState = stats.totalCalls === 0; // If no calls yet, enable it
+                        this.renderTextureMonitor.setEnabled(newState);
+                        console.log(`Performance monitoring ${newState ? 'enabled' : 'disabled'}`);
+                    }
                 } else if (e.key === '4') {
-                    const isVisible = this.renderTextureMonitor.getStatistics().totalCalls > 0; // Simple check
-                    this.renderTextureMonitor.setOverlayVisible(!isVisible);
-                    console.log(`Performance overlay ${!isVisible ? 'shown' : 'hidden'}`);
+                    if (this.renderTextureMonitor) {
+                        const isVisible = this.renderTextureMonitor.getStatistics().totalCalls > 0; // Simple check
+                        this.renderTextureMonitor.setOverlayVisible(!isVisible);
+                        console.log(`Performance overlay ${!isVisible ? 'shown' : 'hidden'}`);
+                    }
                 }
             };
             document.addEventListener('keydown', this.keydownHandler);
@@ -341,8 +351,8 @@ export class Game {
             console.log('  4 - Clear performance data');
             console.log('  5 - Render texture performance report');
             console.log('  6 - Toggle render texture monitoring');
+            console.log('  7 - Toggle render texture overlay visibility');
         }
-        console.log('  7 - Toggle render texture overlay visibility');
 
     }
 
@@ -500,30 +510,32 @@ export class Game {
             }
         }
 
-        // Refresh debug textures to use resized render textures
-        const currentDebugIndex = this.debugIndex;
-        this.refreshDebugTextures();
-        // Restore the user's debug selection after refresh
-        this.debugIndex = Math.min(currentDebugIndex, this.debugTextures.length - 1);
-        if (this.debugTextures.length > 0) {
-            const selected = this.debugTextures[this.debugIndex];
-            if (this.debugSprite) {
-                const base = selected && selected.texture ? selected.texture.baseTexture : null;
-                if (selected && selected.texture && base && base.valid && base.width > 0 && base.height > 0) {
-                    this.debugSprite.texture = selected.texture;
-                    this.debugSprite.width = this.app.renderer.width;
-                    this.debugSprite.height = this.app.renderer.height;
-                    base.scaleMode = PIXI.SCALE_MODES.LINEAR;
-                    this.debugSprite.visible = true;
-                } else {
-                    this.debugSprite.texture = PIXI.Texture.EMPTY;
-                    this.debugSprite.visible = false;
+        // Refresh debug textures to use resized render textures (development only)
+        if (__DEV__) {
+            const currentDebugIndex = this.debugIndex;
+            this.refreshDebugTextures();
+            // Restore the user's debug selection after refresh
+            this.debugIndex = Math.min(currentDebugIndex, this.debugTextures.length - 1);
+            if (this.debugTextures.length > 0) {
+                const selected = this.debugTextures[this.debugIndex];
+                if (this.debugSprite) {
+                    const base = selected && selected.texture ? selected.texture.baseTexture : null;
+                    if (selected && selected.texture && base && base.valid && base.width > 0 && base.height > 0) {
+                        this.debugSprite.texture = selected.texture;
+                        this.debugSprite.width = this.app.renderer.width;
+                        this.debugSprite.height = this.app.renderer.height;
+                        base.scaleMode = PIXI.SCALE_MODES.LINEAR;
+                        this.debugSprite.visible = true;
+                    } else {
+                        this.debugSprite.texture = PIXI.Texture.EMPTY;
+                        this.debugSprite.visible = false;
+                    }
                 }
             }
         }
 
-        // Restore sprite visibility after textures are valid
-        if (this.debugSprite && shouldRestoreVisibility) {
+        // Restore sprite visibility after textures are valid (development only)
+        if (__DEV__ && this.debugSprite && shouldRestoreVisibility) {
             this.debugSprite.visible = true;
         }
         // Proactively free unused GPU resources and reset GL state (helps Safari)
@@ -577,17 +589,24 @@ export class Game {
         this.blurMapCombinedContainer.destroy({ children: true });
         this.blurMapCombinedRenderTexture.destroy(true);
         
+        // Clean up debug sprite (development only)
+        if (__DEV__ && this.debugSprite) {
+            this.debugSprite.destroy();
+        }
+        
         this.rtMainRive.cleanup();
         this.rtShadingRive.cleanup();
         this.rtBlurMapRive.cleanup();
         this.riveCanvasMain.cleanup();
         this.riveCanvasShading.cleanup();
         this.riveCanvasBlurMap.cleanup();
-        this.renderTextureMonitor.destroy();
+        this.renderTextureMonitor?.destroy();
         // Event overlay cleanup removed - using data binding instead
     }
 
     private refreshDebugTextures(): void {
+        if (!__DEV__) return;
+        
         this.debugTextures = [];
         
         // Add combined textures (Pixi + Rive) for main, shading, and blurmap
