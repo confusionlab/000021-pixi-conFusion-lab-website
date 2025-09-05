@@ -3,15 +3,25 @@ const HtmlWebpackPlugin = require('html-webpack-plugin');
 const CopyWebpackPlugin = require('copy-webpack-plugin');
 const webpack = require('webpack');
 const TerserPlugin = require('terser-webpack-plugin');
+const glob = require('glob');
 
 module.exports = (env, argv) => {
   const mode = argv.mode || process.env.NODE_ENV || 'development';
   const isProd = mode === 'production';
 
+  // Build a multi-entry map from src/scenes/*.ts
+  const sceneEntryFiles = glob.sync(path.join(__dirname, 'src/scenes/*.ts'));
+  const entry = sceneEntryFiles.reduce((acc, filePathAbs) => {
+    const name = path.basename(filePathAbs, path.extname(filePathAbs));
+    acc[name] = filePathAbs; // absolute path for reliability
+    return acc;
+  }, {});
+
   return {
     mode,
     target: ['web', 'es2020'],
-    entry: './src/widget.ts',
+    // Build every scene file into its own output JS bundle
+    entry: Object.keys(entry).length > 0 ? entry : { homeScene: './src/scenes/homeScene.ts' },
     experiments: {
       outputModule: true,
     },
@@ -29,7 +39,8 @@ module.exports = (env, argv) => {
     },
     output: {
       path: path.resolve(__dirname, 'dist'),
-      filename: 'pixi-rive-widget.v1.[contenthash].js',
+      // Output files as [name].js; e.g., homeScene.js, aboutScene.js
+      filename: '[name].js',
       module: true,
       libraryTarget: 'module',
       chunkFormat: 'module',
@@ -80,33 +91,15 @@ module.exports = (env, argv) => {
           },
         ],
       }),
-      // Development HTML for local testing
-      ...(isProd
+      // Development HTML for local testing only
+      ...(!isProd
         ? [
-            // Tiny embed file referencing the hashed module and calling init
-            new HtmlWebpackPlugin({
-              filename: 'embed.html',
-              inject: false,
-              scriptLoading: 'module',
-              templateContent: ({ htmlWebpackPlugin, compilation }) => {
-                const jsFiles = Object.keys(compilation.assets).filter((f) => /pixi-rive-widget\.v1\..*\.js$/.test(f));
-                const src = jsFiles.length > 0 ? jsFiles[0] : 'pixi-rive-widget.v1.js';
-                return `<!doctype html><div data-pixi-rive></div><script type="module" src="./${src}"></script><script>window.pixiRiveWidget && window.pixiRiveWidget.initPixiRiveWidgets && window.pixiRiveWidget.initPixiRiveWidgets();</script>`;
-              },
-              minify: {
-                collapseWhitespace: true,
-                removeComments: true,
-                minifyJS: true,
-                minifyCSS: true,
-              },
-            }),
-          ]
-        : [
             new HtmlWebpackPlugin({
               template: 'index.html',
               scriptLoading: 'module',
             }),
-          ]),
+          ]
+        : []),
     ],
     devServer: {
       static: [

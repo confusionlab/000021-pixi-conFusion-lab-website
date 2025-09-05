@@ -39,7 +39,7 @@ export interface CompositePassContext {
  */
 export function createCompositePass(app: PIXI.Application, shadingTexture: PIXI.RenderTexture, alphaMapTexture: PIXI.RenderTexture, overlayImageUrl?: string): CompositePassContext {
     // Use provided URL or fallback to default JPEG
-    const overlayPath = overlayImageUrl || OVERLAY_IMAGE_PATH_JPEG;
+    const overlayPath = overlayImageUrl || OVERLAY_IMAGE_PATH_WEBP;
     const overlayTexture: PIXI.Texture = PIXI.Texture.from(overlayPath);
     overlayTexture.baseTexture.wrapMode = PIXI.WRAP_MODES.REPEAT;
     overlayTexture.baseTexture.scaleMode = PIXI.SCALE_MODES.LINEAR;
