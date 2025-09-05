@@ -81,6 +81,10 @@ module.exports = (env, argv) => {
       new webpack.DefinePlugin({
         'process.env.NODE_ENV': JSON.stringify(mode),
         __DEV__: JSON.stringify(!isProd),
+        __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
+        __BUILD_VERSION__: JSON.stringify(require('./package.json').version),
+        __GIT_COMMIT__: JSON.stringify(process.env.VERCEL_GIT_COMMIT_SHA || 'local'),
+        __VERCEL_ENV__: JSON.stringify(process.env.VERCEL_ENV || 'development'),
       }),
       // Copies runtime assets (rive files, images) into dist
       new CopyWebpackPlugin({

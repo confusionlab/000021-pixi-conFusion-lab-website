@@ -9,6 +9,10 @@ import { getCappedSize, DEFAULT_MAX_RENDER_DIMENSION } from './resolution';
 import type { SceneConfig } from './sceneConfig';
 
 declare const __DEV__: boolean;
+declare const __BUILD_TIME__: string;
+declare const __BUILD_VERSION__: string;
+declare const __GIT_COMMIT__: string;
+declare const __VERCEL_ENV__: string;
 
 // Simple utility function for labeling render textures (dev only)
 function labelRenderTexture(renderTexture: PIXI.RenderTexture, label: string): void {
@@ -410,6 +414,24 @@ export class Engine {
             console.log('  5 - Render texture performance report');
             console.log('  6 - Toggle render texture monitoring');
             console.log('  7 - Toggle render texture overlay visibility');
+        } else {
+            // Production debugging info
+            console.log('🚀 PixiRive Engine - Production Build');
+            console.log(`📦 Version: ${__BUILD_VERSION__}`);
+            console.log(`📅 Build Time: ${__BUILD_TIME__}`);
+            console.log(`🔗 Git Commit: ${__GIT_COMMIT__}`);
+            console.log(`☁️ Vercel Environment: ${__VERCEL_ENV__}`);
+            console.log(`🌐 Host: ${window.location.hostname}`);
+            console.log(`📐 Renderer: ${this.app.renderer.width}x${this.app.renderer.height} (max: ${this.maxRenderDimension})`);
+            console.log(`🖥️ Viewport: ${window.innerWidth}x${window.innerHeight}`);
+            console.log(`🎨 WebGL: ${(this.app.renderer as any).gl?.getParameter?.((this.app.renderer as any).gl.VERSION) || 'Unknown'}`);
+            console.log(`🔧 Browser: ${navigator.userAgent.split(' ').slice(-2).join(' ')}`);
+            
+            // Log render texture status
+            console.log('🎭 Render Textures Initialized:');
+            console.log(`  - Combined Main: ${this.combinedRenderTexture.width}x${this.combinedRenderTexture.height}`);
+            console.log(`  - Combined Shading: ${this.shadingCombinedRenderTexture.width}x${this.shadingCombinedRenderTexture.height}`);
+            console.log(`  - Combined BlurMap: ${this.blurMapCombinedRenderTexture.width}x${this.blurMapCombinedRenderTexture.height}`);
         }
 
     }
