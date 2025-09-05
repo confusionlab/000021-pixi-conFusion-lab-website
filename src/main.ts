@@ -9,6 +9,10 @@ import { getCappedSize, DEFAULT_MAX_RENDER_DIMENSION } from './resolution';
 
 declare const __DEV__: boolean;
 
+// Configuration variables - modify these to change the Rive file and overlay image
+const RIVE_FILE_URL = '/rive/pixitest.riv';
+const OVERLAY_IMAGE_URL = './Seamless_01_CompBW.jpeg';
+
 /*
  * Keyboard Controls:
  * Arrow Keys: Cycle through debug textures
@@ -66,7 +70,7 @@ export class Game {
     private maxRenderDimension: number;
     private resizeDebounceId: number | null = null;
 
-    constructor(mountContainer?: HTMLElement, maxRenderDimension: number = DEFAULT_MAX_RENDER_DIMENSION) {
+    constructor(mountContainer?: HTMLElement, maxRenderDimension: number = DEFAULT_MAX_RENDER_DIMENSION, riveFileUrl: string = RIVE_FILE_URL, overlayImageUrl?: string) {
         this.maxRenderDimension = maxRenderDimension;
         // Create the PIXI Application with consistent sizing and pixel density
         const capped = getCappedSize(window.innerWidth, window.innerHeight, this.maxRenderDimension);
@@ -88,9 +92,9 @@ export class Game {
         const SCALE_BLURMAP_PIXI = 1;   // default from blurMap container adapter usage
 
         // Initialize Rive canvases (explicit render scales)
-        this.riveCanvasMain = new RiveCanvas('rive-canvas-main', 1, SCALE_RIVE_MAIN, this.maxRenderDimension, mountContainer);      // Pass 1: Main/Silhouette
-        this.riveCanvasShading = new RiveCanvas('rive-canvas-shading', 2, SCALE_RIVE_SHADING, this.maxRenderDimension, mountContainer); // Pass 2: Shading (downscaled)
-        this.riveCanvasBlurMap = new RiveCanvas('rive-canvas-blurmap', 3, SCALE_RIVE_BLURMAP, this.maxRenderDimension, mountContainer); // Pass 3: BlurMap (heavily downscaled)
+        this.riveCanvasMain = new RiveCanvas('rive-canvas-main', 1, SCALE_RIVE_MAIN, this.maxRenderDimension, mountContainer, riveFileUrl);      // Pass 1: Main/Silhouette
+        this.riveCanvasShading = new RiveCanvas('rive-canvas-shading', 2, SCALE_RIVE_SHADING, this.maxRenderDimension, mountContainer, riveFileUrl); // Pass 2: Shading (downscaled)
+        this.riveCanvasBlurMap = new RiveCanvas('rive-canvas-blurmap', 3, SCALE_RIVE_BLURMAP, this.maxRenderDimension, mountContainer, riveFileUrl); // Pass 3: BlurMap (heavily downscaled)
 
         // Initialize Rive texture integrations with Pixi for different layers
         this.rtMainRive = new RtRive(this.app, this.riveCanvasMain);
@@ -226,7 +230,7 @@ export class Game {
         const blurredPass = createBlurredAdapter('blurred', 'rtWobble', 'rtBlurMap', 'rtBlurred', SCALE_BLURRED);
         this.pipeline.addPass(blurredPass);
         // Composite: rtShading x rtBlurred -> rtComposite
-        const compositePass = createCompositeAdapter('composite', 'rtShading', 'rtBlurred', 'rtComposite');
+        const compositePass = createCompositeAdapter('composite', 'rtShading', 'rtBlurred', 'rtComposite', overlayImageUrl || OVERLAY_IMAGE_URL);
         this.pipeline.addPass(compositePass);
 
         // Initialize all passes once
@@ -808,6 +812,6 @@ if (typeof __DEV__ !== 'undefined' && __DEV__) {
     });
 }
 
-export function mountPixiRive(container: HTMLElement, maxRenderDimension?: number): Game {
-    return new Game(container, maxRenderDimension);
+export function mountPixiRive(container: HTMLElement, maxRenderDimension?: number, riveFileUrl?: string, overlayImageUrl?: string): Game {
+    return new Game(container, maxRenderDimension, riveFileUrl, overlayImageUrl);
 }

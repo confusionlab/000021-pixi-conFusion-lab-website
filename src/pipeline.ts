@@ -262,7 +262,7 @@ export function createShadingPostAdapter(name: string, shadingKey: string): Pass
     return handle;
 }
 
-export function createCompositeAdapter(name: string, shadingKey: string, alphaKey: string, outputKey: string): PassHandle<CompositePassContext> {
+export function createCompositeAdapter(name: string, shadingKey: string, alphaKey: string, outputKey: string, overlayImageUrl?: string): PassHandle<CompositePassContext> {
     let ctxRef: CompositePassContext | undefined;
     const handle: PassHandle<CompositePassContext> = {
         name,
@@ -273,7 +273,7 @@ export function createCompositeAdapter(name: string, shadingKey: string, alphaKe
             const shade = resources.get(shadingKey);
             const alpha = resources.get(alphaKey);
             if (!shade || !alpha) throw new Error(`CompositeAdapter: missing resource(s)`);
-            const ctx = createCompositePass(app, shade, alpha);
+            const ctx = createCompositePass(app, shade, alpha, overlayImageUrl);
             ctxRef = ctx;
             handle.ctx = ctx;
             resources.set(outputKey, ctx.rtComposite);

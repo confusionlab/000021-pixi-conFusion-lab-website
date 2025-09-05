@@ -37,9 +37,9 @@ export interface CompositePassContext {
  * Create a composite pass that applies a soft-light overlay of a tiled
  * grayscale watercolor texture over the grayscale input.
  */
-export function createCompositePass(app: PIXI.Application, shadingTexture: PIXI.RenderTexture, alphaMapTexture: PIXI.RenderTexture): CompositePassContext {
-    // Use JPEG for now to avoid loading issues
-    const overlayPath = OVERLAY_IMAGE_PATH_JPEG;
+export function createCompositePass(app: PIXI.Application, shadingTexture: PIXI.RenderTexture, alphaMapTexture: PIXI.RenderTexture, overlayImageUrl?: string): CompositePassContext {
+    // Use provided URL or fallback to default JPEG
+    const overlayPath = overlayImageUrl || OVERLAY_IMAGE_PATH_JPEG;
     const overlayTexture: PIXI.Texture = PIXI.Texture.from(overlayPath);
     overlayTexture.baseTexture.wrapMode = PIXI.WRAP_MODES.REPEAT;
     overlayTexture.baseTexture.scaleMode = PIXI.SCALE_MODES.LINEAR;
