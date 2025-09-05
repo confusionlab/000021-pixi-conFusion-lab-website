@@ -82,6 +82,8 @@ export class RiveCanvas {
                             (this.rive as any).setDevicePixelRatio(1);
                         }
                     } catch {}
+                    // Ensure Rive drawing surface matches current canvas dimensions
+                    this.resizeRiveToCanvas();
                 }
             });
             
@@ -109,6 +111,8 @@ export class RiveCanvas {
         const capped = getCappedSize(window.innerWidth, window.innerHeight, this.maxRenderDimension);
         this.canvas.style.width = `${capped.width}px`;
         this.canvas.style.height = `${capped.height}px`;
+        // Inform Rive runtime that the canvas size changed
+        this.resizeRiveToCanvas();
         
         // Avoid resizing drawing surface to CSS DPR; keep DPR at 1 if supported
         try {
@@ -315,6 +319,25 @@ export class RiveCanvas {
             height: this.canvas.height,
             devicePixelRatio: this.devicePixelRatio
         };
+    }
+
+    private resizeRiveToCanvas(): void {
+        try {
+            if (!this.rive) return;
+            const anyRive = this.rive as any;
+            // Ensure DPR is locked at 1 for predictable cost
+            if (typeof anyRive.setDevicePixelRatio === 'function') {
+                anyRive.setDevicePixelRatio(1);
+            }
+            // Resize backing store to match canvas and DPR
+            if (typeof anyRive.resizeDrawingSurfaceToCanvas === 'function') {
+                anyRive.resizeDrawingSurfaceToCanvas(1);
+            }
+            // Update layout to the new canvas size
+            if (typeof anyRive.resizeToCanvas === 'function') {
+                anyRive.resizeToCanvas();
+            }
+        } catch {}
     }
 
     private convertToCanvasCoordinates(cssX: number, cssY: number): { x: number, y: number } {
