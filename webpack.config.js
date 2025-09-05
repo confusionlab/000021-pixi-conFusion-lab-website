@@ -21,7 +21,7 @@ module.exports = (env, argv) => {
     mode,
     target: ['web', 'es2020'],
     // Build every scene file into its own output JS bundle
-    entry: Object.keys(entry).length > 0 ? entry : { homeScene: './src/scenes/homeScene.ts' },
+    entry: Object.keys(entry).length > 0 ? entry : { homeScene: './src/scenes/landingPageScene.ts' },
     experiments: {
       outputModule: true,
     },
