@@ -4,11 +4,18 @@ import { RenderPipeline, createBlobAdapter, createBlurMapAdapter, createBlurredA
 import type { ShadingPassContext } from '../rt/rtShading';
 import { RiveCanvas } from './riveCanvas';
 import { RtRive } from '../rt/rtRive';
-import { labelRenderTexture } from '../dev/renderTexturePerformanceMonitor';
+// import { labelRenderTexture } from '../dev/renderTexturePerformanceMonitor';
 import { getCappedSize, DEFAULT_MAX_RENDER_DIMENSION } from './resolution';
 import type { SceneConfig } from './sceneConfig';
 
 declare const __DEV__: boolean;
+
+// Simple utility function for labeling render textures (dev only)
+function labelRenderTexture(renderTexture: PIXI.RenderTexture, label: string): void {
+    if (__DEV__) {
+        (renderTexture as any).label = label;
+    }
+}
 
 // Default configuration for backward compatibility
 const DEFAULT_RIVE_FILE_URL = 'https://confusion-lab-graphics.vercel.app/rive/confusion_lab_landing_page.riv';
