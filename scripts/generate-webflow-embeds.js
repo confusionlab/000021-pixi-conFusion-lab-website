@@ -47,7 +47,7 @@ sceneFiles.forEach(sceneFile => {
 </div>
 
 <!-- Load the scene script -->
-<script type="module" src="https://pixi-confusion.vercel.app/${sceneName}.js"></script>
+<script type="module" src="https://confusion-lab-graphics.vercel.app/${sceneName}.js"></script>
 <script>
     console.log('Embed script starting...');
     
