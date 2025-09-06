@@ -115,7 +115,8 @@ export class Engine {
             config.riveFileUrl,
             SCALE_RIVE_MAIN,
             SCALE_RIVE_SHADING,
-            SCALE_RIVE_BLURMAP
+            SCALE_RIVE_BLURMAP,
+            config.riveOnTop
         );
 
         // Initialize combine passes for merging Pixi and Rive content

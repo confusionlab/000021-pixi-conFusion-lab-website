@@ -379,7 +379,8 @@ export function createRiveCanvasManager(
     riveFileUrl: string = 'https://confusion-lab-graphics.vercel.app/rive/confusion_lab_landing_page.riv',
     scaleRiveMain: number = 0.5,
     scaleRiveShading: number = 0.25,
-    scaleRiveBlurMap: number = 0.25
+    scaleRiveBlurMap: number = 0.25,
+    riveOnTop: boolean = true
 ): RiveCanvasManagerContext {
     // Initialize Rive canvases (explicit render scales)
     const canvasMainRive = new RiveCanvas('rive-canvas-main', 1, scaleRiveMain, maxRenderDimension, mountContainer, riveFileUrl);
@@ -404,7 +405,7 @@ export function createRiveCanvasManager(
         rtShadingRive,
         rtBlurMapRive,
         useRive: true,
-        riveOnTop: true
+        riveOnTop
     };
 }
 
