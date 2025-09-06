@@ -120,7 +120,7 @@ export class Engine {
 
         // Initialize combine passes for merging Pixi and Rive content
         this.mainCombine = createCombinePass(this.app, undefined, this.riveCanvasManager.rtMainRive.getTexture());
-        this.shadingCombine = createCombinePass(this.app, undefined, this.riveCanvasManager.rtShadingRive.getTexture());
+        this.shadingCombine = createCombinePass(this.app, undefined, this.riveCanvasManager.rtShadingRive.getTexture(), config.shadingBackgroundColor);
         this.blurMapCombine = createCombinePass(this.app, undefined, this.riveCanvasManager.rtBlurMapRive.getTexture());
         
         // Label render textures for debugging

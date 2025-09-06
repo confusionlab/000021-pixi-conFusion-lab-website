@@ -1,28 +1,48 @@
 import * as PIXI from 'pixi.js';
 
+/**
+ * Helper function to initialize or update the background graphics
+ */
+function updateBackgroundGraphics(ctx: CombineContext): void {
+    if (ctx.backgroundColor !== undefined) {
+        ctx.spriteBackground.clear();
+        ctx.spriteBackground.beginFill(ctx.backgroundColor);
+        ctx.spriteBackground.drawRect(0, 0, ctx.rtCombined.width, ctx.rtCombined.height);
+        ctx.spriteBackground.endFill();
+        ctx.spriteBackground.visible = true;
+    } else {
+        ctx.spriteBackground.visible = false;
+    }
+}
+
 export interface CombineContext {
     container: PIXI.Container;
+    spriteBackground: PIXI.Graphics;
     spritePixi: PIXI.Sprite;
     spriteRive: PIXI.Sprite;
     rtCombined: PIXI.RenderTexture;
     rtPixi?: PIXI.RenderTexture;
     rtRive: PIXI.Texture;
+    backgroundColor?: number;
 }
 
 /**
  * Creates a combine pass that merges Pixi and Rive content into a single render texture.
  * This follows the same pattern as other render texture passes for consistency.
  */
-export function createCombinePass(app: PIXI.Application, rtPixi?: PIXI.RenderTexture, rtRive?: PIXI.Texture): CombineContext {
+export function createCombinePass(app: PIXI.Application, rtPixi?: PIXI.RenderTexture, rtRive?: PIXI.Texture, backgroundColor?: number): CombineContext {
     // Create container for combining content
     const container = new PIXI.Container();
+    
+    // Create background graphics (will be drawn first, at the bottom)
+    const spriteBackground = new PIXI.Graphics();
     
     // Create sprites for Pixi and Rive content
     const spritePixi = new PIXI.Sprite();
     const spriteRive = new PIXI.Sprite();
     
-    // Add sprites to container (order will be managed by updateCombinedContent)
-    container.addChild(spritePixi, spriteRive);
+    // Add sprites to container in order: background (bottom), then pixi/rive (order managed by updateCombinedContent)
+    container.addChild(spriteBackground, spritePixi, spriteRive);
     
     // Create combined render texture
     const rtCombined = PIXI.RenderTexture.create({
@@ -30,14 +50,21 @@ export function createCombinePass(app: PIXI.Application, rtPixi?: PIXI.RenderTex
         height: app.renderer.height
     });
     
-    return {
+    const context = {
         container,
+        spriteBackground,
         spritePixi,
         spriteRive,
         rtCombined,
         rtPixi,
         rtRive: rtRive || PIXI.Texture.EMPTY,
+        backgroundColor,
     };
+    
+    // Initialize the background graphics
+    updateBackgroundGraphics(context);
+    
+    return context;
 }
 
 /**
@@ -92,14 +119,15 @@ export function updateCombinedContent(
     }
     
     // Set layer order based on riveOnTop flag
+    // Background is always at index 0 (bottom layer)
     if (riveOnTop) {
-        // Pixi first (bottom), then Rive (top)
-        ctx.container.setChildIndex(ctx.spritePixi, 0);
-        ctx.container.setChildIndex(ctx.spriteRive, 1);
-    } else {
-        // Rive first (bottom), then Pixi (top)
-        ctx.container.setChildIndex(ctx.spriteRive, 0);
+        // Background (0), Pixi (1), Rive (2)
         ctx.container.setChildIndex(ctx.spritePixi, 1);
+        ctx.container.setChildIndex(ctx.spriteRive, 2);
+    } else {
+        // Background (0), Rive (1), Pixi (2)
+        ctx.container.setChildIndex(ctx.spriteRive, 1);
+        ctx.container.setChildIndex(ctx.spritePixi, 2);
     }
     
     // Render the updated combined container to the render texture
@@ -119,6 +147,9 @@ export function resizeCombinePass(app: PIXI.Application, ctx: CombineContext): v
         width: app.renderer.width,
         height: app.renderer.height
     });
+    
+    // Update background graphics to match new size
+    updateBackgroundGraphics(ctx);
 }
 
 /**

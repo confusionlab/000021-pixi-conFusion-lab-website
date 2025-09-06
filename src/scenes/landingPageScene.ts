@@ -98,7 +98,7 @@ const HOME_SCENE_CONFIG: SceneConfig = {
 	compositeTileSizePx: 320.0,
 	compositeOverlayStrength: 1.0,
 	compositeBaseMidLift: 0.35,
-	compositeBackgroundColor: 0xffffff,
+	compositeBackgroundColor: 0x00ff44,
 	compositeDebugOverlayOnly: false,
 	compositeFps: 120.0,
 
