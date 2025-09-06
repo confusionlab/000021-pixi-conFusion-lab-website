@@ -1,5 +1,6 @@
 import { mountPixiRive } from '../pipeline/engine';
 import type { SceneConfig } from '../pipeline/sceneConfig';
+import { createTaggedGraphics, createTaggedContainer } from '../rt/rtPixiGraphic';
 import * as PIXI from 'pixi.js';
 
 declare global {
@@ -14,13 +15,12 @@ declare const __DEV__: boolean;
 
 function createSimpleTaggedScene(app: PIXI.Application): PIXI.Container {
     console.log('🎬 Creating simple tagged scene with renderer size:', app.renderer.width, 'x', app.renderer.height);
-    const container = new PIXI.Container();
+    const container = createTaggedContainer('scene');
     const centerX = app.renderer.width / 2;
     const centerY = app.renderer.height / 2;
 
     // Black circle for main
-    const mainCircle = new PIXI.Graphics();
-    mainCircle.name = 'main';
+    const mainCircle = createTaggedGraphics('main');
     mainCircle.beginFill(0x000000);
     mainCircle.drawCircle(0, 0, 120);
     mainCircle.endFill();
@@ -30,8 +30,7 @@ function createSimpleTaggedScene(app: PIXI.Application): PIXI.Container {
     console.log('🎬 Added main circle at', mainCircle.x, mainCircle.y);
 
     // Red circle for shading
-    const shadingCircle = new PIXI.Graphics();
-    shadingCircle.name = 'shading';
+    const shadingCircle = createTaggedGraphics('shading');
     shadingCircle.beginFill(0xff0000);
     shadingCircle.drawCircle(0, 0, 120);
     shadingCircle.endFill();
@@ -41,8 +40,7 @@ function createSimpleTaggedScene(app: PIXI.Application): PIXI.Container {
     console.log('🎬 Added shading circle at', shadingCircle.x, shadingCircle.y);
 
     // Blue circle for blurMap
-    const blurMapCircle = new PIXI.Graphics();
-    blurMapCircle.name = 'blurMap';
+    const blurMapCircle = createTaggedGraphics('blurMap');
     blurMapCircle.beginFill(0x0000ff);
     blurMapCircle.drawCircle(0, 0, 120);
     blurMapCircle.endFill();
