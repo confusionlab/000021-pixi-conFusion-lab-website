@@ -34,7 +34,7 @@ function createSimpleTaggedScene(app: PIXI.Application, inputManager: InputManag
 
     // Red circle for shading
     const shadingCircle = createTaggedGraphics('shading');
-    shadingCircle.beginFill(0xff0000);
+    shadingCircle.beginFill(0x212722);
     shadingCircle.drawCircle(0, 0, 50);
     shadingCircle.endFill();
     shadingCircle.x = centerX;
@@ -44,9 +44,9 @@ function createSimpleTaggedScene(app: PIXI.Application, inputManager: InputManag
 
     // Blue circle for blurMap - will follow cursor
     const blurMapCircle = createTaggedGraphics('blurMap');
-    blurMapCircle.beginFill(0xffffff);
+    // blurMapCircle.beginFill(0xffffff);
     blurMapCircle.drawCircle(0, 0, 120);
-    blurMapCircle.endFill();
+    // blurMapCircle.endFill();
     blurMapCircle.x = centerX + 200;
     blurMapCircle.y = centerY;
     container.addChild(blurMapCircle);
@@ -77,7 +77,7 @@ function createSimpleTaggedScene(app: PIXI.Application, inputManager: InputManag
 const HOME_SCENE_CONFIG: SceneConfig = {
 	// Rive and overlay URLs
 	riveFileUrl: getAssetUrl('rive/confusion_lab_landing_page.riv'),
-	overlayImageUrl: getAssetUrl('Seamless_01_CompBW.webp'),
+	overlayImageUrl: getAssetUrl('Seamless_01_CompBW.jpeg'),
 	
 	// Rendering scales for different passes
 	scaleRiveMain: 0.5,      // default keep
@@ -97,10 +97,10 @@ const HOME_SCENE_CONFIG: SceneConfig = {
 	powerPreference: 'high-performance',
 
 	// Blob pass params (mirror rtBlob defaults)
-	blobBlurRadius: 50,
+	blobBlurRadius: 80,
 	blobBlurQuality: 12,
-	blobMatteThreshold: 0.5,
-	blobMatteFeather: 0.03,
+	blobMatteThreshold: 0.47,
+	blobMatteFeather: 0.01,
 
 	// Wobble pass params (mirror rtWobble defaults)
 	wobbleStrengthPx: 2.5,
@@ -108,27 +108,27 @@ const HOME_SCENE_CONFIG: SceneConfig = {
 	wobbleFPS: 3,
 
 	// Blurred pass params (mirror rtBlurred defaults)
-	blurredStrength: 60.0,
+	blurredStrength: 45.0,
 	blurredQuality: 1,  // 1.0 = normal quality, 0.1 = low quality, 2.0+ = high quality
 	blurredNoiseGrain: 0.4,
 	blurredGrainSize: 1,  // 0.1 = very fine grain, 1.0 = fine grain, 4.0 = medium grain, 16.0+ = coarse grain
 	blurredGrainFPS: 3,  // 0 = no animation, 6 = 6 FPS grain animation
 
 	// Composite pass params (mirror rtComposite defaults)
-	compositeTileSizePx: 520.0,
-	compositeOverlayStrength: 1.0,
+	compositeTileSizePx:  320.0,
+	compositeOverlayStrength: 0.4,
 	compositeBaseMidLift: 0.35,
 	compositeBackgroundColor: 0xffffff,
 	compositeDebugOverlayOnly: false,
 	compositeFps: 3.0,  // 6 FPS for tile animation (changes every 0.1 seconds)
 
 	// Shading post params (mirror rtShading defaults)
-	shadingBlurStrength: 10,
-	shadingBackgroundColor: 0xBBC7CF,
+	shadingBlurStrength: 60,
+	shadingBackgroundColor: 0xBBC2C5,
 	shadingBlurQuality: 8,
 
 	// BlurMap post processing params
-	blurMapBlurRadius: 60,
+	blurMapBlurRadius: 90,
 	blurMapBlurQuality: 8,
 
 	// Provide scene-level Pixi content
