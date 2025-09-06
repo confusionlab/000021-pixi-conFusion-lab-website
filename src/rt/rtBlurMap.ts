@@ -8,6 +8,7 @@ export interface BlurMapPassContext {
     rtBlurMapCombined: PIXI.RenderTexture;
     blurFilter: PIXI.BlurFilter;
     tempRT: PIXI.RenderTexture;
+    sourceSprite: PIXI.Sprite;
     copySprite: PIXI.Sprite;
 }
 
@@ -24,6 +25,13 @@ export function createBlurMapPass(app: PIXI.Application, sourceTexture: PIXI.Ren
     const blurFilter = new PIXI.BlurFilter();
     blurFilter.blur = blurRadius;
     blurFilter.quality = blurQuality;
+    // Avoid clipping by alpha/edges: add padding and clamp sampling at edges
+    const computePadding = (radius: number, quality: number) => Math.max(2, Math.ceil(radius * Math.max(1, quality)) * 2 + 2);
+    blurFilter.padding = computePadding(blurRadius, blurQuality);
+    // Try to enable edge repeat if available (Pixi v7)
+    if ((blurFilter as any).repeatEdgePixels !== undefined) {
+        (blurFilter as any).repeatEdgePixels = true;
+    }
 
     // Create temporary render texture for blur pass
     const tempRT = PIXI.RenderTexture.create({
@@ -31,14 +39,16 @@ export function createBlurMapPass(app: PIXI.Application, sourceTexture: PIXI.Ren
         height: sourceTexture.height,
     });
 
-    // Create sprite for copying
-    const copySprite = new PIXI.Sprite(sourceTexture);
-    copySprite.filters = [blurFilter];
+    // Sprites used for the two-pass process
+    const sourceSprite = new PIXI.Sprite(sourceTexture);
+    sourceSprite.filters = [blurFilter];
+    const copySprite = new PIXI.Sprite(tempRT);
 
     return {
         rtBlurMapCombined: sourceTexture,
         blurFilter,
         tempRT,
+        sourceSprite,
         copySprite,
     };
 }
@@ -52,23 +62,29 @@ export function renderBlurMapPass(app: PIXI.Application, ctx: BlurMapPassContext
 
     // Skip blur if radius is 0 (no blur needed)
     if (ctx.blurFilter.blur === 0) {
-        console.log('BlurMapPass: Skipping blur (radius = 0)');
         return;
     }
 
-    console.log(`BlurMapPass: Applying blur with radius ${ctx.blurFilter.blur}, quality ${ctx.blurFilter.quality}`);
+    // Ensure sprites use current textures
+    if (ctx.sourceSprite.texture !== ctx.rtBlurMapCombined) {
+        ctx.sourceSprite.texture = ctx.rtBlurMapCombined;
+    }
+    if (ctx.copySprite.texture !== ctx.tempRT) {
+        ctx.copySprite.texture = ctx.tempRT;
+    }
+
+    // Recompute padding in case blur strength/quality changed
+    const computePadding = (radius: number, quality: number) => Math.max(2, Math.ceil(radius * Math.max(1, quality)) * 2 + 2);
+    ctx.blurFilter.padding = computePadding(ctx.blurFilter.blur, ctx.blurFilter.quality);
 
     // Pass 1: render source with blur filter to tempRT
-    app.renderer.render(ctx.copySprite, { renderTexture: ctx.tempRT, clear: true });
+    app.renderer.render(ctx.sourceSprite, { renderTexture: ctx.tempRT, clear: true });
 
     // Pass 2: copy tempRT back into rtBlurMapCombined (no filters)
-    ctx.copySprite.filters = [];
-    ctx.copySprite.texture = ctx.tempRT;
+    const previousFilters = ctx.copySprite.filters;
+    ctx.copySprite.filters = null;
     app.renderer.render(ctx.copySprite, { renderTexture: ctx.rtBlurMapCombined, clear: true });
-
-    // Restore original texture and filters for next frame
-    ctx.copySprite.texture = ctx.rtBlurMapCombined;
-    ctx.copySprite.filters = [ctx.blurFilter];
+    ctx.copySprite.filters = previousFilters || null;
 }
 
 export function resizeBlurMapPass(app: PIXI.Application, ctx: BlurMapPassContext): void {
@@ -79,16 +95,15 @@ export function resizeBlurMapPass(app: PIXI.Application, ctx: BlurMapPassContext
     }
 
     // Recreate tempRT to match new size
+    ctx.copySprite.texture = PIXI.Texture.EMPTY;
     ctx.tempRT.destroy(true);
     ctx.tempRT = PIXI.RenderTexture.create({
         width: ctx.rtBlurMapCombined.width,
         height: ctx.rtBlurMapCombined.height,
     });
-
-    // Update copy sprite size and texture
-    ctx.copySprite.texture = ctx.rtBlurMapCombined;
-    ctx.copySprite.width = ctx.rtBlurMapCombined.width;
-    ctx.copySprite.height = ctx.rtBlurMapCombined.height;
+    ctx.copySprite.texture = ctx.tempRT;
+    // Ensure source uses the updated combined texture
+    ctx.sourceSprite.texture = ctx.rtBlurMapCombined;
 }
 
 export function cleanupBlurMapPass(ctx: BlurMapPassContext): void {

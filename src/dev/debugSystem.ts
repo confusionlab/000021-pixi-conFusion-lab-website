@@ -118,6 +118,7 @@ export function refreshDebugTextures(
     mainCombine: any,
     shadingCombine: any,
     blurMapCombine: any,
+    riveCanvasManager?: any,
     pipeline?: any
 ): void {
     if (!__DEV__) return;
@@ -133,6 +134,13 @@ export function refreshDebugTextures(
     ctx.debugTextures.push({ name: 'rtMain (Combined)', texture: mainCombine.rtCombined });
     ctx.debugTextures.push({ name: 'rtShading (Combined)', texture: shadingCombine.rtCombined });
     ctx.debugTextures.push({ name: 'rtBlurMap (Combined)', texture: blurMapCombine.rtCombined });
+    
+    // Add individual Rive textures for debugging
+    if (riveCanvasManager) {
+        ctx.debugTextures.push({ name: 'rtMainRive', texture: riveCanvasManager.rtMainRive.getTexture() });
+        ctx.debugTextures.push({ name: 'rtShadingRive', texture: riveCanvasManager.rtShadingRive.getTexture() });
+        ctx.debugTextures.push({ name: 'rtBlurMapRive', texture: riveCanvasManager.rtBlurMapRive.getTexture() });
+    }
     
     // Add individual post-processing render textures
     if (pipeline) {

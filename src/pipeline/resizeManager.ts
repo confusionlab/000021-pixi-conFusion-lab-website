@@ -173,6 +173,7 @@ export function handleDebugSystemResize(
     mainCombine: CombineContext,
     shadingCombine: CombineContext,
     blurMapCombine: CombineContext,
+    riveCanvasManager?: any,
     pipeline?: any
 ): boolean {
     if (!__DEV__) return false;
@@ -181,7 +182,7 @@ export function handleDebugSystemResize(
     const shouldRestoreVisibility = !!debugSystem.debugSprite && debugSystem.debugSprite.visible;
 
     // Refresh debug textures to use resized render textures
-    refreshDebugTextures(app, debugSystem, pixiGraphic, mainCombine, shadingCombine, blurMapCombine, pipeline);
+    refreshDebugTextures(app, debugSystem, pixiGraphic, mainCombine, shadingCombine, blurMapCombine, riveCanvasManager, pipeline);
     handleDebugResize(app, debugSystem, shouldRestoreVisibility);
 
     return shouldRestoreVisibility;
@@ -244,7 +245,7 @@ export function performCompleteResize(
     resizePipeline(app, pipeline, mainCombine, shadingCombine, blurMapCombine, pixiGraphic);
     
     // Handle debug system resize
-    handleDebugSystemResize(app, debugSystem, pixiGraphic, mainCombine, shadingCombine, blurMapCombine, pipeline);
+    handleDebugSystemResize(app, debugSystem, pixiGraphic, mainCombine, shadingCombine, blurMapCombine, riveCanvasManager, pipeline);
     
     // Perform GPU cleanup
     performGPUCleanup(app);

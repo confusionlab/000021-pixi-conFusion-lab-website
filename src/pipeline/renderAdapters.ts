@@ -328,7 +328,7 @@ export function createBlurMapPostAdapter(name: string, blurMapKey: string, opts?
             const blurMap = resources.get(blurMapKey);
             if (blurMap && ctxRef.rtBlurMapCombined !== blurMap) {
                 ctxRef.rtBlurMapCombined = blurMap;
-                ctxRef.copySprite.texture = blurMap;
+                ctxRef.sourceSprite.texture = blurMap;
             }
             renderBlurMapPass(app, ctxRef);
         },
@@ -338,7 +338,7 @@ export function createBlurMapPostAdapter(name: string, blurMapKey: string, opts?
             const blurMap = resources.get(blurMapKey);
             if (blurMap && ctxRef.rtBlurMapCombined !== blurMap) {
                 ctxRef.rtBlurMapCombined = blurMap;
-                ctxRef.copySprite.texture = blurMap;
+                ctxRef.sourceSprite.texture = blurMap;
             }
             resizeBlurMapPass(app, ctxRef);
         },

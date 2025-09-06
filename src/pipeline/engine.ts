@@ -309,7 +309,7 @@ export class Engine {
                     console.log(`Performance overlay ${newState ? 'shown' : 'hidden'}`);
                 }
             });
-            refreshDebugTextures(this.app, this.debugSystem, this.pixiGraphic, this.mainCombine, this.shadingCombine, this.blurMapCombine, this.pipeline);
+            refreshDebugTextures(this.app, this.debugSystem, this.pixiGraphic, this.mainCombine, this.shadingCombine, this.blurMapCombine, this.riveCanvasManager, this.pipeline);
         } else {
             // Production mode: Create sprite to display final composite output
             this.finalOutputSprite = new PIXI.Sprite();
