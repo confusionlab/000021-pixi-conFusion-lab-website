@@ -1,6 +1,8 @@
 import * as PIXI from 'pixi.js';
 import { RenderPipeline, createBlobAdapter, createBlurredAdapter, createShadingPostAdapter, createCompositeAdapter, createWobbleAdapter } from './renderAdapters';
 import type { ShadingPassContext } from '../rt/rtShading';
+import type { CombineContext } from '../rt/rtCombine';
+import { createCombinePass, updateCombinedContent, resizeCombinePass, cleanupCombinePass } from '../rt/rtCombine';
 import { RiveCanvas } from './riveCanvas';
 import { RtRive } from '../rt/rtRive';
 // import { labelRenderTexture } from '../dev/renderTexturePerformanceMonitor';
@@ -58,22 +60,10 @@ export class Engine {
     private usePixi: boolean; // Flag to enable/disable Pixi main container
     private riveOnTop: boolean; // Flag to control which is on top (true = Rive on top, false = Pixi on top)
     
-    // Persistent sprites for combining content (performance optimized - no per-frame object creation)
-    private spriteMainRive: PIXI.Sprite;
-    private spriteMainPixi: PIXI.Sprite;
-    private containerMainCombined: PIXI.Container;
-    private rtMainCombined: PIXI.RenderTexture;
-    
-    // Combined textures for shading and blurmap (following same pattern as rtMain)
-    private spriteShadingRive: PIXI.Sprite;
-    private spriteShadingPixi: PIXI.Sprite;
-    private containerShadingCombined: PIXI.Container;
-    private rtShadingCombined: PIXI.RenderTexture;
-    
-    private spriteBlurMapRive: PIXI.Sprite;
-    private spriteBlurMapPixi: PIXI.Sprite;
-    private containerBlurMapCombined: PIXI.Container;
-    private rtBlurMapCombined: PIXI.RenderTexture;
+    // Combine contexts for merging Pixi and Rive content
+    private mainCombine: CombineContext;
+    private shadingCombine: CombineContext;
+    private blurMapCombine: CombineContext;
     // Unified scene-level Pixi content
     private sceneContainer?: PIXI.Container;
     private rtMainPixi?: PIXI.RenderTexture;
@@ -146,42 +136,15 @@ export class Engine {
         this.rtShadingRive.prewarm();
         this.rtBlurMapRive.prewarm();
 
-        // Initialize persistent sprites and container for combining content
-        this.containerMainCombined = new PIXI.Container();
-        this.spriteMainRive = new PIXI.Sprite();
-        this.spriteMainPixi = new PIXI.Sprite();
-        this.containerMainCombined.addChild(this.spriteMainPixi, this.spriteMainRive);
+        // Initialize combine passes for merging Pixi and Rive content
+        this.mainCombine = createCombinePass(this.app, undefined, this.rtMainRive.getTexture());
+        this.shadingCombine = createCombinePass(this.app, undefined, this.rtShadingRive.getTexture());
+        this.blurMapCombine = createCombinePass(this.app, undefined, this.rtBlurMapRive.getTexture());
         
-        // Create the combined render texture with consistent dimensions from PIXI app
-        this.rtMainCombined = PIXI.RenderTexture.create({
-            width: this.app.renderer.width,
-            height: this.app.renderer.height
-        });
-        labelRenderTexture(this.rtMainCombined, 'CombinedMain');
-
-        // Initialize combined textures for shading (following same pattern as rtMain)
-        this.containerShadingCombined = new PIXI.Container();
-        this.spriteShadingRive = new PIXI.Sprite();
-        this.spriteShadingPixi = new PIXI.Sprite();
-        this.containerShadingCombined.addChild(this.spriteShadingPixi, this.spriteShadingRive);
-        
-        this.rtShadingCombined = PIXI.RenderTexture.create({
-            width: this.app.renderer.width,
-            height: this.app.renderer.height
-        });
-        labelRenderTexture(this.rtShadingCombined, 'CombinedShading');
-
-        // Initialize combined textures for blurmap (following same pattern as rtMain)
-        this.containerBlurMapCombined = new PIXI.Container();
-        this.spriteBlurMapRive = new PIXI.Sprite();
-        this.spriteBlurMapPixi = new PIXI.Sprite();
-        this.containerBlurMapCombined.addChild(this.spriteBlurMapPixi, this.spriteBlurMapRive);
-        
-        this.rtBlurMapCombined = PIXI.RenderTexture.create({
-            width: this.app.renderer.width,
-            height: this.app.renderer.height
-        });
-        labelRenderTexture(this.rtBlurMapCombined, 'CombinedBlurMap');
+        // Label render textures for debugging
+        labelRenderTexture(this.mainCombine.rtCombined, 'CombinedMain');
+        labelRenderTexture(this.shadingCombine.rtCombined, 'CombinedShading');
+        labelRenderTexture(this.blurMapCombine.rtCombined, 'CombinedBlurMap');
 
         // Add the PIXI canvas to the container div
         const canvas = this.app.view as HTMLCanvasElement;
@@ -255,13 +218,13 @@ export class Engine {
         
         // Initialize the combined content and register with pipeline
         this.updateCombinedContent();
-        this.pipeline.registerResource('rtMain', this.rtMainCombined);
+        this.pipeline.registerResource('rtMain', this.mainCombine.rtCombined);
         
         // Register combined textures for shading and blurmap (following same pattern as rtMain)
         this.updateShadingCombinedContent();
         this.updateBlurMapCombinedContent();
-        this.pipeline.registerResource('rtShading', this.rtShadingCombined);
-        this.pipeline.registerResource('rtBlurMap', this.rtBlurMapCombined);
+        this.pipeline.registerResource('rtShading', this.shadingCombine.rtCombined);
+        this.pipeline.registerResource('rtBlurMap', this.blurMapCombine.rtCombined);
         // Register Pixi blurmap source texture produced by the scene
         if (this.rtBlurMapPixi) {
             this.pipeline.registerResource('rtBlurMapPixi', this.rtBlurMapPixi);
@@ -447,9 +410,9 @@ export class Engine {
             
             // Log render texture status
             console.log('🎭 Render Textures Initialized:');
-            console.log(`  - Combined Main: ${this.rtMainCombined.width}x${this.rtMainCombined.height}`);
-            console.log(`  - Combined Shading: ${this.rtShadingCombined.width}x${this.rtShadingCombined.height}`);
-            console.log(`  - Combined BlurMap: ${this.rtBlurMapCombined.width}x${this.rtBlurMapCombined.height}`);
+            console.log(`  - Combined Main: ${this.mainCombine.rtCombined.width}x${this.mainCombine.rtCombined.height}`);
+            console.log(`  - Combined Shading: ${this.shadingCombine.rtCombined.width}x${this.shadingCombine.rtCombined.height}`);
+            console.log(`  - Combined BlurMap: ${this.blurMapCombine.rtCombined.width}x${this.blurMapCombine.rtCombined.height}`);
 
             // Optional production diagnostics via URL param ?debug=1
             try {
@@ -482,9 +445,9 @@ export class Engine {
                                 rtComposite: rp.getResource('rtComposite'),
                             } : undefined;
                             console.log('[debug] RT status', {
-                                combinedMain: getInfo(this.rtMainCombined),
-                                combinedShading: getInfo(this.rtShadingCombined),
-                                combinedBlurMap: getInfo(this.rtBlurMapCombined),
+                                combinedMain: getInfo(this.mainCombine.rtCombined),
+                                combinedShading: getInfo(this.shadingCombine.rtCombined),
+                                combinedBlurMap: getInfo(this.blurMapCombine.rtCombined),
                                 pipeline: res ? {
                                     rtMain: getInfo(res.rtMain),
                                     rtShading: getInfo(res.rtShading),
@@ -676,29 +639,15 @@ export class Engine {
             this.debugSprite.visible = false;
         }
 
-        // Resize the combined render texture with consistent dimensions
-        this.rtMainCombined.destroy(true);
-        this.rtMainCombined = PIXI.RenderTexture.create({
-            width: this.app.renderer.width,
-            height: this.app.renderer.height
-        });
-        labelRenderTexture(this.rtMainCombined, 'CombinedMain');
-
-        // Resize the combined shading render texture
-        this.rtShadingCombined.destroy(true);
-        this.rtShadingCombined = PIXI.RenderTexture.create({
-            width: this.app.renderer.width,
-            height: this.app.renderer.height
-        });
-        labelRenderTexture(this.rtShadingCombined, 'CombinedShading');
-
-        // Resize the combined blurmap render texture
-        this.rtBlurMapCombined.destroy(true);
-        this.rtBlurMapCombined = PIXI.RenderTexture.create({
-            width: this.app.renderer.width,
-            height: this.app.renderer.height
-        });
-        labelRenderTexture(this.rtBlurMapCombined, 'CombinedBlurMap');
+        // Resize the combine passes
+        resizeCombinePass(this.app, this.mainCombine);
+        resizeCombinePass(this.app, this.shadingCombine);
+        resizeCombinePass(this.app, this.blurMapCombine);
+        
+        // Re-label render textures for debugging
+        labelRenderTexture(this.mainCombine.rtCombined, 'CombinedMain');
+        labelRenderTexture(this.shadingCombine.rtCombined, 'CombinedShading');
+        labelRenderTexture(this.blurMapCombine.rtCombined, 'CombinedBlurMap');
 
         // Event overlay removed - using data binding instead
 
@@ -724,9 +673,9 @@ export class Engine {
         // Update pipeline resource keys to point to resized textures
         if (this.pipeline) {
             // Register resized render textures so pipeline passes reference valid data
-            this.pipeline.registerResource('rtMain', this.rtMainCombined);
-            this.pipeline.registerResource('rtShading', this.rtShadingCombined);
-            this.pipeline.registerResource('rtBlurMap', this.rtBlurMapCombined);
+            this.pipeline.registerResource('rtMain', this.mainCombine.rtCombined);
+            this.pipeline.registerResource('rtShading', this.shadingCombine.rtCombined);
+            this.pipeline.registerResource('rtBlurMap', this.blurMapCombine.rtCombined);
             if (this.rtBlurMapPixi) {
                 this.pipeline.registerResource('rtBlurMapPixi', this.rtBlurMapPixi);
             }
@@ -737,8 +686,8 @@ export class Engine {
             // Ensure shading pass uses the new shading texture
             const shadingCtx = this.pipeline.getPassContext<ShadingPassContext>('shadingPost');
             if (shadingCtx) {
-                shadingCtx.rtShading = this.rtShadingCombined;
-                shadingCtx.sourceSprite.texture = this.rtShadingCombined;
+                shadingCtx.rtShading = this.shadingCombine.rtCombined;
+                shadingCtx.sourceSprite.texture = this.shadingCombine.rtCombined;
             }
 
             // Resize downstream passes
@@ -822,15 +771,10 @@ export class Engine {
             document.removeEventListener('keydown', this.keydownHandler);
         }
         
-        // Clean up persistent sprites and container
-        this.containerMainCombined.destroy({ children: true });
-        this.rtMainCombined.destroy(true);
-        
-        // Clean up combined textures for shading and blurmap
-        this.containerShadingCombined.destroy({ children: true });
-        this.rtShadingCombined.destroy(true);
-        this.containerBlurMapCombined.destroy({ children: true });
-        this.rtBlurMapCombined.destroy(true);
+        // Clean up combine passes
+        cleanupCombinePass(this.mainCombine);
+        cleanupCombinePass(this.shadingCombine);
+        cleanupCombinePass(this.blurMapCombine);
         // Clean up unified scene textures
         this.rtMainPixi?.destroy(true);
         this.rtShadingPixi?.destroy(true);
@@ -869,9 +813,9 @@ export class Engine {
         }
         
         // Add combined textures (Pixi + Rive) for main, shading, and blurmap
-        this.debugTextures.push({ name: 'rtMain (Combined)', texture: this.rtMainCombined });
-        this.debugTextures.push({ name: 'rtShading (Combined)', texture: this.rtShadingCombined });
-        this.debugTextures.push({ name: 'rtBlurMap (Combined)', texture: this.rtBlurMapCombined });
+        this.debugTextures.push({ name: 'rtMain (Combined)', texture: this.mainCombine.rtCombined });
+        this.debugTextures.push({ name: 'rtShading (Combined)', texture: this.shadingCombine.rtCombined });
+        this.debugTextures.push({ name: 'rtBlurMap (Combined)', texture: this.blurMapCombine.rtCombined });
         
         // Add individual post-processing render textures
         if (this.pipeline) {
@@ -899,187 +843,44 @@ export class Engine {
     }
 
     /**
-     * Updates the combined content by modifying existing sprites instead of creating new ones.
-     * This approach eliminates the performance overhead of per-frame object creation/destruction.
-     * Performance benefits:
-     * - No garbage collection pressure
-     * - No per-frame memory allocation
-     * - Single render pass to update the combined texture
+     * Updates the combined main content by combining Pixi and Rive content.
      */
     private updateCombinedContent(): void {
         // Ensure Rive canvas-based texture is up-to-date before composing
         this.rtMainRive.updateTexture();
-        // Update sprite textures and visibility based on flags
-        if (this.usePixi && this.rtMainPixi) {
-            const tex = this.rtMainPixi;
-            const base = tex ? tex.baseTexture : null;
-            if (tex && base && base.valid && base.width > 0 && base.height > 0) {
-                this.spriteMainPixi.texture = tex;
-                this.spriteMainPixi.width = this.rtMainCombined.width;
-                this.spriteMainPixi.height = this.rtMainCombined.height;
-                this.spriteMainPixi.visible = true;
-            } else {
-                this.spriteMainPixi.texture = PIXI.Texture.EMPTY;
-                this.spriteMainPixi.visible = false;
-            }
-        } else {
-            this.spriteMainPixi.texture = PIXI.Texture.EMPTY;
-            this.spriteMainPixi.visible = false;
-        }
-        
-        if (this.useRive) {
-            const tex = this.rtMainRive.getTexture();
-            const base = tex ? tex.baseTexture : null;
-            if (tex && base && base.valid && base.width > 0 && base.height > 0) {
-                this.spriteMainRive.texture = tex;
-                this.spriteMainRive.width = this.rtMainCombined.width;
-                this.spriteMainRive.height = this.rtMainCombined.height;
-                this.spriteMainRive.visible = true;
-            } else {
-                this.spriteMainRive.texture = PIXI.Texture.EMPTY;
-                this.spriteMainRive.visible = false;
-            }
-        } else {
-            this.spriteMainRive.texture = PIXI.Texture.EMPTY;
-            this.spriteMainRive.visible = false;
-        }
-        
-        // Set layer order based on riveOnTop flag
-        if (this.riveOnTop) {
-            // Pixi first (bottom), then Rive (top)
-            this.containerMainCombined.setChildIndex(this.spriteMainPixi, 0);
-            this.containerMainCombined.setChildIndex(this.spriteMainRive, 1);
-        } else {
-            // Rive first (bottom), then Pixi (top)
-            this.containerMainCombined.setChildIndex(this.spriteMainRive, 0);
-            this.containerMainCombined.setChildIndex(this.spriteMainPixi, 1);
-        }
-        
-        // Render the updated combined container to the render texture
-        this.app.renderer.render(this.containerMainCombined, { 
-            renderTexture: this.rtMainCombined, 
-            clear: true 
-        });
+        // Update the combine context with current textures
+        this.mainCombine.rtPixi = this.rtMainPixi;
+        this.mainCombine.rtRive = this.rtMainRive.getTexture();
+        // Use the new combine function
+        updateCombinedContent(this.app, this.mainCombine, this.usePixi, this.useRive, this.riveOnTop);
     }
 
     /**
      * Updates the combined shading content by combining Pixi shading container with Rive shading canvas.
-     * Follows the same pattern as updateCombinedContent for consistency and performance.
      */
     private updateShadingCombinedContent(): void {
         // Ensure Rive canvas-based texture is up-to-date before composing
         this.rtShadingRive.updateTexture();
-        // Update sprite textures and visibility based on flags
-        if (this.usePixi && this.rtShadingPixi) {
-            const tex = this.rtShadingPixi;
-            const base = tex ? tex.baseTexture : null;
-            if (tex && base && base.valid && base.width > 0 && base.height > 0) {
-                this.spriteShadingPixi.texture = tex;
-                this.spriteShadingPixi.width = this.rtShadingCombined.width;
-                this.spriteShadingPixi.height = this.rtShadingCombined.height;
-                this.spriteShadingPixi.visible = true;
-            } else {
-                this.spriteShadingPixi.texture = PIXI.Texture.EMPTY;
-                this.spriteShadingPixi.visible = false;
-            }
-        } else {
-            this.spriteShadingPixi.texture = PIXI.Texture.EMPTY;
-            this.spriteShadingPixi.visible = false;
-        }
-        
-        if (this.useRive) {
-            const tex = this.rtShadingRive.getTexture();
-            const base = tex ? tex.baseTexture : null;
-            if (tex && base && base.valid && base.width > 0 && base.height > 0) {
-                this.spriteShadingRive.texture = tex;
-                this.spriteShadingRive.width = this.rtShadingCombined.width;
-                this.spriteShadingRive.height = this.rtShadingCombined.height;
-                this.spriteShadingRive.visible = true;
-            } else {
-                this.spriteShadingRive.texture = PIXI.Texture.EMPTY;
-                this.spriteShadingRive.visible = false;
-            }
-        } else {
-            this.spriteShadingRive.texture = PIXI.Texture.EMPTY;
-            this.spriteShadingRive.visible = false;
-        }
-        
-        // Set layer order based on riveOnTop flag (consistent with main content)
-        if (this.riveOnTop) {
-            // Pixi first (bottom), then Rive (top)
-            this.containerShadingCombined.setChildIndex(this.spriteShadingPixi, 0);
-            this.containerShadingCombined.setChildIndex(this.spriteShadingRive, 1);
-        } else {
-            // Rive first (bottom), then Pixi (top)
-            this.containerShadingCombined.setChildIndex(this.spriteShadingRive, 0);
-            this.containerShadingCombined.setChildIndex(this.spriteShadingPixi, 1);
-        }
-        
-        // Render the updated combined shading container to the render texture
-        this.app.renderer.render(this.containerShadingCombined, { 
-            renderTexture: this.rtShadingCombined, 
-            clear: true 
-        });
+        // Update the combine context with current textures
+        this.shadingCombine.rtPixi = this.rtShadingPixi;
+        this.shadingCombine.rtRive = this.rtShadingRive.getTexture();
+        // Use the new combine function
+        updateCombinedContent(this.app, this.shadingCombine, this.usePixi, this.useRive, this.riveOnTop);
     }
 
     /**
      * Updates the combined blurmap content by combining Pixi blurmap container with Rive blurmap canvas.
-     * Follows the same pattern as updateCombinedContent for consistency and performance.
      */
     private updateBlurMapCombinedContent(): void {
         // Ensure Rive canvas-based texture is up-to-date before composing
         this.rtBlurMapRive.updateTexture();
-        // Update sprite textures and visibility based on flags
-        if (this.usePixi && this.pipeline) {
-            const pixiBlurMapTexture = this.pipeline.getResource('rtBlurMapPixi');
-            const base = pixiBlurMapTexture ? pixiBlurMapTexture.baseTexture : null;
-            if (pixiBlurMapTexture && base && base.valid && base.width > 0 && base.height > 0) {
-                this.spriteBlurMapPixi.texture = pixiBlurMapTexture;
-                this.spriteBlurMapPixi.width = this.rtBlurMapCombined.width;
-                this.spriteBlurMapPixi.height = this.rtBlurMapCombined.height;
-                this.spriteBlurMapPixi.visible = true;
-            } else {
-                this.spriteBlurMapPixi.texture = PIXI.Texture.EMPTY;
-                this.spriteBlurMapPixi.visible = false;
-            }
-        } else {
-            this.spriteBlurMapPixi.texture = PIXI.Texture.EMPTY;
-            this.spriteBlurMapPixi.visible = false;
-        }
-        
-        if (this.useRive) {
-            const tex = this.rtBlurMapRive.getTexture();
-            const base = tex ? tex.baseTexture : null;
-            if (tex && base && base.valid && base.width > 0 && base.height > 0) {
-                this.spriteBlurMapRive.texture = tex;
-                this.spriteBlurMapRive.width = this.rtBlurMapCombined.width;
-                this.spriteBlurMapRive.height = this.rtBlurMapCombined.height;
-                this.spriteBlurMapRive.visible = true;
-            } else {
-                this.spriteBlurMapRive.texture = PIXI.Texture.EMPTY;
-                this.spriteBlurMapRive.visible = false;
-            }
-        } else {
-            this.spriteBlurMapRive.texture = PIXI.Texture.EMPTY;
-            this.spriteBlurMapRive.visible = false;
-        }
-        
-        // Set layer order based on riveOnTop flag (consistent with main content)
-        if (this.riveOnTop) {
-            // Pixi first (bottom), then Rive (top)
-            this.containerBlurMapCombined.setChildIndex(this.spriteBlurMapPixi, 0);
-            this.containerBlurMapCombined.setChildIndex(this.spriteBlurMapRive, 1);
-        } else {
-            // Rive first (bottom), then Pixi (top)
-            this.containerBlurMapCombined.setChildIndex(this.spriteBlurMapRive, 0);
-            this.containerBlurMapCombined.setChildIndex(this.spriteBlurMapPixi, 1);
-        }
-        
-        // Render the updated combined blurmap container to the render texture
-        this.app.renderer.render(this.containerBlurMapCombined, { 
-            renderTexture: this.rtBlurMapCombined, 
-            clear: true 
-        });
+        // Get the Pixi blurmap texture from the pipeline
+        const pixiBlurMapTexture = this.pipeline?.getResource('rtBlurMapPixi') as PIXI.RenderTexture;
+        // Update the combine context with current textures
+        this.blurMapCombine.rtPixi = pixiBlurMapTexture;
+        this.blurMapCombine.rtRive = this.rtBlurMapRive.getTexture();
+        // Use the new combine function
+        updateCombinedContent(this.app, this.blurMapCombine, this.usePixi, this.useRive, this.riveOnTop);
     }
 }
 
