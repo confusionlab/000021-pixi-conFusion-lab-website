@@ -47,12 +47,10 @@ export class RiveCanvas {
         // this.canvas.style.visibility = 'hidden';
         this.canvas.style.opacity = '0';
 
-        // Add canvas to provided container if available, otherwise fallback
+        // Add canvas to provided container if available
         const container = mountContainer || document.getElementById('canvas-container');
         if (container) {
             container.appendChild(this.canvas);
-        } else {
-            document.body.appendChild(this.canvas); // Fallback
         }
         
         // Load and display Rive content

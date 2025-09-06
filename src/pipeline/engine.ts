@@ -134,8 +134,6 @@ export class Engine {
         const containerEl = mountContainer || document.getElementById('canvas-container');
         if (containerEl) {
             containerEl.appendChild(canvas);
-        } else {
-            document.body.appendChild(canvas); // Fallback
         }
 
         // Set CSS size to fill parent container while keeping internal resolution capped for performance
@@ -480,12 +478,7 @@ export class Engine {
     }
 }
 
-// Dev-only autorun for local testing
-if (typeof __DEV__ !== 'undefined' && __DEV__) {
-    window.addEventListener('load', () => {
-        new Engine();
-    });
-}
+// Dev auto-run is handled by landingPageScene.ts
 
 export function mountPixiRive(container: HTMLElement, maxRenderDimension?: number, sceneConfig?: Partial<SceneConfig>): Engine {
     return new Engine(container, maxRenderDimension, sceneConfig);
