@@ -226,3 +226,44 @@ Press **1** for detailed performance analysis including:
 - [ ] Create filter parameter adjustment UI
 - [ ] Implement real-time pipeline visualization
 - [ ] Add preset management system
+
+
+<!-- 1. Debug System (Lines ~300-400)
+Debug texture cycling logic
+Keyboard event handling for debug controls
+Debug sprite management
+refreshDebugTextures() function
+Could go to: src/dev/debugSystem.ts -->
+
+<!-- 2. Performance Monitoring (Lines ~500-600)
+Performance monitor initialization
+Performance reporting logic
+Performance overlay management
+Could go to: src/dev/performanceMointor.ts -->
+
+3. Mouse Tracking & Event Handling (Lines ~600-700)
+Mouse position tracking
+Mouse update scheduling
+Rive mouse position updates
+CSS to renderer coordinate conversion
+Could go to: src/pipeline/inputManager.ts or src/pipeline/eventHandler.ts
+
+4. Resize Management (Lines ~700-800)
+Resize debouncing logic
+Resize event handling
+Canvas sizing and positioning
+Could go to: src/pipeline/resizeManager.ts
+
+5. Rive Canvas Management (Lines ~800-900)
+Rive canvas layering setup
+Rive canvas pause/resume during resize
+Rive canvas cleanup
+Could go to: src/pipeline/riveManager.ts
+6. Scene Container Management (Lines ~200-300)
+Scene container creation logic
+Scene container error handling
+Could go to: src/pipeline/sceneManager.ts
+7. Animation Loop Management (Lines ~400-500)
+Animation loop setup
+Frame timing logic
+Could go to: src/pipeline/animationManager.ts

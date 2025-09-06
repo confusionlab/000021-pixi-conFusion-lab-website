@@ -5,6 +5,10 @@ import type { CombineContext } from '../rt/rtCombine';
 import { createCombinePass, updateCombinedContent, resizeCombinePass, cleanupCombinePass } from '../rt/rtCombine';
 import type { PixiGraphicContext } from '../rt/rtPixiGraphic';
 import { createPixiGraphicContext, setSceneContainer, renderSceneToTextures, resizePixiGraphicContext, cleanupPixiGraphicContext } from '../rt/rtPixiGraphic';
+import type { DebugSystemContext } from '../dev/debugSystem';
+import { createDebugSystem, initializeDebugSystem, refreshDebugTextures, handleDebugResize, logDebugControls, cleanupDebugSystem } from '../dev/debugSystem';
+import type { PerformanceManagerContext } from '../dev/performanceManager';
+import { createPerformanceManager, initializePerformanceManager, updatePerformanceManager, logPerformanceReport, clearPerformanceData, togglePerformanceMonitoring, togglePerformanceOverlay, cleanupPerformanceManager } from '../dev/performanceManager';
 import { RiveCanvas } from './riveCanvas';
 import { RtRive } from '../rt/rtRive';
 // import { labelRenderTexture } from '../dev/renderTexturePerformanceMonitor';
@@ -51,13 +55,10 @@ export class Engine {
     private rtBlurMapRive: RtRive;
     private pipeline?: RenderPipeline;
     private isResizing: boolean = false;
-    private debugTextures: { name: string; texture: PIXI.Texture }[] = [];
-    private debugIndex: number = 0;
-    private keydownHandler?: (e: KeyboardEvent) => void;
+    private debugSystem: DebugSystemContext;
     private mouseX: number = 0;
     private mouseY: number = 0;
     private mouseUpdateScheduled: boolean = false;
-    private debugSprite?: PIXI.Sprite;
     private useRive: boolean; // Flag to enable/disable Rive
     private usePixi: boolean; // Flag to enable/disable Pixi main container
     private riveOnTop: boolean; // Flag to control which is on top (true = Rive on top, false = Pixi on top)
@@ -69,8 +70,8 @@ export class Engine {
     // Pixi graphic context for managing tagged scene content
     private pixiGraphic: PixiGraphicContext;
     private animationFrameId?: number;
-    // Removed eventOverlay - using data binding instead
-    private renderTextureMonitor?: any; // Type will be resolved dynamically in dev mode
+    // Performance monitoring system
+    private performanceManager: PerformanceManagerContext;
     private finalOutputSprite?: PIXI.Sprite; // Production sprite to display final composite
     private maxRenderDimension: number;
     private resizeDebounceId: number | null = null;
@@ -166,10 +167,11 @@ export class Engine {
         // Initialize Pixi graphic context for managing tagged scene content
         this.pixiGraphic = createPixiGraphicContext(this.app);
 
-        // Create integrated performance monitor (development only)
-        if (__DEV__) {
-            this.initializePerformanceMonitor();
-        }
+        // Initialize debug system
+        this.debugSystem = createDebugSystem();
+
+        // Initialize performance monitoring system
+        this.performanceManager = createPerformanceManager();
 
         // Handle resize events (debounced to avoid thrashing during interactive resize)
         this.handleResize();
@@ -267,15 +269,53 @@ export class Engine {
         // Initialize all passes once
         this.pipeline.createAll();
 
-        // Setup debug texture cycling (development only)
+        // Initialize performance monitoring system (development only) - async initialization
         if (__DEV__) {
-            this.debugIndex = 0;
-            // Stage a dedicated debug sprite
-            this.debugSprite = new PIXI.Sprite();
-            this.debugSprite.x = 0;
-            this.debugSprite.y = 0;
-            this.app.stage.addChild(this.debugSprite);
-            this.refreshDebugTextures();
+            initializePerformanceManager(this.app, this.performanceManager, this.pipeline).then(() => {
+                console.log('📊 Performance monitoring system ready');
+            }).catch((error) => {
+                console.warn('Failed to initialize performance monitoring:', error);
+            });
+        }
+
+        // Initialize debug system (development only)
+        if (__DEV__) {
+            initializeDebugSystem(this.app, this.debugSystem, this.pipeline, this.performanceManager.renderTextureMonitor, {
+                onToggleRive: () => {
+                    this.useRive = !this.useRive;
+                    console.log(`Rive ${this.useRive ? 'enabled' : 'disabled'}`);
+                    this.updateCombinedContent();
+                },
+                onTogglePixi: () => {
+                    this.usePixi = !this.usePixi;
+                    console.log(`Pixi ${this.usePixi ? 'enabled' : 'disabled'}`);
+                    this.updateCombinedContent();
+                },
+                onToggleLayer: () => {
+                    this.riveOnTop = !this.riveOnTop;
+                    console.log(`Rive is now ${this.riveOnTop ? 'on top' : 'on bottom'}`);
+                    this.updateCombinedContent();
+                },
+                onShowState: () => {
+                    console.log(`Current state: Rive=${this.useRive}, Pixi=${this.usePixi}, RiveOnTop=${this.riveOnTop}`);
+                },
+                onPerformanceReport: () => {
+                    logPerformanceReport(this.performanceManager);
+                },
+                onClearPerformance: () => {
+                    clearPerformanceData(this.performanceManager);
+                    console.log('Performance data cleared');
+                },
+                onTogglePerformanceMonitoring: () => {
+                    const newState = togglePerformanceMonitoring(this.performanceManager);
+                    console.log(`Performance monitoring ${newState ? 'enabled' : 'disabled'}`);
+                },
+                onTogglePerformanceOverlay: () => {
+                    const newState = togglePerformanceOverlay(this.performanceManager);
+                    console.log(`Performance overlay ${newState ? 'shown' : 'hidden'}`);
+                }
+            });
+            refreshDebugTextures(this.app, this.debugSystem, this.pixiGraphic, this.mainCombine, this.shadingCombine, this.blurMapCombine, this.pipeline);
         } else {
             // Production mode: Create sprite to display final composite output
             this.finalOutputSprite = new PIXI.Sprite();
@@ -283,91 +323,6 @@ export class Engine {
             this.finalOutputSprite.y = 0;
             this.app.stage.addChild(this.finalOutputSprite);
             console.log('🎭 Production output sprite created');
-        }
-        if (__DEV__) {
-            this.keydownHandler = (e: KeyboardEvent) => {
-                if (this.debugTextures.length === 0) return;
-                
-                // Debug texture cycling
-                if (e.key === 'ArrowRight') {
-                    this.debugIndex = (this.debugIndex + 1) % this.debugTextures.length;
-                    const selected = this.debugTextures[this.debugIndex];
-                    if (this.debugSprite) {
-                        const base = selected && selected.texture ? selected.texture.baseTexture : null;
-                        if (selected && selected.texture && base && base.valid && base.width > 0 && base.height > 0) {
-                            this.debugSprite.texture = selected.texture;
-                            this.debugSprite.width = this.app.renderer.width;
-                            this.debugSprite.height = this.app.renderer.height;
-                            base.scaleMode = PIXI.SCALE_MODES.LINEAR;
-                            this.debugSprite.visible = true;
-                        } else {
-                            this.debugSprite.texture = PIXI.Texture.EMPTY;
-                            this.debugSprite.visible = false;
-                        }
-                    }
-                    console.log(`Debug view: ${selected.name} (${this.debugIndex + 1}/${this.debugTextures.length})`);
-                } else if (e.key === 'ArrowLeft') {
-                    this.debugIndex = (this.debugIndex - 1 + this.debugTextures.length) % this.debugTextures.length;
-                    const selected = this.debugTextures[this.debugIndex];
-                    if (this.debugSprite) {
-                        const base = selected && selected.texture ? selected.texture.baseTexture : null;
-                        if (selected && selected.texture && base && base.valid && base.width > 0 && base.height > 0) {
-                            this.debugSprite.texture = selected.texture;
-                            this.debugSprite.width = this.app.renderer.width;
-                            this.debugSprite.height = this.app.renderer.height;
-                            base.scaleMode = PIXI.SCALE_MODES.LINEAR;
-                            this.debugSprite.visible = true;
-                        } else {
-                            this.debugSprite.texture = PIXI.Texture.EMPTY;
-                            this.debugSprite.visible = false;
-                        }
-                    }
-                    console.log(`Debug view: ${selected.name} (${this.debugIndex + 1}/${this.debugTextures.length})`);
-                }
-                // Toggle Rive on/off
-                else if (e.key === 'r' || e.key === 'R') {
-                    this.useRive = !this.useRive;
-                    console.log(`Rive ${this.useRive ? 'enabled' : 'disabled'}`);
-                    this.updateCombinedContent();
-                }
-                // Toggle Pixi on/off
-                else if (e.key === 'p' || e.key === 'P') {
-                    this.usePixi = !this.usePixi;
-                    console.log(`Pixi ${this.usePixi ? 'enabled' : 'disabled'}`);
-                    this.updateCombinedContent();
-                }
-                // Toggle which is on top
-                else if (e.key === 't' || e.key === 'T') {
-                    this.riveOnTop = !this.riveOnTop;
-                    console.log(`Rive is now ${this.riveOnTop ? 'on top' : 'on bottom'}`);
-                    this.updateCombinedContent();
-                }
-                // Show current state
-                else if (e.key === 's' || e.key === 'S') {
-                    console.log(`Current state: Rive=${this.useRive}, Pixi=${this.usePixi}, RiveOnTop=${this.riveOnTop}`);
-                }
-                // Performance monitoring shortcuts (development only)
-                else if (e.key === '1') {
-                    this.renderTextureMonitor?.logPerformanceReport();
-                } else if (e.key === '2') {
-                    this.renderTextureMonitor?.clear();
-                    console.log('Performance data cleared');
-                } else if (e.key === '3') {
-                    if (this.renderTextureMonitor) {
-                        const stats = this.renderTextureMonitor.getStatistics();
-                        const newState = stats.totalCalls === 0; // If no calls yet, enable it
-                        this.renderTextureMonitor.setEnabled(newState);
-                        console.log(`Performance monitoring ${newState ? 'enabled' : 'disabled'}`);
-                    }
-                } else if (e.key === '4') {
-                    if (this.renderTextureMonitor) {
-                        const isVisible = this.renderTextureMonitor.getStatistics().totalCalls > 0; // Simple check
-                        this.renderTextureMonitor.setOverlayVisible(!isVisible);
-                        console.log(`Performance overlay ${!isVisible ? 'shown' : 'hidden'}`);
-                    }
-                }
-            };
-            document.addEventListener('keydown', this.keydownHandler);
         }
 
         // Handle page unload for cleanup
@@ -378,14 +333,7 @@ export class Engine {
             console.log('🎮 Game initialized with performance monitoring');
             console.log(`📐 Renderer size: ${this.app.renderer.width}x${this.app.renderer.height} (max: ${this.maxRenderDimension})`);
             console.log(`🖥️ Window size: ${window.innerWidth}x${window.innerHeight}`);
-            console.log('📊 Performance shortcuts:');
-            console.log('  1 - Detailed performance report');
-            console.log('  2 - Monitor performance report');
-            console.log('  3 - Toggle profiling on/off');
-            console.log('  4 - Clear performance data');
-            console.log('  5 - Render texture performance report');
-            console.log('  6 - Toggle render texture monitoring');
-            console.log('  7 - Toggle render texture overlay visibility');
+            logDebugControls();
         } else {
             // Production debugging info
             console.log('🚀 PixiRive Engine - Production Build');
@@ -469,6 +417,10 @@ export class Engine {
                 this.animationFrameId = requestAnimationFrame(tick);
                 return;
             }
+            
+            // Update performance monitoring
+            updatePerformanceManager(this.performanceManager);
+            
             // Render scene-provided layers
             renderSceneToTextures(this.app, this.pixiGraphic);
             // Update combined content
@@ -491,21 +443,6 @@ export class Engine {
         this.animationFrameId = requestAnimationFrame(tick);
     }
 
-    private async initializePerformanceMonitor(): Promise<void> {
-        if (!__DEV__) return;
-        
-        try {
-            const { RenderTexturePerformanceMonitor } = await import('../dev/renderTexturePerformanceMonitor');
-            this.renderTextureMonitor = new RenderTexturePerformanceMonitor(this.app.renderer as PIXI.Renderer);
-            
-            // Set the pipeline reference after initialization
-            if (this.pipeline) {
-                this.renderTextureMonitor.setPipeline(this.pipeline);
-            }
-        } catch (error) {
-            console.warn('Failed to load performance monitor:', error);
-        }
-    }
 
     private onResize(): void {
         // Mark as resizing immediately so per-frame work can early-out
@@ -583,11 +520,8 @@ export class Engine {
         canvas.style.width = '100%';
         canvas.style.height = '100%';
 
-        // Temporarily hide debug sprite to avoid rendering a destroyed texture during resize
-        const shouldRestoreVisibility = !!this.debugSprite && this.debugSprite.visible;
-        if (this.debugSprite) {
-            this.debugSprite.visible = false;
-        }
+        // Handle debug system resize
+        const shouldRestoreVisibility = !!this.debugSystem.debugSprite && this.debugSystem.debugSprite.visible;
 
         // Resize the combine passes
         resizeCombinePass(this.app, this.mainCombine);
@@ -643,31 +577,8 @@ export class Engine {
 
         // Refresh debug textures to use resized render textures (development only)
         if (__DEV__) {
-            const currentDebugIndex = this.debugIndex;
-            this.refreshDebugTextures();
-            // Restore the user's debug selection after refresh
-            this.debugIndex = Math.min(currentDebugIndex, this.debugTextures.length - 1);
-            if (this.debugTextures.length > 0) {
-                const selected = this.debugTextures[this.debugIndex];
-                if (this.debugSprite) {
-                    const base = selected && selected.texture ? selected.texture.baseTexture : null;
-                    if (selected && selected.texture && base && base.valid && base.width > 0 && base.height > 0) {
-                        this.debugSprite.texture = selected.texture;
-                        this.debugSprite.width = this.app.renderer.width;
-                        this.debugSprite.height = this.app.renderer.height;
-                        base.scaleMode = PIXI.SCALE_MODES.LINEAR;
-                        this.debugSprite.visible = true;
-                    } else {
-                        this.debugSprite.texture = PIXI.Texture.EMPTY;
-                        this.debugSprite.visible = false;
-                    }
-                }
-            }
-        }
-
-        // Restore sprite visibility after textures are valid (development only)
-        if (__DEV__ && this.debugSprite && shouldRestoreVisibility) {
-            this.debugSprite.visible = true;
+            refreshDebugTextures(this.app, this.debugSystem, this.pixiGraphic, this.mainCombine, this.shadingCombine, this.blurMapCombine, this.pipeline);
+            handleDebugResize(this.app, this.debugSystem, shouldRestoreVisibility);
         }
         // Proactively free unused GPU resources and reset GL state (helps Safari)
         try {
@@ -704,10 +615,6 @@ export class Engine {
         if (this.pipeline) {
             this.pipeline.cleanupAll();
         }
-        if (this.keydownHandler) {
-            document.removeEventListener('keydown', this.keydownHandler);
-        }
-        
         // Clean up combine passes
         cleanupCombinePass(this.mainCombine);
         cleanupCombinePass(this.shadingCombine);
@@ -715,10 +622,11 @@ export class Engine {
         // Clean up Pixi graphic context
         cleanupPixiGraphicContext(this.pixiGraphic);
         
-        // Clean up debug sprite (development only)
-        if (__DEV__ && this.debugSprite) {
-            this.debugSprite.destroy();
-        }
+        // Clean up debug system
+        cleanupDebugSystem(this.debugSystem);
+        
+        // Clean up performance monitoring system
+        cleanupPerformanceManager(this.performanceManager);
         
         this.rtMainRive.cleanup();
         this.rtShadingRive.cleanup();
@@ -726,49 +634,9 @@ export class Engine {
         this.canvasMainRive.cleanup();
         this.canvasShadingRive.cleanup();
         this.canvasBlurMapRive.cleanup();
-        this.renderTextureMonitor?.destroy();
         // Event overlay cleanup removed - using data binding instead
     }
 
-    private refreshDebugTextures(): void {
-        if (!__DEV__) return;
-        
-        this.debugTextures = [];
-        
-        // Add individual Pixi render textures for debugging
-        this.debugTextures.push({ name: 'rtMainPixi', texture: this.pixiGraphic.rtMainPixi });
-        this.debugTextures.push({ name: 'rtShadingPixi', texture: this.pixiGraphic.rtShadingPixi });
-        this.debugTextures.push({ name: 'rtBlurMapPixi', texture: this.pixiGraphic.rtBlurMapPixi });
-        
-        // Add combined textures (Pixi + Rive) for main, shading, and blurmap
-        this.debugTextures.push({ name: 'rtMain (Combined)', texture: this.mainCombine.rtCombined });
-        this.debugTextures.push({ name: 'rtShading (Combined)', texture: this.shadingCombine.rtCombined });
-        this.debugTextures.push({ name: 'rtBlurMap (Combined)', texture: this.blurMapCombine.rtCombined });
-        
-        // Add individual post-processing render textures
-        if (this.pipeline) {
-            const fromPipeline = this.pipeline.getDebugTextures();
-            // Keep stable ordering for post-processing RTs
-            const order = ['rtBlob', 'rtWobble', 'rtBlurred', 'rtComposite'];
-            order.forEach((name) => {
-                const found = fromPipeline.find(t => t.name === name);
-                if (found) this.debugTextures.push(found);
-            });
-        }
-        
-        if (!this.debugSprite) return;
-        if (this.debugTextures.length === 0) return;
-        this.debugIndex = this.debugTextures.length - 1;
-        const selected = this.debugTextures[this.debugIndex];
-        const base = selected && selected.texture ? selected.texture.baseTexture : null;
-        if (selected && selected.texture && base && base.valid && base.width > 0 && base.height > 0) {
-            this.debugSprite.texture = selected.texture;
-            this.debugSprite.visible = true;
-        } else {
-            this.debugSprite.texture = PIXI.Texture.EMPTY;
-            this.debugSprite.visible = false;
-        }
-    }
 
     /**
      * Updates the combined main content by combining Pixi and Rive content.
