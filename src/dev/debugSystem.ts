@@ -145,7 +145,7 @@ export function refreshDebugTextures(
     // Add individual post-processing render textures
     if (pipeline) {
         const fromPipeline = pipeline.getDebugTextures();
-        // Keep stable ordering for post-processing RTs
+        // Keep stable ordering for post-processing RTs (rtAntialiasing may not exist if disabled)
         const order = ['rtBlob', 'rtWobble', 'rtAntialiasing', 'rtBlurred', 'rtComposite'];
         order.forEach((name) => {
             const found = fromPipeline.find((t: any) => t.name === name);

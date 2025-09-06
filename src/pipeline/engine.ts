@@ -86,6 +86,7 @@ export class Engine {
             // Antialiasing pass defaults
             antialiasingStrength: 2.0,
             antialiasingQuality: 1.5,
+            antialiasingSharpenStrength: 0.3,
             ...sceneConfig
         };
         
@@ -242,14 +243,23 @@ export class Engine {
             fps: config.wobbleFPS,
         });
         this.pipeline.addPass(wobblePass);
-        // Antialiasing from rtWobble -> rtAntialiasing
-        const antialiasingPass = createAntialiasingAdapter('antialiasing', 'rtWobble', 'rtAntialiasing', {
-            strength: config.antialiasingStrength,
-            quality: config.antialiasingQuality,
-        });
-        this.pipeline.addPass(antialiasingPass);
-        // Progressive blur: rtAntialiasing x rtBlurMap -> rtBlurred
-        const blurredPass = createBlurredAdapter('blurred', 'rtAntialiasing', 'rtBlurMapCombined', 'rtBlurred', SCALE_BLURRED, {
+        
+        // Check if antialiasing is enabled (any parameter > 0)
+        const isAntialiasingEnabled = config.antialiasingStrength > 0 || config.antialiasingQuality > 0 || config.antialiasingSharpenStrength > 0;
+        
+        // Antialiasing from rtWobble -> rtAntialiasing (only if enabled)
+        if (isAntialiasingEnabled) {
+            const antialiasingPass = createAntialiasingAdapter('antialiasing', 'rtWobble', 'rtAntialiasing', {
+                strength: config.antialiasingStrength,
+                quality: config.antialiasingQuality,
+                sharpenStrength: config.antialiasingSharpenStrength,
+            });
+            this.pipeline.addPass(antialiasingPass);
+        }
+        
+        // Progressive blur: use rtAntialiasing if enabled, otherwise rtWobble
+        const blurredInputKey = isAntialiasingEnabled ? 'rtAntialiasing' : 'rtWobble';
+        const blurredPass = createBlurredAdapter('blurred', blurredInputKey, 'rtBlurMapCombined', 'rtBlurred', SCALE_BLURRED, {
             blurStrength: config.blurredStrength,
             blurQuality: config.blurredQuality,
             noiseGrain: config.blurredNoiseGrain,

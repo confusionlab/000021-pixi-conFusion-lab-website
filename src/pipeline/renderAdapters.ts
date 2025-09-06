@@ -197,7 +197,7 @@ export function createWobbleAdapter(name: string, inputKey: string, outputKey: s
     return handle;
 }
 
-export function createAntialiasingAdapter(name: string, inputKey: string, outputKey: string, opts?: { strength?: number; quality?: number; }): PassHandle<AntialiasingPassContext> & { setParams: (p: { strength?: number; quality?: number; }) => void } {
+export function createAntialiasingAdapter(name: string, inputKey: string, outputKey: string, opts?: { strength?: number; quality?: number; sharpenStrength?: number; }): PassHandle<AntialiasingPassContext> & { setParams: (p: { strength?: number; quality?: number; sharpenStrength?: number; }) => void } {
     let ctxRef: AntialiasingPassContext | undefined;
     const handle = {
         name,
@@ -207,7 +207,7 @@ export function createAntialiasingAdapter(name: string, inputKey: string, output
         create: (app: PIXI.Application, resources: ResourceMap) => {
             const src = resources.get(inputKey);
             if (!src) throw new Error(`AntialiasingAdapter: missing resource ${inputKey}`);
-            const ctx = createAntialiasingPass(app, src, opts?.strength, opts?.quality);
+            const ctx = createAntialiasingPass(app, src, opts?.strength, opts?.quality, opts?.sharpenStrength);
             ctxRef = ctx;
             (handle as any).ctx = ctx;
             resources.set(outputKey, ctx.rtAntialiasing);
@@ -228,12 +228,13 @@ export function createAntialiasingAdapter(name: string, inputKey: string, output
             if (!ctxRef) return;
             cleanupAntialiasingPass(ctxRef);
         },
-        setParams: (p: { strength?: number; quality?: number; }) => {
+        setParams: (p: { strength?: number; quality?: number; sharpenStrength?: number; }) => {
             if (!ctxRef) return;
             if (typeof p.strength === 'number') ctxRef.strength = p.strength;
             if (typeof p.quality === 'number') ctxRef.quality = p.quality;
+            if (typeof p.sharpenStrength === 'number') ctxRef.sharpenStrength = p.sharpenStrength;
         }
-    } as PassHandle<AntialiasingPassContext> & { setParams: (p: { strength?: number; quality?: number; }) => void };
+    } as PassHandle<AntialiasingPassContext> & { setParams: (p: { strength?: number; quality?: number; sharpenStrength?: number; }) => void };
     return handle;
 }
 

@@ -83,9 +83,9 @@ const HOME_SCENE_CONFIG: SceneConfig = {
 	scaleRiveMain: 0.5,      // default keep
 	scaleRiveShading: 0.25,  // default keep
 	scaleRiveBlurMap: 0.25,  // default keep
-	scaleBlob: 0.5,          // default from rtBlob
+	scaleBlob: 1,          // default from rtBlob
 	scaleBlurred: 1,       // tuned for performance from rtBlurred
-	scaleBlurMapPixi: 1,     // default from blurMap container adapter usage
+	scaleBlurMapPixi: 0.25,     // default from blurMap container adapter usage
 	
 	// Layer control flags
 	useRive: true,           // Flag to enable/disable Rive
@@ -108,8 +108,9 @@ const HOME_SCENE_CONFIG: SceneConfig = {
 	wobbleFPS: 3,
 
 	// Antialiasing pass params
-	antialiasingStrength: 2.0,
-	antialiasingQuality: 1.5,
+	antialiasingStrength: 0,
+	antialiasingQuality: 0,
+	antialiasingSharpenStrength: 0,
 
 	// Blurred pass params (mirror rtBlurred defaults)
 	blurredStrength: 45.0,

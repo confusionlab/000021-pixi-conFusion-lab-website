@@ -2,6 +2,7 @@ import * as PIXI from 'pixi.js';
 
 const DEFAULT_ANTIALIASING_STRENGTH = 2.0; // Antialiasing strength multiplier (increased for more impact)
 const DEFAULT_ANTIALIASING_QUALITY = 1.5;  // Quality level (1.0 = normal, 2.0+ = higher quality)
+const DEFAULT_SHARPEN_STRENGTH = 0.3;      // Sharpen strength to counteract blur
 
 export interface AntialiasingPassContext {
     rtAntialiasing: PIXI.RenderTexture;
@@ -10,9 +11,10 @@ export interface AntialiasingPassContext {
     antialiasingFilter: PIXI.Filter;
     strength: number;
     quality: number;
+    sharpenStrength: number;
 }
 
-export function createAntialiasingPass(app: PIXI.Application, sourceTexture: PIXI.RenderTexture, strength: number = DEFAULT_ANTIALIASING_STRENGTH, quality: number = DEFAULT_ANTIALIASING_QUALITY): AntialiasingPassContext {
+export function createAntialiasingPass(app: PIXI.Application, sourceTexture: PIXI.RenderTexture, strength: number = DEFAULT_ANTIALIASING_STRENGTH, quality: number = DEFAULT_ANTIALIASING_QUALITY, sharpenStrength: number = DEFAULT_SHARPEN_STRENGTH): AntialiasingPassContext {
     const frag = `
         precision highp float;
         varying vec2 vTextureCoord;
@@ -20,6 +22,7 @@ export function createAntialiasingPass(app: PIXI.Application, sourceTexture: PIX
         uniform vec4 inputSize;    // (w, h, 1/w, 1/h)
         uniform float uStrength;   // Antialiasing strength
         uniform float uQuality;    // Quality level
+        uniform float uSharpenStrength; // Sharpen strength to counteract blur
 
         // Enhanced antialiasing with edge detection and multi-pass smoothing
         void main(){
@@ -90,6 +93,13 @@ export function createAntialiasingPass(app: PIXI.Application, sourceTexture: PIX
             // Apply strength-based blending
             result = mix(center, result, uStrength);
             
+            // Apply sharpen effect to counteract blur
+            if (uSharpenStrength > 0.0) {
+                // Unsharp mask: center * (1 + sharpen) - blurred * sharpen
+                vec4 sharpenResult = result * (1.0 + uSharpenStrength) - center * uSharpenStrength;
+                result = mix(result, sharpenResult, uSharpenStrength);
+            }
+            
             gl_FragColor = result;
         }
     `;
@@ -97,6 +107,7 @@ export function createAntialiasingPass(app: PIXI.Application, sourceTexture: PIX
     const antialiasingFilter = new PIXI.Filter(undefined, frag, {
         uStrength: strength,
         uQuality: quality,
+        uSharpenStrength: sharpenStrength,
     });
 
     const inputSprite = new PIXI.Sprite(sourceTexture);
@@ -118,6 +129,7 @@ export function createAntialiasingPass(app: PIXI.Application, sourceTexture: PIX
         antialiasingFilter,
         strength,
         quality,
+        sharpenStrength,
     };
 }
 
@@ -128,6 +140,7 @@ export function renderAntialiasingPass(app: PIXI.Application, ctx: AntialiasingP
     
     (ctx.antialiasingFilter.uniforms as any).uStrength = ctx.strength;
     (ctx.antialiasingFilter.uniforms as any).uQuality = ctx.quality;
+    (ctx.antialiasingFilter.uniforms as any).uSharpenStrength = ctx.sharpenStrength;
     app.renderer.render(ctx.inputSprite, { renderTexture: ctx.rtAntialiasing, clear: true });
 }
 

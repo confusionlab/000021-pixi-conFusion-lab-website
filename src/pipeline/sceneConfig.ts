@@ -38,6 +38,7 @@ export interface SceneConfig {
 	// Antialiasing pass params
 	antialiasingStrength: number;
 	antialiasingQuality: number;
+	antialiasingSharpenStrength: number;
 
 	// Blurred pass params
 	blurredStrength: number;
