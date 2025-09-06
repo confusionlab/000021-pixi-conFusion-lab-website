@@ -11,9 +11,11 @@ import type { PerformanceManagerContext } from '../dev/performanceManager';
 import { createPerformanceManager, initializePerformanceManager, updatePerformanceManager, logPerformanceReport, clearPerformanceData, togglePerformanceMonitoring, togglePerformanceOverlay, cleanupPerformanceManager } from '../dev/performanceManager';
 import type { InputManagerContext } from './inputManager';
 import { createInputManager, initializeInputManager, updateRiveMousePositions, cssToRenderer, handleInputResize, cleanupInputManager } from './inputManager';
+import type { ResizeManagerContext } from './resizeManager';
+import { createResizeManager, initializeResizeManager, performCompleteResize, cleanupResizeManager } from './resizeManager';
 import { RiveCanvas } from './riveCanvas';
 import { RtRive } from '../rt/rtRive';
-// import { labelRenderTexture } from '../dev/renderTexturePerformanceMonitor';
+import { labelRenderTexture } from '../dev/renderTexturePerformanceMonitor';
 import { getCappedSize, DEFAULT_MAX_RENDER_DIMENSION } from './resolution';
 import type { SceneConfig } from './sceneConfig';
 
@@ -22,13 +24,6 @@ declare const __BUILD_TIME__: string;
 declare const __BUILD_VERSION__: string;
 declare const __GIT_COMMIT__: string;
 declare const __VERCEL_ENV__: string;
-
-// Simple utility function for labeling render textures (dev only)
-function labelRenderTexture(renderTexture: PIXI.RenderTexture, label: string): void {
-    if (__DEV__) {
-        (renderTexture as any).label = label;
-    }
-}
 
 // Default configuration for backward compatibility
 const DEFAULT_RIVE_FILE_URL = 'https://confusion-lab-graphics.vercel.app/rive/confusion_lab_landing_page.riv';
@@ -56,7 +51,6 @@ export class Engine {
     private rtShadingRive: RtRive;
     private rtBlurMapRive: RtRive;
     private pipeline?: RenderPipeline;
-    private isResizing: boolean = false;
     private debugSystem: DebugSystemContext;
     private useRive: boolean; // Flag to enable/disable Rive
     private usePixi: boolean; // Flag to enable/disable Pixi main container
@@ -73,9 +67,10 @@ export class Engine {
     private performanceManager: PerformanceManagerContext;
     // Input management system
     private inputManager: InputManagerContext;
+    // Resize management system
+    private resizeManager: ResizeManagerContext;
     private finalOutputSprite?: PIXI.Sprite; // Production sprite to display final composite
     private maxRenderDimension: number;
-    private resizeDebounceId: number | null = null;
 
     constructor(mountContainer?: HTMLElement, maxRenderDimension: number = DEFAULT_MAX_RENDER_DIMENSION, sceneConfig?: Partial<SceneConfig>) {
         console.log('🚀 Engine constructor called', { mountContainer, maxRenderDimension, __DEV__ });
@@ -177,9 +172,8 @@ export class Engine {
         // Initialize input management system
         this.inputManager = createInputManager();
 
-        // Handle resize events (debounced to avoid thrashing during interactive resize)
-        this.handleResize();
-        window.addEventListener('resize', () => this.onResize());
+        // Initialize resize management system
+        this.resizeManager = createResizeManager(this.maxRenderDimension);
 
         // Initialize input management system with Rive canvases
         initializeInputManager(this.app, this.inputManager, this.canvasMainRive, this.canvasShadingRive, this.canvasBlurMapRive);
@@ -272,6 +266,9 @@ export class Engine {
 
         // Initialize all passes once
         this.pipeline.createAll();
+
+        // Initialize resize management system
+        initializeResizeManager(this.app, this.resizeManager, () => this.handleResize());
 
         // Initialize performance monitoring system (development only) - async initialization
         if (__DEV__) {
@@ -417,7 +414,7 @@ export class Engine {
 
     private startAnimationLoop(): void {
         const tick = () => {
-            if (this.isResizing) {
+            if (this.resizeManager.isResizing) {
                 this.animationFrameId = requestAnimationFrame(tick);
                 return;
             }
@@ -448,129 +445,32 @@ export class Engine {
     }
 
 
-    private onResize(): void {
-        // Mark as resizing immediately so per-frame work can early-out
-        this.isResizing = true;
-        if (this.resizeDebounceId !== null) {
-            clearTimeout(this.resizeDebounceId);
-        }
-        // Coalesce multiple resize events into a single heavy resize
-        this.resizeDebounceId = window.setTimeout(() => {
-            this.resizeDebounceId = null;
-            this.handleResize();
-        }, 200);
-    }
-
     private setupRiveCanvasLayering(): void {
         // Z-index is now managed by CSS for consistent layering
         // No need for event delegation overlay anymore - using data binding instead
     }
 
-
     private handleResize(): void {
-        // Pause Rive during heavy resize work
-        this.canvasMainRive.pause();
-        this.canvasShadingRive.pause();
-        this.canvasBlurMapRive.pause();
-
-        // Update the renderer size to match the viewport
-        this.isResizing = true;
-        const capped = getCappedSize(window.innerWidth, window.innerHeight, this.maxRenderDimension);
-        this.app.renderer.resize(capped.width, capped.height);
-        
-        // Update CSS canvas size to fill parent container
-        const canvas = this.app.view as HTMLCanvasElement;
-        canvas.style.width = '100%';
-        canvas.style.height = '100%';
-
-        // Handle debug system resize
-        const shouldRestoreVisibility = !!this.debugSystem.debugSprite && this.debugSystem.debugSprite.visible;
-
-        // Resize the combine passes
-        resizeCombinePass(this.app, this.mainCombine);
-        resizeCombinePass(this.app, this.shadingCombine);
-        resizeCombinePass(this.app, this.blurMapCombine);
-        
-        // Re-label render textures for debugging
-        labelRenderTexture(this.mainCombine.rtCombined, 'CombinedMain');
-        labelRenderTexture(this.shadingCombine.rtCombined, 'CombinedShading');
-        labelRenderTexture(this.blurMapCombine.rtCombined, 'CombinedBlurMap');
-
-        // Event overlay removed - using data binding instead
-
-        // Resize Pixi graphic context
-        resizePixiGraphicContext(this.app, this.pixiGraphic);
-
-        // Ensure Rive render targets stay in sync with new renderer dimensions
-        this.rtMainRive.resize();
-        this.rtShadingRive.resize();
-        this.rtBlurMapRive.resize();
-
-        // Update pipeline resource keys to point to resized textures
-        if (this.pipeline) {
-            // Register resized render textures so pipeline passes reference valid data
-            this.pipeline.registerResource('rtMain', this.mainCombine.rtCombined);
-            this.pipeline.registerResource('rtShading', this.shadingCombine.rtCombined);
-            this.pipeline.registerResource('rtBlurMap', this.blurMapCombine.rtCombined);
-            this.pipeline.registerResource('rtBlurMapPixi', this.pixiGraphic.rtBlurMapPixi);
-
-            // Note: Individual Rive render textures are no longer registered for debugging
-            // Only the combined versions (Pixi + Rive) are used for cleaner debugging
-
-            // Ensure shading pass uses the new shading texture
-            const shadingCtx = this.pipeline.getPassContext<ShadingPassContext>('shadingPost');
-            if (shadingCtx) {
-                shadingCtx.rtShading = this.shadingCombine.rtCombined;
-                shadingCtx.sourceSprite.texture = this.shadingCombine.rtCombined;
-            }
-
-            // Resize downstream passes
-            this.pipeline.resizeAll();
-
-            // Re-render containers and update combined textures
-            this.updateCombinedContent();
-            this.updateShadingCombinedContent();
-            this.updateBlurMapCombinedContent();
-
-            // Run the pipeline once with the refreshed resources
-            if (this.pipeline) {
-                this.pipeline.renderAll();
-            }
-        }
-
-        // Refresh debug textures to use resized render textures (development only)
-        if (__DEV__) {
-            refreshDebugTextures(this.app, this.debugSystem, this.pixiGraphic, this.mainCombine, this.shadingCombine, this.blurMapCombine, this.pipeline);
-            handleDebugResize(this.app, this.debugSystem, shouldRestoreVisibility);
-        }
-        // Proactively free unused GPU resources and reset GL state (helps Safari)
-        try {
-            const r: any = (this.app.renderer as any);
-            if (r && r.textureGC && typeof r.textureGC.run === 'function') {
-                r.textureGC.run();
-            }
-            if (r && typeof r.reset === 'function') {
-                r.reset();
-            }
-        } catch {}
-
-        this.isResizing = false;
-        // Recalculate mouse remapping after all sizes/textures are updated
-        handleInputResize(this.inputManager);
-
-        // Warm-up one frame after resize and resume Rive playback
-        requestAnimationFrame(() => {
-            try {
-                this.updateCombinedContent();
-                this.updateShadingCombinedContent();
-                this.updateBlurMapCombinedContent();
-                if (this.pipeline) this.pipeline.renderAll();
-            } finally {
-                this.canvasMainRive.resume();
-                this.canvasShadingRive.resume();
-                this.canvasBlurMapRive.resume();
-            }
-        });
+        performCompleteResize(
+            this.app,
+            this.resizeManager,
+            this.mainCombine,
+            this.shadingCombine,
+            this.blurMapCombine,
+            this.pixiGraphic,
+            this.debugSystem,
+            this.inputManager,
+            this.pipeline,
+            this.canvasMainRive,
+            this.canvasShadingRive,
+            this.canvasBlurMapRive,
+            this.rtMainRive,
+            this.rtShadingRive,
+            this.rtBlurMapRive,
+            () => this.updateCombinedContent(),
+            () => this.updateShadingCombinedContent(),
+            () => this.updateBlurMapCombinedContent()
+        );
     }
 
     private cleanup(): void {
@@ -593,6 +493,9 @@ export class Engine {
         
         // Clean up input management system
         cleanupInputManager(this.inputManager);
+        
+        // Clean up resize management system
+        cleanupResizeManager(this.resizeManager);
         
         this.rtMainRive.cleanup();
         this.rtShadingRive.cleanup();

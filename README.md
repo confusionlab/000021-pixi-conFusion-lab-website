@@ -241,12 +241,13 @@ Performance reporting logic
 Performance overlay management
 Could go to: src/dev/performanceMointor.ts -->
 
+<!-- 
 3. Mouse Tracking & Event Handling (Lines ~600-700)
 Mouse position tracking
 Mouse update scheduling
 Rive mouse position updates
 CSS to renderer coordinate conversion
-Could go to: src/pipeline/inputManager.ts
+Could go to: src/pipeline/inputManager.ts -->
 
 4. Resize Management (Lines ~700-800)
 Resize debouncing logic
@@ -259,10 +260,12 @@ Rive canvas layering setup
 Rive canvas pause/resume during resize
 Rive canvas cleanup
 Could go to: src/pipeline/riveManager.ts
+
 6. Scene Container Management (Lines ~200-300)
 Scene container creation logic
 Scene container error handling
 Could go to: src/pipeline/sceneManager.ts
+
 7. Animation Loop Management (Lines ~400-500)
 Animation loop setup
 Frame timing logic
