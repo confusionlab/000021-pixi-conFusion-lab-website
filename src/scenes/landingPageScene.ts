@@ -108,8 +108,8 @@ const HOME_SCENE_CONFIG: SceneConfig = {
 	wobbleFPS: 3,
 
 	// Antialiasing pass params
-	antialiasingStrength: 1.0,
-	antialiasingQuality: 1.0,
+	antialiasingStrength: 2.0,
+	antialiasingQuality: 1.5,
 
 	// Blurred pass params (mirror rtBlurred defaults)
 	blurredStrength: 45.0,

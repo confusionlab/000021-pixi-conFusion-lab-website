@@ -84,8 +84,8 @@ export class Engine {
             backgroundColor: 0x00ff44,
             powerPreference: 'high-performance' as const,
             // Antialiasing pass defaults
-            antialiasingStrength: 1.0,
-            antialiasingQuality: 1.0,
+            antialiasingStrength: 2.0,
+            antialiasingQuality: 1.5,
             ...sceneConfig
         };
         
