@@ -106,8 +106,8 @@ const HOME_SCENE_CONFIG: SceneConfig = {
 	shadingBlurQuality: 8,
 
 	// BlurMap post processing params
-	blurMapBlurRadius: 0,
-	blurMapBlurQuality: 2,
+	blurMapBlurRadius: 60,
+	blurMapBlurQuality: 4,
 
 	// Provide scene-level Pixi content
 	createScenePixiContainer: createSimpleTaggedScene,

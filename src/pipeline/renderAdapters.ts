@@ -314,6 +314,7 @@ export function createBlurMapPostAdapter(name: string, blurMapKey: string, opts?
         create: (app, resources) => {
             const blurMap = resources.get(blurMapKey);
             if (!blurMap) throw new Error(`BlurMapPostAdapter: missing resource ${blurMapKey}`);
+            console.log(`BlurMapPostAdapter: Creating blur map pass with radius ${opts?.blurRadius}, quality ${opts?.blurQuality}`);
             const ctx = createBlurMapPass(app, blurMap, {
                 blurRadius: opts?.blurRadius,
                 blurQuality: opts?.blurQuality,
