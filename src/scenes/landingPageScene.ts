@@ -105,12 +105,9 @@ const HOME_SCENE_CONFIG: SceneConfig = {
 	shadingBackgroundColor: 0xBBC7CF,
 	shadingBlurQuality: 8,
 
-	// BlurMap generator params (mirror blurMapContainer defaults)
+	// BlurMap post processing params
 	blurMapBlurRadius: 0,
 	blurMapBlurQuality: 2,
-	blurMapCircleRadius: 60,
-	blurMapOrbitRadius: 100,
-	blurMapRotationSpeed: 0.02,
 
 	// Provide scene-level Pixi content
 	createScenePixiContainer: createSimpleTaggedScene,

@@ -52,12 +52,9 @@ export interface SceneConfig {
 	shadingBackgroundColor: number;
 	shadingBlurQuality: number;
 
-	// BlurMap generator params
+	// BlurMap post processing params
 	blurMapBlurRadius: number;
 	blurMapBlurQuality: number;
-	blurMapCircleRadius: number;
-	blurMapOrbitRadius: number;
-	blurMapRotationSpeed: number;
 
 	// Optional: scene-provided Pixi container factory for unified tagging per scene
 	createScenePixiContainer?: (app: PIXI.Application) => PIXI.Container;

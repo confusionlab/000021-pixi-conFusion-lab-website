@@ -144,9 +144,9 @@ export function resizePipeline(
     resizePixiGraphicContext(app, pixiGraphic);
 
     // Update pipeline resource keys to point to resized textures
-    pipeline.registerResource('rtMain', mainCombine.rtCombined);
-    pipeline.registerResource('rtShading', shadingCombine.rtCombined);
-    pipeline.registerResource('rtBlurMap', blurMapCombine.rtCombined);
+    pipeline.registerResource('rtMainCombined', mainCombine.rtCombined);
+    pipeline.registerResource('rtShadingCombined', shadingCombine.rtCombined);
+    pipeline.registerResource('rtBlurMapCombined', blurMapCombine.rtCombined);
     pipeline.registerResource('rtBlurMapPixi', pixiGraphic.rtBlurMapPixi);
 
     // Note: Individual Rive render textures are no longer registered for debugging

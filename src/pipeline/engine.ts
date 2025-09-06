@@ -1,5 +1,5 @@
 import * as PIXI from 'pixi.js';
-import { RenderPipeline, createBlobAdapter, createBlurredAdapter, createShadingPostAdapter, createCompositeAdapter, createWobbleAdapter } from './renderAdapters';
+import { RenderPipeline, createBlobAdapter, createBlurredAdapter, createShadingPostAdapter, createCompositeAdapter, createWobbleAdapter, createBlurMapPostAdapter } from './renderAdapters';
 import type { ShadingPassContext } from '../rt/rtShading';
 import type { CombineContext } from '../rt/rtCombine';
 import { createCombinePass, updateCombinedContent, resizeCombinePass, cleanupCombinePass } from '../rt/rtCombine';
@@ -197,13 +197,13 @@ export class Engine {
         
         // Initialize the combined content and register with pipeline
         this.updateCombinedContent();
-        this.pipeline.registerResource('rtMain', this.mainCombine.rtCombined);
+        this.pipeline.registerResource('rtMainCombined', this.mainCombine.rtCombined);
         
         // Register combined textures for shading and blurmap (following same pattern as rtMain)
         this.updateShadingCombinedContent();
         this.updateBlurMapCombinedContent();
-        this.pipeline.registerResource('rtShading', this.shadingCombine.rtCombined);
-        this.pipeline.registerResource('rtBlurMap', this.blurMapCombine.rtCombined);
+        this.pipeline.registerResource('rtShadingCombined', this.shadingCombine.rtCombined);
+        this.pipeline.registerResource('rtBlurMapCombined', this.blurMapCombine.rtCombined);
         // Register Pixi blurmap source texture produced by the scene
         this.pipeline.registerResource('rtBlurMapPixi', this.pixiGraphic.rtBlurMapPixi);
         
@@ -211,14 +211,22 @@ export class Engine {
         // Only the combined versions (Pixi + Rive) are used for cleaner debugging
 
         // Passes: shading blur (in-place on rtShading)
-        const shadingPost = createShadingPostAdapter('shadingPost', 'rtShading', {
+        const shadingPost = createShadingPostAdapter('shadingPost', 'rtShadingCombined', {
             blurStrength: config.shadingBlurStrength,
             backgroundColor: config.shadingBackgroundColor,
             blurQuality: config.shadingBlurQuality,
         });
         this.pipeline.addPass(shadingPost);
+        
+        // Blur map post processing (in-place on rtBlurMapCombined)
+        const blurMapPost = createBlurMapPostAdapter('blurMapPost', 'rtBlurMapCombined', {
+            blurRadius: config.blurMapBlurRadius,
+            blurQuality: config.blurMapBlurQuality,
+        });
+        this.pipeline.addPass(blurMapPost);
+        
         // Blob from rtMain -> rtBlob
-        const blobPass = createBlobAdapter('blob', 'rtMain', 'rtBlob', SCALE_BLOB, {
+        const blobPass = createBlobAdapter('blob', 'rtMainCombined', 'rtBlob', SCALE_BLOB, {
             blurRadius: config.blobBlurRadius,
             blurQuality: config.blobBlurQuality,
             matteThreshold: config.blobMatteThreshold,
@@ -233,14 +241,14 @@ export class Engine {
         });
         this.pipeline.addPass(wobblePass);
         // Progressive blur: rtWobble x rtBlurMap -> rtBlurred
-        const blurredPass = createBlurredAdapter('blurred', 'rtWobble', 'rtBlurMap', 'rtBlurred', SCALE_BLURRED, {
+        const blurredPass = createBlurredAdapter('blurred', 'rtWobble', 'rtBlurMapCombined', 'rtBlurred', SCALE_BLURRED, {
             blurStrength: config.blurredStrength,
             blurQuality: config.blurredQuality,
             noiseGrain: config.blurredNoiseGrain,
         });
         this.pipeline.addPass(blurredPass);
         // Composite: rtShading x rtBlurred -> rtComposite
-        const compositePass = createCompositeAdapter('composite', 'rtShading', 'rtBlurred', 'rtComposite', config.overlayImageUrl, {
+        const compositePass = createCompositeAdapter('composite', 'rtShadingCombined', 'rtBlurred', 'rtComposite', config.overlayImageUrl, {
             tileSizePx: config.compositeTileSizePx,
             overlayStrength: config.compositeOverlayStrength,
             baseMidLift: config.compositeBaseMidLift,
@@ -360,11 +368,11 @@ export class Engine {
                             };
                             const rp = this.pipeline;
                             const res = rp ? {
-                                rtMain: rp.getResource('rtMain'),
-                                rtShading: rp.getResource('rtShading'),
+                                rtMain: rp.getResource('rtMainCombined'),
+                                rtShading: rp.getResource('rtShadingCombined'),
                                 rtBlob: rp.getResource('rtBlob'),
                                 rtWobble: rp.getResource('rtWobble'),
-                                rtBlurMap: rp.getResource('rtBlurMap'),
+                                rtBlurMap: rp.getResource('rtBlurMapCombined'),
                                 rtBlurMapPixi: rp.getResource('rtBlurMapPixi'),
                                 rtBlurred: rp.getResource('rtBlurred'),
                                 rtComposite: rp.getResource('rtComposite'),

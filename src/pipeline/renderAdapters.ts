@@ -6,6 +6,7 @@ import { createBlurredPass, renderBlurredPass, resizeBlurredPass, cleanupBlurred
 import { createShadingPass, renderShadingPass, resizeShadingPass, cleanupShadingPass, ShadingPassContext, DEFAULT_SHADING_BLUR_STRENGTH, DEFAULT_SHADING_BLUR_QUALITY } from '../rt/rtShading';
 import { createCompositePass, renderCompositePass, resizeCompositePass, cleanupCompositePass, CompositePassContext } from '../rt/rtComposite';
 import { createWobblePass, renderWobblePass, resizeWobblePass, cleanupWobblePass, WobblePassContext } from '../rt/rtWobble';
+import { createBlurMapPass, renderBlurMapPass, resizeBlurMapPass, cleanupBlurMapPass, BlurMapPassContext } from '../rt/rtBlurMap';
 
 export type ResourceMap = Map<string, PIXI.RenderTexture>;
 
@@ -298,6 +299,51 @@ export function createCompositeAdapter(name: string, shadingKey: string, alphaKe
         cleanup: () => {
             if (!ctxRef) return;
             cleanupCompositePass(ctxRef);
+        }
+    };
+    return handle;
+}
+
+export function createBlurMapPostAdapter(name: string, blurMapKey: string, opts?: { blurRadius?: number; blurQuality?: number }): PassHandle<BlurMapPassContext> {
+    let ctxRef: BlurMapPassContext | undefined;
+    const handle: PassHandle<BlurMapPassContext> = {
+        name,
+        ctx: undefined as any,
+        inputs: [blurMapKey],
+        outputs: [blurMapKey],
+        create: (app, resources) => {
+            const blurMap = resources.get(blurMapKey);
+            if (!blurMap) throw new Error(`BlurMapPostAdapter: missing resource ${blurMapKey}`);
+            const ctx = createBlurMapPass(app, blurMap, {
+                blurRadius: opts?.blurRadius,
+                blurQuality: opts?.blurQuality,
+            });
+            ctxRef = ctx;
+            handle.ctx = ctx;
+        },
+        render: (app, resources) => {
+            if (!ctxRef) return;
+            // Update the texture reference from resources
+            const blurMap = resources.get(blurMapKey);
+            if (blurMap && ctxRef.rtBlurMapCombined !== blurMap) {
+                ctxRef.rtBlurMapCombined = blurMap;
+                ctxRef.copySprite.texture = blurMap;
+            }
+            renderBlurMapPass(app, ctxRef);
+        },
+        resize: (app, resources) => {
+            if (!ctxRef) return;
+            // Update the texture reference from resources
+            const blurMap = resources.get(blurMapKey);
+            if (blurMap && ctxRef.rtBlurMapCombined !== blurMap) {
+                ctxRef.rtBlurMapCombined = blurMap;
+                ctxRef.copySprite.texture = blurMap;
+            }
+            resizeBlurMapPass(app, ctxRef);
+        },
+        cleanup: () => {
+            if (!ctxRef) return;
+            cleanupBlurMapPass(ctxRef);
         }
     };
     return handle;
