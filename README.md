@@ -198,11 +198,6 @@ Press **1** for detailed performance analysis including:
 
 ## TODO: Implementation Checklist
 
-### Rive Integration System
-- [ ] Implement Rive "Passes" input system (1=Main, 2=Shading, 3=BlurMap)
-- [ ] Add dynamic input handling for layer assignment
-- [ ] Create input state management for Rive animations
-
 ### Dynamic Layer Routing
 - [ ] Implement content routing: Silhouette → rtMain, Shading → rtShading, Blur → rtBlurMap
 - [ ] Add layer assignment logic based on Rive input values
@@ -213,18 +208,6 @@ Press **1** for detailed performance analysis including:
 - [ ] Add filter enable/disable controls
 - [ ] Implement dynamic pipeline reconfiguration
 - [ ] Add filter parameter controls
-
-### Layer Combination Controls
-- [ ] Add individual layer visibility toggles
-- [ ] Implement configurable layer stacking order
-- [ ] Create layer combination presets
-- [ ] Add layer opacity controls
-
-### User Interface
-- [ ] Add visual controls for layer management
-- [ ] Create filter parameter adjustment UI
-- [ ] Implement real-time pipeline visualization
-- [ ] Add preset management system
 
 
 <!-- 1. Debug System (Lines ~300-400)
