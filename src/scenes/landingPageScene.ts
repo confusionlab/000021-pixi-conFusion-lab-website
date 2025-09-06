@@ -71,7 +71,7 @@ function createSimpleTaggedScene(app: PIXI.Application, inputManager: InputManag
 // Default configuration for homeScene
 const HOME_SCENE_CONFIG: SceneConfig = {
 	// Rive and overlay URLs
-	riveFileUrl: 'https://confusion-lab-graphics.vercel.app/rive/confusion_lab_landing_page.riv',
+	riveFileUrl: './rive/confusion_lab_landing_page.riv',
 	overlayImageUrl: 'https://confusion-lab-graphics.vercel.app/Seamless_01_CompBW.webp',
 	
 	// Rendering scales for different passes
@@ -106,7 +106,7 @@ const HOME_SCENE_CONFIG: SceneConfig = {
 	blurredStrength: 100.0,
 	blurredQuality: 1,  // 1.0 = normal quality, 0.1 = low quality, 2.0+ = high quality
 	blurredNoiseGrain: 0.4,
-	blurredGrainSize: 0.1,  // 0.1 = very fine grain, 1.0 = fine grain, 4.0 = medium grain, 16.0+ = coarse grain
+	blurredGrainSize: 1,  // 0.1 = very fine grain, 1.0 = fine grain, 4.0 = medium grain, 16.0+ = coarse grain
 	blurredGrainFPS: 3,  // 0 = no animation, 6 = 6 FPS grain animation
 
 	// Composite pass params (mirror rtComposite defaults)
@@ -124,7 +124,7 @@ const HOME_SCENE_CONFIG: SceneConfig = {
 
 	// BlurMap post processing params
 	blurMapBlurRadius: 60,
-	blurMapBlurQuality: 4,
+	blurMapBlurQuality: 8,
 
 	// Provide scene-level Pixi content
 	createScenePixiContainer: createSimpleTaggedScene,
