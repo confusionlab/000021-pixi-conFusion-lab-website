@@ -1,5 +1,5 @@
 import * as PIXI from 'pixi.js';
-import { RenderPipeline, createBlobAdapter, createBlurredAdapter, createShadingPostAdapter, createCompositeAdapter, createWobbleAdapter, createBlurMapPostAdapter } from './renderAdapters';
+import { RenderPipeline, createBlobAdapter, createBlurredAdapter, createShadingPostAdapter, createCompositeAdapter, createWobbleAdapter, createAntialiasingAdapter, createBlurMapPostAdapter } from './renderAdapters';
 import type { ShadingPassContext } from '../rt/rtShading';
 import type { CombineContext } from '../rt/rtCombine';
 import { createCombinePass, updateCombinedContent, resizeCombinePass, cleanupCombinePass } from '../rt/rtCombine';
@@ -83,6 +83,9 @@ export class Engine {
             riveOnTop: true,
             backgroundColor: 0x00ff44,
             powerPreference: 'high-performance' as const,
+            // Antialiasing pass defaults
+            antialiasingStrength: 1.0,
+            antialiasingQuality: 1.0,
             ...sceneConfig
         };
         
@@ -239,8 +242,14 @@ export class Engine {
             fps: config.wobbleFPS,
         });
         this.pipeline.addPass(wobblePass);
-        // Progressive blur: rtWobble x rtBlurMap -> rtBlurred
-        const blurredPass = createBlurredAdapter('blurred', 'rtWobble', 'rtBlurMapCombined', 'rtBlurred', SCALE_BLURRED, {
+        // Antialiasing from rtWobble -> rtAntialiasing
+        const antialiasingPass = createAntialiasingAdapter('antialiasing', 'rtWobble', 'rtAntialiasing', {
+            strength: config.antialiasingStrength,
+            quality: config.antialiasingQuality,
+        });
+        this.pipeline.addPass(antialiasingPass);
+        // Progressive blur: rtAntialiasing x rtBlurMap -> rtBlurred
+        const blurredPass = createBlurredAdapter('blurred', 'rtAntialiasing', 'rtBlurMapCombined', 'rtBlurred', SCALE_BLURRED, {
             blurStrength: config.blurredStrength,
             blurQuality: config.blurredQuality,
             noiseGrain: config.blurredNoiseGrain,

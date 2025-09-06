@@ -146,7 +146,7 @@ export function refreshDebugTextures(
     if (pipeline) {
         const fromPipeline = pipeline.getDebugTextures();
         // Keep stable ordering for post-processing RTs
-        const order = ['rtBlob', 'rtWobble', 'rtBlurred', 'rtComposite'];
+        const order = ['rtBlob', 'rtWobble', 'rtAntialiasing', 'rtBlurred', 'rtComposite'];
         order.forEach((name) => {
             const found = fromPipeline.find((t: any) => t.name === name);
             if (found) ctx.debugTextures.push(found);

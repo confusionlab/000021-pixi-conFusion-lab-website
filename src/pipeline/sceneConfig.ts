@@ -35,6 +35,10 @@ export interface SceneConfig {
 	wobbleScale: number;
 	wobbleFPS: number;
 
+	// Antialiasing pass params
+	antialiasingStrength: number;
+	antialiasingQuality: number;
+
 	// Blurred pass params
 	blurredStrength: number;
 	blurredQuality: number;

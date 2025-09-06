@@ -107,6 +107,10 @@ const HOME_SCENE_CONFIG: SceneConfig = {
 	wobbleScale: .03,
 	wobbleFPS: 3,
 
+	// Antialiasing pass params
+	antialiasingStrength: 1.0,
+	antialiasingQuality: 1.0,
+
 	// Blurred pass params (mirror rtBlurred defaults)
 	blurredStrength: 45.0,
 	blurredQuality: 1,  // 1.0 = normal quality, 0.1 = low quality, 2.0+ = high quality

@@ -5,6 +5,7 @@ import { createBlurredPass, renderBlurredPass, resizeBlurredPass, cleanupBlurred
 import { createShadingPass, renderShadingPass, resizeShadingPass, cleanupShadingPass, ShadingPassContext, DEFAULT_SHADING_BLUR_STRENGTH, DEFAULT_SHADING_BLUR_QUALITY } from '../rt/rtShading';
 import { createCompositePass, renderCompositePass, resizeCompositePass, cleanupCompositePass, CompositePassContext } from '../rt/rtComposite';
 import { createWobblePass, renderWobblePass, resizeWobblePass, cleanupWobblePass, WobblePassContext } from '../rt/rtWobble';
+import { createAntialiasingPass, renderAntialiasingPass, resizeAntialiasingPass, cleanupAntialiasingPass, AntialiasingPassContext } from '../rt/rtAntialiasing';
 import { createBlurMapPass, renderBlurMapPass, resizeBlurMapPass, cleanupBlurMapPass, BlurMapPassContext } from '../rt/rtBlurMap';
 
 export type ResourceMap = Map<string, PIXI.RenderTexture>;
@@ -193,6 +194,46 @@ export function createWobbleAdapter(name: string, inputKey: string, outputKey: s
             if (typeof p.fps === 'number') ctxRef.fps = p.fps;
         }
     } as PassHandle<WobblePassContext> & { setParams: (p: { strengthPx?: number; scale?: number; fps?: number; }) => void };
+    return handle;
+}
+
+export function createAntialiasingAdapter(name: string, inputKey: string, outputKey: string, opts?: { strength?: number; quality?: number; }): PassHandle<AntialiasingPassContext> & { setParams: (p: { strength?: number; quality?: number; }) => void } {
+    let ctxRef: AntialiasingPassContext | undefined;
+    const handle = {
+        name,
+        ctx: undefined as any,
+        inputs: [inputKey],
+        outputs: [outputKey],
+        create: (app: PIXI.Application, resources: ResourceMap) => {
+            const src = resources.get(inputKey);
+            if (!src) throw new Error(`AntialiasingAdapter: missing resource ${inputKey}`);
+            const ctx = createAntialiasingPass(app, src, opts?.strength, opts?.quality);
+            ctxRef = ctx;
+            (handle as any).ctx = ctx;
+            resources.set(outputKey, ctx.rtAntialiasing);
+        },
+        render: (app: PIXI.Application, resources: ResourceMap) => {
+            if (!ctxRef) return;
+            const src = resources.get(inputKey);
+            if (!src) return;
+            renderAntialiasingPass(app, ctxRef, src);
+        },
+        resize: (app: PIXI.Application, resources) => {
+            if (!ctxRef) return;
+            resizeAntialiasingPass(app, ctxRef);
+            // Re-register the new texture in the resource map
+            resources.set(outputKey, ctxRef.rtAntialiasing);
+        },
+        cleanup: () => {
+            if (!ctxRef) return;
+            cleanupAntialiasingPass(ctxRef);
+        },
+        setParams: (p: { strength?: number; quality?: number; }) => {
+            if (!ctxRef) return;
+            if (typeof p.strength === 'number') ctxRef.strength = p.strength;
+            if (typeof p.quality === 'number') ctxRef.quality = p.quality;
+        }
+    } as PassHandle<AntialiasingPassContext> & { setParams: (p: { strength?: number; quality?: number; }) => void };
     return handle;
 }
 
