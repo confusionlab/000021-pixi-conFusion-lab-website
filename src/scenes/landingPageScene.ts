@@ -88,8 +88,8 @@ const HOME_SCENE_CONFIG: SceneConfig = {
 	wobbleSpeed: 1.2,
 
 	// Blurred pass params (mirror rtBlurred defaults)
-	blurredStrength: 70.0,
-	blurredQuality: 12.0,
+	blurredStrength: 100.0,
+	blurredQuality: 1,  // 1.0 = normal quality, 0.1 = low quality, 2.0+ = high quality
 	blurredNoiseGrain: 0.4,
 
 	// Composite pass params (mirror rtComposite defaults)

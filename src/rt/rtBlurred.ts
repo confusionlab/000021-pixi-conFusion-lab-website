@@ -2,7 +2,7 @@ import * as PIXI from 'pixi.js';
 
 // Progressive blur tuning
 const BLUR_STRENGTH = 70.0; // blur radius in screen pixels
-const BLUR_QUALITY = 12.0;  // 1..40 effective iterations (higher = smoother & slower)
+const BLUR_QUALITY = 1.0;   // quality multiplier (1.0 = normal, 0.1 = low, 2.0+ = high)
 // Controls how much random dithering/jitter is used in the blur sampling (0 = none, 1 = full)
 const BLUR_GRAIN = 0.4;
 // Default downscale factor for the blur render target to improve GPU performance
@@ -69,8 +69,10 @@ vec4 blurRGBA(vec2 uv, sampler2D image, float blurAmount){
     float blurPx = blurAmount * d; // pixels
     if (blurPx <= 1e-5) return texture2D(image, uv);
 
-    // Dynamic iteration count based on blur radius in pixels (lower max for faster shader)
-    float iters = clamp(BASE_SAMPLES + SAMPLES_PER_PX * blurPx, 12.0, 112.0);
+    // Dynamic iteration count based on blur radius in pixels and quality setting
+    // uBlurQuality controls the quality multiplier (0.0 = low quality, 1.0+ = high quality)
+    float qualityMultiplier = max(0.1, uBlurQuality); // Ensure minimum quality
+    float iters = clamp(BASE_SAMPLES + SAMPLES_PER_PX * blurPx, 12.0, 112.0) * qualityMultiplier;
 
     // optional: tiny random phase if you want dithering (scaled continuously by uNoiseGrain 0..1)
     float grain = clamp(uNoiseGrain, 0.0, 1.0);
