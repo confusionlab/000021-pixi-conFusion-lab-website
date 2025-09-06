@@ -3,6 +3,7 @@ import type { SceneConfig } from '../pipeline/sceneConfig';
 import { createTaggedGraphics, createTaggedContainer } from '../rt/rtPixiGraphic';
 import type { InputManagerContext } from '../pipeline/inputManager';
 import { cssToRenderer } from '../pipeline/inputManager';
+import { getAssetUrl } from '../pipeline/assetUrl';
 import * as PIXI from 'pixi.js';
 
 declare global {
@@ -75,8 +76,8 @@ function createSimpleTaggedScene(app: PIXI.Application, inputManager: InputManag
 // Default configuration for homeScene
 const HOME_SCENE_CONFIG: SceneConfig = {
 	// Rive and overlay URLs
-	riveFileUrl: './rive/confusion_lab_landing_page.riv',
-	overlayImageUrl: 'https://confusion-lab-graphics.vercel.app/Seamless_01_CompBW.webp',
+	riveFileUrl: getAssetUrl('rive/confusion_lab_landing_page.riv'),
+	overlayImageUrl: getAssetUrl('Seamless_01_CompBW.webp'),
 	
 	// Rendering scales for different passes
 	scaleRiveMain: 0.5,      // default keep
