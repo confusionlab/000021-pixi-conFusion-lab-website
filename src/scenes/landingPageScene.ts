@@ -118,7 +118,7 @@ const HOME_SCENE_CONFIG: SceneConfig = {
 	compositeTileSizePx: 520.0,
 	compositeOverlayStrength: 1.0,
 	compositeBaseMidLift: 0.35,
-	compositeBackgroundColor: 0x00ff44,
+	compositeBackgroundColor: 0xffffff,
 	compositeDebugOverlayOnly: false,
 	compositeFps: 3.0,  // 6 FPS for tile animation (changes every 0.1 seconds)
 
