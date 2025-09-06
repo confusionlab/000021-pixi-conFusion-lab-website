@@ -146,8 +146,7 @@ Press **1** for detailed performance analysis including:
 - `src/dev/renderTexturePerformanceMonitor.ts` - Render texture performance monitoring
 
 ### Core Components
-- `src/mainContainer.ts` - Main Pixi container management
-- `src/blurMapContainer.ts` - BlurMap generation and management
+- Scene configuration and management through `src/scenes/landingPageScene.ts`
 
 ### Render Textures & Filters (rt/)
 - `src/rt/rtRive.ts` - Rive texture integration

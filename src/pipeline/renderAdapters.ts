@@ -1,7 +1,6 @@
 import * as PIXI from 'pixi.js';
 
 import { createBlobPass, renderBlobPass, resizeBlobPass, cleanupBlobPass, BlobPassContext, DEFAULT_BLOB_DOWNSCALE } from '../rt/rtBlob';
-import { createBlurMapContainer, renderBlurMap, resizeBlurMapContainer, cleanupBlurMapContainer, BlurMapContext, updateCirclePosition } from '../blurMapContainer';
 import { createBlurredPass, renderBlurredPass, resizeBlurredPass, cleanupBlurredPass, BlurredPassContext, DEFAULT_BLURRED_DOWNSCALE } from '../rt/rtBlurred';
 import { createShadingPass, renderShadingPass, resizeShadingPass, cleanupShadingPass, ShadingPassContext, DEFAULT_SHADING_BLUR_STRENGTH, DEFAULT_SHADING_BLUR_QUALITY } from '../rt/rtShading';
 import { createCompositePass, renderCompositePass, resizeCompositePass, cleanupCompositePass, CompositePassContext } from '../rt/rtComposite';
@@ -119,43 +118,6 @@ export function createBlobAdapter(name: string, inputKey: string, outputKey: str
     return handle;
 }
 
-export function createBlurMapAdapter(name: string, outputKey: string, renderScale: number = 1, opts?: { blurRadius?: number; blurQuality?: number; circleRadius?: number; orbitRadius?: number; rotationSpeed?: number; }): PassHandle<BlurMapContext> & { setPointer: (x: number, y: number) => void; } {
-    let pointerX = 0;
-    let pointerY = 0;
-    let ctxRef: BlurMapContext | undefined;
-    const handle = {
-        name,
-        ctx: undefined as any,
-        inputs: [],
-        outputs: [outputKey],
-        create: (app: PIXI.Application, resources: ResourceMap) => {
-            const ctx = createBlurMapContainer(app, renderScale, opts);
-            ctxRef = ctx;
-            (handle as any).ctx = ctx;
-            resources.set(outputKey, ctx.rtBlurMap);
-        },
-        render: (app: PIXI.Application) => {
-            if (!ctxRef) return;
-            updateCirclePosition(app, ctxRef, pointerX, pointerY);
-            renderBlurMap(app, ctxRef);
-        },
-        resize: (app: PIXI.Application, resources) => {
-            if (!ctxRef) return;
-            resizeBlurMapContainer(app, ctxRef);
-            // Re-register the new texture in the resource map
-            resources.set(outputKey, ctxRef.rtBlurMap);
-        },
-        cleanup: () => {
-            if (!ctxRef) return;
-            cleanupBlurMapContainer(ctxRef);
-        },
-        setPointer: (x: number, y: number) => {
-            pointerX = x;
-            pointerY = y;
-        }
-    } as PassHandle<BlurMapContext> & { setPointer: (x: number, y: number) => void; };
-    return handle;
-}
 
 export function createBlurredAdapter(name: string, inputKey: string, blurMapKey: string, outputKey: string, downscale: number = DEFAULT_BLURRED_DOWNSCALE, opts?: { blurStrength?: number; blurQuality?: number; noiseGrain?: number; grainSize?: number; grainFPS?: number; }): PassHandle<BlurredPassContext> {
     let ctxRef: BlurredPassContext | undefined;
