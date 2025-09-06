@@ -126,9 +126,9 @@ Press **1** for detailed performance analysis including:
 
 ### Performance Monitoring
 - **1**: Detailed performance report (bottlenecks, recommendations)
-- **2**: Monitor performance report (FPS, memory, frame times)
-- **3**: Toggle profiling on/off
-- **4**: Clear all performance data
+- **2**: Clear all performance data
+- **3**: Toggle performance monitoring on/off
+- **4**: Toggle performance overlay visibility (hidden by default)
 
 ### Mouse Interaction
 - Mouse movement controls the BlurMap generation for dynamic blur effects

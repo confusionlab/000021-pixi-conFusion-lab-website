@@ -199,12 +199,14 @@ export function logDebugControls(): void {
 
     console.log('📊 Performance shortcuts:');
     console.log('  1 - Detailed performance report');
-    console.log('  2 - Monitor performance report');
-    console.log('  3 - Toggle profiling on/off');
-    console.log('  4 - Clear performance data');
-    console.log('  5 - Render texture performance report');
-    console.log('  6 - Toggle render texture monitoring');
-    console.log('  7 - Toggle render texture overlay visibility');
+    console.log('  2 - Clear performance data');
+    console.log('  3 - Toggle performance monitoring on/off');
+    console.log('  4 - Toggle performance overlay visibility');
+    console.log('  Arrow Keys - Cycle through debug textures');
+    console.log('  R - Toggle Rive');
+    console.log('  P - Toggle Pixi');
+    console.log('  T - Toggle layer');
+    console.log('  S - Show state');
 }
 
 /**

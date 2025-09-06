@@ -21,20 +21,20 @@ function createSimpleTaggedScene(app: PIXI.Application, inputManager: InputManag
     const centerX = app.renderer.width / 2;
     const centerY = app.renderer.height / 2;
 
-    // // Black circle for main
-    // const mainCircle = createTaggedGraphics('main');
-    // mainCircle.beginFill(0x000000);
-    // mainCircle.drawCircle(0, 0, 120);
-    // mainCircle.endFill();
-    // mainCircle.x = centerX - 200;
-    // mainCircle.y = centerY;
-    // container.addChild(mainCircle);
-    // console.log('🎬 Added main circle at', mainCircle.x, mainCircle.y);
+    // Black circle for main
+    const mainCircle = createTaggedGraphics('main');
+    mainCircle.beginFill(0x000000);
+    mainCircle.drawCircle(0, 0, 20);
+    mainCircle.endFill();
+    mainCircle.x = centerX - 200;
+    mainCircle.y = centerY;
+    container.addChild(mainCircle);
+    console.log('🎬 Added main circle at', mainCircle.x, mainCircle.y);
 
     // Red circle for shading
     const shadingCircle = createTaggedGraphics('shading');
     shadingCircle.beginFill(0xff0000);
-    shadingCircle.drawCircle(0, 0, 120);
+    shadingCircle.drawCircle(0, 0, 50);
     shadingCircle.endFill();
     shadingCircle.x = centerX;
     shadingCircle.y = centerY;
@@ -56,6 +56,10 @@ function createSimpleTaggedScene(app: PIXI.Application, inputManager: InputManag
         const mousePos = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
         blurMapCircle.x = mousePos.x;
         blurMapCircle.y = mousePos.y;
+		mainCircle.x = mousePos.x;
+		mainCircle.y = mousePos.y;
+		shadingCircle.x = mousePos.x;
+		shadingCircle.y = mousePos.y;
     };
 
     // Store the update function on the container for external access
@@ -85,7 +89,7 @@ const HOME_SCENE_CONFIG: SceneConfig = {
 	// Layer control flags
 	useRive: true,           // Flag to enable/disable Rive
 	usePixi: true,           // Flag to enable/disable Pixi main container
-	riveOnTop: true,         // Flag to control which is on top (true = Rive on top, false = Pixi on top)
+	riveOnTop: false,         // Flag to control which is on top (true = Rive on top, false = Pixi on top)
 	
 	// PIXI Application settings
 	backgroundColor: 0x00ff44,

@@ -107,9 +107,11 @@ export function togglePerformanceMonitoring(ctx: PerformanceManagerContext): boo
 export function togglePerformanceOverlay(ctx: PerformanceManagerContext): boolean {
     if (!__DEV__ || !ctx.renderTextureMonitor) return false;
     
-    const isVisible = ctx.renderTextureMonitor.getStatistics().totalCalls > 0; // Simple check
-    ctx.renderTextureMonitor.setOverlayVisible(!isVisible);
-    return !isVisible;
+    // Get current overlay state and toggle it
+    const currentState = ctx.renderTextureMonitor.getOverlayVisible();
+    const newState = !currentState;
+    ctx.renderTextureMonitor.setOverlayVisible(newState);
+    return newState;
 }
 
 /**

@@ -56,7 +56,7 @@ export class RenderTexturePerformanceMonitor {
     private displayElement!: HTMLElement;
     private updateInterval: number = 1000; // Update overlay every 1 second
     private lastUpdateTime: number = 0;
-    private showOverlay: boolean = true;
+    private showOverlay: boolean = false; // Hidden by default
     
     // FPS and frame timing (from original PerformanceMonitor)
     private fpsFrameCount: number = 0;
@@ -127,6 +127,7 @@ export class RenderTexturePerformanceMonitor {
         this.displayElement.style.zIndex = '1000';
         this.displayElement.style.pointerEvents = 'none';
         this.displayElement.style.userSelect = 'none';
+        this.displayElement.style.display = 'none'; // Initially hidden
         
         // Add title
         this.displayElement.innerHTML = `
@@ -545,6 +546,13 @@ export class RenderTexturePerformanceMonitor {
         if (this.displayElement) {
             this.displayElement.style.display = visible ? 'block' : 'none';
         }
+    }
+
+    /**
+     * Get the current overlay visibility state
+     */
+    public getOverlayVisible(): boolean {
+        return this.showOverlay;
     }
 
     /**
