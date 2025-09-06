@@ -229,7 +229,7 @@ export function createShadingPostAdapter(name: string, shadingKey: string, opts?
     return handle;
 }
 
-export function createCompositeAdapter(name: string, shadingKey: string, alphaKey: string, outputKey: string, overlayImageUrl?: string, opts?: { tileSizePx?: number; overlayStrength?: number; baseMidLift?: number; backgroundColor?: number; debugOverlayOnly?: boolean; fps?: number; }): PassHandle<CompositePassContext> {
+export function createCompositeAdapter(name: string, shadingKey: string, alphaKey: string, outputKey: string, overlayImageUrl?: string, opts?: { tileSizePx?: number; overlayStrength?: number; baseMidLift?: number; backgroundColor?: number; debugOverlayOnly?: boolean; FPS?: number; }): PassHandle<CompositePassContext> {
     let ctxRef: CompositePassContext | undefined;
     const handle: PassHandle<CompositePassContext> = {
         name,

@@ -92,7 +92,8 @@ vec4 blurRGBA(vec2 uv, sampler2D image, float blurAmount){
     // Add time-based animation to grain coordinates if FPS > 0
     vec2 grainCoords = gl_FragCoord.xy / grainSize;
     if (grainFPS > 0.0) {
-        // Calculate frame-based animation: only update every (60 / grainFPS) frames
+        // Calculate frame-based animation: update every (60 / grainFPS) frames
+        // Higher FPS = more frequent updates = faster animation
         float frameInterval = 60.0 / grainFPS;
         float currentFrame = floor(uTime * 60.0);
         float animationFrame = floor(currentFrame / frameInterval);

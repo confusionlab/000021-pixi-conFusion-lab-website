@@ -30,7 +30,7 @@ export interface CompositePassContext {
     framesPerVariant: number;
     variantIndex: number;
     variants: Array<{ angleRad: number; offset: [number, number] }>;
-    fps: number;
+    FPS: number;
 }
 
 export interface CompositePassOptions {
@@ -39,7 +39,7 @@ export interface CompositePassOptions {
     baseMidLift?: number;
     backgroundColor?: number;
     debugOverlayOnly?: boolean;
-    fps?: number;
+    FPS?: number;
 }
 
 /**
@@ -163,8 +163,8 @@ export function createCompositePass(app: PIXI.Application, shadingTexture: PIXI.
         }
     }
 
-    const fps = typeof opts?.fps === 'number' ? opts.fps : DEFAULT_FPS;
-    const framesPerVariant = Math.round(fps / 10); // change every 0.1 seconds
+    const FPS = typeof opts?.FPS === 'number' ? opts.FPS : DEFAULT_FPS;
+    const framesPerVariant = Math.round(60.0 / FPS); // higher FPS = faster animation (fewer frames per variant)
 
     return {
         rtComposite,
@@ -182,7 +182,7 @@ export function createCompositePass(app: PIXI.Application, shadingTexture: PIXI.
         framesPerVariant,
         variantIndex: 0,
         variants,
-        fps,
+        FPS,
     };
 }
 

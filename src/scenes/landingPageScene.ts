@@ -92,7 +92,7 @@ const HOME_SCENE_CONFIG: SceneConfig = {
 	blurredQuality: 1,  // 1.0 = normal quality, 0.1 = low quality, 2.0+ = high quality
 	blurredNoiseGrain: 0.4,
 	blurredGrainSize: 0.1,  // 0.1 = very fine grain, 1.0 = fine grain, 4.0 = medium grain, 16.0+ = coarse grain
-	blurredGrainFPS: 6,  // 0 = no animation, 1 = 1 FPS, 10 = 10 FPS, 60 = 60 FPS
+	blurredGrainFPS: 3,  // 0 = no animation, 6 = 6 FPS grain animation
 
 	// Composite pass params (mirror rtComposite defaults)
 	compositeTileSizePx: 320.0,
@@ -100,7 +100,7 @@ const HOME_SCENE_CONFIG: SceneConfig = {
 	compositeBaseMidLift: 0.35,
 	compositeBackgroundColor: 0x00ff44,
 	compositeDebugOverlayOnly: false,
-	compositeFps: 120.0,
+	compositeFps: 3.0,  // 6 FPS for tile animation (changes every 0.1 seconds)
 
 	// Shading post params (mirror rtShading defaults)
 	shadingBlurStrength: 50,

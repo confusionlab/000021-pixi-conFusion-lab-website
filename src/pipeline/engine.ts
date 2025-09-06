@@ -254,7 +254,7 @@ export class Engine {
             baseMidLift: config.compositeBaseMidLift,
             backgroundColor: config.compositeBackgroundColor,
             debugOverlayOnly: config.compositeDebugOverlayOnly,
-            fps: config.compositeFps,
+            FPS: config.compositeFps,
         });
         this.pipeline.addPass(compositePass);
 
