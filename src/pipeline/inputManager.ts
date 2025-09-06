@@ -5,6 +5,9 @@ export interface InputManagerContext {
     mouseY: number;
     mouseUpdateScheduled: boolean;
     mousemoveHandler?: (e: MouseEvent) => void;
+    touchstartHandler?: (e: TouchEvent) => void;
+    touchmoveHandler?: (e: TouchEvent) => void;
+    touchendHandler?: (e: TouchEvent) => void;
     canvasMainRive?: any; // Will be set by the engine
     canvasShadingRive?: any; // Will be set by the engine
     canvasBlurMapRive?: any; // Will be set by the engine
@@ -19,6 +22,9 @@ export function createInputManager(): InputManagerContext {
         mouseY: 0,
         mouseUpdateScheduled: false,
         mousemoveHandler: undefined,
+        touchstartHandler: undefined,
+        touchmoveHandler: undefined,
+        touchendHandler: undefined,
         canvasMainRive: undefined,
         canvasShadingRive: undefined,
         canvasBlurMapRive: undefined,
@@ -58,13 +64,56 @@ export function initializeInputManager(
         }
     };
 
-    // Add event listener
+    // Create touch event handlers for mobile support
+    ctx.touchstartHandler = (e: TouchEvent) => {
+        e.preventDefault(); // Prevent default touch behaviors like scrolling
+        if (e.touches.length > 0) {
+            const touch = e.touches[0];
+            ctx.mouseX = touch.clientX;
+            ctx.mouseY = touch.clientY;
+
+            if (!ctx.mouseUpdateScheduled) {
+                ctx.mouseUpdateScheduled = true;
+                requestAnimationFrame(() => {
+                    ctx.mouseUpdateScheduled = false;
+                    updateRiveMousePositions(ctx);
+                });
+            }
+        }
+    };
+
+    ctx.touchmoveHandler = (e: TouchEvent) => {
+        e.preventDefault(); // Prevent default touch behaviors like scrolling
+        if (e.touches.length > 0) {
+            const touch = e.touches[0];
+            ctx.mouseX = touch.clientX;
+            ctx.mouseY = touch.clientY;
+
+            if (!ctx.mouseUpdateScheduled) {
+                ctx.mouseUpdateScheduled = true;
+                requestAnimationFrame(() => {
+                    ctx.mouseUpdateScheduled = false;
+                    updateRiveMousePositions(ctx);
+                });
+            }
+        }
+    };
+
+    ctx.touchendHandler = (e: TouchEvent) => {
+        e.preventDefault(); // Prevent default touch behaviors
+        // Keep the last known position when touch ends
+    };
+
+    // Add event listeners
     document.addEventListener('mousemove', ctx.mousemoveHandler);
+    document.addEventListener('touchstart', ctx.touchstartHandler, { passive: false });
+    document.addEventListener('touchmove', ctx.touchmoveHandler, { passive: false });
+    document.addEventListener('touchend', ctx.touchendHandler, { passive: false });
 
     // Set initial mouse position in Rive canvases
     updateRiveMousePositions(ctx);
 
-    console.log('🖱️ Input manager initialized with mouse tracking');
+    console.log('🖱️ Input manager initialized with mouse and touch tracking');
 }
 
 /**
@@ -197,10 +246,22 @@ export function cleanupInputManager(ctx: InputManagerContext): void {
     if (ctx.mousemoveHandler) {
         document.removeEventListener('mousemove', ctx.mousemoveHandler);
     }
+    if (ctx.touchstartHandler) {
+        document.removeEventListener('touchstart', ctx.touchstartHandler);
+    }
+    if (ctx.touchmoveHandler) {
+        document.removeEventListener('touchmove', ctx.touchmoveHandler);
+    }
+    if (ctx.touchendHandler) {
+        document.removeEventListener('touchend', ctx.touchendHandler);
+    }
     
     // Clear references
     ctx.canvasMainRive = undefined;
     ctx.canvasShadingRive = undefined;
     ctx.canvasBlurMapRive = undefined;
     ctx.mousemoveHandler = undefined;
+    ctx.touchstartHandler = undefined;
+    ctx.touchmoveHandler = undefined;
+    ctx.touchendHandler = undefined;
 }
