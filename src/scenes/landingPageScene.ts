@@ -91,7 +91,8 @@ const HOME_SCENE_CONFIG: SceneConfig = {
 	blurredStrength: 60.0,
 	blurredQuality: 1,  // 1.0 = normal quality, 0.1 = low quality, 2.0+ = high quality
 	blurredNoiseGrain: 0.4,
-	blurredGrainSize: 4,  // 0.1 = very fine grain, 1.0 = fine grain, 4.0 = medium grain, 16.0+ = coarse grain
+	blurredGrainSize: 0.1,  // 0.1 = very fine grain, 1.0 = fine grain, 4.0 = medium grain, 16.0+ = coarse grain
+	blurredGrainFPS: 6,  // 0 = no animation, 1 = 1 FPS, 10 = 10 FPS, 60 = 60 FPS
 
 	// Composite pass params (mirror rtComposite defaults)
 	compositeTileSizePx: 320.0,
