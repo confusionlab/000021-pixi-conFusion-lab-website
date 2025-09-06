@@ -29,29 +29,7 @@ export async function initializePerformanceManager(
     if (!__DEV__) return;
 
     try {
-        // Create performance display element
-        ctx.displayElement = document.createElement('div');
-        ctx.displayElement.id = 'performance-monitor';
-        ctx.displayElement.style.cssText = `
-            position: fixed;
-            top: 10px;
-            right: 10px;
-            background: rgba(0, 0, 0, 0.8);
-            color: #00ff00;
-            padding: 10px;
-            border-radius: 5px;
-            font-family: monospace;
-            font-size: 12px;
-            z-index: 1000;
-            pointer-events: none;
-            user-select: none;
-        `;
-        document.body.appendChild(ctx.displayElement);
-
-        // Initialize the main performance monitor
-        ctx.performanceMonitor = new PerformanceMonitor(ctx.displayElement);
-
-        // Initialize render texture performance monitor
+        // Initialize render texture performance monitor (general FPS monitor removed)
         const { RenderTexturePerformanceMonitor } = await import('./renderTexturePerformanceMonitor');
         ctx.renderTextureMonitor = new RenderTexturePerformanceMonitor(app.renderer as PIXI.Renderer);
         
@@ -175,11 +153,6 @@ export function handlePerformanceResize(ctx: PerformanceManagerContext): void {
  */
 export function cleanupPerformanceManager(ctx: PerformanceManagerContext): void {
     if (!__DEV__) return;
-    
-    // Remove display element
-    if (ctx.displayElement && ctx.displayElement.parentNode) {
-        ctx.displayElement.parentNode.removeChild(ctx.displayElement);
-    }
     
     // Clean up render texture monitor
     if (ctx.renderTextureMonitor) {

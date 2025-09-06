@@ -110,19 +110,18 @@ export class RenderTexturePerformanceMonitor {
         // Create overlay element
         this.displayElement = document.createElement('div');
         this.displayElement.style.position = 'fixed';
-        this.displayElement.style.top = '60px'; // Position below the main performance monitor
-        this.displayElement.style.left = '0';
+        this.displayElement.style.top = '10px'; // Position at top
+        this.displayElement.style.right = '10px'; // Position at right
         this.displayElement.style.padding = '8px 12px';
         this.displayElement.style.background = 'rgba(0, 0, 0, 0.8)';
         this.displayElement.style.color = '#00ff44';
         this.displayElement.style.fontFamily = 'monospace';
         this.displayElement.style.fontSize = '11px';
         this.displayElement.style.lineHeight = '1.4';
-        this.displayElement.style.borderRadius = '0 8px 8px 0';
+        this.displayElement.style.borderRadius = '8px';
         this.displayElement.style.border = '1px solid #00ff44';
-        this.displayElement.style.borderLeft = 'none';
         this.displayElement.style.width = '350px';
-        this.displayElement.style.height = 'calc(100vh - 60px)'; // Full viewport height minus top offset
+        this.displayElement.style.height = 'calc(100vh - 20px)'; // Full viewport height minus top offset
         this.displayElement.style.overflowY = 'auto';
         this.displayElement.style.overflowX = 'hidden';
         this.displayElement.style.zIndex = '1000';
@@ -332,7 +331,8 @@ export class RenderTexturePerformanceMonitor {
         // Process pending GPU queries
         this.processPendingQueries();
         
-        // Overlay updates removed - only event-based logging remains
+        // Update overlay with current performance data
+        this.updateOverlay();
     }
 
     private getRenderTextureLabel(renderTexture?: PIXI.RenderTexture): string {

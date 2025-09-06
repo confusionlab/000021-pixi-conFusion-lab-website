@@ -360,8 +360,6 @@ export class Engine {
                 return;
             }
             
-            // Performance monitoring removed - only event-based logging remains
-            
             // Render scene-provided layers
             renderSceneToTextures(this.app, this.pixiGraphic);
             // Update combined content
