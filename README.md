@@ -246,7 +246,7 @@ Mouse position tracking
 Mouse update scheduling
 Rive mouse position updates
 CSS to renderer coordinate conversion
-Could go to: src/pipeline/inputManager.ts or src/pipeline/eventHandler.ts
+Could go to: src/pipeline/inputManager.ts
 
 4. Resize Management (Lines ~700-800)
 Resize debouncing logic

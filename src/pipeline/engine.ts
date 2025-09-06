@@ -9,6 +9,8 @@ import type { DebugSystemContext } from '../dev/debugSystem';
 import { createDebugSystem, initializeDebugSystem, refreshDebugTextures, handleDebugResize, logDebugControls, cleanupDebugSystem } from '../dev/debugSystem';
 import type { PerformanceManagerContext } from '../dev/performanceManager';
 import { createPerformanceManager, initializePerformanceManager, updatePerformanceManager, logPerformanceReport, clearPerformanceData, togglePerformanceMonitoring, togglePerformanceOverlay, cleanupPerformanceManager } from '../dev/performanceManager';
+import type { InputManagerContext } from './inputManager';
+import { createInputManager, initializeInputManager, updateRiveMousePositions, cssToRenderer, handleInputResize, cleanupInputManager } from './inputManager';
 import { RiveCanvas } from './riveCanvas';
 import { RtRive } from '../rt/rtRive';
 // import { labelRenderTexture } from '../dev/renderTexturePerformanceMonitor';
@@ -56,9 +58,6 @@ export class Engine {
     private pipeline?: RenderPipeline;
     private isResizing: boolean = false;
     private debugSystem: DebugSystemContext;
-    private mouseX: number = 0;
-    private mouseY: number = 0;
-    private mouseUpdateScheduled: boolean = false;
     private useRive: boolean; // Flag to enable/disable Rive
     private usePixi: boolean; // Flag to enable/disable Pixi main container
     private riveOnTop: boolean; // Flag to control which is on top (true = Rive on top, false = Pixi on top)
@@ -72,6 +71,8 @@ export class Engine {
     private animationFrameId?: number;
     // Performance monitoring system
     private performanceManager: PerformanceManagerContext;
+    // Input management system
+    private inputManager: InputManagerContext;
     private finalOutputSprite?: PIXI.Sprite; // Production sprite to display final composite
     private maxRenderDimension: number;
     private resizeDebounceId: number | null = null;
@@ -173,12 +174,15 @@ export class Engine {
         // Initialize performance monitoring system
         this.performanceManager = createPerformanceManager();
 
+        // Initialize input management system
+        this.inputManager = createInputManager();
+
         // Handle resize events (debounced to avoid thrashing during interactive resize)
         this.handleResize();
         window.addEventListener('resize', () => this.onResize());
 
-        // Setup mouse tracking
-        this.setupMouseTracking();
+        // Initialize input management system with Rive canvases
+        initializeInputManager(this.app, this.inputManager, this.canvasMainRive, this.canvasShadingRive, this.canvasBlurMapRive);
 
         // Setup Rive canvas layering and event delegation
         this.setupRiveCanvasLayering();
@@ -462,47 +466,6 @@ export class Engine {
         // No need for event delegation overlay anymore - using data binding instead
     }
 
-    private setupMouseTracking(): void {
-        // Track mouse position and update Rive canvases via data binding.
-        // Throttle updates to once per animation frame to reduce workload.
-        document.addEventListener('mousemove', (e) => {
-            this.mouseX = e.clientX;
-            this.mouseY = e.clientY;
-
-            if (!this.mouseUpdateScheduled) {
-                this.mouseUpdateScheduled = true;
-                requestAnimationFrame(() => {
-                    this.mouseUpdateScheduled = false;
-                    this.updateRiveMousePositions();
-                });
-            }
-        });
-
-        // Initialize mouse position to center of screen
-        this.mouseX = window.innerWidth / 2;
-        this.mouseY = window.innerHeight / 2;
-
-        // Set initial mouse position in Rive canvases
-        this.updateRiveMousePositions();
-    }
-
-    private updateRiveMousePositions(): void {
-        // Update mouse position in all Rive canvases via data binding
-        // Use normalized coordinates (0-1 range) for better Rive animation control
-        this.canvasMainRive.updateMousePosition(this.mouseX, this.mouseY, true);
-        this.canvasShadingRive.updateMousePosition(this.mouseX, this.mouseY, true);
-        this.canvasBlurMapRive.updateMousePosition(this.mouseX, this.mouseY, true);
-    }
-
-    private cssToRenderer(cssX: number, cssY: number): { x: number; y: number } {
-        const canvas = this.app.view as HTMLCanvasElement;
-        const rect = canvas.getBoundingClientRect();
-        const scaleX = this.app.renderer.width / rect.width;
-        const scaleY = this.app.renderer.height / rect.height;
-        const x = (cssX - rect.left) * scaleX;
-        const y = (cssY - rect.top) * scaleY;
-        return { x, y };
-    }
 
     private handleResize(): void {
         // Pause Rive during heavy resize work
@@ -593,7 +556,7 @@ export class Engine {
 
         this.isResizing = false;
         // Recalculate mouse remapping after all sizes/textures are updated
-        this.updateRiveMousePositions();
+        handleInputResize(this.inputManager);
 
         // Warm-up one frame after resize and resume Rive playback
         requestAnimationFrame(() => {
@@ -627,6 +590,9 @@ export class Engine {
         
         // Clean up performance monitoring system
         cleanupPerformanceManager(this.performanceManager);
+        
+        // Clean up input management system
+        cleanupInputManager(this.inputManager);
         
         this.rtMainRive.cleanup();
         this.rtShadingRive.cleanup();
