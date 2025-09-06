@@ -332,8 +332,7 @@ export class RenderTexturePerformanceMonitor {
         // Process pending GPU queries
         this.processPendingQueries();
         
-        // Update overlay periodically
-        this.updateOverlay();
+        // Overlay updates removed - only event-based logging remains
     }
 
     private getRenderTextureLabel(renderTexture?: PIXI.RenderTexture): string {

@@ -62,13 +62,7 @@ export class PerformanceMonitor {
                 </div>
             `;
             
-            // Log performance warnings
-            if (avgFrameTime > this.slowFrameThreshold) {
-                console.warn(`Performance Warning: Average frame time ${avgFrameTime.toFixed(2)}ms exceeds 16.67ms (60 FPS)`);
-            }
-            if (verySlowFrames > 0) {
-                console.warn(`Performance Warning: ${verySlowFrames} very slow frames detected (>33.33ms)`);
-            }
+            // Performance warnings removed - only event-based logging remains
             
             this.frameCount = 0;
             this.lastTime = now;
@@ -101,10 +95,7 @@ export class PerformanceMonitor {
                 timings.shift();
             }
             
-            // Log slow sections
-            if (duration > this.slowFrameThreshold) {
-                console.warn(`Slow section detected: ${this.currentSection} took ${duration.toFixed(2)}ms`);
-            }
+            // Slow section warnings removed - only event-based logging remains
             
             this.currentSection = null;
             this.sectionStartTime = 0;

@@ -50,6 +50,11 @@ export function renderBlurMapPass(app: PIXI.Application, ctx: BlurMapPassContext
         return;
     }
 
+    // Skip blur if radius is 0 (no blur needed)
+    if (ctx.blurFilter.blur === 0) {
+        return;
+    }
+
     // Pass 1: render source with blur filter to tempRT
     app.renderer.render(ctx.copySprite, { renderTexture: ctx.tempRT, clear: true });
 

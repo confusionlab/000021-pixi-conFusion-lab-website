@@ -55,15 +55,13 @@ export function setSceneContainer(ctx: PixiGraphicContext, sceneContainer: PIXI.
  */
 export function renderSceneToTextures(app: PIXI.Application, ctx: PixiGraphicContext): void {
     if (!ctx.sceneContainer) {
-        console.log('🎨 No scene container to render');
+        // Scene container check removed - only event-based logging remains
         return;
     }
     
-    console.log('🎨 Scene container has', ctx.sceneContainer.children.length, 'children');
-    
     const renderSceneLayer = (tag: string, target: PIXI.RenderTexture) => {
         if (!ctx.sceneContainer) {
-            console.log(`🎨 Cannot render ${tag}: no scene container`);
+            // Scene container check removed - only event-based logging remains
             return;
         }
         
@@ -76,16 +74,14 @@ export function renderSceneToTextures(app: PIXI.Application, ctx: PixiGraphicCon
             const child = children[i] as any;
             prev[i] = child.visible !== false;
             const n: string = typeof child.name === 'string' ? child.name : '';
-            console.log(`🎨 Child ${i}: name="${n}", tag="${tag}", match=${n === tag}`);
+            // Child logging removed - only event-based logging remains
             if (n === tag) found = true;
             child.visible = (n === tag);
         }
         
         if (found) {
             app.renderer.render(ctx.sceneContainer, { renderTexture: target, clear: true });
-            console.log(`🎨 Rendered ${tag} layer to texture (${target.width}x${target.height})`);
-        } else {
-            console.log(`🎨 No ${tag} layer found in scene container`);
+            // Render logging removed - only event-based logging remains
         }
         
         // Restore original visibility
