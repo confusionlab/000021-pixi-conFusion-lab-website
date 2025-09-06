@@ -157,7 +157,7 @@ export function createBlurMapAdapter(name: string, outputKey: string, renderScal
     return handle;
 }
 
-export function createBlurredAdapter(name: string, inputKey: string, blurMapKey: string, outputKey: string, downscale: number = DEFAULT_BLURRED_DOWNSCALE, opts?: { blurStrength?: number; blurQuality?: number; noiseGrain?: number; }): PassHandle<BlurredPassContext> {
+export function createBlurredAdapter(name: string, inputKey: string, blurMapKey: string, outputKey: string, downscale: number = DEFAULT_BLURRED_DOWNSCALE, opts?: { blurStrength?: number; blurQuality?: number; noiseGrain?: number; grainSize?: number; }): PassHandle<BlurredPassContext> {
     let ctxRef: BlurredPassContext | undefined;
     const handle: PassHandle<BlurredPassContext> = {
         name,

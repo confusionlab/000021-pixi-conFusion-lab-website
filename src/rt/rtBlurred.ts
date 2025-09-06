@@ -5,6 +5,8 @@ const BLUR_STRENGTH = 70.0; // blur radius in screen pixels
 const BLUR_QUALITY = 1.0;   // quality multiplier (1.0 = normal, 0.1 = low, 2.0+ = high)
 // Controls how much random dithering/jitter is used in the blur sampling (0 = none, 1 = full)
 const BLUR_GRAIN = 0.4;
+// Controls the size of the noise grain in pixels (0.1 = very fine grain, 1.0 = fine grain, larger = coarser grain)
+const BLUR_GRAIN_SIZE = 1.0;
 // Default downscale factor for the blur render target to improve GPU performance
 // Smaller values increase performance; 0.5 renders at half resolution.
 export const DEFAULT_BLURRED_DOWNSCALE = 0.4;
@@ -17,6 +19,7 @@ export interface BlurredPassContext {
     blurStrength: number;
     blurQuality: number;
     noiseGrain: number;
+    grainSize: number;
 }
 
 /**
@@ -26,6 +29,7 @@ export interface BlurredPassOptions {
     blurStrength?: number;
     blurQuality?: number;
     noiseGrain?: number;
+    grainSize?: number;
 }
 
 export function createBlurredPass(app: PIXI.Application, sourceTexture: PIXI.RenderTexture, downscale: number = DEFAULT_BLURRED_DOWNSCALE, opts?: BlurredPassOptions): BlurredPassContext {
@@ -40,6 +44,7 @@ uniform float uTime;
 uniform float uBlurStrength;
 uniform float uBlurQuality;
 uniform float uNoiseGrain;
+uniform float uGrainSize;
 uniform float uDownscale; // downscale factor applied to input sprite/RT
 uniform vec2 uBlurMapSize; // actual pixel size of the blur map texture
 uniform vec4 filterArea; // provided by Pixi to describe the filter frame in pixels (xy = top-left, zw = size)
@@ -76,7 +81,9 @@ vec4 blurRGBA(vec2 uv, sampler2D image, float blurAmount){
 
     // optional: tiny random phase if you want dithering (scaled continuously by uNoiseGrain 0..1)
     float grain = clamp(uNoiseGrain, 0.0, 1.0);
-    float phi = mix(0.0, 6.2831853 * hash12(gl_FragCoord.xy), grain);
+    float grainSize = max(0.1, uGrainSize); // minimum 0.1 to prevent extreme values
+    vec2 grainCoords = gl_FragCoord.xy / grainSize;
+    float phi = mix(0.0, 6.2831853 * hash12(grainCoords), grain);
 
     // Texel size in UV of the input texture
     vec2 texel = inputSize.zw;
@@ -122,6 +129,7 @@ void main(void) {
     const effectiveStrength = typeof opts?.blurStrength === 'number' ? opts.blurStrength : BLUR_STRENGTH;
     const effectiveQuality = typeof opts?.blurQuality === 'number' ? opts.blurQuality : BLUR_QUALITY;
     const effectiveGrain = typeof opts?.noiseGrain === 'number' ? opts.noiseGrain : BLUR_GRAIN;
+    const effectiveGrainSize = typeof opts?.grainSize === 'number' ? opts.grainSize : BLUR_GRAIN_SIZE;
 
     const progressiveBlurFilter = new PIXI.Filter(undefined, blurFrag, {
         uViewportSize: [app.renderer.width, app.renderer.height],
@@ -130,6 +138,7 @@ void main(void) {
         uBlurStrength: effectiveStrength * downscale,
         uBlurQuality: effectiveQuality,
         uNoiseGrain: effectiveGrain,
+        uGrainSize: effectiveGrainSize,
         uBlurMap: PIXI.Texture.WHITE,
         uDownscale: downscale,
         uBlurMapSize: [app.renderer.width, app.renderer.height],
@@ -151,7 +160,7 @@ void main(void) {
     // Upscale back to screen size when displaying/debugging the blurred texture
     outputSprite.scale.set(1 / downscale);
 
-    return { rtBlurred, inputSprite, outputSprite, progressiveBlurFilter, blurStrength: effectiveStrength, blurQuality: effectiveQuality, noiseGrain: effectiveGrain };
+    return { rtBlurred, inputSprite, outputSprite, progressiveBlurFilter, blurStrength: effectiveStrength, blurQuality: effectiveQuality, noiseGrain: effectiveGrain, grainSize: effectiveGrainSize };
 }
 
 /**
@@ -171,6 +180,7 @@ export function renderBlurredPass(app: PIXI.Application, ctx: BlurredPassContext
     (ctx.progressiveBlurFilter.uniforms as any).uBlurStrength = ctx.blurStrength * s;
     (ctx.progressiveBlurFilter.uniforms as any).uBlurQuality = ctx.blurQuality;
     (ctx.progressiveBlurFilter.uniforms as any).uNoiseGrain = ctx.noiseGrain;
+    (ctx.progressiveBlurFilter.uniforms as any).uGrainSize = ctx.grainSize;
     (ctx.progressiveBlurFilter.uniforms as any).uDownscale = s;
     // Ensure linear sampling on blur map
     (blurMapTexture.baseTexture as any).scaleMode = PIXI.SCALE_MODES.LINEAR;

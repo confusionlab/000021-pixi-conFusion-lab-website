@@ -243,6 +243,7 @@ export class Engine {
             blurStrength: config.blurredStrength,
             blurQuality: config.blurredQuality,
             noiseGrain: config.blurredNoiseGrain,
+            grainSize: config.blurredGrainSize,
         });
         this.pipeline.addPass(blurredPass);
         // Composite: rtShading x rtBlurred -> rtComposite

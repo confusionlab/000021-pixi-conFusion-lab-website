@@ -64,7 +64,7 @@ const HOME_SCENE_CONFIG: SceneConfig = {
 	scaleRiveShading: 0.25,  // default keep
 	scaleRiveBlurMap: 0.25,  // default keep
 	scaleBlob: 0.5,          // default from rtBlob
-	scaleBlurred: 0.4,       // tuned for performance from rtBlurred
+	scaleBlurred: 1,       // tuned for performance from rtBlurred
 	scaleBlurMapPixi: 1,     // default from blurMap container adapter usage
 	
 	// Layer control flags
@@ -88,9 +88,10 @@ const HOME_SCENE_CONFIG: SceneConfig = {
 	wobbleSpeed: 1.2,
 
 	// Blurred pass params (mirror rtBlurred defaults)
-	blurredStrength: 100.0,
+	blurredStrength: 60.0,
 	blurredQuality: 1,  // 1.0 = normal quality, 0.1 = low quality, 2.0+ = high quality
 	blurredNoiseGrain: 0.4,
+	blurredGrainSize: 4,  // 0.1 = very fine grain, 1.0 = fine grain, 4.0 = medium grain, 16.0+ = coarse grain
 
 	// Composite pass params (mirror rtComposite defaults)
 	compositeTileSizePx: 320.0,

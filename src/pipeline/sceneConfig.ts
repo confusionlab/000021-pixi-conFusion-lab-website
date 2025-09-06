@@ -38,6 +38,7 @@ export interface SceneConfig {
 	blurredStrength: number;
 	blurredQuality: number;
 	blurredNoiseGrain: number;
+	blurredGrainSize: number;
 
 	// Composite pass params
 	compositeTileSizePx: number;
