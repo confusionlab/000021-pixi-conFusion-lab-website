@@ -172,7 +172,7 @@ export class Engine {
             console.log('🎬 createScenePixiContainer value:', createScene);
             if (typeof createScene === 'function') {
                 console.log('🎬 Calling createScene function...');
-                const sceneContainer = createScene(this.app);
+                const sceneContainer = createScene(this.app, this.inputManager);
                 setSceneContainer(this.pixiGraphic, sceneContainer);
             } else {
                 console.log('🎬 No createScenePixiContainer provided - using empty container');
@@ -364,6 +364,8 @@ export class Engine {
             
             // Render scene-provided layers
             renderSceneToTextures(this.app, this.pixiGraphic);
+            // Update scene mouse tracking
+            this.updateSceneMouseTracking();
             // Update combined content
             this.updateCombinedContent();
             this.updateShadingCombinedContent();
@@ -475,6 +477,17 @@ export class Engine {
         // Use the new combine function
         const riveState = getRiveState(this.riveCanvasManager);
         updateCombinedContent(this.app, this.blurMapCombine, this.usePixi, riveState.useRive, riveState.riveOnTop);
+    }
+
+    /**
+     * Updates scene mouse tracking by calling scene-specific update functions.
+     */
+    private updateSceneMouseTracking(): void {
+        // Get the scene container and call its mouse tracking update if it exists
+        const sceneContainer = this.pixiGraphic.sceneContainer;
+        if (sceneContainer && (sceneContainer as any).updateBlurMapPosition) {
+            (sceneContainer as any).updateBlurMapPosition();
+        }
     }
 }
 

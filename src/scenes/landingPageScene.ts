@@ -1,6 +1,8 @@
 import { mountPixiRive } from '../pipeline/engine';
 import type { SceneConfig } from '../pipeline/sceneConfig';
 import { createTaggedGraphics, createTaggedContainer } from '../rt/rtPixiGraphic';
+import type { InputManagerContext } from '../pipeline/inputManager';
+import { cssToRenderer } from '../pipeline/inputManager';
 import * as PIXI from 'pixi.js';
 
 declare global {
@@ -13,21 +15,21 @@ declare global {
 
 declare const __DEV__: boolean;
 
-function createSimpleTaggedScene(app: PIXI.Application): PIXI.Container {
+function createSimpleTaggedScene(app: PIXI.Application, inputManager: InputManagerContext): PIXI.Container {
     console.log('🎬 Creating simple tagged scene with renderer size:', app.renderer.width, 'x', app.renderer.height);
     const container = createTaggedContainer('scene');
     const centerX = app.renderer.width / 2;
     const centerY = app.renderer.height / 2;
 
-    // Black circle for main
-    const mainCircle = createTaggedGraphics('main');
-    mainCircle.beginFill(0x000000);
-    mainCircle.drawCircle(0, 0, 120);
-    mainCircle.endFill();
-    mainCircle.x = centerX - 200;
-    mainCircle.y = centerY;
-    container.addChild(mainCircle);
-    console.log('🎬 Added main circle at', mainCircle.x, mainCircle.y);
+    // // Black circle for main
+    // const mainCircle = createTaggedGraphics('main');
+    // mainCircle.beginFill(0x000000);
+    // mainCircle.drawCircle(0, 0, 120);
+    // mainCircle.endFill();
+    // mainCircle.x = centerX - 200;
+    // mainCircle.y = centerY;
+    // container.addChild(mainCircle);
+    // console.log('🎬 Added main circle at', mainCircle.x, mainCircle.y);
 
     // Red circle for shading
     const shadingCircle = createTaggedGraphics('shading');
@@ -39,15 +41,28 @@ function createSimpleTaggedScene(app: PIXI.Application): PIXI.Container {
     container.addChild(shadingCircle);
     console.log('🎬 Added shading circle at', shadingCircle.x, shadingCircle.y);
 
-    // Blue circle for blurMap
+    // Blue circle for blurMap - will follow cursor
     const blurMapCircle = createTaggedGraphics('blurMap');
-    blurMapCircle.beginFill(0x0000ff);
+    blurMapCircle.beginFill(0xffffff);
     blurMapCircle.drawCircle(0, 0, 120);
     blurMapCircle.endFill();
     blurMapCircle.x = centerX + 200;
     blurMapCircle.y = centerY;
     container.addChild(blurMapCircle);
     console.log('🎬 Added blurMap circle at', blurMapCircle.x, blurMapCircle.y);
+
+    // Set up mouse tracking for blurMapCircle
+    const updateBlurMapPosition = () => {
+        const mousePos = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
+        blurMapCircle.x = mousePos.x;
+        blurMapCircle.y = mousePos.y;
+    };
+
+    // Store the update function on the container for external access
+    (container as any).updateBlurMapPosition = updateBlurMapPosition;
+    
+    // Set up initial position
+    updateBlurMapPosition();
 
     console.log('🎬 Scene container created with', container.children.length, 'children');
     return container;
@@ -88,7 +103,7 @@ const HOME_SCENE_CONFIG: SceneConfig = {
 	wobbleSpeed: 1.2,
 
 	// Blurred pass params (mirror rtBlurred defaults)
-	blurredStrength: 60.0,
+	blurredStrength: 100.0,
 	blurredQuality: 1,  // 1.0 = normal quality, 0.1 = low quality, 2.0+ = high quality
 	blurredNoiseGrain: 0.4,
 	blurredGrainSize: 0.1,  // 0.1 = very fine grain, 1.0 = fine grain, 4.0 = medium grain, 16.0+ = coarse grain
