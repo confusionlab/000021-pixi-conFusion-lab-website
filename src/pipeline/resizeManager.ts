@@ -5,6 +5,7 @@ import { resizePixiGraphicContext, type PixiGraphicContext } from '../rt/rtPixiG
 import { refreshDebugTextures, handleDebugResize, type DebugSystemContext } from '../dev/debugSystem';
 import { handleInputResize, type InputManagerContext } from './inputManager';
 import { labelRenderTexture } from '../dev/renderTexturePerformanceMonitor';
+import { pauseRiveCanvases, resumeRiveCanvases, resizeRiveCanvases, type RiveCanvasManagerContext } from './riveCanvas';
 
 export interface ResizeManagerContext {
     isResizing: boolean;
@@ -113,38 +114,17 @@ export function resizeCombinePasses(
 }
 
 /**
- * Resizes all Rive canvases and render textures.
+ * Resizes all Rive canvases and render textures using the RiveCanvasManager.
  */
-export function resizeRiveComponents(
-    canvasMainRive: any,
-    canvasShadingRive: any,
-    canvasBlurMapRive: any,
-    rtMainRive: any,
-    rtShadingRive: any,
-    rtBlurMapRive: any
-): void {
-    // Pause Rive during heavy resize work
-    canvasMainRive.pause();
-    canvasShadingRive.pause();
-    canvasBlurMapRive.pause();
-
-    // Ensure Rive render targets stay in sync with new renderer dimensions
-    rtMainRive.resize();
-    rtShadingRive.resize();
-    rtBlurMapRive.resize();
+export function resizeRiveComponentsWithManager(riveCanvasManager: RiveCanvasManagerContext): void {
+    resizeRiveCanvases(riveCanvasManager);
 }
 
 /**
- * Resumes Rive canvases after resize.
+ * Resumes Rive canvases after resize using the RiveCanvasManager.
  */
-export function resumeRiveComponents(
-    canvasMainRive: any,
-    canvasShadingRive: any,
-    canvasBlurMapRive: any
-): void {
-    canvasMainRive.resume();
-    canvasShadingRive.resume();
-    canvasBlurMapRive.resume();
+export function resumeRiveComponentsWithManager(riveCanvasManager: RiveCanvasManagerContext): void {
+    resumeRiveCanvases(riveCanvasManager);
 }
 
 /**
@@ -246,12 +226,7 @@ export function performCompleteResize(
     debugSystem: DebugSystemContext,
     inputManager: InputManagerContext,
     pipeline: any,
-    canvasMainRive: any,
-    canvasShadingRive: any,
-    canvasBlurMapRive: any,
-    rtMainRive: any,
-    rtShadingRive: any,
-    rtBlurMapRive: any,
+    riveCanvasManager: RiveCanvasManagerContext,
     updateCombinedContent: () => void,
     updateShadingCombinedContent: () => void,
     updateBlurMapCombinedContent: () => void
@@ -263,7 +238,7 @@ export function performCompleteResize(
     resizeCombinePasses(app, mainCombine, shadingCombine, blurMapCombine);
     
     // Resize Rive components
-    resizeRiveComponents(canvasMainRive, canvasShadingRive, canvasBlurMapRive, rtMainRive, rtShadingRive, rtBlurMapRive);
+    resizeRiveComponentsWithManager(riveCanvasManager);
     
     // Resize pipeline
     resizePipeline(app, pipeline, mainCombine, shadingCombine, blurMapCombine, pixiGraphic);
@@ -298,7 +273,7 @@ export function performCompleteResize(
             updateBlurMapCombinedContent();
             if (pipeline) pipeline.renderAll();
         } finally {
-            resumeRiveComponents(canvasMainRive, canvasShadingRive, canvasBlurMapRive);
+            resumeRiveComponentsWithManager(riveCanvasManager);
         }
     });
 }

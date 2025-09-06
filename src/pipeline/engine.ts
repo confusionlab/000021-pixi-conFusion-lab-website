@@ -10,11 +10,10 @@ import { createDebugSystem, initializeDebugSystem, refreshDebugTextures, handleD
 import type { PerformanceManagerContext } from '../dev/performanceManager';
 import { createPerformanceManager, initializePerformanceManager, updatePerformanceManager, logPerformanceReport, clearPerformanceData, togglePerformanceMonitoring, togglePerformanceOverlay, cleanupPerformanceManager } from '../dev/performanceManager';
 import type { InputManagerContext } from './inputManager';
-import { createInputManager, initializeInputManager, updateRiveMousePositions, cssToRenderer, handleInputResize, cleanupInputManager } from './inputManager';
+import { createInputManager, initializeInputManager, cssToRenderer, handleInputResize, cleanupInputManager } from './inputManager';
 import type { ResizeManagerContext } from './resizeManager';
 import { createResizeManager, initializeResizeManager, performCompleteResize, cleanupResizeManager } from './resizeManager';
-import { RiveCanvas } from './riveCanvas';
-import { RtRive } from '../rt/rtRive';
+import { createRiveCanvasManager, setupRiveCanvasLayering, updateRiveMousePositions, toggleRive, toggleRiveLayerOrder, getRiveState, updateRiveTextures, cleanupRiveCanvases, type RiveCanvasManagerContext } from './riveCanvas';
 import { labelRenderTexture } from '../dev/renderTexturePerformanceMonitor';
 import { getCappedSize, DEFAULT_MAX_RENDER_DIMENSION } from './resolution';
 import type { SceneConfig } from './sceneConfig';
@@ -44,17 +43,10 @@ const DEFAULT_OVERLAY_IMAGE_URL = 'https://confusion-lab-graphics.vercel.app/Sea
 
 export class Engine {
     private app: PIXI.Application;
-    private canvasMainRive: RiveCanvas;
-    private canvasShadingRive: RiveCanvas;
-    private canvasBlurMapRive: RiveCanvas;
-    private rtMainRive: RtRive;
-    private rtShadingRive: RtRive;
-    private rtBlurMapRive: RtRive;
+    private riveCanvasManager: RiveCanvasManagerContext;
     private pipeline?: RenderPipeline;
     private debugSystem: DebugSystemContext;
-    private useRive: boolean; // Flag to enable/disable Rive
     private usePixi: boolean; // Flag to enable/disable Pixi main container
-    private riveOnTop: boolean; // Flag to control which is on top (true = Rive on top, false = Pixi on top)
     
     // Combine contexts for merging Pixi and Rive content
     private mainCombine: CombineContext;
@@ -95,9 +87,7 @@ export class Engine {
         };
         
         // Set instance variables from config
-        this.useRive = config.useRive;
         this.usePixi = config.usePixi;
-        this.riveOnTop = config.riveOnTop;
         // Create the PIXI Application with consistent sizing and pixel density
         const capped = getCappedSize(window.innerWidth, window.innerHeight, this.maxRenderDimension);
         this.app = new PIXI.Application({
@@ -117,25 +107,21 @@ export class Engine {
         const SCALE_BLURRED = config.scaleBlurred;
         const SCALE_BLURMAP_PIXI = config.scaleBlurMapPixi;
 
-        // Initialize Rive canvases (explicit render scales)
-        this.canvasMainRive = new RiveCanvas('rive-canvas-main', 1, SCALE_RIVE_MAIN, this.maxRenderDimension, mountContainer, config.riveFileUrl);      // Pass 1: Main/Silhouette
-        this.canvasShadingRive = new RiveCanvas('rive-canvas-shading', 2, SCALE_RIVE_SHADING, this.maxRenderDimension, mountContainer, config.riveFileUrl); // Pass 2: Shading (downscaled)
-        this.canvasBlurMapRive = new RiveCanvas('rive-canvas-blurmap', 3, SCALE_RIVE_BLURMAP, this.maxRenderDimension, mountContainer, config.riveFileUrl); // Pass 3: BlurMap (heavily downscaled)
-
-        // Initialize Rive texture integrations with Pixi for different layers
-        this.rtMainRive = new RtRive(this.app, this.canvasMainRive);
-        this.rtShadingRive = new RtRive(this.app, this.canvasShadingRive);
-        this.rtBlurMapRive = new RtRive(this.app, this.canvasBlurMapRive);
-
-        // Prewarm to eliminate first-use spikes
-        this.rtMainRive.prewarm();
-        this.rtShadingRive.prewarm();
-        this.rtBlurMapRive.prewarm();
+        // Initialize Rive canvas manager
+        this.riveCanvasManager = createRiveCanvasManager(
+            this.app,
+            mountContainer || document.body,
+            this.maxRenderDimension,
+            config.riveFileUrl,
+            SCALE_RIVE_MAIN,
+            SCALE_RIVE_SHADING,
+            SCALE_RIVE_BLURMAP
+        );
 
         // Initialize combine passes for merging Pixi and Rive content
-        this.mainCombine = createCombinePass(this.app, undefined, this.rtMainRive.getTexture());
-        this.shadingCombine = createCombinePass(this.app, undefined, this.rtShadingRive.getTexture());
-        this.blurMapCombine = createCombinePass(this.app, undefined, this.rtBlurMapRive.getTexture());
+        this.mainCombine = createCombinePass(this.app, undefined, this.riveCanvasManager.rtMainRive.getTexture());
+        this.shadingCombine = createCombinePass(this.app, undefined, this.riveCanvasManager.rtShadingRive.getTexture());
+        this.blurMapCombine = createCombinePass(this.app, undefined, this.riveCanvasManager.rtBlurMapRive.getTexture());
         
         // Label render textures for debugging
         labelRenderTexture(this.mainCombine.rtCombined, 'CombinedMain');
@@ -176,10 +162,10 @@ export class Engine {
         this.resizeManager = createResizeManager(this.maxRenderDimension);
 
         // Initialize input management system with Rive canvases
-        initializeInputManager(this.app, this.inputManager, this.canvasMainRive, this.canvasShadingRive, this.canvasBlurMapRive);
+        initializeInputManager(this.app, this.inputManager, this.riveCanvasManager.canvasMainRive, this.riveCanvasManager.canvasShadingRive, this.riveCanvasManager.canvasBlurMapRive);
 
         // Setup Rive canvas layering and event delegation
-        this.setupRiveCanvasLayering();
+        setupRiveCanvasLayering(this.riveCanvasManager);
         
         // Create unified scene-level Pixi container (per-scene)
         try {
@@ -283,8 +269,7 @@ export class Engine {
         if (__DEV__) {
             initializeDebugSystem(this.app, this.debugSystem, this.pipeline, this.performanceManager.renderTextureMonitor, {
                 onToggleRive: () => {
-                    this.useRive = !this.useRive;
-                    console.log(`Rive ${this.useRive ? 'enabled' : 'disabled'}`);
+                    toggleRive(this.riveCanvasManager);
                     this.updateCombinedContent();
                 },
                 onTogglePixi: () => {
@@ -293,12 +278,12 @@ export class Engine {
                     this.updateCombinedContent();
                 },
                 onToggleLayer: () => {
-                    this.riveOnTop = !this.riveOnTop;
-                    console.log(`Rive is now ${this.riveOnTop ? 'on top' : 'on bottom'}`);
+                    toggleRiveLayerOrder(this.riveCanvasManager);
                     this.updateCombinedContent();
                 },
                 onShowState: () => {
-                    console.log(`Current state: Rive=${this.useRive}, Pixi=${this.usePixi}, RiveOnTop=${this.riveOnTop}`);
+                    const riveState = getRiveState(this.riveCanvasManager);
+                    console.log(`Current state: Rive=${riveState.useRive}, Pixi=${this.usePixi}, RiveOnTop=${riveState.riveOnTop}`);
                 },
                 onPerformanceReport: () => {
                     logPerformanceReport(this.performanceManager);
@@ -445,10 +430,6 @@ export class Engine {
     }
 
 
-    private setupRiveCanvasLayering(): void {
-        // Z-index is now managed by CSS for consistent layering
-        // No need for event delegation overlay anymore - using data binding instead
-    }
 
     private handleResize(): void {
         performCompleteResize(
@@ -461,12 +442,7 @@ export class Engine {
             this.debugSystem,
             this.inputManager,
             this.pipeline,
-            this.canvasMainRive,
-            this.canvasShadingRive,
-            this.canvasBlurMapRive,
-            this.rtMainRive,
-            this.rtShadingRive,
-            this.rtBlurMapRive,
+            this.riveCanvasManager,
             () => this.updateCombinedContent(),
             () => this.updateShadingCombinedContent(),
             () => this.updateBlurMapCombinedContent()
@@ -497,13 +473,8 @@ export class Engine {
         // Clean up resize management system
         cleanupResizeManager(this.resizeManager);
         
-        this.rtMainRive.cleanup();
-        this.rtShadingRive.cleanup();
-        this.rtBlurMapRive.cleanup();
-        this.canvasMainRive.cleanup();
-        this.canvasShadingRive.cleanup();
-        this.canvasBlurMapRive.cleanup();
-        // Event overlay cleanup removed - using data binding instead
+        // Clean up Rive canvas manager
+        cleanupRiveCanvases(this.riveCanvasManager);
     }
 
 
@@ -512,12 +483,13 @@ export class Engine {
      */
     private updateCombinedContent(): void {
         // Ensure Rive canvas-based texture is up-to-date before composing
-        this.rtMainRive.updateTexture();
+        updateRiveTextures(this.riveCanvasManager);
         // Update the combine context with current textures
         this.mainCombine.rtPixi = this.pixiGraphic.rtMainPixi;
-        this.mainCombine.rtRive = this.rtMainRive.getTexture();
+        this.mainCombine.rtRive = this.riveCanvasManager.rtMainRive.getTexture();
         // Use the new combine function
-        updateCombinedContent(this.app, this.mainCombine, this.usePixi, this.useRive, this.riveOnTop);
+        const riveState = getRiveState(this.riveCanvasManager);
+        updateCombinedContent(this.app, this.mainCombine, this.usePixi, riveState.useRive, riveState.riveOnTop);
     }
 
     /**
@@ -525,12 +497,13 @@ export class Engine {
      */
     private updateShadingCombinedContent(): void {
         // Ensure Rive canvas-based texture is up-to-date before composing
-        this.rtShadingRive.updateTexture();
+        this.riveCanvasManager.rtShadingRive.updateTexture();
         // Update the combine context with current textures
         this.shadingCombine.rtPixi = this.pixiGraphic.rtShadingPixi;
-        this.shadingCombine.rtRive = this.rtShadingRive.getTexture();
+        this.shadingCombine.rtRive = this.riveCanvasManager.rtShadingRive.getTexture();
         // Use the new combine function
-        updateCombinedContent(this.app, this.shadingCombine, this.usePixi, this.useRive, this.riveOnTop);
+        const riveState = getRiveState(this.riveCanvasManager);
+        updateCombinedContent(this.app, this.shadingCombine, this.usePixi, riveState.useRive, riveState.riveOnTop);
     }
 
     /**
@@ -538,14 +511,15 @@ export class Engine {
      */
     private updateBlurMapCombinedContent(): void {
         // Ensure Rive canvas-based texture is up-to-date before composing
-        this.rtBlurMapRive.updateTexture();
+        this.riveCanvasManager.rtBlurMapRive.updateTexture();
         // Get the Pixi blurmap texture from the pipeline
         const pixiBlurMapTexture = this.pipeline?.getResource('rtBlurMapPixi') as PIXI.RenderTexture;
         // Update the combine context with current textures
         this.blurMapCombine.rtPixi = pixiBlurMapTexture;
-        this.blurMapCombine.rtRive = this.rtBlurMapRive.getTexture();
+        this.blurMapCombine.rtRive = this.riveCanvasManager.rtBlurMapRive.getTexture();
         // Use the new combine function
-        updateCombinedContent(this.app, this.blurMapCombine, this.usePixi, this.useRive, this.riveOnTop);
+        const riveState = getRiveState(this.riveCanvasManager);
+        updateCombinedContent(this.app, this.blurMapCombine, this.usePixi, riveState.useRive, riveState.riveOnTop);
     }
 }
 

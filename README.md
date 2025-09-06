@@ -249,17 +249,17 @@ Rive mouse position updates
 CSS to renderer coordinate conversion
 Could go to: src/pipeline/inputManager.ts -->
 
-4. Resize Management (Lines ~700-800)
+<!-- 4. Resize Management (Lines ~700-800)
 Resize debouncing logic
 Resize event handling
 Canvas sizing and positioning
-Could go to: src/pipeline/resizeManager.ts
+Could go to: src/pipeline/resizeManager.ts -->
 
 5. Rive Canvas Management (Lines ~800-900)
 Rive canvas layering setup
 Rive canvas pause/resume during resize
 Rive canvas cleanup
-Could go to: src/pipeline/riveManager.ts
+
 
 6. Scene Container Management (Lines ~200-300)
 Scene container creation logic

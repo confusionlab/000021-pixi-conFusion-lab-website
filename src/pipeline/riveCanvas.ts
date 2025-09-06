@@ -1,5 +1,7 @@
 import { Rive, Layout, Fit, Alignment } from '@rive-app/canvas';
 import { DEFAULT_MAX_RENDER_DIMENSION, getCappedSize } from './resolution';
+import * as PIXI from 'pixi.js';
+import { RtRive } from '../rt/rtRive';
 
 export class RiveCanvas {
     private canvas: HTMLCanvasElement;
@@ -353,4 +355,159 @@ export class RiveCanvas {
         
         return { x: canvasX, y: canvasY };
     }
+}
+
+/**
+ * Interface for Rive canvas management context
+ */
+export interface RiveCanvasManagerContext {
+    canvasMainRive: RiveCanvas;
+    canvasShadingRive: RiveCanvas;
+    canvasBlurMapRive: RiveCanvas;
+    rtMainRive: RtRive;
+    rtShadingRive: RtRive;
+    rtBlurMapRive: RtRive;
+    useRive: boolean;
+    riveOnTop: boolean;
+}
+
+/**
+ * Creates a Rive canvas manager context for handling all Rive canvas operations.
+ */
+export function createRiveCanvasManager(
+    app: PIXI.Application,
+    mountContainer: HTMLElement,
+    maxRenderDimension: number = DEFAULT_MAX_RENDER_DIMENSION,
+    riveFileUrl: string = 'https://confusion-lab-graphics.vercel.app/rive/confusion_lab_landing_page.riv',
+    scaleRiveMain: number = 0.5,
+    scaleRiveShading: number = 0.25,
+    scaleRiveBlurMap: number = 0.25
+): RiveCanvasManagerContext {
+    // Initialize Rive canvases (explicit render scales)
+    const canvasMainRive = new RiveCanvas('rive-canvas-main', 1, scaleRiveMain, maxRenderDimension, mountContainer, riveFileUrl);
+    const canvasShadingRive = new RiveCanvas('rive-canvas-shading', 2, scaleRiveShading, maxRenderDimension, mountContainer, riveFileUrl);
+    const canvasBlurMapRive = new RiveCanvas('rive-canvas-blurmap', 3, scaleRiveBlurMap, maxRenderDimension, mountContainer, riveFileUrl);
+
+    // Initialize Rive texture integrations with Pixi for different layers
+    const rtMainRive = new RtRive(app, canvasMainRive);
+    const rtShadingRive = new RtRive(app, canvasShadingRive);
+    const rtBlurMapRive = new RtRive(app, canvasBlurMapRive);
+
+    // Prewarm to eliminate first-use spikes
+    rtMainRive.prewarm();
+    rtShadingRive.prewarm();
+    rtBlurMapRive.prewarm();
+
+    return {
+        canvasMainRive,
+        canvasShadingRive,
+        canvasBlurMapRive,
+        rtMainRive,
+        rtShadingRive,
+        rtBlurMapRive,
+        useRive: true,
+        riveOnTop: true
+    };
+}
+
+/**
+ * Sets up Rive canvas layering and event delegation.
+ */
+export function setupRiveCanvasLayering(ctx: RiveCanvasManagerContext): void {
+    // Z-index is now managed by CSS for consistent layering
+    // No need for event delegation overlay anymore - using data binding instead
+}
+
+/**
+ * Pauses all Rive canvases during heavy operations like resize.
+ */
+export function pauseRiveCanvases(ctx: RiveCanvasManagerContext): void {
+    ctx.canvasMainRive.pause();
+    ctx.canvasShadingRive.pause();
+    ctx.canvasBlurMapRive.pause();
+}
+
+/**
+ * Resumes all Rive canvases after heavy operations.
+ */
+export function resumeRiveCanvases(ctx: RiveCanvasManagerContext): void {
+    ctx.canvasMainRive.resume();
+    ctx.canvasShadingRive.resume();
+    ctx.canvasBlurMapRive.resume();
+}
+
+/**
+ * Resizes all Rive canvases and render textures.
+ */
+export function resizeRiveCanvases(ctx: RiveCanvasManagerContext): void {
+    // Pause Rive during heavy resize work
+    pauseRiveCanvases(ctx);
+
+    // Ensure Rive render targets stay in sync with new renderer dimensions
+    ctx.rtMainRive.resize();
+    ctx.rtShadingRive.resize();
+    ctx.rtBlurMapRive.resize();
+}
+
+/**
+ * Updates mouse positions across all Rive canvases.
+ */
+export function updateRiveMousePositions(
+    ctx: RiveCanvasManagerContext,
+    mouseX: number,
+    mouseY: number,
+    normalize: boolean = false
+): void {
+    ctx.canvasMainRive.updateMousePosition(mouseX, mouseY, normalize);
+    ctx.canvasShadingRive.updateMousePosition(mouseX, mouseY, normalize);
+    ctx.canvasBlurMapRive.updateMousePosition(mouseX, mouseY, normalize);
+}
+
+/**
+ * Toggles Rive on/off for all canvases.
+ */
+export function toggleRive(ctx: RiveCanvasManagerContext): boolean {
+    ctx.useRive = !ctx.useRive;
+    console.log(`Rive ${ctx.useRive ? 'enabled' : 'disabled'}`);
+    return ctx.useRive;
+}
+
+/**
+ * Toggles which layer is on top (Rive or Pixi).
+ */
+export function toggleRiveLayerOrder(ctx: RiveCanvasManagerContext): boolean {
+    ctx.riveOnTop = !ctx.riveOnTop;
+    console.log(`Rive is now ${ctx.riveOnTop ? 'on top' : 'on bottom'}`);
+    return ctx.riveOnTop;
+}
+
+/**
+ * Gets the current state of Rive canvases.
+ */
+export function getRiveState(ctx: RiveCanvasManagerContext): { useRive: boolean; riveOnTop: boolean } {
+    return {
+        useRive: ctx.useRive,
+        riveOnTop: ctx.riveOnTop
+    };
+}
+
+/**
+ * Updates all Rive textures for rendering.
+ */
+export function updateRiveTextures(ctx: RiveCanvasManagerContext): void {
+    ctx.rtMainRive.updateTexture();
+    ctx.rtShadingRive.updateTexture();
+    ctx.rtBlurMapRive.updateTexture();
+}
+
+/**
+ * Cleans up all Rive canvas resources.
+ */
+export function cleanupRiveCanvases(ctx: RiveCanvasManagerContext): void {
+    ctx.rtMainRive.cleanup();
+    ctx.rtShadingRive.cleanup();
+    ctx.rtBlurMapRive.cleanup();
+    ctx.canvasMainRive.cleanup();
+    ctx.canvasShadingRive.cleanup();
+    ctx.canvasBlurMapRive.cleanup();
 }
