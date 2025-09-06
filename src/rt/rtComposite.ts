@@ -25,6 +25,7 @@ export interface CompositePassContext {
     overlayStrength: number;
     baseMidLift: number;
     backgroundColor: number;
+    debugOverlayOnly: boolean;
     // Hand-animated tiling variation
     frameCounter: number;
     framesPerVariant: number;
@@ -174,10 +175,11 @@ export function createCompositePass(app: PIXI.Application, shadingTexture: PIXI.
         overlayTexture,
         shadingTexture,
         alphaMapTexture,
-        tileSizePx: DEFAULT_TILE_SIZE_PX,
-        overlayStrength: DEFAULT_OVERLAY_STRENGTH,
-        baseMidLift: DEFAULT_BASE_MID_LIFT,
-        backgroundColor: DEFAULT_BACKGROUND_COLOR,
+        tileSizePx: tileSizePx,
+        overlayStrength: overlayStrength,
+        baseMidLift: baseMidLift,
+        backgroundColor: backgroundColor,
+        debugOverlayOnly: debugOverlayOnly,
         frameCounter: 0,
         framesPerVariant,
         variantIndex: 0,
@@ -213,7 +215,7 @@ export function renderCompositePass(app: PIXI.Application, ctx: CompositePassCon
         ((ctx.backgroundColor >> 8) & 0xff) / 255.0,
         (ctx.backgroundColor & 0xff) / 255.0,
     ];
-    (ctx.compositeFilter.uniforms as any).uDebugOverlayOnly = DEBUG_OVERLAY_ONLY;
+    (ctx.compositeFilter.uniforms as any).uDebugOverlayOnly = ctx.debugOverlayOnly;
     (ctx.compositeFilter.uniforms as any).uTileRot = [c, s];
     (ctx.compositeFilter.uniforms as any).uTileOffset = variant.offset;
 
