@@ -97,7 +97,7 @@ const HOME_SCENE_CONFIG: SceneConfig = {
 	powerPreference: 'high-performance',
 
 	// Blob pass params (mirror rtBlob defaults)
-	blobBlurRadius: 80,
+	blobBlurRadius: 20,
 	blobBlurQuality: 12,
 	blobMatteThreshold: 0.47,
 	blobMatteFeather: 0.01,
