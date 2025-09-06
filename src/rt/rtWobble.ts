@@ -2,37 +2,37 @@ import * as PIXI from 'pixi.js';
 
 const DEFAULT_WOBBLE_STRENGTH_PX = 3; // peak displacement in pixels
 const DEFAULT_WOBBLE_SCALE = 0.035;      // cycles per pixel (lower = larger features)
-const DEFAULT_WOBBLE_SPEED = 1.2;        // animation speed multiplier
+const DEFAULT_WOBBLE_FPS = 3;             // frames per second for discrete phase shifts
 
 export interface WobblePassContext {
     rtWobble: PIXI.RenderTexture;
     inputSprite: PIXI.Sprite;
     outputSprite: PIXI.Sprite;
     wobbleFilter: PIXI.Filter;
-    time: number;
+    frameCount: number;
     strengthPx: number;
     scale: number;
-    speed: number;
+    fps: number;
+    phaseShift: number;
+    lastPhaseUpdateFrame: number;
 }
 
-export function createWobblePass(app: PIXI.Application, sourceTexture: PIXI.RenderTexture, strengthPx: number = DEFAULT_WOBBLE_STRENGTH_PX, scale: number = DEFAULT_WOBBLE_SCALE, speed: number = DEFAULT_WOBBLE_SPEED): WobblePassContext {
+export function createWobblePass(app: PIXI.Application, sourceTexture: PIXI.RenderTexture, strengthPx: number = DEFAULT_WOBBLE_STRENGTH_PX, scale: number = DEFAULT_WOBBLE_SCALE, fps: number = DEFAULT_WOBBLE_FPS): WobblePassContext {
     const frag = `
         precision highp float;
         varying vec2 vTextureCoord;
         uniform sampler2D uSampler;
         uniform vec4 inputSize;    // (w, h, 1/w, 1/h)
-        uniform float uTime;       // seconds
+        uniform float uPhaseShift; // discrete random phase shift
         uniform float uStrengthPx; // pixel displacement amplitude
         uniform float uScale;      // cycles per pixel
-        uniform float uSpeed;      // speed multiplier
 
-        // Simple turbulent vector field using a blend of sin/cos waves
+        // Simple turbulent vector field using a blend of sin/cos waves with discrete phase shifts
         vec2 flow(vec2 uv, vec2 viewportPx){
-            float t = uTime * uSpeed;
             // convert to pixel space for scale control
             vec2 p = uv * viewportPx * uScale;
-            float a = sin(p.x + t) + cos(p.y * 1.13 - t * 1.21);
-            float b = cos(p.y * 0.73 + t * 0.91) - sin(p.x * 1.07 - t * 0.77);
+            float a = sin(p.x + uPhaseShift) + cos(p.y * 1.13 - uPhaseShift * 1.21);
+            float b = cos(p.y * 0.73 + uPhaseShift * 0.91) - sin(p.x * 1.07 - uPhaseShift * 0.77);
             vec2 v = vec2(a, b);
             // avoid zero length; normalize then modulate by an S-curve for smoothness
             float len = max(length(v), 1e-4);
@@ -53,10 +53,9 @@ export function createWobblePass(app: PIXI.Application, sourceTexture: PIXI.Rend
     `;
 
     const wobbleFilter = new PIXI.Filter(undefined, frag, {
-        uTime: 0,
+        uPhaseShift: 0,
         uStrengthPx: strengthPx,
         uScale: scale,
-        uSpeed: speed,
     });
 
     const inputSprite = new PIXI.Sprite(sourceTexture);
@@ -76,10 +75,12 @@ export function createWobblePass(app: PIXI.Application, sourceTexture: PIXI.Rend
         inputSprite,
         outputSprite,
         wobbleFilter,
-        time: 0,
+        frameCount: 0,
         strengthPx,
         scale,
-        speed,
+        fps,
+        phaseShift: 0,
+        lastPhaseUpdateFrame: 0,
     };
 }
 
@@ -87,11 +88,21 @@ export function renderWobblePass(app: PIXI.Application, ctx: WobblePassContext, 
     if (ctx.inputSprite.texture !== sourceTexture) {
         ctx.inputSprite.texture = sourceTexture;
     }
-    ctx.time += 0.016;
-    (ctx.wobbleFilter.uniforms as any).uTime = ctx.time;
+    
+    ctx.frameCount++;
+    
+    // Calculate frames per phase shift (assuming 60 FPS)
+    const framesPerPhaseShift = Math.max(1, Math.round(60 / ctx.fps));
+    
+    // Update phase shift every n frames
+    if (ctx.frameCount - ctx.lastPhaseUpdateFrame >= framesPerPhaseShift) {
+        ctx.phaseShift = Math.random() * Math.PI * 2; // Random phase shift 0-2π
+        ctx.lastPhaseUpdateFrame = ctx.frameCount;
+    }
+    
+    (ctx.wobbleFilter.uniforms as any).uPhaseShift = ctx.phaseShift;
     (ctx.wobbleFilter.uniforms as any).uStrengthPx = ctx.strengthPx;
     (ctx.wobbleFilter.uniforms as any).uScale = ctx.scale;
-    (ctx.wobbleFilter.uniforms as any).uSpeed = ctx.speed;
     app.renderer.render(ctx.inputSprite, { renderTexture: ctx.rtWobble, clear: true });
 }
 

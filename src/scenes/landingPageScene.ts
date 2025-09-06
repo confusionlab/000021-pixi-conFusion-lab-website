@@ -103,9 +103,9 @@ const HOME_SCENE_CONFIG: SceneConfig = {
 	blobMatteFeather: 0.03,
 
 	// Wobble pass params (mirror rtWobble defaults)
-	wobbleStrengthPx: 3,
-	wobbleScale: 0.035,
-	wobbleSpeed: 1.2,
+	wobbleStrengthPx: 2.5,
+	wobbleScale: .03,
+	wobbleFPS: 3,
 
 	// Blurred pass params (mirror rtBlurred defaults)
 	blurredStrength: 100.0,

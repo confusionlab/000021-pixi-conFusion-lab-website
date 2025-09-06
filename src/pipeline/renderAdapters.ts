@@ -155,7 +155,7 @@ export function createBlurredAdapter(name: string, inputKey: string, blurMapKey:
     return handle;
 }
 
-export function createWobbleAdapter(name: string, inputKey: string, outputKey: string, opts?: { strengthPx?: number; scale?: number; speed?: number; }): PassHandle<WobblePassContext> & { setParams: (p: { strengthPx?: number; scale?: number; speed?: number; }) => void } {
+export function createWobbleAdapter(name: string, inputKey: string, outputKey: string, opts?: { strengthPx?: number; scale?: number; fps?: number; }): PassHandle<WobblePassContext> & { setParams: (p: { strengthPx?: number; scale?: number; fps?: number; }) => void } {
     let ctxRef: WobblePassContext | undefined;
     const handle = {
         name,
@@ -165,7 +165,7 @@ export function createWobbleAdapter(name: string, inputKey: string, outputKey: s
         create: (app: PIXI.Application, resources: ResourceMap) => {
             const src = resources.get(inputKey);
             if (!src) throw new Error(`WobbleAdapter: missing resource ${inputKey}`);
-            const ctx = createWobblePass(app, src, opts?.strengthPx, opts?.scale, opts?.speed);
+            const ctx = createWobblePass(app, src, opts?.strengthPx, opts?.scale, opts?.fps);
             ctxRef = ctx;
             (handle as any).ctx = ctx;
             resources.set(outputKey, ctx.rtWobble);
@@ -186,13 +186,13 @@ export function createWobbleAdapter(name: string, inputKey: string, outputKey: s
             if (!ctxRef) return;
             cleanupWobblePass(ctxRef);
         },
-        setParams: (p: { strengthPx?: number; scale?: number; speed?: number; }) => {
+        setParams: (p: { strengthPx?: number; scale?: number; fps?: number; }) => {
             if (!ctxRef) return;
             if (typeof p.strengthPx === 'number') ctxRef.strengthPx = p.strengthPx;
             if (typeof p.scale === 'number') ctxRef.scale = p.scale;
-            if (typeof p.speed === 'number') ctxRef.speed = p.speed;
+            if (typeof p.fps === 'number') ctxRef.fps = p.fps;
         }
-    } as PassHandle<WobblePassContext> & { setParams: (p: { strengthPx?: number; scale?: number; speed?: number; }) => void };
+    } as PassHandle<WobblePassContext> & { setParams: (p: { strengthPx?: number; scale?: number; fps?: number; }) => void };
     return handle;
 }
 

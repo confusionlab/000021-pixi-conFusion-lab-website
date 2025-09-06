@@ -236,7 +236,7 @@ export class Engine {
         const wobblePass = createWobbleAdapter('wobble', 'rtBlob', 'rtWobble', {
             strengthPx: config.wobbleStrengthPx,
             scale: config.wobbleScale,
-            speed: config.wobbleSpeed,
+            fps: config.wobbleFPS,
         });
         this.pipeline.addPass(wobblePass);
         // Progressive blur: rtWobble x rtBlurMap -> rtBlurred

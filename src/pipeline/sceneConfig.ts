@@ -33,7 +33,7 @@ export interface SceneConfig {
 	// Wobble pass params
 	wobbleStrengthPx: number;
 	wobbleScale: number;
-	wobbleSpeed: number;
+	wobbleFPS: number;
 
 	// Blurred pass params
 	blurredStrength: number;
