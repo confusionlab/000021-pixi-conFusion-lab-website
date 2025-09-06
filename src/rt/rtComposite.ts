@@ -73,9 +73,9 @@ export function createCompositePass(app: PIXI.Application, shadingTexture: PIXI.
 
         float softLightBlend(float base, float overlay) {
             if (overlay < 0.5) {
-                return base * (2.0 * overlay);
+                return 2.0 * base * overlay + base * base * (1.0 - 2.0 * overlay);
             } else {
-                return 1.0 - (1.0 - base) * (2.0 * (1.0 - overlay));
+                return 2.0 * base * (1.0 - overlay) + sqrt(base) * (2.0 * overlay - 1.0);
             }
         }
 

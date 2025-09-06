@@ -116,7 +116,7 @@ const HOME_SCENE_CONFIG: SceneConfig = {
 
 	// Composite pass params (mirror rtComposite defaults)
 	compositeTileSizePx:  320.0,
-	compositeOverlayStrength: 0.4,
+	compositeOverlayStrength: 1,
 	compositeBaseMidLift: 0.35,
 	compositeBackgroundColor: 0xffffff,
 	compositeDebugOverlayOnly: false,
