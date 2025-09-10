@@ -17,7 +17,7 @@ All canvases are now wrapped in a centralized container div (`#canvas-container`
 ├── #rive-canvas-blurmap (z-index: 3)
 ├── #rive-canvas-shading (z-index: 2)  
 ├── #rive-canvas-main (z-index: 1)
-└── #pixi-canvas (z-index: 10)
+└── #pixi-canvas
 ```
 
 ### Base Structure

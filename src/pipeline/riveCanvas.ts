@@ -47,7 +47,8 @@ export class RiveCanvas {
         this.canvas.style.position = 'absolute';
         this.canvas.style.top = '0';
         this.canvas.style.left = '0';
-        this.canvas.style.pointerEvents = 'none'; // Disable pointer events on individual canvases
+        // Set pointer events based on canvas type - main canvas gets auto, others get none
+        this.canvas.style.pointerEvents = id === 'rive-canvas-main' ? 'auto' : 'none';
         // this.canvas.style.visibility = 'hidden';
         this.canvas.style.opacity = '0';
 
