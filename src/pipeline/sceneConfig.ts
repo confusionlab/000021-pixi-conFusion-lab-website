@@ -78,56 +78,56 @@ export const DEFAULT_SCENE_CONFIG: SceneConfig = {
     scaleRiveMain: 0.5,
     scaleRiveShading: 0.25,
     scaleRiveBlurMap: 0.25,
-    scaleBlob: 0.5,
-    scaleBlurred: 0.4,
-    scaleBlurMapPixi: 1,
+    scaleBlob: 1,
+    scaleBlurred: 1,
+    scaleBlurMapPixi: 0.25,
 
     // Layer control
     useRive: true,
     usePixi: true,
-    riveOnTop: true,
+    riveOnTop: false,
 
     // PIXI Application settings
     backgroundColor: 0x00ff44,
     powerPreference: 'high-performance',
 
-    // Blob pass params (match rtBlob defaults)
-    blobBlurRadius: 50,
+    // Blob pass params (match HOME_SCENE_CONFIG from landingPageScene.ts)
+    blobBlurRadius: 20,
     blobBlurQuality: 12,
-    blobMatteThreshold: 0.5,
-    blobMatteFeather: 0.03,
+    blobMatteThreshold: 0.25,
+    blobMatteFeather: 0.01,
 
-    // Wobble pass params (match rtWobble defaults)
-    wobbleStrengthPx: 3,
-    wobbleScale: 0.035,
+    // Wobble pass params (match HOME_SCENE_CONFIG from landingPageScene.ts)
+    wobbleStrengthPx: 2.5,
+    wobbleScale: 0.03,
     wobbleFPS: 3,
 
-    // Antialiasing pass params (match rtAntialiasing defaults)
-    antialiasingStrength: 2.0,
-    antialiasingQuality: 1.5,
-    antialiasingSharpenStrength: 0.3,
+    // Antialiasing pass params (match HOME_SCENE_CONFIG from landingPageScene.ts)
+    antialiasingStrength: 0,
+    antialiasingQuality: 0,
+    antialiasingSharpenStrength: 0,
 
-    // Blurred pass params (match rtBlurred defaults)
-    blurredStrength: 70.0,
-    blurredQuality: 1.0,
+    // Blurred pass params (match HOME_SCENE_CONFIG from landingPageScene.ts)
+    blurredStrength: 45.0,
+    blurredQuality: 1,
     blurredNoiseGrain: 0.4,
-    blurredGrainSize: 1.0,
-    blurredGrainFPS: 0.0,
+    blurredGrainSize: 1,
+    blurredGrainFPS: 3,
 
-    // Composite pass params (match rtComposite defaults)
+    // Composite pass params (match HOME_SCENE_CONFIG from landingPageScene.ts)
     compositeTileSizePx: 320.0,
-    compositeOverlayStrength: 1.0,
+    compositeOverlayStrength: 1,
     compositeBaseMidLift: 0.35,
     compositeBackgroundColor: 0xffffff,
     compositeDebugOverlayOnly: false,
-    compositeFps: 120,
+    compositeFps: 3.0,
 
-    // Shading post params (match rtShading defaults)
-    shadingBlurStrength: 50,
-    shadingBackgroundColor: 0xBBC7CF,
+    // Shading post params (match HOME_SCENE_CONFIG from landingPageScene.ts)
+    shadingBlurStrength: 60,
+    shadingBackgroundColor: 0xBBC2C5,
     shadingBlurQuality: 8,
 
-    // BlurMap post processing params (match rtBlurMap defaults)
-    blurMapBlurRadius: 0,
-    blurMapBlurQuality: 2,
+    // BlurMap post processing params (match HOME_SCENE_CONFIG from landingPageScene.ts)
+    blurMapBlurRadius: 90,
+    blurMapBlurQuality: 8,
 };

@@ -569,6 +569,13 @@ export class Engine {
     public updateBlurredParams(params: { blurStrength?: number; blurQuality?: number; noiseGrain?: number; grainSize?: number; grainFPS?: number }): void {
         this.updateParams('blurred', params);
     }
+
+    /**
+     * Updates composite pass parameters in real time.
+     */
+    public updateCompositeParams(params: { tileSizePx?: number; overlayStrength?: number; baseMidLift?: number; backgroundColor?: number; debugOverlayOnly?: boolean; FPS?: number }): void {
+        this.updateParams('composite', params);
+    }
 }
 
 // Dev auto-run is handled by landingPageScene.ts
