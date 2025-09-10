@@ -1,4 +1,4 @@
-import { Rive, Layout, Fit, Alignment } from '@rive-app/canvas';
+import { Rive, Layout, Fit, Alignment, EventType, RiveEventType } from '@rive-app/canvas';
 import { DEFAULT_MAX_RENDER_DIMENSION, getCappedSize } from './resolution';
 import * as PIXI from 'pixi.js';
 import { RtRive } from '../rt/rtRive';
@@ -21,6 +21,7 @@ export class RiveCanvas {
     private resizeDebounceId: number | null = null;
     private isPaused: boolean = false;
     private riveFileUrl: string;
+    private onAnimationStageChange?: (newStage: number) => void;
 
     constructor(id: string, passes: number, animationStage: number = 0, renderScale: number = 1, maxRenderDimension: number = DEFAULT_MAX_RENDER_DIMENSION, mountContainer?: HTMLElement, riveFileUrl: string = '/rive/pixitest.riv') {
         this.passesValue = passes;
@@ -86,6 +87,9 @@ export class RiveCanvas {
                     } catch {}
                     // Ensure Rive drawing surface matches current canvas dimensions
                     this.resizeRiveToCanvas();
+                    
+                    // Subscribe to Rive events
+                    this.setupRiveEventListeners();
                 }
             });
             
@@ -187,6 +191,10 @@ export class RiveCanvas {
         return this.animationStageValue;
     }
 
+    public setOnAnimationStageChange(callback: (newStage: number) => void): void {
+        this.onAnimationStageChange = callback;
+    }
+
     public setZIndex(zIndex: number): void {
         // Z-index is now managed by CSS, but we can still set it dynamically if needed
         this.canvas.style.zIndex = zIndex.toString();
@@ -269,6 +277,39 @@ export class RiveCanvas {
         } catch (error) {
             console.warn(`Could not setup data binding for ${this.canvas.id}:`, error);
         }
+    }
+
+    private setupRiveEventListeners(): void {
+        if (!this.rive) return;
+
+        // Subscribe to Rive events
+        this.rive.on(EventType.RiveEvent, (riveEvent: any) => {
+            const eventData = riveEvent.data;
+            
+            if (eventData.type === RiveEventType.General) {
+                // Handle general events
+                if (eventData.name === 'IncrementAnimationStage') {
+                    this.incrementAnimationStage();
+                }
+            }
+        });
+    }
+
+    private incrementAnimationStage(): void {
+        // Increment the animation stage by 1
+        this.animationStageValue += 1;
+        
+        // Update the data binding property if available
+        if (this.animationStageProperty) {
+            this.animationStageProperty.value = this.animationStageValue;
+        }
+        
+        // Notify the callback if set (e.g., to sync with other canvases)
+        if (this.onAnimationStageChange) {
+            this.onAnimationStageChange(this.animationStageValue);
+        }
+        
+        console.log(`Animation stage incremented to: ${this.animationStageValue} for canvas: ${this.canvas.id}`);
     }
 
     public updateMousePosition(x: number, y: number, normalize: boolean = false): void {
@@ -408,6 +449,18 @@ export function createRiveCanvasManager(
     const rtMainRive = new RtRive(app, canvasMainRive);
     const rtShadingRive = new RtRive(app, canvasShadingRive);
     const rtBlurMapRive = new RtRive(app, canvasBlurMapRive);
+
+    // Set up animation stage synchronization callbacks
+    // When any canvas receives an IncrementAnimationStage event, sync all canvases
+    const syncAnimationStages = (newStage: number) => {
+        canvasMainRive.setAnimationStage(newStage);
+        canvasShadingRive.setAnimationStage(newStage);
+        canvasBlurMapRive.setAnimationStage(newStage);
+    };
+    
+    canvasMainRive.setOnAnimationStageChange(syncAnimationStages);
+    canvasShadingRive.setOnAnimationStageChange(syncAnimationStages);
+    canvasBlurMapRive.setOnAnimationStageChange(syncAnimationStages);
 
     // Prewarm to eliminate first-use spikes
     rtMainRive.prewarm();
