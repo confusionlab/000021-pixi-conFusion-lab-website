@@ -7,8 +7,11 @@ export class RiveCanvas {
     private canvas: HTMLCanvasElement;
     private rive: Rive | null = null;
     private passesValue: number;
+    private animationStageValue: number;
     private mouseXProperty: any = null;
     private mouseYProperty: any = null;
+    private passProperty: any = null;
+    private animationStageProperty: any = null;
     private devicePixelRatio: number = 1;
     private renderScale: number = 0.001;
     private maxRenderDimension: number = DEFAULT_MAX_RENDER_DIMENSION;
@@ -19,8 +22,9 @@ export class RiveCanvas {
     private isPaused: boolean = false;
     private riveFileUrl: string;
 
-    constructor(id: string, passes: number, renderScale: number = 1, maxRenderDimension: number = DEFAULT_MAX_RENDER_DIMENSION, mountContainer?: HTMLElement, riveFileUrl: string = '/rive/pixitest.riv') {
+    constructor(id: string, passes: number, animationStage: number = 0, renderScale: number = 1, maxRenderDimension: number = DEFAULT_MAX_RENDER_DIMENSION, mountContainer?: HTMLElement, riveFileUrl: string = '/rive/pixitest.riv') {
         this.passesValue = passes;
+        this.animationStageValue = animationStage;
         this.devicePixelRatio = 1; // Force pixel density to 1 for consistency
         this.renderScale = Math.max(0.1, Math.min(renderScale, 1));
         this.maxRenderDimension = maxRenderDimension;
@@ -71,11 +75,8 @@ export class RiveCanvas {
                 autoBind: true, // Enable data binding to get access to view model instance
                 layout: new Layout({ fit: Fit.Cover, alignment: Alignment.Center }),
                 onLoad: () => {
-                    // Set the passes input after Rive is loaded
-                    this.setPassesInput();
-                    
-                    // Setup data binding for mouse coordinates
-                    this.setupMouseDataBinding();
+                    // Setup data binding for mouse coordinates, pass, and animationStage
+                    this.setupDataBinding();
                     // Enforce DPR 1 if supported to keep render cost stable
                     try {
                         if (this.rive && typeof (this.rive as any).setDevicePixelRatio === 'function') {
@@ -162,14 +163,27 @@ export class RiveCanvas {
     public setPasses(value: number): void {
         this.passesValue = value;
         
-        // Set the input immediately if Rive is loaded
-        if (this.rive) {
-            this.setPassesInput();
+        // Set the value immediately if data binding property is available
+        if (this.passProperty) {
+            this.passProperty.value = value;
         }
     }
 
     public getPasses(): number {
         return this.passesValue;
+    }
+
+    public setAnimationStage(value: number): void {
+        this.animationStageValue = value;
+        
+        // Set the value immediately if data binding property is available
+        if (this.animationStageProperty) {
+            this.animationStageProperty.value = value;
+        }
+    }
+
+    public getAnimationStage(): number {
+        return this.animationStageValue;
     }
 
     public setZIndex(zIndex: number): void {
@@ -181,35 +195,15 @@ export class RiveCanvas {
         this.canvas.style.opacity = visible ? '1' : '0';
     }
 
-    private setPassesInput(): void {
-        if (this.rive) {
-            try {
-                // Get the inputs via the name of the state machine
-                const inputs = (this.rive as any).stateMachineInputs('State Machine 1');
-                
-                if (inputs) {
-                    // Find the "Passes" input
-                    const passesInput = inputs.find((i: any) => i.name === 'Passes');
-                    
-                    if (passesInput) {
-                        // Set the value of the Passes input
-                        passesInput.value = this.passesValue;
-                    } else {
-                        console.warn(`Passes input not found in state machine for ${this.canvas.id}`);
-                    }
-                } else {
-                    console.warn(`Could not get state machine inputs for ${this.canvas.id}`);
-                }
-                
-            } catch (error) {
-                console.warn(`Could not set Passes input for ${this.canvas.id}:`, error);
-            }
-        }
-    }
-
     public testInputSetting(): void {
         if (this.rive) {
-            this.setPassesInput();
+            // Test data binding by setting current values
+            if (this.passProperty) {
+                this.passProperty.value = this.passesValue;
+            }
+            if (this.animationStageProperty) {
+                this.animationStageProperty.value = this.animationStageValue;
+            }
         } else {
             console.warn(`Rive not loaded yet`);
         }
@@ -225,7 +219,7 @@ export class RiveCanvas {
         }
     }
 
-    private setupMouseDataBinding(): void {
+    private setupDataBinding(): void {
         if (!this.rive) return;
 
         try {
@@ -246,14 +240,33 @@ export class RiveCanvas {
                     // mouseY property not found, will need to be created in Rive editor
                 }
                 
+                // Try to get existing pass and animationStage properties
+                try {
+                    this.passProperty = vmi.number("pass");
+                } catch (e) {
+                    // pass property not found, will need to be created in Rive editor
+                }
                 
+                try {
+                    this.animationStageProperty = vmi.number("animationStage");
+                } catch (e) {
+                    // animationStage property not found, will need to be created in Rive editor
+                }
+                
+                // Set initial values for pass and animationStage
+                if (this.passProperty) {
+                    this.passProperty.value = this.passesValue;
+                }
+                if (this.animationStageProperty) {
+                    this.animationStageProperty.value = this.animationStageValue;
+                }
                 
             } else {
                 console.warn(`No view model instance available for ${this.canvas.id}`);
             }
             
         } catch (error) {
-            console.warn(`Could not setup mouse data binding for ${this.canvas.id}:`, error);
+            console.warn(`Could not setup data binding for ${this.canvas.id}:`, error);
         }
     }
 
@@ -380,12 +393,15 @@ export function createRiveCanvasManager(
     scaleRiveMain: number = 0.5,
     scaleRiveShading: number = 0.25,
     scaleRiveBlurMap: number = 0.25,
-    riveOnTop: boolean = true
+    riveOnTop: boolean = true,
+    animationStageMain: number = 0,
+    animationStageShading: number = 0,
+    animationStageBlurMap: number = 0
 ): RiveCanvasManagerContext {
-    // Initialize Rive canvases (explicit render scales)
-    const canvasMainRive = new RiveCanvas('rive-canvas-main', 1, scaleRiveMain, maxRenderDimension, mountContainer, riveFileUrl);
-    const canvasShadingRive = new RiveCanvas('rive-canvas-shading', 2, scaleRiveShading, maxRenderDimension, mountContainer, riveFileUrl);
-    const canvasBlurMapRive = new RiveCanvas('rive-canvas-blurmap', 3, scaleRiveBlurMap, maxRenderDimension, mountContainer, riveFileUrl);
+    // Initialize Rive canvases (explicit render scales and animationStage values)
+    const canvasMainRive = new RiveCanvas('rive-canvas-main', 1, animationStageMain, scaleRiveMain, maxRenderDimension, mountContainer, riveFileUrl);
+    const canvasShadingRive = new RiveCanvas('rive-canvas-shading', 2, animationStageShading, scaleRiveShading, maxRenderDimension, mountContainer, riveFileUrl);
+    const canvasBlurMapRive = new RiveCanvas('rive-canvas-blurmap', 3, animationStageBlurMap, scaleRiveBlurMap, maxRenderDimension, mountContainer, riveFileUrl);
 
     // Initialize Rive texture integrations with Pixi for different layers
     const rtMainRive = new RtRive(app, canvasMainRive);
@@ -497,6 +513,44 @@ export function updateRiveTextures(ctx: RiveCanvasManagerContext): void {
     ctx.rtMainRive.updateTexture();
     ctx.rtShadingRive.updateTexture();
     ctx.rtBlurMapRive.updateTexture();
+}
+
+/**
+ * Sets animationStage values for all Rive canvases.
+ */
+export function setRiveAnimationStages(
+    ctx: RiveCanvasManagerContext,
+    animationStageMain: number,
+    animationStageShading: number,
+    animationStageBlurMap: number
+): void {
+    ctx.canvasMainRive.setAnimationStage(animationStageMain);
+    ctx.canvasShadingRive.setAnimationStage(animationStageShading);
+    ctx.canvasBlurMapRive.setAnimationStage(animationStageBlurMap);
+}
+
+/**
+ * Sets the same animationStage value for all Rive canvases.
+ */
+export function setRiveAnimationStageAll(ctx: RiveCanvasManagerContext, animationStage: number): void {
+    ctx.canvasMainRive.setAnimationStage(animationStage);
+    ctx.canvasShadingRive.setAnimationStage(animationStage);
+    ctx.canvasBlurMapRive.setAnimationStage(animationStage);
+}
+
+/**
+ * Gets current animationStage values from all Rive canvases.
+ */
+export function getRiveAnimationStages(ctx: RiveCanvasManagerContext): { 
+    animationStageMain: number; 
+    animationStageShading: number; 
+    animationStageBlurMap: number 
+} {
+    return {
+        animationStageMain: ctx.canvasMainRive.getAnimationStage(),
+        animationStageShading: ctx.canvasShadingRive.getAnimationStage(),
+        animationStageBlurMap: ctx.canvasBlurMapRive.getAnimationStage()
+    };
 }
 
 /**
