@@ -13,7 +13,7 @@ import type { InputManagerContext } from './inputManager';
 import { createInputManager, initializeInputManager, cssToRenderer, handleInputResize, cleanupInputManager } from './inputManager';
 import type { ResizeManagerContext } from './resizeManager';
 import { createResizeManager, initializeResizeManager, performCompleteResize, cleanupResizeManager } from './resizeManager';
-import { createRiveCanvasManager, setupRiveCanvasLayering, updateRiveMousePositions, toggleRive, toggleRiveLayerOrder, getRiveState, updateRiveTextures, cleanupRiveCanvases, setRiveAnimationStageAll, type RiveCanvasManagerContext } from './riveCanvas';
+import { createRiveCanvasManager, setupRiveCanvasLayering, updateRiveMousePositions, toggleRive, toggleRiveLayerOrder, getRiveState, updateRiveTextures, cleanupRiveCanvases, setRiveAnimationStageAll, enableRiveAudio, getRiveAudioStatus, type RiveCanvasManagerContext } from './riveCanvas';
 import { labelRenderTexture } from '../dev/renderTexturePerformanceMonitor';
 import { getCappedSize, DEFAULT_MAX_RENDER_DIMENSION } from './resolution';
 import type { SceneConfig } from './sceneConfig';
@@ -625,6 +625,21 @@ export class Engine {
         if (sceneContainer && typeof (sceneContainer as any).updateAnimationStage === 'function') {
             (sceneContainer as any).updateAnimationStage(stage);
         }
+    }
+
+    /**
+     * Enables audio for all Rive canvases.
+     * This can be called manually or will be triggered automatically on first user interaction.
+     */
+    public enableAudio(): void {
+        enableRiveAudio(this.riveCanvasManager);
+    }
+
+    /**
+     * Gets the current audio status for all Rive canvases.
+     */
+    public getAudioStatus(): { main: boolean; shading: boolean; blurMap: boolean } {
+        return getRiveAudioStatus(this.riveCanvasManager);
     }
 }
 

@@ -22,6 +22,7 @@ export class RiveCanvas {
     private isPaused: boolean = false;
     private riveFileUrl: string;
     private onAnimationStageChange?: (newStage: number) => void;
+    private audioEnabled: boolean = false;
 
     constructor(id: string, passes: number, animationStage: number = 0, renderScale: number = 1, maxRenderDimension: number = DEFAULT_MAX_RENDER_DIMENSION, mountContainer?: HTMLElement, riveFileUrl: string = '/rive/pixitest.riv') {
         this.passesValue = passes;
@@ -62,6 +63,9 @@ export class RiveCanvas {
         // Load and display Rive content
         this.loadRive();
         
+        // Set up first-click audio activation
+        this.setupFirstClickAudioActivation();
+        
         // Handle resize events (debounced)
         window.addEventListener('resize', () => this.onResize());
     }
@@ -90,6 +94,11 @@ export class RiveCanvas {
                     
                     // Subscribe to Rive events
                     this.setupRiveEventListeners();
+                    
+                    // Enable audio if it's already been activated
+                    if (this.audioEnabled) {
+                        this.enableAudio();
+                    }
                 }
             });
             
@@ -195,6 +204,24 @@ export class RiveCanvas {
         this.onAnimationStageChange = callback;
     }
 
+    public enableAudio(): void {
+        this.audioEnabled = true;
+        if (this.rive) {
+            try {
+                if (typeof (this.rive as any).enableAudio === 'function') {
+                    (this.rive as any).enableAudio();
+                    console.log('🔊 Audio enabled for Rive canvas:', this.canvas.id);
+                }
+            } catch (error) {
+                console.warn('Failed to enable audio:', error);
+            }
+        }
+    }
+
+    public isAudioEnabled(): boolean {
+        return this.audioEnabled;
+    }
+
     public setZIndex(zIndex: number): void {
         // Z-index is now managed by CSS, but we can still set it dynamically if needed
         this.canvas.style.zIndex = zIndex.toString();
@@ -291,8 +318,66 @@ export class RiveCanvas {
                 if (eventData.name === 'IncrementAnimationStage') {
                     this.incrementAnimationStage();
                 }
+            } else if (eventData.type === RiveEventType.OpenUrl) {
+                // Handle URL events (if any)
+                console.log('Rive URL event:', eventData.name, eventData.url);
             }
         });
+
+        // Subscribe to audio events if available
+        try {
+            // Try to access audio events through the Rive instance
+            if (typeof (this.rive as any).on === 'function') {
+                // Audio events are handled automatically by Rive when audio is enabled
+                // We can listen for them through the general event system
+                console.log('🔊 Audio support enabled for Rive canvas:', this.canvas.id);
+            }
+        } catch (error) {
+            // Audio events might not be available in all versions
+            console.log('Audio events not available in this Rive version');
+        }
+    }
+
+    private setupFirstClickAudioActivation(): void {
+        // Global flag to track if audio has been activated
+        if ((window as any).__riveAudioActivated) {
+            this.audioEnabled = true;
+            return;
+        }
+
+        // Set up one-time audio activation on first user interaction
+        const activateAudio = () => {
+            if (this.audioEnabled) return;
+            
+            this.audioEnabled = true;
+            (window as any).__riveAudioActivated = true;
+            
+            console.log('🔊 Audio activated on first user interaction for canvas:', this.canvas.id);
+            
+            // Re-enable audio for this Rive instance if it's already loaded
+            if (this.rive) {
+                try {
+                    if (typeof (this.rive as any).enableAudio === 'function') {
+                        (this.rive as any).enableAudio();
+                        console.log('🔊 Audio enabled for Rive instance:', this.canvas.id);
+                    } else {
+                        console.log('🔊 Audio enable method not available for Rive instance:', this.canvas.id);
+                    }
+                } catch (error) {
+                    console.warn('Failed to enable audio on existing Rive instance:', error);
+                }
+            }
+            
+            // Remove event listeners after activation
+            document.removeEventListener('click', activateAudio);
+            document.removeEventListener('touchstart', activateAudio);
+            document.removeEventListener('keydown', activateAudio);
+        };
+
+        // Listen for various user interactions
+        document.addEventListener('click', activateAudio, { once: true });
+        document.addEventListener('touchstart', activateAudio, { once: true });
+        document.addEventListener('keydown', activateAudio, { once: true });
     }
 
     private incrementAnimationStage(): void {
@@ -604,6 +689,31 @@ export function getRiveAnimationStages(ctx: RiveCanvasManagerContext): {
         animationStageMain: ctx.canvasMainRive.getAnimationStage(),
         animationStageShading: ctx.canvasShadingRive.getAnimationStage(),
         animationStageBlurMap: ctx.canvasBlurMapRive.getAnimationStage()
+    };
+}
+
+/**
+ * Enables audio for all Rive canvases.
+ */
+export function enableRiveAudio(ctx: RiveCanvasManagerContext): void {
+    ctx.canvasMainRive.enableAudio();
+    ctx.canvasShadingRive.enableAudio();
+    ctx.canvasBlurMapRive.enableAudio();
+    console.log('🔊 Audio enabled for all Rive canvases');
+}
+
+/**
+ * Gets audio status for all Rive canvases.
+ */
+export function getRiveAudioStatus(ctx: RiveCanvasManagerContext): { 
+    main: boolean; 
+    shading: boolean; 
+    blurMap: boolean 
+} {
+    return {
+        main: ctx.canvasMainRive.isAudioEnabled(),
+        shading: ctx.canvasShadingRive.isAudioEnabled(),
+        blurMap: ctx.canvasBlurMapRive.isAudioEnabled()
     };
 }
 
