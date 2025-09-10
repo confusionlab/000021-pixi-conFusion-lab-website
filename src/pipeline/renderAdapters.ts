@@ -132,9 +132,9 @@ export function createBlobAdapter(name: string, inputKey: string, outputKey: str
 }
 
 
-export function createBlurredAdapter(name: string, inputKey: string, blurMapKey: string, outputKey: string, downscale: number = DEFAULT_BLURRED_DOWNSCALE, opts?: { blurStrength?: number; blurQuality?: number; noiseGrain?: number; grainSize?: number; grainFPS?: number; }): PassHandle<BlurredPassContext> {
+export function createBlurredAdapter(name: string, inputKey: string, blurMapKey: string, outputKey: string, downscale: number = DEFAULT_BLURRED_DOWNSCALE, opts?: { blurStrength?: number; blurQuality?: number; noiseGrain?: number; grainSize?: number; grainFPS?: number; }): PassHandle<BlurredPassContext> & { setParams: (p: { blurStrength?: number; blurQuality?: number; noiseGrain?: number; grainSize?: number; grainFPS?: number; }) => void } {
     let ctxRef: BlurredPassContext | undefined;
-    const handle: PassHandle<BlurredPassContext> = {
+    const handle: PassHandle<BlurredPassContext> & { setParams: (p: { blurStrength?: number; blurQuality?: number; noiseGrain?: number; grainSize?: number; grainFPS?: number; }) => void } = {
         name,
         ctx: undefined as any,
         inputs: [inputKey, blurMapKey],
@@ -163,6 +163,14 @@ export function createBlurredAdapter(name: string, inputKey: string, blurMapKey:
         cleanup: () => {
             if (!ctxRef) return;
             cleanupBlurredPass(ctxRef);
+        },
+        setParams: (p: { blurStrength?: number; blurQuality?: number; noiseGrain?: number; grainSize?: number; grainFPS?: number; }) => {
+            if (!ctxRef) return;
+            if (typeof p.blurStrength === 'number') ctxRef.blurStrength = p.blurStrength;
+            if (typeof p.blurQuality === 'number') ctxRef.blurQuality = p.blurQuality;
+            if (typeof p.noiseGrain === 'number') ctxRef.noiseGrain = p.noiseGrain;
+            if (typeof p.grainSize === 'number') ctxRef.grainSize = p.grainSize;
+            if (typeof p.grainFPS === 'number') ctxRef.grainFPS = p.grainFPS;
         }
     };
     return handle;

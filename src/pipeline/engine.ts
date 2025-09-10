@@ -553,6 +553,28 @@ export class Engine {
             blurMapHandle.setParams(params);
         }
     }
+
+    /**
+     * Updates wobble pass parameters in real time.
+     */
+    public updateWobbleParams(params: { strengthPx?: number; scale?: number; fps?: number }): void {
+        if (!this.pipeline) return;
+        const wobbleHandle = (this.pipeline as any).getPassHandle?.('wobble') as any;
+        if (wobbleHandle && typeof wobbleHandle.setParams === 'function') {
+            wobbleHandle.setParams(params);
+        }
+    }
+
+    /**
+     * Updates blurred pass parameters in real time.
+     */
+    public updateBlurredParams(params: { blurStrength?: number; blurQuality?: number; noiseGrain?: number; grainSize?: number; grainFPS?: number }): void {
+        if (!this.pipeline) return;
+        const blurredHandle = (this.pipeline as any).getPassHandle?.('blurred') as any;
+        if (blurredHandle && typeof blurredHandle.setParams === 'function') {
+            blurredHandle.setParams(params);
+        }
+    }
 }
 
 // Dev auto-run is handled by landingPageScene.ts

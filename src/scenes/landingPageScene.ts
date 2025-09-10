@@ -228,6 +228,18 @@ function setupSliderControls(): void {
 	// BlurMap Pass Controls
 	const blurmapBlurRadius = document.getElementById('blurmap-blur-radius') as HTMLInputElement;
 	const blurmapBlurQuality = document.getElementById('blurmap-blur-quality') as HTMLInputElement;
+
+	// Wobble Pass Controls
+	const wobbleStrength = document.getElementById('wobble-strength') as HTMLInputElement;
+	const wobbleScale = document.getElementById('wobble-scale') as HTMLInputElement;
+	const wobbleFPS = document.getElementById('wobble-fps') as HTMLInputElement;
+
+	// Blurred Pass Controls
+	const blurredStrength = document.getElementById('blurred-strength') as HTMLInputElement;
+	const blurredQuality = document.getElementById('blurred-quality') as HTMLInputElement;
+	const blurredNoise = document.getElementById('blurred-noise') as HTMLInputElement;
+	const blurredGrainSize = document.getElementById('blurred-grain-size') as HTMLInputElement;
+	const blurredGrainFPS = document.getElementById('blurred-grain-fps') as HTMLInputElement;
 	
 	// Helper function to update value display
 	function updateValueDisplay(elementId: string, value: string | number) {
@@ -324,6 +336,66 @@ function setupSliderControls(): void {
 			const value = parseInt((e.target as HTMLInputElement).value);
 			updateValueDisplay('blurmap-blur-quality', value);
 			globalEngine.updateBlurMapParams({ blurQuality: value });
+		});
+	}
+
+	// Wobble Pass Event Listeners
+	if (wobbleStrength) {
+		wobbleStrength.addEventListener('input', (e) => {
+			const value = parseFloat((e.target as HTMLInputElement).value);
+			updateValueDisplay('wobble-strength', value.toFixed(1));
+			globalEngine.updateWobbleParams({ strengthPx: value });
+		});
+	}
+	if (wobbleScale) {
+		wobbleScale.addEventListener('input', (e) => {
+			const value = parseFloat((e.target as HTMLInputElement).value);
+			updateValueDisplay('wobble-scale', value.toFixed(2));
+			globalEngine.updateWobbleParams({ scale: value });
+		});
+	}
+	if (wobbleFPS) {
+		wobbleFPS.addEventListener('input', (e) => {
+			const value = parseInt((e.target as HTMLInputElement).value);
+			updateValueDisplay('wobble-fps', value);
+			globalEngine.updateWobbleParams({ fps: value });
+		});
+	}
+
+	// Blurred Pass Event Listeners
+	if (blurredStrength) {
+		blurredStrength.addEventListener('input', (e) => {
+			const value = parseInt((e.target as HTMLInputElement).value);
+			updateValueDisplay('blurred-strength', value);
+			globalEngine.updateBlurredParams({ blurStrength: value });
+		});
+	}
+	if (blurredQuality) {
+		blurredQuality.addEventListener('input', (e) => {
+			const value = parseFloat((e.target as HTMLInputElement).value);
+			updateValueDisplay('blurred-quality', value.toFixed(1));
+			globalEngine.updateBlurredParams({ blurQuality: value });
+		});
+	}
+	if (blurredNoise) {
+		blurredNoise.addEventListener('input', (e) => {
+			const value = parseFloat((e.target as HTMLInputElement).value);
+			updateValueDisplay('blurred-noise', value.toFixed(2));
+			globalEngine.updateBlurredParams({ noiseGrain: value });
+		});
+	}
+	if (blurredGrainSize) {
+		blurredGrainSize.addEventListener('input', (e) => {
+			const value = parseFloat((e.target as HTMLInputElement).value);
+			updateValueDisplay('blurred-grain-size', value.toFixed(1));
+			globalEngine.updateBlurredParams({ grainSize: value });
+		});
+	}
+	if (blurredGrainFPS) {
+		blurredGrainFPS.addEventListener('input', (e) => {
+			const value = parseInt((e.target as HTMLInputElement).value);
+			updateValueDisplay('blurred-grain-fps', value);
+			globalEngine.updateBlurredParams({ grainFPS: value });
 		});
 	}
 	
