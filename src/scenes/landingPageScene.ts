@@ -72,30 +72,7 @@ function createSimpleTaggedScene(app: PIXI.Application, inputManager: InputManag
     // Animation stage handler - responds to animationStage changes
     (container as any).updateAnimationStage = (stage: number) => {
         console.log('🎬 Animation stage changed to:', stage);
-        
-        // Example: Change circle colors based on animation stage
-        switch (stage) {
-            case 0:
-                mainCircle.tint = 0x000000;    // Black
-                shadingCircle.tint = 0x212722; // Dark green
-                blurMapCircle.tint = 0xffffff; // White
-                break;
-            case 1:
-                mainCircle.tint = 0xff0000;    // Red
-                shadingCircle.tint = 0x00ff00; // Green
-                blurMapCircle.tint = 0x0000ff; // Blue
-                break;
-            case 2:
-                mainCircle.tint = 0xffff00;    // Yellow
-                shadingCircle.tint = 0xff00ff; // Magenta
-                blurMapCircle.tint = 0x00ffff; // Cyan
-                break;
-            default:
-                // Reset to default
-                mainCircle.tint = 0x000000;
-                shadingCircle.tint = 0x212722;
-                blurMapCircle.tint = 0xffffff;
-        }
+        // Add your custom animation stage logic here
     };
     
     // Set up initial position
