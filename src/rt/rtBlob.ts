@@ -20,6 +20,10 @@ export interface BlobPassContext {
     blurFilter: PIXI.BlurFilter;
     matteFilter: PIXI.Filter;
     downscale: number;
+    blurRadius: number;
+    blurQuality: number;
+    matteThreshold: number;
+    matteFeather: number;
 }
 
 export interface BlobPassOptions {
@@ -94,7 +98,19 @@ export function createBlobPass(app: PIXI.Application, sourceTexture: PIXI.Render
         outputSprite.texture.baseTexture.scaleMode = PIXI.SCALE_MODES.LINEAR;
     }
 
-    return { rtBlob, rtBlobLow, processingSprite, outputSprite, blurFilter, matteFilter, downscale };
+    return { 
+        rtBlob, 
+        rtBlobLow, 
+        processingSprite, 
+        outputSprite, 
+        blurFilter, 
+        matteFilter, 
+        downscale,
+        blurRadius: effectiveBlurRadius,
+        blurQuality: effectiveBlurQuality,
+        matteThreshold: typeof opts?.matteThreshold === 'number' ? opts.matteThreshold : MATTE_THRESHOLD,
+        matteFeather: typeof opts?.matteFeather === 'number' ? opts.matteFeather : MATTE_FEATHER,
+    };
 }
 
 export function renderBlobPass(app: PIXI.Application, ctx: BlobPassContext, sourceTexture: PIXI.RenderTexture): void {
@@ -103,6 +119,15 @@ export function renderBlobPass(app: PIXI.Application, ctx: BlobPassContext, sour
         // RenderTexture extends Texture, so we can assign it directly
         ctx.processingSprite.texture = sourceTexture;
     }
+    
+    // Update blur filter with current parameters
+    ctx.blurFilter.blur = ctx.blurRadius * ctx.downscale;
+    ctx.blurFilter.quality = ctx.blurQuality;
+    
+    // Update matte filter with current parameters
+    (ctx.matteFilter.uniforms as any).uThreshold = ctx.matteThreshold;
+    (ctx.matteFilter.uniforms as any).uFeather = ctx.matteFeather;
+    
     // 1) Render blur+matte at low resolution
     app.renderer.render(ctx.processingSprite, { renderTexture: ctx.rtBlobLow, clear: true });
     // 2) Upscale the low-res result into the full-resolution output RT

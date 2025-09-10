@@ -10,6 +10,8 @@ export interface BlurMapPassContext {
     tempRT: PIXI.RenderTexture;
     sourceSprite: PIXI.Sprite;
     copySprite: PIXI.Sprite;
+    blurRadius: number;
+    blurQuality: number;
 }
 
 export interface BlurMapPassOptions {
@@ -50,6 +52,8 @@ export function createBlurMapPass(app: PIXI.Application, sourceTexture: PIXI.Ren
         tempRT,
         sourceSprite,
         copySprite,
+        blurRadius,
+        blurQuality,
     };
 }
 
@@ -61,7 +65,7 @@ export function renderBlurMapPass(app: PIXI.Application, ctx: BlurMapPassContext
     }
 
     // Skip blur if radius is 0 (no blur needed)
-    if (ctx.blurFilter.blur === 0) {
+    if (ctx.blurRadius === 0) {
         return;
     }
 
@@ -73,9 +77,13 @@ export function renderBlurMapPass(app: PIXI.Application, ctx: BlurMapPassContext
         ctx.copySprite.texture = ctx.tempRT;
     }
 
+    // Update blur filter with current parameters
+    ctx.blurFilter.blur = ctx.blurRadius;
+    ctx.blurFilter.quality = ctx.blurQuality;
+    
     // Recompute padding in case blur strength/quality changed
     const computePadding = (radius: number, quality: number) => Math.max(2, Math.ceil(radius * Math.max(1, quality)) * 2 + 2);
-    ctx.blurFilter.padding = computePadding(ctx.blurFilter.blur, ctx.blurFilter.quality);
+    ctx.blurFilter.padding = computePadding(ctx.blurRadius, ctx.blurQuality);
 
     // Pass 1: render source with blur filter to tempRT
     app.renderer.render(ctx.sourceSprite, { renderTexture: ctx.tempRT, clear: true });

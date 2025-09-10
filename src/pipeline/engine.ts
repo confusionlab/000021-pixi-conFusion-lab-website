@@ -327,6 +327,15 @@ export class Engine {
                 onTogglePerformanceOverlay: () => {
                     const newState = togglePerformanceOverlay(this.performanceManager);
                     console.log(`Performance overlay ${newState ? 'shown' : 'hidden'}`);
+                },
+                onUpdateBlobParams: (params) => {
+                    this.updateBlobParams(params);
+                },
+                onUpdateShadingParams: (params) => {
+                    this.updateShadingParams(params);
+                },
+                onUpdateBlurMapParams: (params) => {
+                    this.updateBlurMapParams(params);
                 }
             });
             refreshDebugTextures(this.app, this.debugSystem, this.pixiGraphic, this.mainCombine, this.shadingCombine, this.blurMapCombine, this.riveCanvasManager, this.pipeline);
@@ -507,6 +516,39 @@ export class Engine {
         const sceneContainer = this.pixiGraphic.sceneContainer;
         if (sceneContainer && (sceneContainer as any).updateBlurMapPosition) {
             (sceneContainer as any).updateBlurMapPosition();
+        }
+    }
+
+    /**
+     * Updates blob pass parameters in real time.
+     */
+    public updateBlobParams(params: { blurRadius?: number; blurQuality?: number; matteThreshold?: number; matteFeather?: number }): void {
+        if (!this.pipeline) return;
+        const blobPass = this.pipeline.getPassContext('blob') as any;
+        if (blobPass && blobPass.setParams) {
+            blobPass.setParams(params);
+        }
+    }
+
+    /**
+     * Updates shading post parameters in real time.
+     */
+    public updateShadingParams(params: { blurStrength?: number; backgroundColor?: number; blurQuality?: number }): void {
+        if (!this.pipeline) return;
+        const shadingPass = this.pipeline.getPassContext('shadingPost') as any;
+        if (shadingPass && shadingPass.setParams) {
+            shadingPass.setParams(params);
+        }
+    }
+
+    /**
+     * Updates blur map post parameters in real time.
+     */
+    public updateBlurMapParams(params: { blurRadius?: number; blurQuality?: number }): void {
+        if (!this.pipeline) return;
+        const blurMapPass = this.pipeline.getPassContext('blurMapPost') as any;
+        if (blurMapPass && blurMapPass.setParams) {
+            blurMapPass.setParams(params);
         }
     }
 }

@@ -84,28 +84,28 @@ export class RenderPipeline {
 
 // Pass Adapters
 
-export function createBlobAdapter(name: string, inputKey: string, outputKey: string, downscale: number = DEFAULT_BLOB_DOWNSCALE, opts?: { blurRadius?: number; blurQuality?: number; matteThreshold?: number; matteFeather?: number; }): PassHandle<BlobPassContext> {
+export function createBlobAdapter(name: string, inputKey: string, outputKey: string, downscale: number = DEFAULT_BLOB_DOWNSCALE, opts?: { blurRadius?: number; blurQuality?: number; matteThreshold?: number; matteFeather?: number; }): PassHandle<BlobPassContext> & { setParams: (p: { blurRadius?: number; blurQuality?: number; matteThreshold?: number; matteFeather?: number; }) => void } {
     let ctxRef: BlobPassContext | undefined;
-    const handle: PassHandle<BlobPassContext> = {
+    const handle = {
         name,
         ctx: undefined as any,
         inputs: [inputKey],
         outputs: [outputKey],
-        create: (app, resources) => {
+        create: (app: PIXI.Application, resources: ResourceMap) => {
             const src = resources.get(inputKey);
             if (!src) throw new Error(`BlobAdapter: missing resource ${inputKey}`);
             const ctx = createBlobPass(app, src, downscale, opts);
             ctxRef = ctx;
-            handle.ctx = ctx;
+            (handle as any).ctx = ctx;
             resources.set(outputKey, ctx.rtBlob);
         },
-        render: (app, resources) => {
+        render: (app: PIXI.Application, resources: ResourceMap) => {
             if (!ctxRef) return;
             const src = resources.get(inputKey);
             if (!src) return;
             renderBlobPass(app, ctxRef, src);
         },
-        resize: (app, resources) => {
+        resize: (app: PIXI.Application, resources: ResourceMap) => {
             if (!ctxRef) return;
             resizeBlobPass(app, ctxRef);
             // Re-register the new texture in the resource map
@@ -114,8 +114,15 @@ export function createBlobAdapter(name: string, inputKey: string, outputKey: str
         cleanup: () => {
             if (!ctxRef) return;
             cleanupBlobPass(ctxRef);
+        },
+        setParams: (p: { blurRadius?: number; blurQuality?: number; matteThreshold?: number; matteFeather?: number; }) => {
+            if (!ctxRef) return;
+            if (typeof p.blurRadius === 'number') ctxRef.blurRadius = p.blurRadius;
+            if (typeof p.blurQuality === 'number') ctxRef.blurQuality = p.blurQuality;
+            if (typeof p.matteThreshold === 'number') ctxRef.matteThreshold = p.matteThreshold;
+            if (typeof p.matteFeather === 'number') ctxRef.matteFeather = p.matteFeather;
         }
-    };
+    } as PassHandle<BlobPassContext> & { setParams: (p: { blurRadius?: number; blurQuality?: number; matteThreshold?: number; matteFeather?: number; }) => void };
     return handle;
 }
 
@@ -238,14 +245,14 @@ export function createAntialiasingAdapter(name: string, inputKey: string, output
     return handle;
 }
 
-export function createShadingPostAdapter(name: string, shadingKey: string, opts?: { blurStrength?: number; backgroundColor?: number; blurQuality?: number }): PassHandle<ShadingPassContext> {
+export function createShadingPostAdapter(name: string, shadingKey: string, opts?: { blurStrength?: number; backgroundColor?: number; blurQuality?: number }): PassHandle<ShadingPassContext> & { setParams: (p: { blurStrength?: number; backgroundColor?: number; blurQuality?: number; }) => void } {
     let ctxRef: ShadingPassContext | undefined;
-    const handle: PassHandle<ShadingPassContext> = {
+    const handle = {
         name,
         ctx: undefined as any,
         inputs: [shadingKey],
         outputs: [shadingKey],
-        create: (app, resources) => {
+        create: (app: PIXI.Application, resources: ResourceMap) => {
             const shading = resources.get(shadingKey);
             if (!shading) throw new Error(`ShadingPostAdapter: missing resource ${shadingKey}`);
             const strength = typeof opts?.blurStrength === 'number' ? opts.blurStrength : DEFAULT_SHADING_BLUR_STRENGTH;
@@ -253,21 +260,27 @@ export function createShadingPostAdapter(name: string, shadingKey: string, opts?
             const bg = typeof opts?.backgroundColor === 'number' ? opts.backgroundColor : undefined;
             const ctx = createShadingPass(app, shading, strength, bg as any, quality);
             ctxRef = ctx;
-            handle.ctx = ctx;
+            (handle as any).ctx = ctx;
         },
-        render: (app) => {
+        render: (app: PIXI.Application) => {
             if (!ctxRef) return;
             renderShadingPass(app, ctxRef);
         },
-        resize: (app) => {
+        resize: (app: PIXI.Application) => {
             if (!ctxRef) return;
             resizeShadingPass(app, ctxRef);
         },
         cleanup: () => {
             if (!ctxRef) return;
             cleanupShadingPass(ctxRef);
+        },
+        setParams: (p: { blurStrength?: number; backgroundColor?: number; blurQuality?: number; }) => {
+            if (!ctxRef) return;
+            if (typeof p.blurStrength === 'number') ctxRef.blurStrength = p.blurStrength;
+            if (typeof p.backgroundColor === 'number') ctxRef.backgroundColor = p.backgroundColor;
+            if (typeof p.blurQuality === 'number') ctxRef.blurQuality = p.blurQuality;
         }
-    };
+    } as PassHandle<ShadingPassContext> & { setParams: (p: { blurStrength?: number; backgroundColor?: number; blurQuality?: number; }) => void };
     return handle;
 }
 
@@ -308,14 +321,14 @@ export function createCompositeAdapter(name: string, shadingKey: string, alphaKe
     return handle;
 }
 
-export function createBlurMapPostAdapter(name: string, blurMapKey: string, opts?: { blurRadius?: number; blurQuality?: number }): PassHandle<BlurMapPassContext> {
+export function createBlurMapPostAdapter(name: string, blurMapKey: string, opts?: { blurRadius?: number; blurQuality?: number }): PassHandle<BlurMapPassContext> & { setParams: (p: { blurRadius?: number; blurQuality?: number; }) => void } {
     let ctxRef: BlurMapPassContext | undefined;
-    const handle: PassHandle<BlurMapPassContext> = {
+    const handle = {
         name,
         ctx: undefined as any,
         inputs: [blurMapKey],
         outputs: [blurMapKey],
-        create: (app, resources) => {
+        create: (app: PIXI.Application, resources: ResourceMap) => {
             const blurMap = resources.get(blurMapKey);
             if (!blurMap) throw new Error(`BlurMapPostAdapter: missing resource ${blurMapKey}`);
             console.log(`BlurMapPostAdapter: Creating blur map pass with radius ${opts?.blurRadius}, quality ${opts?.blurQuality}`);
@@ -324,9 +337,9 @@ export function createBlurMapPostAdapter(name: string, blurMapKey: string, opts?
                 blurQuality: opts?.blurQuality,
             });
             ctxRef = ctx;
-            handle.ctx = ctx;
+            (handle as any).ctx = ctx;
         },
-        render: (app, resources) => {
+        render: (app: PIXI.Application, resources: ResourceMap) => {
             if (!ctxRef) return;
             // Update the texture reference from resources
             const blurMap = resources.get(blurMapKey);
@@ -336,7 +349,7 @@ export function createBlurMapPostAdapter(name: string, blurMapKey: string, opts?
             }
             renderBlurMapPass(app, ctxRef);
         },
-        resize: (app, resources) => {
+        resize: (app: PIXI.Application, resources: ResourceMap) => {
             if (!ctxRef) return;
             // Update the texture reference from resources
             const blurMap = resources.get(blurMapKey);
@@ -349,8 +362,13 @@ export function createBlurMapPostAdapter(name: string, blurMapKey: string, opts?
         cleanup: () => {
             if (!ctxRef) return;
             cleanupBlurMapPass(ctxRef);
+        },
+        setParams: (p: { blurRadius?: number; blurQuality?: number; }) => {
+            if (!ctxRef) return;
+            if (typeof p.blurRadius === 'number') ctxRef.blurRadius = p.blurRadius;
+            if (typeof p.blurQuality === 'number') ctxRef.blurQuality = p.blurQuality;
         }
-    };
+    } as PassHandle<BlurMapPassContext> & { setParams: (p: { blurRadius?: number; blurQuality?: number; }) => void };
     return handle;
 }
 
