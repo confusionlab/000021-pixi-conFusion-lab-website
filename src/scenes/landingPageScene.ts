@@ -11,6 +11,8 @@ declare global {
 	interface Window {
 		pixiRiveScene?: {
 			initPixiRiveScenes: () => void;
+			setAnimationStage: (stage: number) => void;
+			getAnimationStage: () => number;
 		};
 	}
 }
@@ -67,6 +69,35 @@ function createSimpleTaggedScene(app: PIXI.Application, inputManager: InputManag
     // Store the update function on the container for external access
     (container as any).updateBlurMapPosition = updateBlurMapPosition;
     
+    // Animation stage handler - responds to animationStage changes
+    (container as any).updateAnimationStage = (stage: number) => {
+        console.log('🎬 Animation stage changed to:', stage);
+        
+        // Example: Change circle colors based on animation stage
+        switch (stage) {
+            case 0:
+                mainCircle.tint = 0x000000;    // Black
+                shadingCircle.tint = 0x212722; // Dark green
+                blurMapCircle.tint = 0xffffff; // White
+                break;
+            case 1:
+                mainCircle.tint = 0xff0000;    // Red
+                shadingCircle.tint = 0x00ff00; // Green
+                blurMapCircle.tint = 0x0000ff; // Blue
+                break;
+            case 2:
+                mainCircle.tint = 0xffff00;    // Yellow
+                shadingCircle.tint = 0xff00ff; // Magenta
+                blurMapCircle.tint = 0x00ffff; // Cyan
+                break;
+            default:
+                // Reset to default
+                mainCircle.tint = 0x000000;
+                shadingCircle.tint = 0x212722;
+                blurMapCircle.tint = 0xffffff;
+        }
+    };
+    
     // Set up initial position
     updateBlurMapPosition();
 
@@ -92,6 +123,9 @@ const HOME_SCENE_CONFIG: SceneConfig = {
 	useRive: true,           // Flag to enable/disable Rive
 	usePixi: true,           // Flag to enable/disable Pixi main container
 	riveOnTop: false,         // Flag to control which is on top (true = Rive on top, false = Pixi on top)
+	
+	// Animation stage control (affects both Rive and Pixi)
+	animationStage: 0,        // Initial animation stage
 	
 	// PIXI Application settings
 	backgroundColor: 0x00ff44,
@@ -156,6 +190,25 @@ export function initPixiRiveScenes(): void {
 if (typeof window !== 'undefined') {
 	window.pixiRiveScene = {
 		initPixiRiveScenes,
+		// Helper function to control animation stage from console
+		setAnimationStage: (stage: number) => {
+			if ((window as any).pixiRiveEngine) {
+				(window as any).pixiRiveEngine.setAnimationStage(stage);
+				console.log('🎬 Animation stage set to:', stage);
+			} else {
+				console.warn('🎬 Engine not available yet');
+			}
+		},
+		getAnimationStage: () => {
+			if ((window as any).pixiRiveEngine) {
+				const stage = (window as any).pixiRiveEngine.getAnimationStage();
+				console.log('🎬 Current animation stage:', stage);
+				return stage;
+			} else {
+				console.warn('🎬 Engine not available yet');
+				return -1;
+			}
+		}
 	};
 }
 

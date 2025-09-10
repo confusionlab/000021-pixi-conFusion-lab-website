@@ -13,7 +13,7 @@ import type { InputManagerContext } from './inputManager';
 import { createInputManager, initializeInputManager, cssToRenderer, handleInputResize, cleanupInputManager } from './inputManager';
 import type { ResizeManagerContext } from './resizeManager';
 import { createResizeManager, initializeResizeManager, performCompleteResize, cleanupResizeManager } from './resizeManager';
-import { createRiveCanvasManager, setupRiveCanvasLayering, updateRiveMousePositions, toggleRive, toggleRiveLayerOrder, getRiveState, updateRiveTextures, cleanupRiveCanvases, type RiveCanvasManagerContext } from './riveCanvas';
+import { createRiveCanvasManager, setupRiveCanvasLayering, updateRiveMousePositions, toggleRive, toggleRiveLayerOrder, getRiveState, updateRiveTextures, cleanupRiveCanvases, setRiveAnimationStageAll, type RiveCanvasManagerContext } from './riveCanvas';
 import { labelRenderTexture } from '../dev/renderTexturePerformanceMonitor';
 import { getCappedSize, DEFAULT_MAX_RENDER_DIMENSION } from './resolution';
 import type { SceneConfig } from './sceneConfig';
@@ -61,6 +61,8 @@ export class Engine {
     private resizeManager: ResizeManagerContext;
     private finalOutputSprite?: PIXI.Sprite; // Production sprite to display final composite
     private maxRenderDimension: number;
+    // Animation stage control
+    private currentAnimationStage: number;
 
     constructor(mountContainer?: HTMLElement, maxRenderDimension: number = DEFAULT_MAX_RENDER_DIMENSION, sceneConfig?: Partial<SceneConfig>) {
         console.log('🚀 Engine constructor called', { mountContainer, maxRenderDimension, __DEV__ });
@@ -71,6 +73,7 @@ export class Engine {
         
         // Set instance variables from config
         this.usePixi = config.usePixi;
+        this.currentAnimationStage = config.animationStage;
         // Create the PIXI Application with consistent sizing and pixel density
         const capped = getCappedSize(window.innerWidth, window.innerHeight, this.maxRenderDimension);
         this.app = new PIXI.Application({
@@ -99,7 +102,10 @@ export class Engine {
             SCALE_RIVE_MAIN,
             SCALE_RIVE_SHADING,
             SCALE_RIVE_BLURMAP,
-            config.riveOnTop
+            config.riveOnTop,
+            config.animationStage,
+            config.animationStage,
+            config.animationStage
         );
 
         // Initialize combine passes for merging Pixi and Rive content
@@ -306,6 +312,16 @@ export class Engine {
                 onTogglePerformanceOverlay: () => {
                     const newState = togglePerformanceOverlay(this.performanceManager);
                     console.log(`Performance overlay ${newState ? 'shown' : 'hidden'}`);
+                },
+                onIncrementAnimationStage: () => {
+                    const newStage = this.currentAnimationStage + 1;
+                    this.setAnimationStage(newStage);
+                    console.log(`🎬 Animation stage incremented to: ${newStage}`);
+                },
+                onDecrementAnimationStage: () => {
+                    const newStage = Math.max(0, this.currentAnimationStage - 1);
+                    this.setAnimationStage(newStage);
+                    console.log(`🎬 Animation stage decremented to: ${newStage}`);
                 }
             });
             refreshDebugTextures(this.app, this.debugSystem, this.pixiGraphic, this.mainCombine, this.shadingCombine, this.blurMapCombine, this.riveCanvasManager, this.pipeline);
@@ -575,6 +591,39 @@ export class Engine {
      */
     public updateCompositeParams(params: { tileSizePx?: number; overlayStrength?: number; baseMidLift?: number; backgroundColor?: number; debugOverlayOnly?: boolean; FPS?: number }): void {
         this.updateParams('composite', params);
+    }
+
+    /**
+     * Updates animation stage for all Rive canvases and Pixi containers.
+     * This is the main control method for scene-level animation state.
+     */
+    public setAnimationStage(stage: number): void {
+        // Update all Rive canvases
+        setRiveAnimationStageAll(this.riveCanvasManager, stage);
+        
+        // Store the current animation stage for Pixi containers to access
+        this.currentAnimationStage = stage;
+        
+        // Notify Pixi containers if they have animation stage handlers
+        this.notifyAnimationStageChange(stage);
+    }
+
+    /**
+     * Gets the current animation stage.
+     */
+    public getAnimationStage(): number {
+        return this.currentAnimationStage;
+    }
+
+    /**
+     * Notifies Pixi containers about animation stage changes.
+     * Containers can implement updateAnimationStage method to respond to changes.
+     */
+    private notifyAnimationStageChange(stage: number): void {
+        const sceneContainer = this.pixiGraphic.sceneContainer;
+        if (sceneContainer && typeof (sceneContainer as any).updateAnimationStage === 'function') {
+            (sceneContainer as any).updateAnimationStage(stage);
+        }
     }
 }
 

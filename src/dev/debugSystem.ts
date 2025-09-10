@@ -39,6 +39,8 @@ export function initializeDebugSystem(
         onUpdateBlobParams?: (params: { blurRadius?: number; blurQuality?: number; matteThreshold?: number; matteFeather?: number }) => void;
         onUpdateShadingParams?: (params: { blurStrength?: number; backgroundColor?: number; blurQuality?: number }) => void;
         onUpdateBlurMapParams?: (params: { blurRadius?: number; blurQuality?: number }) => void;
+        onIncrementAnimationStage?: () => void;
+        onDecrementAnimationStage?: () => void;
     }
 ): void {
     if (!__DEV__) return;
@@ -51,9 +53,18 @@ export function initializeDebugSystem(
 
     // Setup keyboard event handler
     ctx.keydownHandler = (e: KeyboardEvent) => {
+        // Animation stage controls (work regardless of debug textures)
+        if (e.key === 'ArrowUp' && additionalControls?.onIncrementAnimationStage) {
+            additionalControls.onIncrementAnimationStage();
+            return;
+        } else if (e.key === 'ArrowDown' && additionalControls?.onDecrementAnimationStage) {
+            additionalControls.onDecrementAnimationStage();
+            return;
+        }
+        
+        // Debug texture cycling (only works when debug textures are available)
         if (ctx.debugTextures.length === 0) return;
         
-        // Debug texture cycling
         if (e.key === 'ArrowRight') {
             ctx.debugIndex = (ctx.debugIndex + 1) % ctx.debugTextures.length;
             updateDebugDisplay(app, ctx);
@@ -193,7 +204,8 @@ export function logDebugControls(): void {
     console.log('  2 - Clear performance data');
     console.log('  3 - Toggle performance monitoring on/off');
     console.log('  4 - Toggle performance overlay visibility');
-    console.log('  Arrow Keys - Cycle through debug textures');
+    console.log('  Arrow Up/Down - Increment/Decrement animation stage');
+    console.log('  Arrow Left/Right - Cycle through debug textures');
     console.log('  R - Toggle Rive');
     console.log('  P - Toggle Pixi');
     console.log('  T - Toggle layer');

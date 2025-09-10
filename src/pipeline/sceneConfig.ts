@@ -20,6 +20,9 @@ export interface SceneConfig {
 	usePixi: boolean;
 	riveOnTop: boolean;
 	
+	// Animation stage control (affects both Rive and Pixi)
+	animationStage: number;
+	
 	// PIXI Application settings
 	backgroundColor: number;
 	powerPreference: 'high-performance' | 'low-power' | 'default';
@@ -86,6 +89,9 @@ export const DEFAULT_SCENE_CONFIG: SceneConfig = {
     useRive: true,
     usePixi: true,
     riveOnTop: false,
+    
+    // Animation stage control
+    animationStage: 0,
 
     // PIXI Application settings
     backgroundColor: 0x00ff44,
