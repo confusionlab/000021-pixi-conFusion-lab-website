@@ -516,64 +516,79 @@ export class Engine {
     }
 
     /**
+     * Generic parameter updater for one or more passes.
+     * Examples:
+     *  - updateParams('blob', { blurRadius: 10 })
+     *  - updateParams(['blob','wobble'], { blurQuality: 2 })
+     *  - updateParams({ blob: { blurRadius: 10 }, blurred: { blurStrength: 50 } })
+     */
+    public updateParams(pass: string | string[], params: Record<string, any>): void;
+    public updateParams(batch: Record<string, Record<string, any>>): void;
+    public updateParams(arg1: any, arg2?: any): void {
+        if (!this.pipeline) return;
+
+        const updates: Array<{ pass: string; params: Record<string, any> }> = [];
+
+        if (typeof arg1 === 'string') {
+            updates.push({ pass: arg1, params: arg2 || {} });
+        } else if (Array.isArray(arg1)) {
+            for (const p of arg1) {
+                updates.push({ pass: p, params: arg2 || {} });
+            }
+        } else if (arg1 && typeof arg1 === 'object') {
+            for (const key of Object.keys(arg1)) {
+                updates.push({ pass: key, params: arg1[key] || {} });
+            }
+        }
+
+        for (const u of updates) {
+            const handle = (this.pipeline as any).getPassHandle?.(u.pass) as any;
+            if (handle && typeof handle.setParams === 'function') {
+                try {
+                    handle.setParams(u.params);
+                } catch (e) {
+                    console.warn(`⚠️ Failed to set params for pass "${u.pass}"`, e);
+                }
+            } else {
+                // It's valid for some passes (e.g., composite) to not expose setParams
+                console.warn(`❌ Pass handle or setParams not available for "${u.pass}"`);
+            }
+        }
+    }
+
+    /**
      * Updates blob pass parameters in real time.
      */
     public updateBlobParams(params: { blurRadius?: number; blurQuality?: number; matteThreshold?: number; matteFeather?: number }): void {
-        console.log('🔧 updateBlobParams called with:', params);
-        if (!this.pipeline) {
-            console.warn('❌ No pipeline available');
-            return;
-        }
-        const blobHandle = (this.pipeline as any).getPassHandle?.('blob') as any;
-        if (blobHandle && typeof blobHandle.setParams === 'function') {
-            blobHandle.setParams(params);
-        } else {
-            console.warn('❌ Blob pass handle or setParams not available');
-        }
+        this.updateParams('blob', params);
     }
 
     /**
      * Updates shading post parameters in real time.
      */
     public updateShadingParams(params: { blurStrength?: number; backgroundColor?: number; blurQuality?: number }): void {
-        if (!this.pipeline) return;
-        const shadingHandle = (this.pipeline as any).getPassHandle?.('shadingPost') as any;
-        if (shadingHandle && typeof shadingHandle.setParams === 'function') {
-            shadingHandle.setParams(params);
-        }
+        this.updateParams('shadingPost', params);
     }
 
     /**
      * Updates blur map post parameters in real time.
      */
     public updateBlurMapParams(params: { blurRadius?: number; blurQuality?: number }): void {
-        if (!this.pipeline) return;
-        const blurMapHandle = (this.pipeline as any).getPassHandle?.('blurMapPost') as any;
-        if (blurMapHandle && typeof blurMapHandle.setParams === 'function') {
-            blurMapHandle.setParams(params);
-        }
+        this.updateParams('blurMapPost', params);
     }
 
     /**
      * Updates wobble pass parameters in real time.
      */
     public updateWobbleParams(params: { strengthPx?: number; scale?: number; fps?: number }): void {
-        if (!this.pipeline) return;
-        const wobbleHandle = (this.pipeline as any).getPassHandle?.('wobble') as any;
-        if (wobbleHandle && typeof wobbleHandle.setParams === 'function') {
-            wobbleHandle.setParams(params);
-        }
+        this.updateParams('wobble', params);
     }
 
     /**
      * Updates blurred pass parameters in real time.
      */
     public updateBlurredParams(params: { blurStrength?: number; blurQuality?: number; noiseGrain?: number; grainSize?: number; grainFPS?: number }): void {
-        if (!this.pipeline) return;
-        const blurredHandle = (this.pipeline as any).getPassHandle?.('blurred') as any;
-        if (blurredHandle && typeof blurredHandle.setParams === 'function') {
-            blurredHandle.setParams(params);
-        }
+        this.updateParams('blurred', params);
     }
 }
 
