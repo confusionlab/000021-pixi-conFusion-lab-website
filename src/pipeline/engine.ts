@@ -17,6 +17,7 @@ import { createRiveCanvasManager, setupRiveCanvasLayering, updateRiveMousePositi
 import { labelRenderTexture } from '../dev/renderTexturePerformanceMonitor';
 import { getCappedSize, DEFAULT_MAX_RENDER_DIMENSION } from './resolution';
 import type { SceneConfig } from './sceneConfig';
+import { DEFAULT_SCENE_CONFIG } from './sceneConfig';
 
 declare const __DEV__: boolean;
 declare const __BUILD_TIME__: string;
@@ -24,9 +25,6 @@ declare const __BUILD_VERSION__: string;
 declare const __GIT_COMMIT__: string;
 declare const __VERCEL_ENV__: string;
 
-// Default configuration for backward compatibility
-const DEFAULT_RIVE_FILE_URL = 'https://confusion-lab-graphics.vercel.app/rive/confusion_lab_landing_page.riv';
-const DEFAULT_OVERLAY_IMAGE_URL = 'https://confusion-lab-graphics.vercel.app/Seamless_01_CompBW.webp';
 
 /*
  * Keyboard Controls:
@@ -68,27 +66,8 @@ export class Engine {
         console.log('🚀 Engine constructor called', { mountContainer, maxRenderDimension, __DEV__ });
         this.maxRenderDimension = maxRenderDimension;
         
-        // Apply scene configuration with defaults
-        const config = {
-            riveFileUrl: DEFAULT_RIVE_FILE_URL,
-            overlayImageUrl: DEFAULT_OVERLAY_IMAGE_URL,
-            scaleRiveMain: 0.5,
-            scaleRiveShading: 0.25,
-            scaleRiveBlurMap: 0.25,
-            scaleBlob: 0.5,
-            scaleBlurred: 0.4,
-            scaleBlurMapPixi: 1,
-            useRive: true,
-            usePixi: true,
-            riveOnTop: true,
-            backgroundColor: 0x00ff44,
-            powerPreference: 'high-performance' as const,
-            // Antialiasing pass defaults
-            antialiasingStrength: 2.0,
-            antialiasingQuality: 1.5,
-            antialiasingSharpenStrength: 0.3,
-            ...sceneConfig
-        };
+        // Apply scene configuration with centralized defaults
+        const config: SceneConfig = { ...DEFAULT_SCENE_CONFIG, ...sceneConfig } as SceneConfig;
         
         // Set instance variables from config
         this.usePixi = config.usePixi;
@@ -372,6 +351,11 @@ export class Engine {
 
         // Start unified animation loop for scene + pipeline
         this.startAnimationLoop();
+        
+        // Expose engine globally for slider controls (development only)
+        if (__DEV__) {
+            (window as any).pixiRiveEngine = this;
+        }
     }
 
 
@@ -508,6 +492,82 @@ export class Engine {
         if (sceneContainer && (sceneContainer as any).updateBlurMapPosition) {
             (sceneContainer as any).updateBlurMapPosition();
         }
+    }
+
+    /**
+     * Generic parameter updater for one or more passes.
+     * Examples:
+     *  - updateParams('blob', { blurRadius: 10 })
+     *  - updateParams(['blob','wobble'], { blurQuality: 2 })
+     *  - updateParams({ blob: { blurRadius: 10 }, blurred: { blurStrength: 50 } })
+     */
+    public updateParams(pass: string | string[], params: Record<string, any>): void;
+    public updateParams(batch: Record<string, Record<string, any>>): void;
+    public updateParams(arg1: any, arg2?: any): void {
+        if (!this.pipeline) return;
+
+        const updates: Array<{ pass: string; params: Record<string, any> }> = [];
+
+        if (typeof arg1 === 'string') {
+            updates.push({ pass: arg1, params: arg2 || {} });
+        } else if (Array.isArray(arg1)) {
+            for (const p of arg1) {
+                updates.push({ pass: p, params: arg2 || {} });
+            }
+        } else if (arg1 && typeof arg1 === 'object') {
+            for (const key of Object.keys(arg1)) {
+                updates.push({ pass: key, params: arg1[key] || {} });
+            }
+        }
+
+        for (const u of updates) {
+            const handle = (this.pipeline as any).getPassHandle?.(u.pass) as any;
+            if (handle && typeof handle.setParams === 'function') {
+                try {
+                    handle.setParams(u.params);
+                } catch (e) {
+                    console.warn(`⚠️ Failed to set params for pass "${u.pass}"`, e);
+                }
+            } else {
+                // It's valid for some passes (e.g., composite) to not expose setParams
+                console.warn(`❌ Pass handle or setParams not available for "${u.pass}"`);
+            }
+        }
+    }
+
+    /**
+     * Updates blob pass parameters in real time.
+     */
+    public updateBlobParams(params: { blurRadius?: number; blurQuality?: number; matteThreshold?: number; matteFeather?: number }): void {
+        this.updateParams('blob', params);
+    }
+
+    /**
+     * Updates shading post parameters in real time.
+     */
+    public updateShadingParams(params: { blurStrength?: number; backgroundColor?: number; blurQuality?: number }): void {
+        this.updateParams('shadingPost', params);
+    }
+
+    /**
+     * Updates blur map post parameters in real time.
+     */
+    public updateBlurMapParams(params: { blurRadius?: number; blurQuality?: number }): void {
+        this.updateParams('blurMapPost', params);
+    }
+
+    /**
+     * Updates wobble pass parameters in real time.
+     */
+    public updateWobbleParams(params: { strengthPx?: number; scale?: number; fps?: number }): void {
+        this.updateParams('wobble', params);
+    }
+
+    /**
+     * Updates blurred pass parameters in real time.
+     */
+    public updateBlurredParams(params: { blurStrength?: number; blurQuality?: number; noiseGrain?: number; grainSize?: number; grainFPS?: number }): void {
+        this.updateParams('blurred', params);
     }
 }
 

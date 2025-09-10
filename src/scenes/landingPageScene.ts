@@ -5,6 +5,7 @@ import type { InputManagerContext } from '../pipeline/inputManager';
 import { cssToRenderer } from '../pipeline/inputManager';
 import { getAssetUrl } from '../pipeline/assetUrl';
 import * as PIXI from 'pixi.js';
+import { initSliderControls } from '../dev/sliderControls';
 
 declare global {
 	interface Window {
@@ -99,7 +100,7 @@ const HOME_SCENE_CONFIG: SceneConfig = {
 	// Blob pass params (mirror rtBlob defaults)
 	blobBlurRadius: 20,
 	blobBlurQuality: 12,
-	blobMatteThreshold: 0.47,
+	blobMatteThreshold: 0.25,
 	blobMatteFeather: 0.01,
 
 	// Wobble pass params (mirror rtWobble defaults)
@@ -160,7 +161,11 @@ if (typeof window !== 'undefined') {
 
 // In dev, auto-initialize for convenience on the demo index.html
 if (typeof __DEV__ !== 'undefined' && __DEV__) {
-	window.addEventListener('load', () => initPixiRiveScenes());
+	window.addEventListener('load', () => {
+		initPixiRiveScenes();
+		initSliderControls();
+	});
 }
+
 
 

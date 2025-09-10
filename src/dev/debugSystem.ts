@@ -36,6 +36,9 @@ export function initializeDebugSystem(
         onClearPerformance?: () => void;
         onTogglePerformanceMonitoring?: () => void;
         onTogglePerformanceOverlay?: () => void;
+        onUpdateBlobParams?: (params: { blurRadius?: number; blurQuality?: number; matteThreshold?: number; matteFeather?: number }) => void;
+        onUpdateShadingParams?: (params: { blurStrength?: number; backgroundColor?: number; blurQuality?: number }) => void;
+        onUpdateBlurMapParams?: (params: { blurRadius?: number; blurQuality?: number }) => void;
     }
 ): void {
     if (!__DEV__) return;
@@ -125,22 +128,10 @@ export function refreshDebugTextures(
     
     ctx.debugTextures = [];
     
-    // Add individual Pixi render textures for debugging
-    ctx.debugTextures.push({ name: 'rtMainPixi', texture: pixiGraphic.rtMainPixi });
-    ctx.debugTextures.push({ name: 'rtShadingPixi', texture: pixiGraphic.rtShadingPixi });
-    ctx.debugTextures.push({ name: 'rtBlurMapPixi', texture: pixiGraphic.rtBlurMapPixi });
-    
     // Add combined textures (Pixi + Rive) for main, shading, and blurmap
     ctx.debugTextures.push({ name: 'rtMain (Combined)', texture: mainCombine.rtCombined });
     ctx.debugTextures.push({ name: 'rtShading (Combined)', texture: shadingCombine.rtCombined });
     ctx.debugTextures.push({ name: 'rtBlurMap (Combined)', texture: blurMapCombine.rtCombined });
-    
-    // Add individual Rive textures for debugging
-    if (riveCanvasManager) {
-        ctx.debugTextures.push({ name: 'rtMainRive', texture: riveCanvasManager.rtMainRive.getTexture() });
-        ctx.debugTextures.push({ name: 'rtShadingRive', texture: riveCanvasManager.rtShadingRive.getTexture() });
-        ctx.debugTextures.push({ name: 'rtBlurMapRive', texture: riveCanvasManager.rtBlurMapRive.getTexture() });
-    }
     
     // Add individual post-processing render textures
     if (pipeline) {
@@ -207,6 +198,9 @@ export function logDebugControls(): void {
     console.log('  P - Toggle Pixi');
     console.log('  T - Toggle layer');
     console.log('  S - Show state');
+    console.log('🎛️ Blur parameter controls:');
+    console.log('  C - Toggle blur control panel');
+    console.log('  Use sliders in the panel for real-time adjustments');
 }
 
 /**
