@@ -1,6 +1,8 @@
 // Slider controls for real-time parameter adjustment in development mode
 // This module provides UI controls for adjusting render pipeline parameters
 
+import { DEFAULT_SCENE_CONFIG } from '../pipeline/sceneConfig';
+
 declare global {
 	interface Window {
 		pixiRiveEngine?: any;
@@ -23,6 +25,9 @@ export function initSliderControls(): void {
 
 	console.log('🎛️ Initializing slider controls for development mode');
 	setupBlurControlPanel();
+	
+	// Initialize slider values immediately, even before engine is available
+	initializeSliderValues();
 }
 
 /**
@@ -70,6 +75,70 @@ function setupBlurControlPanel(): void {
 }
 
 /**
+ * Initialize slider values from scene config
+ */
+function initializeSliderValues(): void {
+	console.log('🎛️ Initializing slider values from scene config');
+	
+	// Helper function to convert decimal to hex
+	function decimalToHex(decimal: number): string {
+		return '#' + decimal.toString(16).padStart(6, '0').toUpperCase();
+	}
+	
+	// Helper function to update slider and display
+	function updateSliderValue(elementId: string, value: number | string) {
+		const slider = document.getElementById(elementId) as HTMLInputElement;
+		const valueDisplay = document.getElementById(elementId + '-value');
+		
+		if (slider) {
+			slider.value = value.toString();
+		}
+		if (valueDisplay) {
+			valueDisplay.textContent = value.toString();
+		}
+	}
+	
+	// Initialize all sliders with scene config values
+	updateSliderValue('blob-blur-radius', DEFAULT_SCENE_CONFIG.blobBlurRadius);
+	updateSliderValue('blob-blur-quality', DEFAULT_SCENE_CONFIG.blobBlurQuality);
+	updateSliderValue('blob-matte-threshold', DEFAULT_SCENE_CONFIG.blobMatteThreshold);
+	updateSliderValue('blob-matte-feather', DEFAULT_SCENE_CONFIG.blobMatteFeather);
+	
+	updateSliderValue('shading-blur-strength', DEFAULT_SCENE_CONFIG.shadingBlurStrength);
+	updateSliderValue('shading-blur-quality', DEFAULT_SCENE_CONFIG.shadingBlurQuality);
+	updateSliderValue('shading-background-color', DEFAULT_SCENE_CONFIG.shadingBackgroundColor);
+	updateSliderValue('shading-background-color-value', decimalToHex(DEFAULT_SCENE_CONFIG.shadingBackgroundColor));
+	
+	updateSliderValue('blurmap-blur-radius', DEFAULT_SCENE_CONFIG.blurMapBlurRadius);
+	updateSliderValue('blurmap-blur-quality', DEFAULT_SCENE_CONFIG.blurMapBlurQuality);
+	
+	updateSliderValue('wobble-strength', DEFAULT_SCENE_CONFIG.wobbleStrengthPx);
+	updateSliderValue('wobble-scale', DEFAULT_SCENE_CONFIG.wobbleScale);
+	updateSliderValue('wobble-fps', DEFAULT_SCENE_CONFIG.wobbleFPS);
+	
+	updateSliderValue('blurred-strength', DEFAULT_SCENE_CONFIG.blurredStrength);
+	updateSliderValue('blurred-quality', DEFAULT_SCENE_CONFIG.blurredQuality);
+	updateSliderValue('blurred-noise', DEFAULT_SCENE_CONFIG.blurredNoiseGrain);
+	updateSliderValue('blurred-grain-size', DEFAULT_SCENE_CONFIG.blurredGrainSize);
+	updateSliderValue('blurred-grain-fps', DEFAULT_SCENE_CONFIG.blurredGrainFPS);
+	
+	updateSliderValue('composite-tile-size', DEFAULT_SCENE_CONFIG.compositeTileSizePx);
+	updateSliderValue('composite-overlay-strength', DEFAULT_SCENE_CONFIG.compositeOverlayStrength);
+	updateSliderValue('composite-base-mid-lift', DEFAULT_SCENE_CONFIG.compositeBaseMidLift);
+	updateSliderValue('composite-background-color', DEFAULT_SCENE_CONFIG.compositeBackgroundColor);
+	updateSliderValue('composite-background-color-value', decimalToHex(DEFAULT_SCENE_CONFIG.compositeBackgroundColor));
+	updateSliderValue('composite-fps', DEFAULT_SCENE_CONFIG.compositeFps);
+	
+	// Handle checkbox
+	const debugOverlayCheckbox = document.getElementById('composite-debug-overlay-only') as HTMLInputElement;
+	if (debugOverlayCheckbox) {
+		debugOverlayCheckbox.checked = DEFAULT_SCENE_CONFIG.compositeDebugOverlayOnly;
+	}
+	
+	console.log('✅ Slider values initialized from scene config');
+}
+
+/**
  * Setup individual slider controls
  */
 function setupSliderControls(): void {
@@ -79,6 +148,9 @@ function setupSliderControls(): void {
 	}
 	
 	console.log('🎛️ Setting up slider controls with engine:', globalEngine);
+	
+	// Initialize slider values from scene config first
+	initializeSliderValues();
 	
 	// Blob Pass Controls
 	const blobBlurRadius = document.getElementById('blob-blur-radius') as HTMLInputElement;
@@ -106,6 +178,14 @@ function setupSliderControls(): void {
 	const blurredNoise = document.getElementById('blurred-noise') as HTMLInputElement;
 	const blurredGrainSize = document.getElementById('blurred-grain-size') as HTMLInputElement;
 	const blurredGrainFPS = document.getElementById('blurred-grain-fps') as HTMLInputElement;
+
+	// Composite Pass Controls
+	const compositeTileSize = document.getElementById('composite-tile-size') as HTMLInputElement;
+	const compositeOverlayStrength = document.getElementById('composite-overlay-strength') as HTMLInputElement;
+	const compositeBaseMidLift = document.getElementById('composite-base-mid-lift') as HTMLInputElement;
+	const compositeBackgroundColor = document.getElementById('composite-background-color') as HTMLInputElement;
+	const compositeDebugOverlayOnly = document.getElementById('composite-debug-overlay-only') as HTMLInputElement;
+	const compositeFPS = document.getElementById('composite-fps') as HTMLInputElement;
 	
 	// Helper function to update value display
 	function updateValueDisplay(elementId: string, value: string | number) {
@@ -260,18 +340,51 @@ function setupSliderControls(): void {
 			globalEngine.updateBlurredParams({ grainFPS: value });
 		});
 	}
-	
-	// Add test button functionality
-	const testButton = document.getElementById('test-button');
-	if (testButton) {
-		testButton.addEventListener('click', () => {
-			globalEngine.updateBlobParams({ blurRadius: 100, blurQuality: 15 });
-			globalEngine.updateShadingParams({ blurStrength: 200, blurQuality: 12 });
-			globalEngine.updateBlurMapParams({ blurRadius: 150, blurQuality: 10 });
-			globalEngine.updateWobbleParams({ strengthPx: 20, scale: 0.1, fps: 15 });
-			globalEngine.updateBlurredParams({ blurStrength: 150, blurQuality: 2.0, noiseGrain: 0.8, grainSize: 2.0, grainFPS: 30 });
+
+	// Composite Pass Event Listeners
+	if (compositeTileSize) {
+		compositeTileSize.addEventListener('input', (e) => {
+			const value = parseInt((e.target as HTMLInputElement).value);
+			updateValueDisplay('composite-tile-size', value);
+			globalEngine.updateCompositeParams({ tileSizePx: value });
 		});
 	}
+	if (compositeOverlayStrength) {
+		compositeOverlayStrength.addEventListener('input', (e) => {
+			const value = parseFloat((e.target as HTMLInputElement).value);
+			updateValueDisplay('composite-overlay-strength', value.toFixed(2));
+			globalEngine.updateCompositeParams({ overlayStrength: value });
+		});
+	}
+	if (compositeBaseMidLift) {
+		compositeBaseMidLift.addEventListener('input', (e) => {
+			const value = parseFloat((e.target as HTMLInputElement).value);
+			updateValueDisplay('composite-base-mid-lift', value.toFixed(2));
+			globalEngine.updateCompositeParams({ baseMidLift: value });
+		});
+	}
+	if (compositeBackgroundColor) {
+		compositeBackgroundColor.addEventListener('input', (e) => {
+			const value = parseInt((e.target as HTMLInputElement).value);
+			const hexValue = decimalToHex(value);
+			updateValueDisplay('composite-background-color', hexValue);
+			globalEngine.updateCompositeParams({ backgroundColor: value });
+		});
+	}
+	if (compositeDebugOverlayOnly) {
+		compositeDebugOverlayOnly.addEventListener('change', (e) => {
+			const checked = (e.target as HTMLInputElement).checked;
+			globalEngine.updateCompositeParams({ debugOverlayOnly: checked });
+		});
+	}
+	if (compositeFPS) {
+		compositeFPS.addEventListener('input', (e) => {
+			const value = parseInt((e.target as HTMLInputElement).value);
+			updateValueDisplay('composite-fps', value);
+			globalEngine.updateCompositeParams({ FPS: value });
+		});
+	}
+	
 	
 	console.log('✅ All slider controls initialized successfully');
 }

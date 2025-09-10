@@ -297,9 +297,9 @@ export function createShadingPostAdapter(name: string, shadingKey: string, opts?
     return handle;
 }
 
-export function createCompositeAdapter(name: string, shadingKey: string, alphaKey: string, outputKey: string, overlayImageUrl?: string, opts?: { tileSizePx?: number; overlayStrength?: number; baseMidLift?: number; backgroundColor?: number; debugOverlayOnly?: boolean; FPS?: number; }): PassHandle<CompositePassContext> {
+export function createCompositeAdapter(name: string, shadingKey: string, alphaKey: string, outputKey: string, overlayImageUrl?: string, opts?: { tileSizePx?: number; overlayStrength?: number; baseMidLift?: number; backgroundColor?: number; debugOverlayOnly?: boolean; FPS?: number; }): PassHandle<CompositePassContext> & { setParams: (p: { tileSizePx?: number; overlayStrength?: number; baseMidLift?: number; backgroundColor?: number; debugOverlayOnly?: boolean; FPS?: number; }) => void } {
     let ctxRef: CompositePassContext | undefined;
-    const handle: PassHandle<CompositePassContext> = {
+    const handle: PassHandle<CompositePassContext> & { setParams: (p: { tileSizePx?: number; overlayStrength?: number; baseMidLift?: number; backgroundColor?: number; debugOverlayOnly?: boolean; FPS?: number; }) => void } = {
         name,
         ctx: undefined as any,
         inputs: [shadingKey, alphaKey],
@@ -329,6 +329,18 @@ export function createCompositeAdapter(name: string, shadingKey: string, alphaKe
         cleanup: () => {
             if (!ctxRef) return;
             cleanupCompositePass(ctxRef);
+        },
+        setParams: (p: { tileSizePx?: number; overlayStrength?: number; baseMidLift?: number; backgroundColor?: number; debugOverlayOnly?: boolean; FPS?: number; }) => {
+            if (!ctxRef) return;
+            if (typeof p.tileSizePx === 'number') ctxRef.tileSizePx = p.tileSizePx;
+            if (typeof p.overlayStrength === 'number') ctxRef.overlayStrength = p.overlayStrength;
+            if (typeof p.baseMidLift === 'number') ctxRef.baseMidLift = p.baseMidLift;
+            if (typeof p.backgroundColor === 'number') ctxRef.backgroundColor = p.backgroundColor;
+            if (typeof p.debugOverlayOnly === 'boolean') ctxRef.debugOverlayOnly = p.debugOverlayOnly;
+            if (typeof p.FPS === 'number' && p.FPS > 0) {
+                ctxRef.FPS = p.FPS;
+                ctxRef.framesPerVariant = Math.max(1, Math.round(60.0 / ctxRef.FPS));
+            }
         }
     };
     return handle;
