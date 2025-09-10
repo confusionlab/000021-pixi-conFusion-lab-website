@@ -99,7 +99,7 @@ const HOME_SCENE_CONFIG: SceneConfig = {
 	// Blob pass params (mirror rtBlob defaults)
 	blobBlurRadius: 20,
 	blobBlurQuality: 12,
-	blobMatteThreshold: 0.47,
+	blobMatteThreshold: 0.25,
 	blobMatteFeather: 0.01,
 
 	// Wobble pass params (mirror rtWobble defaults)
