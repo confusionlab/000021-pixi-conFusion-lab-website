@@ -17,6 +17,7 @@ import { createRiveCanvasManager, setupRiveCanvasLayering, updateRiveMousePositi
 import { labelRenderTexture } from '../dev/renderTexturePerformanceMonitor';
 import { getCappedSize, DEFAULT_MAX_RENDER_DIMENSION } from './resolution';
 import type { SceneConfig } from './sceneConfig';
+import { DEFAULT_SCENE_CONFIG } from './sceneConfig';
 
 declare const __DEV__: boolean;
 declare const __BUILD_TIME__: string;
@@ -24,9 +25,6 @@ declare const __BUILD_VERSION__: string;
 declare const __GIT_COMMIT__: string;
 declare const __VERCEL_ENV__: string;
 
-// Default configuration for backward compatibility
-const DEFAULT_RIVE_FILE_URL = 'https://confusion-lab-graphics.vercel.app/rive/confusion_lab_landing_page.riv';
-const DEFAULT_OVERLAY_IMAGE_URL = 'https://confusion-lab-graphics.vercel.app/Seamless_01_CompBW.webp';
 
 /*
  * Keyboard Controls:
@@ -68,27 +66,8 @@ export class Engine {
         console.log('🚀 Engine constructor called', { mountContainer, maxRenderDimension, __DEV__ });
         this.maxRenderDimension = maxRenderDimension;
         
-        // Apply scene configuration with defaults
-        const config = {
-            riveFileUrl: DEFAULT_RIVE_FILE_URL,
-            overlayImageUrl: DEFAULT_OVERLAY_IMAGE_URL,
-            scaleRiveMain: 0.5,
-            scaleRiveShading: 0.25,
-            scaleRiveBlurMap: 0.25,
-            scaleBlob: 0.5,
-            scaleBlurred: 0.4,
-            scaleBlurMapPixi: 1,
-            useRive: true,
-            usePixi: true,
-            riveOnTop: true,
-            backgroundColor: 0x00ff44,
-            powerPreference: 'high-performance' as const,
-            // Antialiasing pass defaults
-            antialiasingStrength: 2.0,
-            antialiasingQuality: 1.5,
-            antialiasingSharpenStrength: 0.3,
-            ...sceneConfig
-        };
+        // Apply scene configuration with centralized defaults
+        const config: SceneConfig = { ...DEFAULT_SCENE_CONFIG, ...sceneConfig } as SceneConfig;
         
         // Set instance variables from config
         this.usePixi = config.usePixi;
