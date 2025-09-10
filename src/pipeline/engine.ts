@@ -327,15 +327,6 @@ export class Engine {
                 onTogglePerformanceOverlay: () => {
                     const newState = togglePerformanceOverlay(this.performanceManager);
                     console.log(`Performance overlay ${newState ? 'shown' : 'hidden'}`);
-                },
-                onUpdateBlobParams: (params) => {
-                    this.updateBlobParams(params);
-                },
-                onUpdateShadingParams: (params) => {
-                    this.updateShadingParams(params);
-                },
-                onUpdateBlurMapParams: (params) => {
-                    this.updateBlurMapParams(params);
                 }
             });
             refreshDebugTextures(this.app, this.debugSystem, this.pixiGraphic, this.mainCombine, this.shadingCombine, this.blurMapCombine, this.riveCanvasManager, this.pipeline);
@@ -381,6 +372,11 @@ export class Engine {
 
         // Start unified animation loop for scene + pipeline
         this.startAnimationLoop();
+        
+        // Expose engine globally for slider controls (development only)
+        if (__DEV__) {
+            (window as any).pixiRiveEngine = this;
+        }
     }
 
 
@@ -523,10 +519,16 @@ export class Engine {
      * Updates blob pass parameters in real time.
      */
     public updateBlobParams(params: { blurRadius?: number; blurQuality?: number; matteThreshold?: number; matteFeather?: number }): void {
-        if (!this.pipeline) return;
-        const blobPass = this.pipeline.getPassContext('blob') as any;
-        if (blobPass && blobPass.setParams) {
-            blobPass.setParams(params);
+        console.log('🔧 updateBlobParams called with:', params);
+        if (!this.pipeline) {
+            console.warn('❌ No pipeline available');
+            return;
+        }
+        const blobHandle = (this.pipeline as any).getPassHandle?.('blob') as any;
+        if (blobHandle && typeof blobHandle.setParams === 'function') {
+            blobHandle.setParams(params);
+        } else {
+            console.warn('❌ Blob pass handle or setParams not available');
         }
     }
 
@@ -535,9 +537,9 @@ export class Engine {
      */
     public updateShadingParams(params: { blurStrength?: number; backgroundColor?: number; blurQuality?: number }): void {
         if (!this.pipeline) return;
-        const shadingPass = this.pipeline.getPassContext('shadingPost') as any;
-        if (shadingPass && shadingPass.setParams) {
-            shadingPass.setParams(params);
+        const shadingHandle = (this.pipeline as any).getPassHandle?.('shadingPost') as any;
+        if (shadingHandle && typeof shadingHandle.setParams === 'function') {
+            shadingHandle.setParams(params);
         }
     }
 
@@ -546,9 +548,9 @@ export class Engine {
      */
     public updateBlurMapParams(params: { blurRadius?: number; blurQuality?: number }): void {
         if (!this.pipeline) return;
-        const blurMapPass = this.pipeline.getPassContext('blurMapPost') as any;
-        if (blurMapPass && blurMapPass.setParams) {
-            blurMapPass.setParams(params);
+        const blurMapHandle = (this.pipeline as any).getPassHandle?.('blurMapPost') as any;
+        if (blurMapHandle && typeof blurMapHandle.setParams === 'function') {
+            blurMapHandle.setParams(params);
         }
     }
 }

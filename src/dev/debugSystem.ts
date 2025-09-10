@@ -73,34 +73,9 @@ export function initializeDebugSystem(
         } else if (e.key === '4' && additionalControls?.onTogglePerformanceOverlay) {
             additionalControls.onTogglePerformanceOverlay();
         }
-        // Blur parameter controls
+        // Additional controls for Rive/Pixi toggling
         else if (additionalControls) {
-            // Blob blur controls (B key)
-            if (e.key === 'b' && additionalControls.onUpdateBlobParams) {
-                additionalControls.onUpdateBlobParams({ blurRadius: 30, blurQuality: 8 });
-                console.log('Blob blur: radius=30, quality=8');
-            } else if (e.key === 'B' && additionalControls.onUpdateBlobParams) {
-                additionalControls.onUpdateBlobParams({ blurRadius: 50, blurQuality: 12 });
-                console.log('Blob blur: radius=50, quality=12');
-            }
-            // Shading blur controls (H key)
-            else if (e.key === 'h' && additionalControls.onUpdateShadingParams) {
-                additionalControls.onUpdateShadingParams({ blurStrength: 30, blurQuality: 4 });
-                console.log('Shading blur: strength=30, quality=4');
-            } else if (e.key === 'H' && additionalControls.onUpdateShadingParams) {
-                additionalControls.onUpdateShadingParams({ blurStrength: 80, blurQuality: 12 });
-                console.log('Shading blur: strength=80, quality=12');
-            }
-            // BlurMap blur controls (M key)
-            else if (e.key === 'm' && additionalControls.onUpdateBlurMapParams) {
-                additionalControls.onUpdateBlurMapParams({ blurRadius: 30, blurQuality: 4 });
-                console.log('BlurMap blur: radius=30, quality=4');
-            } else if (e.key === 'M' && additionalControls.onUpdateBlurMapParams) {
-                additionalControls.onUpdateBlurMapParams({ blurRadius: 120, blurQuality: 12 });
-                console.log('BlurMap blur: radius=120, quality=12');
-            }
-            // Additional controls for Rive/Pixi toggling
-            else if ((e.key === 'r' || e.key === 'R') && additionalControls.onToggleRive) {
+            if ((e.key === 'r' || e.key === 'R') && additionalControls.onToggleRive) {
                 additionalControls.onToggleRive();
             } else if ((e.key === 'p' || e.key === 'P') && additionalControls.onTogglePixi) {
                 additionalControls.onTogglePixi();
@@ -235,10 +210,9 @@ export function logDebugControls(): void {
     console.log('  P - Toggle Pixi');
     console.log('  T - Toggle layer');
     console.log('  S - Show state');
-    console.log('🎨 Blur parameter controls:');
-    console.log('  b/B - Blob blur (low/high)');
-    console.log('  h/H - Shading blur (low/high)');
-    console.log('  m/M - BlurMap blur (low/high)');
+    console.log('🎛️ Blur parameter controls:');
+    console.log('  C - Toggle blur control panel');
+    console.log('  Use sliders in the panel for real-time adjustments');
 }
 
 /**
