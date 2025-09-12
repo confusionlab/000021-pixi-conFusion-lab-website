@@ -3,6 +3,7 @@ import type { SceneConfig } from '../pipeline/sceneConfig';
 import { createTaggedGraphics, createTaggedContainer } from '../rt/rtPixiGraphic';
 import type { InputManagerContext } from '../pipeline/inputManager';
 import { cssToRenderer } from '../pipeline/inputManager';
+import { getAssetUrl } from '../pipeline/assetUrl';
 import * as PIXI from 'pixi.js';
 import { initSliderControls } from '../dev/sliderControls';
 import { gsap } from 'gsap';
@@ -311,7 +312,7 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
 const ELASTIC_BLOB_SCENE_CONFIG: SceneConfig = {
     // Rive disabled per requirements
     riveFileUrl: '',
-    overlayImageUrl: '',
+	overlayImageUrl: getAssetUrl('Seamless_01_CompBW.jpeg'),
 
     // Rendering scales (keep defaults for pipeline)
     scaleRiveMain: 0.5,
