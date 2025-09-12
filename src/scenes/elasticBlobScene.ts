@@ -28,11 +28,12 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
 
     // Parameters (tweakable)
     const mainCircleRadius = 60;             // Hover radius (enter threshold)
-    const hoverMargin = 350;                  // Extra margin for exit threshold
+    const hoverMargin = 400;                  // Extra margin for exit threshold
     const cursorCircleRadius = mainCircleRadius * 0.85;           // Visual cursor-follow circle
     const cursorRubberBandingClampOffset = 150; // Rubber-band engage offset before edge
     const cursorRubberBandingStiffness = 0.75; // iOS-like stiffness constant
     const cursorScaleFactor = 0.25;           // Scale at edge (1 at origin -> factor at edge)
+    const hoverLerp = 0.5;                   // Ease toward target while hovering (0..1 per frame)
 
     const returnSpring = 0.05;               // Spring force toward target (0..1)
     const returnDamping = 0.9;              // Velocity damping (0..1)
@@ -120,11 +121,13 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
         if (clampedLen > 0.0001) {
             const nxCursor = vdx / vdist;
             const nyCursor = vdy / vdist;
-            cursorPos.x = originX + nxCursor * clampedLen;
-            cursorPos.y = originY + nyCursor * clampedLen;
+            const targetCursorX = originX + nxCursor * clampedLen;
+            const targetCursorY = originY + nyCursor * clampedLen;
+            cursorPos.x += (targetCursorX - cursorPos.x) * hoverLerp;
+            cursorPos.y += (targetCursorY - cursorPos.y) * hoverLerp;
         } else {
-            cursorPos.x = originX;
-            cursorPos.y = originY;
+            cursorPos.x += (originX - cursorPos.x) * hoverLerp;
+            cursorPos.y += (originY - cursorPos.y) * hoverLerp;
         }
         cursorVel.x = 0;
         cursorVel.y = 0;
@@ -139,14 +142,9 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
         const targetX = originX + nx * softLen;
         const targetY = originY + ny * softLen;
         
-        // Apply spring physics to move toward target
-        const mdx = targetX - mainPos.x;
-        const mdy = targetY - mainPos.y;
-        mainVel.x = mainVel.x * returnDamping + mdx * returnSpring;
-        mainVel.y = mainVel.y * returnDamping + mdy * returnSpring;
-        clampVelocity(mainVel);
-        mainPos.x += mainVel.x;
-        mainPos.y += mainVel.y;
+        // Apply lerp to main circle movement
+        mainPos.x += (targetX - mainPos.x) * hoverLerp;
+        mainPos.y += (targetY - mainPos.y) * hoverLerp;
     }
 
     function updateWhileNotHover(mouseX: number, mouseY: number): void {
@@ -214,6 +212,7 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
         cursorRubberBandingClampOffset,
         cursorRubberBandingStiffness,
         cursorScaleFactor,
+        hoverLerp,
         lineThicknessFactor,
         returnSpring,
         returnDamping,
