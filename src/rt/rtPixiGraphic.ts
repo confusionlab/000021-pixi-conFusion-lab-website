@@ -64,31 +64,59 @@ export function renderSceneToTextures(app: PIXI.Application, ctx: PixiGraphicCon
             // Scene container check removed - only event-based logging remains
             return;
         }
-        
-        const children = ctx.sceneContainer.children as PIXI.DisplayObject[];
-        const prev: boolean[] = [];
-        let found = false;
-        
-        // Hide all children first, then show only the ones with matching tag
-        for (let i = 0; i < children.length; i++) {
-            const child = children[i] as any;
-            prev[i] = child.visible !== false;
-            const n: string = typeof child.name === 'string' ? child.name : '';
-            // Child logging removed - only event-based logging remains
-            if (n === tag) found = true;
-            child.visible = (n === tag);
-        }
-        
-        if (found) {
-            app.renderer.render(ctx.sceneContainer, { renderTexture: target, clear: true });
-            // Render logging removed - only event-based logging remains
-        }
-        
-        // Restore original visibility
-        for (let i = 0; i < children.length; i++) {
-            const child = children[i] as any;
-            child.visible = prev[i];
-        }
+
+        const root = ctx.sceneContainer as PIXI.Container;
+
+        const getName = (obj: any): string => {
+            return typeof obj?.name === 'string' ? obj.name : '';
+        };
+
+        const isContainer = (obj: PIXI.DisplayObject): obj is PIXI.Container => {
+            return (obj as any).children !== undefined;
+        };
+
+        // Suppress rendering of non-matching nodes' OWN draw while preserving hierarchy traversal
+        const originalInternalRender = new Map<any, any>(); // _render overrides
+        const originalPublicRender = new Map<any, any>();   // render overrides (fallback)
+        const noop = function() {} as any;
+
+        const patchNode = (node: PIXI.DisplayObject): void => {
+            const anyNode = node as any;
+            const nodeTag = getName(node);
+            const selfMatches = nodeTag === tag;
+
+            // If node's own tag doesn't match, disable its own drawing by overriding _render
+            // Keep Container traversal intact so children can still draw
+            if (!selfMatches) {
+                if (typeof anyNode._render === 'function') {
+                    if (!originalInternalRender.has(anyNode)) originalInternalRender.set(anyNode, anyNode._render);
+                    anyNode._render = noop;
+                } else if (typeof anyNode.render === 'function') {
+                    // Fallback for objects without _render; avoid Containers which traverse children
+                    if (!originalPublicRender.has(anyNode)) originalPublicRender.set(anyNode, anyNode.render);
+                    anyNode.render = noop;
+                }
+            }
+
+            if (isContainer(node)) {
+                for (const child of node.children) patchNode(child);
+            }
+        };
+
+        const restoreAll = (): void => {
+            originalInternalRender.forEach((orig, anyNode) => {
+                anyNode._render = orig;
+            });
+            originalPublicRender.forEach((orig, anyNode) => {
+                anyNode.render = orig;
+            });
+            originalInternalRender.clear();
+            originalPublicRender.clear();
+        };
+
+        patchNode(root);
+        app.renderer.render(root, { renderTexture: target, clear: true });
+        restoreAll();
     };
     
     // Render scene-provided layers

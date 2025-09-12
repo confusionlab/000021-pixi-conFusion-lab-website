@@ -51,7 +51,7 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
 
     // Main circle (center blob)
     const mainCircle = createTaggedGraphics('main');
-    mainCircle.beginFill(0x181a1f);
+    mainCircle.beginFill(0xffffff);
     mainCircle.drawCircle(0, 0, mainCircleRadius);
     mainCircle.endFill();
     mainCircle.x = originX;
