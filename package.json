@@ -12,11 +12,11 @@
     "create:scene": "node scripts/create-scene.js"
   },
   "devDependencies": {
-    "glob": "^10.3.10",
     "copy-webpack-plugin": "^13.0.1",
-    "terser-webpack-plugin": "^5.3.10",
+    "glob": "^10.3.10",
     "html-webpack-plugin": "^5.0.0",
     "sharp": "^0.33.5",
+    "terser-webpack-plugin": "^5.3.10",
     "ts-loader": "^9.0.0",
     "typescript": "^5.0.0",
     "webpack": "^5.0.0",
@@ -25,6 +25,7 @@
   },
   "dependencies": {
     "@rive-app/canvas": "latest",
+    "gsap": "^3.13.0",
     "pixi.js": "^7.0.0"
   }
 }

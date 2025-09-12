@@ -5,6 +5,7 @@ import type { InputManagerContext } from '../pipeline/inputManager';
 import { cssToRenderer } from '../pipeline/inputManager';
 import * as PIXI from 'pixi.js';
 import { initSliderControls } from '../dev/sliderControls';
+import { gsap } from 'gsap';
 
 declare global {
     interface Window {
@@ -35,7 +36,7 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
     const cursorScaleFactor = 0.25;           // Scale at edge (1 at origin -> factor at edge)
     const hoverLerp = 0.5;                   // Ease toward target while hovering (0..1 per frame)
     const cursorShadingColor = 0x333333;     // Color of the shading circle
-    const cursorShadingSizePercent = 0.6;    // Size as percentage of cursor circle
+    const cursorShadingSizePercent = 2;    // Size as percentage of cursor circle
 
     const returnSpring = 0.05;               // Spring force toward target (0..1)
     const returnDamping = 0.9;              // Velocity damping (0..1)
@@ -56,6 +57,7 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
     mainCircle.endFill();
     mainCircle.x = originX;
     mainCircle.y = originY;
+    mainCircle.scale.set(1, 1);
     container.addChild(mainCircle);
 
     // Cursor circle (follows cursor when hovering)
@@ -73,6 +75,7 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
     cursorShading.drawCircle(0, 0, cursorCircleRadius * cursorShadingSizePercent);
     cursorShading.endFill();
     cursorCircle.addChild(cursorShading);
+    cursorShading.scale.set(1, 1);
 
     // Line connecting the two circles
     const connectionLine = createTaggedGraphics('main');
@@ -102,10 +105,44 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
 
         if (!hoveringWithMargin) {
             // Enter only when fully inside radius
-            if (dist <= mainCircleRadius) hoveringWithMargin = true;
+            if (dist <= mainCircleRadius) {
+                hoveringWithMargin = true;
+                // Animate main circle scale to 1.6x
+                gsap.to(mainCircle.scale , {
+                    x: 1.4,
+                    y: 1.4,
+                    duration: 2,
+                    ease: "elastic.out(1, 0.4)",
+                    overwrite: "auto",
+                });
+                gsap.to(cursorShading.scale , {
+                    x: 0.3,
+                    y: 0.3,
+                    duration: 2,
+                    ease: "elastic.out(1, 0.4)",
+                    overwrite: "auto",
+                });
+            }
         } else {
             // Stay hovering until we leave radius + margin
-            if (dist > mainCircleRadius + hoverMargin) hoveringWithMargin = false;
+            if (dist > mainCircleRadius + hoverMargin) {
+                hoveringWithMargin = false;
+                // Animate main circle scale back to 1x
+                gsap.to(mainCircle.scale, {
+                    x: 1,
+                    y: 1,
+                    duration: 0.6,
+                    ease: "elastic.out(1, 0.4)",
+                    overwrite: "auto",
+                });
+                gsap.to(cursorShading.scale, {
+                    x: 1,
+                    y: 1,
+                    duration: 0.6,
+                    ease: "elastic.out(1, 0.4)",
+                    overwrite: "auto",
+                });
+            }
         }
     }
 
