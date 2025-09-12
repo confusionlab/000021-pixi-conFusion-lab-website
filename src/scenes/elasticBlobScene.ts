@@ -30,6 +30,8 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
     const mainCircleRadius = 60;             // Hover radius (enter threshold)
     const hoverMargin = 350;                  // Extra margin for exit threshold
     const cursorCircleRadius = 30;           // Visual cursor-follow circle
+    const cursorRubberBandingClampOffset = 150; // Rubber-band engage offset before edge
+    const cursorRubberBandingStiffness = 0.75; // iOS-like stiffness constant
 
     const returnSpring = 0.05;               // Spring force toward target (0..1)
     const returnDamping = 0.9;              // Velocity damping (0..1)
@@ -96,9 +98,32 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
     }
 
     function updateWhileHover(mouseX: number, mouseY: number): void {
-        // Cursor circle snaps instantly to cursor
-        cursorPos.x = mouseX;
-        cursorPos.y = mouseY;
+        // Compute vector from ORIGIN (fixed center) to the mouse
+        const vdx = mouseX - originX;
+        const vdy = mouseY - originY;
+        const vdist = Math.hypot(vdx, vdy);
+
+        // Rubber-band clamp for cursor distance from the origin
+        const engageEdge = Math.max(0, mainCircleRadius + hoverMargin - cursorRubberBandingClampOffset);
+        let clampedLen = vdist;
+        if (vdist > engageEdge) {
+            const overscroll = vdist - engageEdge; // x in the formula
+            const viewDimension = Math.min(app.renderer.width, app.renderer.height); // d in the formula
+            const c = cursorRubberBandingStiffness; // c in the formula
+            // b(x) = x d c / (d + c x)
+            const rubber = (overscroll * viewDimension * c) / (viewDimension + c * overscroll);
+            clampedLen = engageEdge + rubber;
+        }
+
+        if (clampedLen > 0.0001) {
+            const nxCursor = vdx / vdist;
+            const nyCursor = vdy / vdist;
+            cursorPos.x = originX + nxCursor * clampedLen;
+            cursorPos.y = originY + nyCursor * clampedLen;
+        } else {
+            cursorPos.x = originX;
+            cursorPos.y = originY;
+        }
         cursorVel.x = 0;
         cursorVel.y = 0;
 
@@ -176,6 +201,8 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
         mainCircleRadius,
         hoverMargin,
         cursorCircleRadius,
+        cursorRubberBandingClampOffset,
+        cursorRubberBandingStiffness,
         returnSpring,
         returnDamping,
         maxVelocity,
