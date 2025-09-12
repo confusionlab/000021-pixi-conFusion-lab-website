@@ -40,6 +40,7 @@
         
         #pixi-canvas {
             /* Canvas styling handled by PIXI */
+            display: block;
         }
         
         #rive-canvas-main {
@@ -376,15 +377,29 @@
             function getAvailableScenes() {
                 // Try to get scenes from the devLoader's global function
                 if (window.pixiRiveScene && window.pixiRiveScene.getAvailableScenes) {
-                    return window.pixiRiveScene.getAvailableScenes();
+                    try {
+                        const scenes = window.pixiRiveScene.getAvailableScenes();
+                        console.log('Dynamic scenes discovered:', scenes);
+                        return scenes;
+                    } catch (error) {
+                        console.error('Error getting available scenes:', error);
+                        return [];
+                    }
                 }
-                // Fallback to known scenes
-                return ['landingPageScene', 'testScene', 'cursorScene'];
+                console.log('devLoader not yet available, scenes will be populated when it loads');
+                // Fallback to empty array - will be populated when devLoader loads
+                return [];
             }
             
             // Populate scene selector
             function populateSceneSelector() {
                 const availableScenes = getAvailableScenes();
+                
+                // Only populate if we have scenes available
+                if (availableScenes.length === 0) {
+                    return false; // Indicate that population failed
+                }
+                
                 sceneSelector.innerHTML = '';
                 
                 availableScenes.forEach(sceneName => {
@@ -396,13 +411,38 @@
                 
                 // Set current scene
                 sceneSelector.value = currentScene;
+                return true; // Indicate successful population
             }
             
-            // Populate initially
-            populateSceneSelector();
+            // Populate with retry logic
+            function populateWithRetry(maxRetries = 10, delay = 100) {
+                let retries = 0;
+                
+                function tryPopulate() {
+                    console.log(`Attempt ${retries + 1}: Trying to populate scene selector...`);
+                    if (populateSceneSelector()) {
+                        console.log('Scene selector populated successfully');
+                        return;
+                    }
+                    
+                    retries++;
+                    if (retries < maxRetries) {
+                        console.log(`Retrying scene population (${retries}/${maxRetries})...`);
+                        setTimeout(tryPopulate, delay);
+                    } else {
+                        console.warn('Failed to populate scene selector after maximum retries');
+                        console.log('Adding fallback scene option');
+                        // Add a fallback option
+                        sceneSelector.innerHTML = '<option value="landingPageScene">Landing Page Scene</option>';
+                        sceneSelector.value = currentScene;
+                    }
+                }
+                
+                tryPopulate();
+            }
             
-            // Re-populate after a short delay to catch devLoader if it loads later
-            setTimeout(populateSceneSelector, 100);
+            // Start population process
+            populateWithRetry();
             
             // Handle scene switching
             sceneSelector.addEventListener('change', function() {

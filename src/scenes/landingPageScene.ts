@@ -167,6 +167,7 @@ export function initPixiRiveScenes(): void {
 // Expose a tiny global for the embed to call
 if (typeof window !== 'undefined') {
 	window.pixiRiveScene = {
+		...(window as any).pixiRiveScene || {},
 		initPixiRiveScenes,
 		// Helper function to control animation stage from console
 		setAnimationStage: (stage: number) => {

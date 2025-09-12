@@ -225,6 +225,7 @@ export function initCursorScene(): void {
 // Expose global for the embed to call
 if (typeof window !== 'undefined') {
 	window.pixiRiveScene = {
+		...(window as any).pixiRiveScene || {},
 		initPixiRiveScenes: initCursorScene,
 		// Helper function to control animation stage from console
 		setAnimationStage: (stage: number) => {
