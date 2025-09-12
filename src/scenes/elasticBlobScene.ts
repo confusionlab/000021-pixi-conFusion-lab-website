@@ -1,0 +1,282 @@
+import { mountPixiRive } from '../pipeline/engine';
+import type { SceneConfig } from '../pipeline/sceneConfig';
+import { createTaggedGraphics, createTaggedContainer } from '../rt/rtPixiGraphic';
+import type { InputManagerContext } from '../pipeline/inputManager';
+import { cssToRenderer } from '../pipeline/inputManager';
+import * as PIXI from 'pixi.js';
+import { initSliderControls } from '../dev/sliderControls';
+
+declare global {
+    interface Window {
+        pixiRiveScene?: {
+            initPixiRiveScenes: () => void;
+            setAnimationStage: (stage: number) => void;
+            getAnimationStage: () => number;
+            getCurrentSceneConfig: () => any;
+        };
+    }
+}
+
+declare const __DEV__: boolean;
+
+function createElasticBlobScene(app: PIXI.Application, inputManager: InputManagerContext): PIXI.Container {
+    const container = createTaggedContainer('scene');
+
+    // Renderer center
+    const originX = app.renderer.width / 2;
+    const originY = app.renderer.height / 2;
+
+    // Parameters (tweakable)
+    const mainCircleRadius = 60;             // Hover radius (enter threshold)
+    const hoverMargin = 24;                  // Extra margin for exit threshold
+    const cursorCircleRadius = 18;           // Visual cursor-follow circle
+
+    const returnSpring = 0.12;               // Spring force toward target (0..1)
+    const returnDamping = 0.82;              // Velocity damping (0..1)
+    const maxVelocity = 200;                 // Safety clamp
+
+    const mainShiftMaxOffset = 36;           // Max shift of main circle while hovering
+    const mainShiftSoftness = 160;           // Larger = softer approach to cap
+
+    // State
+    let hoveringWithMargin = false;
+
+    // Main circle (center blob)
+    const mainCircle = createTaggedGraphics('main');
+    mainCircle.beginFill(0x181a1f);
+    mainCircle.drawCircle(0, 0, mainCircleRadius);
+    mainCircle.endFill();
+    mainCircle.x = originX;
+    mainCircle.y = originY;
+    container.addChild(mainCircle);
+
+    // Cursor circle (follows cursor when hovering)
+    const cursorCircle = createTaggedGraphics('main');
+    cursorCircle.beginFill(0xffffff);
+    cursorCircle.drawCircle(0, 0, cursorCircleRadius);
+    cursorCircle.endFill();
+    cursorCircle.x = originX;
+    cursorCircle.y = originY;
+    container.addChild(cursorCircle);
+
+    // Physics state for damped snapping
+    const cursorPos = { x: cursorCircle.x, y: cursorCircle.y };
+    const cursorVel = { x: 0, y: 0 };
+
+    const mainPos = { x: mainCircle.x, y: mainCircle.y };
+    const mainVel = { x: 0, y: 0 };
+
+    function clampVelocity(v: { x: number; y: number }): void {
+        const speed = Math.hypot(v.x, v.y);
+        if (speed > maxVelocity) {
+            const s = maxVelocity / speed;
+            v.x *= s;
+            v.y *= s;
+        }
+    }
+
+    function updateHover(mouseX: number, mouseY: number): void {
+        const dx = mouseX - originX;
+        const dy = mouseY - originY;
+        const dist = Math.hypot(dx, dy);
+
+        if (!hoveringWithMargin) {
+            // Enter only when fully inside radius
+            if (dist <= mainCircleRadius) hoveringWithMargin = true;
+        } else {
+            // Stay hovering until we leave radius + margin
+            if (dist > mainCircleRadius + hoverMargin) hoveringWithMargin = false;
+        }
+    }
+
+    function updateWhileHover(mouseX: number, mouseY: number): void {
+        // Cursor circle snaps instantly to cursor
+        cursorPos.x = mouseX;
+        cursorPos.y = mouseY;
+        cursorVel.x = 0;
+        cursorVel.y = 0;
+
+        // Main circle shifts slightly toward cursor with soft-capped length from origin
+        const dx = mouseX - originX;
+        const dy = mouseY - originY;
+        const d = Math.hypot(dx, dy) || 1;
+        const nx = dx / d;
+        const ny = dy / d;
+        const softLen = mainShiftMaxOffset * (1 - Math.exp(-d / Math.max(1, mainShiftSoftness)));
+        mainPos.x = originX + nx * softLen;
+        mainPos.y = originY + ny * softLen;
+        mainVel.x = 0;
+        mainVel.y = 0;
+    }
+
+    function updateWhileNotHover(mouseX: number, mouseY: number): void {
+        // Cursor circle snaps back toward main circle with momentum/damping
+        const targetX = mainPos.x;
+        const targetY = mainPos.y;
+        const cdx = targetX - cursorPos.x;
+        const cdy = targetY - cursorPos.y;
+        cursorVel.x = cursorVel.x * returnDamping + cdx * returnSpring;
+        cursorVel.y = cursorVel.y * returnDamping + cdy * returnSpring;
+        clampVelocity(cursorVel);
+        cursorPos.x += cursorVel.x;
+        cursorPos.y += cursorVel.y;
+
+        // Main circle returns to origin with momentum/damping
+        const mdx = originX - mainPos.x;
+        const mdy = originY - mainPos.y;
+        mainVel.x = mainVel.x * returnDamping + mdx * returnSpring;
+        mainVel.y = mainVel.y * returnDamping + mdy * returnSpring;
+        clampVelocity(mainVel);
+        mainPos.x += mainVel.x;
+        mainPos.y += mainVel.y;
+    }
+
+    const updateFrame = () => {
+        const mouse = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
+        updateHover(mouse.x, mouse.y);
+
+        if (hoveringWithMargin) {
+            updateWhileHover(mouse.x, mouse.y);
+        } else {
+            updateWhileNotHover(mouse.x, mouse.y);
+        }
+
+        // Apply to display objects
+        cursorCircle.x = cursorPos.x;
+        cursorCircle.y = cursorPos.y;
+        mainCircle.x = mainPos.x;
+        mainCircle.y = mainPos.y;
+    };
+
+    // Expose update for engine tick
+    (container as any).updateBlurMapPosition = updateFrame;
+    (container as any).updateAnimationStage = (_stage: number) => {};
+
+    // Expose params for quick tweaking via console/slider panel
+    (container as any).params = {
+        mainCircleRadius,
+        hoverMargin,
+        cursorCircleRadius,
+        returnSpring,
+        returnDamping,
+        maxVelocity,
+        mainShiftMaxOffset,
+        mainShiftSoftness,
+        get hoveringWithMargin() { return hoveringWithMargin; }
+    };
+
+    return container;
+}
+
+const ELASTIC_BLOB_SCENE_CONFIG: SceneConfig = {
+    // Rive disabled per requirements
+    riveFileUrl: '',
+    overlayImageUrl: '',
+
+    // Rendering scales (keep defaults for pipeline)
+    scaleRiveMain: 0.5,
+    scaleRiveShading: 0.25,
+    scaleRiveBlurMap: 0.25,
+    scaleBlob: 1,
+    scaleBlurred: 1,
+    scaleBlurMapPixi: 0.25,
+
+    // Layer control
+    useRive: false,
+    usePixi: true,
+    riveOnTop: false,
+
+    // Animation stage
+    animationStage: 0,
+
+    // PIXI Application
+    backgroundColor: 0x0f1115,
+    powerPreference: 'high-performance',
+
+    // Blob pass params
+    blobBlurRadius: 20,
+    blobBlurQuality: 12,
+    blobMatteThreshold: 0.25,
+    blobMatteFeather: 0.01,
+
+    // Wobble pass params
+    wobbleStrengthPx: 2.5,
+    wobbleScale: 0.03,
+    wobbleFPS: 3,
+
+    // Antialiasing pass params
+    antialiasingStrength: 0,
+    antialiasingQuality: 0,
+    antialiasingSharpenStrength: 0,
+
+    // Blurred pass params
+    blurredStrength: 45.0,
+    blurredQuality: 1,
+    blurredNoiseGrain: 0.4,
+    blurredGrainSize: 1,
+    blurredGrainFPS: 3,
+
+    // Composite pass params
+    compositeTileSizePx: 320.0,
+    compositeOverlayStrength: 1,
+    compositeBaseMidLift: 0.35,
+    compositeBackgroundColor: 0xffffff,
+    compositeDebugOverlayOnly: false,
+    compositeFps: 3.0,
+
+    // Shading post params
+    shadingBlurStrength: 10,
+    shadingBackgroundColor: 0xBBC2C5,
+    shadingBlurQuality: 8,
+
+    // BlurMap post params
+    blurMapBlurRadius: 90,
+    blurMapBlurQuality: 8,
+
+    // Scene container factory
+    createScenePixiContainer: createElasticBlobScene,
+};
+
+export function initElasticBlobScene(): void {
+    const nodes = document.querySelectorAll('[data-pixi-rive]');
+    nodes.forEach((node) => {
+        if (!(node instanceof HTMLElement)) return;
+        mountPixiRive(node, undefined, ELASTIC_BLOB_SCENE_CONFIG);
+    });
+}
+
+if (typeof window !== 'undefined') {
+    window.pixiRiveScene = {
+        ...((window as any).pixiRiveScene || {}),
+        initPixiRiveScenes: initElasticBlobScene,
+        setAnimationStage: (stage: number) => {
+            if ((window as any).pixiRiveEngine) {
+                (window as any).pixiRiveEngine.setAnimationStage(stage);
+            }
+        },
+        getAnimationStage: () => {
+            if ((window as any).pixiRiveEngine) {
+                return (window as any).pixiRiveEngine.getAnimationStage();
+            }
+            return -1;
+        },
+        getCurrentSceneConfig: () => ELASTIC_BLOB_SCENE_CONFIG
+    };
+}
+
+if (typeof __DEV__ !== 'undefined' && __DEV__) {
+    let __sceneInitialized = false;
+    const bootstrap = () => {
+        if (__sceneInitialized) return;
+        __sceneInitialized = true;
+        initElasticBlobScene();
+        initSliderControls();
+    };
+    if (document.readyState === 'complete') {
+        bootstrap();
+    } else {
+        window.addEventListener('load', bootstrap, { once: true });
+    }
+}
+
+
