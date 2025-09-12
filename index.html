@@ -197,7 +197,7 @@
     </style>
 </head>
 <body>
-    <div id="canvas-container" data-pixi-rive>
+    <div id="canvas-container" data-pixi-rive data-cursor-scene>
         <!-- All canvases will be inserted here -->
     </div>
     
@@ -379,7 +379,7 @@
                     return window.pixiRiveScene.getAvailableScenes();
                 }
                 // Fallback to known scenes
-                return ['landingPageScene', 'testScene'];
+                return ['landingPageScene', 'testScene', 'cursorScene'];
             }
             
             // Populate scene selector
