@@ -28,15 +28,16 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
 
     // Parameters (tweakable)
     const mainCircleRadius = 60;             // Hover radius (enter threshold)
-    const hoverMargin = 24;                  // Extra margin for exit threshold
-    const cursorCircleRadius = 18;           // Visual cursor-follow circle
+    const hoverMargin = 350;                  // Extra margin for exit threshold
+    const cursorCircleRadius = 30;           // Visual cursor-follow circle
 
-    const returnSpring = 0.12;               // Spring force toward target (0..1)
-    const returnDamping = 0.82;              // Velocity damping (0..1)
+    const returnSpring = 0.05;               // Spring force toward target (0..1)
+    const returnDamping = 0.9;              // Velocity damping (0..1)
     const maxVelocity = 200;                 // Safety clamp
 
-    const mainShiftMaxOffset = 36;           // Max shift of main circle while hovering
+    const mainShiftMaxOffset = 100;           // Max shift of main circle while hovering
     const mainShiftSoftness = 160;           // Larger = softer approach to cap
+    const lineThickness = 14;                 // Thickness of line between circles
 
     // State
     let hoveringWithMargin = false;
@@ -58,6 +59,11 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
     cursorCircle.x = originX;
     cursorCircle.y = originY;
     container.addChild(cursorCircle);
+
+    // Line connecting the two circles
+    const connectionLine = createTaggedGraphics('main');
+    connectionLine.lineStyle(lineThickness, 0xffffff, 1);
+    container.addChild(connectionLine);
 
     // Physics state for damped snapping
     const cursorPos = { x: cursorCircle.x, y: cursorCircle.y };
@@ -96,17 +102,24 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
         cursorVel.x = 0;
         cursorVel.y = 0;
 
-        // Main circle shifts slightly toward cursor with soft-capped length from origin
+        // Main circle moves smoothly toward cursor with soft-capped length from origin
         const dx = mouseX - originX;
         const dy = mouseY - originY;
         const d = Math.hypot(dx, dy) || 1;
         const nx = dx / d;
         const ny = dy / d;
         const softLen = mainShiftMaxOffset * (1 - Math.exp(-d / Math.max(1, mainShiftSoftness)));
-        mainPos.x = originX + nx * softLen;
-        mainPos.y = originY + ny * softLen;
-        mainVel.x = 0;
-        mainVel.y = 0;
+        const targetX = originX + nx * softLen;
+        const targetY = originY + ny * softLen;
+        
+        // Apply spring physics to move toward target
+        const mdx = targetX - mainPos.x;
+        const mdy = targetY - mainPos.y;
+        mainVel.x = mainVel.x * returnDamping + mdx * returnSpring;
+        mainVel.y = mainVel.y * returnDamping + mdy * returnSpring;
+        clampVelocity(mainVel);
+        mainPos.x += mainVel.x;
+        mainPos.y += mainVel.y;
     }
 
     function updateWhileNotHover(mouseX: number, mouseY: number): void {
@@ -146,6 +159,12 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
         cursorCircle.y = cursorPos.y;
         mainCircle.x = mainPos.x;
         mainCircle.y = mainPos.y;
+
+        // Update connection line
+        connectionLine.clear();
+        connectionLine.lineStyle(lineThickness, 0xffffff, 1);
+        connectionLine.moveTo(mainCircle.x, mainCircle.y);
+        connectionLine.lineTo(cursorCircle.x, cursorCircle.y);
     };
 
     // Expose update for engine tick
@@ -162,6 +181,7 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
         maxVelocity,
         mainShiftMaxOffset,
         mainShiftSoftness,
+        lineThickness,
         get hoveringWithMargin() { return hoveringWithMargin; }
     };
 
@@ -194,8 +214,8 @@ const ELASTIC_BLOB_SCENE_CONFIG: SceneConfig = {
     powerPreference: 'high-performance',
 
     // Blob pass params
-    blobBlurRadius: 20,
-    blobBlurQuality: 12,
+    blobBlurRadius: 70,
+    blobBlurQuality: 20,
     blobMatteThreshold: 0.25,
     blobMatteFeather: 0.01,
 
