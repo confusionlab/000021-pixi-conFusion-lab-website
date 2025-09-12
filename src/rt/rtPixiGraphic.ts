@@ -47,6 +47,16 @@ export function setSceneContainer(ctx: PixiGraphicContext, sceneContainer: PIXI.
         const name = (child as any).name || '';
         console.log(`🎨 Child ${i}: name="${name}", visible=${child.visible}`);
     });
+
+    // Ensure zIndex sorting is enabled for all containers in the scene tree
+    const enableSortableChildrenRecursive = (node: PIXI.DisplayObject): void => {
+        const container = node as unknown as PIXI.Container & { sortableChildren?: boolean; children?: PIXI.DisplayObject[] };
+        if ((container as any).children !== undefined) {
+            container.sortableChildren = true;
+            for (const child of (container.children as PIXI.DisplayObject[])) enableSortableChildrenRecursive(child);
+        }
+    };
+    enableSortableChildrenRecursive(sceneContainer);
 }
 
 /**
@@ -113,6 +123,16 @@ export function renderSceneToTextures(app: PIXI.Application, ctx: PixiGraphicCon
             originalInternalRender.clear();
             originalPublicRender.clear();
         };
+
+        // Sort by zIndex for all containers before rendering this layer
+        const sortChildrenRecursive = (node: PIXI.DisplayObject): void => {
+            const container = node as unknown as PIXI.Container & { sortChildren?: () => void; children?: PIXI.DisplayObject[] };
+            if ((container as any).children !== undefined) {
+                if (typeof container.sortChildren === 'function') container.sortChildren();
+                for (const child of (container.children as PIXI.DisplayObject[])) sortChildrenRecursive(child);
+            }
+        };
+        sortChildrenRecursive(root);
 
         patchNode(root);
         app.renderer.render(root, { renderTexture: target, clear: true });
