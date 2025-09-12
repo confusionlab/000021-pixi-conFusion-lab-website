@@ -49,6 +49,9 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
 
     // State
     let hoveringWithMargin = false;
+    
+    // Shader parameter animation state
+    const animatedShaderParams = { shadingBlurStrength: 8 }; // Start at 30
 
     // Main circle (center blob)
     const mainCircle = createTaggedGraphics('main');
@@ -122,6 +125,21 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
                     ease: "elastic.out(1, 0.4)",
                     overwrite: "auto",
                 });
+                // Animate shading blur strength to 10 on hover
+                gsap.to(animatedShaderParams, {
+                    shadingBlurStrength: 8,
+                    duration: 0.8,
+                    ease: "elastic.out(1, 0.4)",
+                    overwrite: "auto",
+                    onUpdate: function() {
+                        // Update engine parameters
+                        if ((window as any).pixiRiveEngine) {
+                            (window as any).pixiRiveEngine.updateShadingParams({
+                                blurStrength: animatedShaderParams.shadingBlurStrength
+                            });
+                        }
+                    }
+                });
             }
         } else {
             // Stay hovering until we leave radius + margin
@@ -141,6 +159,21 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
                     duration: 0.6,
                     ease: "elastic.out(1, 0.4)",
                     overwrite: "auto",
+                });
+                // Animate shading blur strength back to 30 when not hovering
+                gsap.to(animatedShaderParams, {
+                    shadingBlurStrength: 90,
+                    duration: 0.8,
+                    ease: "elastic.out(1, 0.4)",
+                    overwrite: "auto",
+                    onUpdate: function() {
+                        // Update engine parameters
+                        if ((window as any).pixiRiveEngine) {
+                            (window as any).pixiRiveEngine.updateShadingParams({
+                                blurStrength: animatedShaderParams.shadingBlurStrength
+                            });
+                        }
+                    }
                 });
             }
         }
@@ -331,7 +364,7 @@ const ELASTIC_BLOB_SCENE_CONFIG: SceneConfig = {
     compositeFps: 3.0,
 
     // Shading post params
-    shadingBlurStrength: 10,
+    shadingBlurStrength: 30,
     shadingBackgroundColor: 0xBBC2C5,
     shadingBlurQuality: 8,
 
