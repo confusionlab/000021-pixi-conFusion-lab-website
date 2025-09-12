@@ -29,9 +29,10 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
     // Parameters (tweakable)
     const mainCircleRadius = 60;             // Hover radius (enter threshold)
     const hoverMargin = 350;                  // Extra margin for exit threshold
-    const cursorCircleRadius = 30;           // Visual cursor-follow circle
+    const cursorCircleRadius = mainCircleRadius * 0.85;           // Visual cursor-follow circle
     const cursorRubberBandingClampOffset = 150; // Rubber-band engage offset before edge
     const cursorRubberBandingStiffness = 0.75; // iOS-like stiffness constant
+    const cursorScaleFactor = 0.25;           // Scale at edge (1 at origin -> factor at edge)
 
     const returnSpring = 0.05;               // Spring force toward target (0..1)
     const returnDamping = 0.9;              // Velocity damping (0..1)
@@ -39,7 +40,8 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
 
     const mainShiftMaxOffset = 100;           // Max shift of main circle while hovering
     const mainShiftSoftness = 160;           // Larger = softer approach to cap
-    const lineThickness = 14;                 // Thickness of line between circles
+    const lineThickness = 20;                 // Thickness of line between circles
+    const lineThicknessFactor = 0.6;          // Stroke width scale at edge (1 at origin)
 
     // State
     let hoveringWithMargin = false;
@@ -185,9 +187,17 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
         mainCircle.x = mainPos.x;
         mainCircle.y = mainPos.y;
 
+        // Scale cursor circle with distance from origin
+        const distFromOrigin = Math.hypot(cursorPos.x - originX, cursorPos.y - originY);
+        const maxDistForScale = Math.max(1, mainCircleRadius + hoverMargin);
+        const t = Math.min(1, Math.max(0, distFromOrigin / maxDistForScale));
+        const scale = 1 - t * (1 - cursorScaleFactor);
+        cursorCircle.scale.set(scale, scale);
+
         // Update connection line
         connectionLine.clear();
-        connectionLine.lineStyle(lineThickness, 0xffffff, 1);
+        const dynamicLineThickness = lineThickness * (1 - t * (1 - lineThicknessFactor));
+        connectionLine.lineStyle(dynamicLineThickness, 0xffffff, 1);
         connectionLine.moveTo(mainCircle.x, mainCircle.y);
         connectionLine.lineTo(cursorCircle.x, cursorCircle.y);
     };
@@ -203,6 +213,8 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
         cursorCircleRadius,
         cursorRubberBandingClampOffset,
         cursorRubberBandingStiffness,
+        cursorScaleFactor,
+        lineThicknessFactor,
         returnSpring,
         returnDamping,
         maxVelocity,
@@ -244,7 +256,7 @@ const ELASTIC_BLOB_SCENE_CONFIG: SceneConfig = {
     blobBlurRadius: 70,
     blobBlurQuality: 20,
     blobMatteThreshold: 0.25,
-    blobMatteFeather: 0.01,
+    blobMatteFeather: 0.001,
 
     // Wobble pass params
     wobbleStrengthPx: 2.5,
