@@ -31,14 +31,14 @@ export function initSliderControls(): void {
 }
 
 /**
- * Setup blur control panel functionality
+ * Setup control panel functionality
  */
 function setupBlurControlPanel(): void {
-	const panel = document.getElementById('blur-control-panel');
+	const panel = document.getElementById('control-panel');
 	const toggleButton = document.getElementById('panel-toggle');
 	
 	if (!panel || !toggleButton) {
-		console.warn('❌ Blur control panel elements not found');
+		console.warn('❌ Control panel elements not found');
 		return;
 	}
 	

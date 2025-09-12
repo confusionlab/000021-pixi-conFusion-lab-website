@@ -67,6 +67,14 @@ async function loadScene(sceneName: string): Promise<void> {
     }
 }
 
+// Expose available scenes globally for the control panel
+if (typeof window !== 'undefined') {
+    (window as any).pixiRiveScene = {
+        ...((window as any).pixiRiveScene || {}),
+        getAvailableScenes: getAvailableScenes
+    };
+}
+
 (async () => {
     if (typeof __DEV__ !== 'undefined' && !__DEV__) {
         // This loader is for development only

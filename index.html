@@ -39,6 +39,7 @@
         }
         
         #pixi-canvas {
+            /* Canvas styling handled by PIXI */
         }
         
         #rive-canvas-main {
@@ -53,8 +54,8 @@
             z-index: 3;
         }
         
-        /* Blur Parameter Control Panel */
-        #blur-control-panel {
+        /* Control Panel */
+        #control-panel {
             position: fixed;
             top: 20px;
             right: 20px;
@@ -71,7 +72,7 @@
             backdrop-filter: blur(10px);
         }
         
-        #blur-control-panel.visible {
+        #control-panel.visible {
             display: block;
         }
         
@@ -128,6 +129,7 @@
             background: #333;
             outline: none;
             -webkit-appearance: none;
+            appearance: none;
         }
         
         input[type="range"]::-webkit-slider-thumb {
@@ -174,6 +176,24 @@
             background: rgba(0, 0, 0, 0.9);
             transform: scale(1.1);
         }
+        
+        /* Scene Selector Styles */
+        .scene-selector {
+            width: 100%;
+            padding: 8px;
+            margin-bottom: 16px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid #333;
+            border-radius: 4px;
+            color: white;
+            font-family: 'Courier New', monospace;
+            font-size: 11px;
+        }
+        
+        .scene-selector option {
+            background: #000;
+            color: white;
+        }
     </style>
 </head>
 <body>
@@ -181,11 +201,19 @@
         <!-- All canvases will be inserted here -->
     </div>
     
-    <!-- Blur Parameter Control Panel -->
-    <button id="panel-toggle" class="panel-toggle" title="Toggle Blur Controls (Press 'C')">⚙️</button>
+    <!-- Control Panel -->
+    <button id="panel-toggle" class="panel-toggle" title="Toggle Controls (Press 'C')">⚙️</button>
     
-    <div id="blur-control-panel">
-        <h2 style="margin: 0 0 20px 0; text-align: center; color: #4CAF50;">Blur Controls</h2>
+    <div id="control-panel">
+        <h2 style="margin: 0 0 20px 0; text-align: center; color: #4CAF50;">Controls</h2>
+        
+        <!-- Scene Selector -->
+        <div class="control-group">
+            <h3>Scene</h3>
+            <select id="scene-selector" class="scene-selector">
+                <!-- Options will be populated dynamically -->
+            </select>
+        </div>
         
         <!-- Blob Pass Controls -->
         <div class="control-group">
@@ -337,6 +365,54 @@
             </div>
         </div>
     </div>
+    
+    <script>
+        // Scene selector functionality
+        document.addEventListener('DOMContentLoaded', function() {
+            const sceneSelector = document.getElementById('scene-selector');
+            const currentScene = new URLSearchParams(window.location.search).get('scene') || 'landingPageScene';
+            
+            // Get available scenes from the devLoader (if available)
+            function getAvailableScenes() {
+                // Try to get scenes from the devLoader's global function
+                if (window.pixiRiveScene && window.pixiRiveScene.getAvailableScenes) {
+                    return window.pixiRiveScene.getAvailableScenes();
+                }
+                // Fallback to known scenes
+                return ['landingPageScene', 'testScene'];
+            }
+            
+            // Populate scene selector
+            function populateSceneSelector() {
+                const availableScenes = getAvailableScenes();
+                sceneSelector.innerHTML = '';
+                
+                availableScenes.forEach(sceneName => {
+                    const option = document.createElement('option');
+                    option.value = sceneName;
+                    option.textContent = sceneName.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase());
+                    sceneSelector.appendChild(option);
+                });
+                
+                // Set current scene
+                sceneSelector.value = currentScene;
+            }
+            
+            // Populate initially
+            populateSceneSelector();
+            
+            // Re-populate after a short delay to catch devLoader if it loads later
+            setTimeout(populateSceneSelector, 100);
+            
+            // Handle scene switching
+            sceneSelector.addEventListener('change', function() {
+                const selectedScene = this.value;
+                const url = new URL(window.location);
+                url.searchParams.set('scene', selectedScene);
+                window.location.href = url.toString();
+            });
+        });
+    </script>
     <script src="https://pixijs.download/release/pixi.js"></script>
 </body>
 </html>
