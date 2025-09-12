@@ -25,13 +25,20 @@ function createCursorScene(app: PIXI.Application, inputManager: InputManagerCont
     const container = createTaggedContainer('scene');
     
     // Circle radius variables
-    const cursorCircleRadius = 15;
-    const physicsCircleRadius = 25;
+    const cursorCircleRadius = 7;
+    const physicsCircleRadius = 12;
+    
+    // Line thickness variable
+    const lineThickness = 5;
+    
+    // Shading circle variables
+    const shadingCircleColor = 0x14171c; // Yellow
+    const shadingCircleSize = 1.5; // Size multiplier relative to cursor circle
     
     // Physics variables
-    const springForce = 0.1; // How strong the pull towards cursor is
-    const damping = 0.95; // Damping factor (0-1, closer to 1 = less damping)
-    const maxVelocity = 20; // Maximum velocity to prevent extreme speeds
+    const springForce = 0.02; // How strong the pull towards cursor is
+    const damping = 0.9; // Damping factor (0-1, closer to 1 = less damping)
+    const maxVelocity = 100; // Maximum velocity to prevent extreme speeds
     
     // Create cursor-following circle (instant)
     const cursorCircle = createTaggedGraphics('main');
@@ -39,6 +46,13 @@ function createCursorScene(app: PIXI.Application, inputManager: InputManagerCont
     cursorCircle.drawCircle(0, 0, cursorCircleRadius);
     cursorCircle.endFill();
     container.addChild(cursorCircle);
+    
+    // Create shading circle (must be at container level for proper layer rendering)
+    const shadingCircle = createTaggedGraphics('shading');
+    shadingCircle.beginFill(shadingCircleColor);
+    shadingCircle.drawCircle(0, 0, cursorCircleRadius * shadingCircleSize);
+    shadingCircle.endFill();
+    container.addChild(shadingCircle);
     
     // Create physics circle (with momentum/inertia)
     const physicsCircle = createTaggedGraphics('main');
@@ -53,7 +67,7 @@ function createCursorScene(app: PIXI.Application, inputManager: InputManagerCont
     
     // Create line graphics to connect the circles
     const connectionLine = createTaggedGraphics('main');
-    connectionLine.lineStyle(2, 0x00ff00, 1); // Green line, 2px width
+    connectionLine.lineStyle(lineThickness, 0x00ff00, 1); // Green line with configurable thickness
     container.addChild(connectionLine);
     
     // Update function for cursor circle (instant following)
@@ -61,6 +75,9 @@ function createCursorScene(app: PIXI.Application, inputManager: InputManagerCont
         const mousePos = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
         cursorCircle.x = mousePos.x;
         cursorCircle.y = mousePos.y;
+        // Also update shading circle position
+        shadingCircle.x = mousePos.x;
+        shadingCircle.y = mousePos.y;
     };
     
     // Update function for physics circle and connection line
@@ -95,7 +112,7 @@ function createCursorScene(app: PIXI.Application, inputManager: InputManagerCont
         
         // Update connection line
         connectionLine.clear();
-        connectionLine.lineStyle(2, 0x00ff00, 1);
+        connectionLine.lineStyle(lineThickness, 0x00ff00, 1);
         connectionLine.moveTo(cursorCircle.x, cursorCircle.y);
         connectionLine.lineTo(physicsCircle.x, physicsCircle.y);
     };
@@ -127,10 +144,10 @@ function createCursorScene(app: PIXI.Application, inputManager: InputManagerCont
 // Configuration for cursorScene
 const CURSOR_SCENE_CONFIG: SceneConfig = {
 	// Rive and overlay URLs (not used since useRive is false)
-	riveFileUrl: getAssetUrl('rive/confusion_lab_landing_page.riv'),
-	overlayImageUrl: getAssetUrl('Seamless_01_CompBW.jpeg'),
+	riveFileUrl: '',  // Empty since Rive is disabled
+	overlayImageUrl: '',  // Empty since Rive is disabled
 	
-	// Rendering scales for different passes
+	// Rendering scales for different passes (Rive scales not used)
 	scaleRiveMain: 0.5,
 	scaleRiveShading: 0.25,
 	scaleRiveBlurMap: 0.25,
@@ -182,7 +199,7 @@ const CURSOR_SCENE_CONFIG: SceneConfig = {
 	compositeFps: 3.0,
 
 	// Shading post params
-	shadingBlurStrength: 60,
+	shadingBlurStrength: 10,
 	shadingBackgroundColor: 0xBBC2C5,
 	shadingBlurQuality: 8,
 
