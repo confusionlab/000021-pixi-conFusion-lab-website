@@ -13,6 +13,7 @@ declare global {
 			initPixiRiveScenes: () => void;
 			setAnimationStage: (stage: number) => void;
 			getAnimationStage: () => number;
+			getCurrentSceneConfig: () => any;
 		};
 	}
 }
@@ -185,7 +186,9 @@ if (typeof window !== 'undefined') {
 				console.warn('🎬 Engine not available yet');
 				return -1;
 			}
-		}
+		},
+		// Expose current scene configuration for slider controls
+		getCurrentSceneConfig: () => HOME_SCENE_CONFIG
 	};
 }
 

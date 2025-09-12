@@ -68,6 +68,8 @@ function setupBlurControlPanel(): void {
 		if ((window as any).pixiRiveEngine) {
 			globalEngine = (window as any).pixiRiveEngine;
 			setupSliderControls();
+			// Re-initialize slider values with current scene config after engine is available
+			initializeSliderValues();
 		} else {
 			console.warn('❌ Engine not available for slider controls');
 		}
@@ -75,10 +77,13 @@ function setupBlurControlPanel(): void {
 }
 
 /**
- * Initialize slider values from scene config
+ * Initialize slider values from current scene config
  */
 function initializeSliderValues(): void {
-	console.log('🎛️ Initializing slider values from scene config');
+	console.log('🎛️ Initializing slider values from current scene config');
+	
+	// Get current scene config
+	const sceneConfig = getCurrentSceneConfig();
 	
 	// Helper function to convert decimal to hex
 	function decimalToHex(decimal: number): string {
@@ -98,44 +103,63 @@ function initializeSliderValues(): void {
 		}
 	}
 	
-	// Initialize all sliders with scene config values
-	updateSliderValue('blob-blur-radius', DEFAULT_SCENE_CONFIG.blobBlurRadius);
-	updateSliderValue('blob-blur-quality', DEFAULT_SCENE_CONFIG.blobBlurQuality);
-	updateSliderValue('blob-matte-threshold', DEFAULT_SCENE_CONFIG.blobMatteThreshold);
-	updateSliderValue('blob-matte-feather', DEFAULT_SCENE_CONFIG.blobMatteFeather);
+	// Initialize all sliders with current scene config values
+	updateSliderValue('blob-blur-radius', sceneConfig.blobBlurRadius);
+	updateSliderValue('blob-blur-quality', sceneConfig.blobBlurQuality);
+	updateSliderValue('blob-matte-threshold', sceneConfig.blobMatteThreshold);
+	updateSliderValue('blob-matte-feather', sceneConfig.blobMatteFeather);
 	
-	updateSliderValue('shading-blur-strength', DEFAULT_SCENE_CONFIG.shadingBlurStrength);
-	updateSliderValue('shading-blur-quality', DEFAULT_SCENE_CONFIG.shadingBlurQuality);
-	updateSliderValue('shading-background-color', DEFAULT_SCENE_CONFIG.shadingBackgroundColor);
-	updateSliderValue('shading-background-color-value', decimalToHex(DEFAULT_SCENE_CONFIG.shadingBackgroundColor));
+	updateSliderValue('shading-blur-strength', sceneConfig.shadingBlurStrength);
+	updateSliderValue('shading-blur-quality', sceneConfig.shadingBlurQuality);
+	updateSliderValue('shading-background-color', sceneConfig.shadingBackgroundColor);
+	updateSliderValue('shading-background-color-value', decimalToHex(sceneConfig.shadingBackgroundColor));
 	
-	updateSliderValue('blurmap-blur-radius', DEFAULT_SCENE_CONFIG.blurMapBlurRadius);
-	updateSliderValue('blurmap-blur-quality', DEFAULT_SCENE_CONFIG.blurMapBlurQuality);
+	updateSliderValue('blurmap-blur-radius', sceneConfig.blurMapBlurRadius);
+	updateSliderValue('blurmap-blur-quality', sceneConfig.blurMapBlurQuality);
 	
-	updateSliderValue('wobble-strength', DEFAULT_SCENE_CONFIG.wobbleStrengthPx);
-	updateSliderValue('wobble-scale', DEFAULT_SCENE_CONFIG.wobbleScale);
-	updateSliderValue('wobble-fps', DEFAULT_SCENE_CONFIG.wobbleFPS);
+	updateSliderValue('wobble-strength', sceneConfig.wobbleStrengthPx);
+	updateSliderValue('wobble-scale', sceneConfig.wobbleScale);
+	updateSliderValue('wobble-fps', sceneConfig.wobbleFPS);
 	
-	updateSliderValue('blurred-strength', DEFAULT_SCENE_CONFIG.blurredStrength);
-	updateSliderValue('blurred-quality', DEFAULT_SCENE_CONFIG.blurredQuality);
-	updateSliderValue('blurred-noise', DEFAULT_SCENE_CONFIG.blurredNoiseGrain);
-	updateSliderValue('blurred-grain-size', DEFAULT_SCENE_CONFIG.blurredGrainSize);
-	updateSliderValue('blurred-grain-fps', DEFAULT_SCENE_CONFIG.blurredGrainFPS);
+	updateSliderValue('blurred-strength', sceneConfig.blurredStrength);
+	updateSliderValue('blurred-quality', sceneConfig.blurredQuality);
+	updateSliderValue('blurred-noise', sceneConfig.blurredNoiseGrain);
+	updateSliderValue('blurred-grain-size', sceneConfig.blurredGrainSize);
+	updateSliderValue('blurred-grain-fps', sceneConfig.blurredGrainFPS);
 	
-	updateSliderValue('composite-tile-size', DEFAULT_SCENE_CONFIG.compositeTileSizePx);
-	updateSliderValue('composite-overlay-strength', DEFAULT_SCENE_CONFIG.compositeOverlayStrength);
-	updateSliderValue('composite-base-mid-lift', DEFAULT_SCENE_CONFIG.compositeBaseMidLift);
-	updateSliderValue('composite-background-color', DEFAULT_SCENE_CONFIG.compositeBackgroundColor);
-	updateSliderValue('composite-background-color-value', decimalToHex(DEFAULT_SCENE_CONFIG.compositeBackgroundColor));
-	updateSliderValue('composite-fps', DEFAULT_SCENE_CONFIG.compositeFps);
+	updateSliderValue('composite-tile-size', sceneConfig.compositeTileSizePx);
+	updateSliderValue('composite-overlay-strength', sceneConfig.compositeOverlayStrength);
+	updateSliderValue('composite-base-mid-lift', sceneConfig.compositeBaseMidLift);
+	updateSliderValue('composite-background-color', sceneConfig.compositeBackgroundColor);
+	updateSliderValue('composite-background-color-value', decimalToHex(sceneConfig.compositeBackgroundColor));
+	updateSliderValue('composite-fps', sceneConfig.compositeFps);
 	
 	// Handle checkbox
 	const debugOverlayCheckbox = document.getElementById('composite-debug-overlay-only') as HTMLInputElement;
 	if (debugOverlayCheckbox) {
-		debugOverlayCheckbox.checked = DEFAULT_SCENE_CONFIG.compositeDebugOverlayOnly;
+		debugOverlayCheckbox.checked = sceneConfig.compositeDebugOverlayOnly;
 	}
 	
-	console.log('✅ Slider values initialized from scene config');
+	console.log('✅ Slider values initialized from current scene config');
+}
+
+/**
+ * Get current scene configuration from engine or fallback to default
+ */
+function getCurrentSceneConfig() {
+	// Try to get config from the engine if available
+	if (globalEngine && globalEngine.getSceneConfig) {
+		return globalEngine.getSceneConfig();
+	}
+	
+	// Try to get config from the global scene object
+	if ((window as any).pixiRiveScene && (window as any).pixiRiveScene.getCurrentSceneConfig) {
+		return (window as any).pixiRiveScene.getCurrentSceneConfig();
+	}
+	
+	// Fallback to default config
+	console.log('🎛️ Using default scene config (engine config not available)');
+	return DEFAULT_SCENE_CONFIG;
 }
 
 /**
