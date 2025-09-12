@@ -34,6 +34,8 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
     const cursorRubberBandingStiffness = 0.75; // iOS-like stiffness constant
     const cursorScaleFactor = 0.25;           // Scale at edge (1 at origin -> factor at edge)
     const hoverLerp = 0.5;                   // Ease toward target while hovering (0..1 per frame)
+    const cursorShadingColor = 0x333333;     // Color of the shading circle
+    const cursorShadingSizePercent = 0.6;    // Size as percentage of cursor circle
 
     const returnSpring = 0.05;               // Spring force toward target (0..1)
     const returnDamping = 0.9;              // Velocity damping (0..1)
@@ -64,6 +66,13 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
     cursorCircle.x = originX;
     cursorCircle.y = originY;
     container.addChild(cursorCircle);
+
+    // Shading circle (child of cursor circle)
+    const cursorShading = createTaggedGraphics('shading');
+    cursorShading.beginFill(cursorShadingColor);
+    cursorShading.drawCircle(0, 0, cursorCircleRadius * cursorShadingSizePercent);
+    cursorShading.endFill();
+    cursorCircle.addChild(cursorShading);
 
     // Line connecting the two circles
     const connectionLine = createTaggedGraphics('main');
@@ -213,6 +222,8 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
         cursorRubberBandingStiffness,
         cursorScaleFactor,
         hoverLerp,
+        cursorShadingColor,
+        cursorShadingSizePercent,
         lineThicknessFactor,
         returnSpring,
         returnDamping,
