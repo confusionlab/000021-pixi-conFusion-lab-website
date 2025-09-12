@@ -38,6 +38,13 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
     const cursorShadingColor = 0x333333;     // Color of the shading circle
     const cursorShadingSizePercent = 2;    // Size as percentage of cursor circle
 
+    // Wiggly circles parameters
+    const numWigglyCircles = 12;              // Number of wiggly circles to create
+    const wigglyCircleRadius = 85;           // Radius of wiggly circles
+    const wigglyAnimationRange = 200;         // How far circles can wiggle from their base position
+    const wigglyAnimationSpeed = 1;        // Speed of wiggly animation (lower = slower)
+    const wigglyAnimationEase = "sine.inOut"; // Easing for smooth wiggly motion
+
     const returnSpring = 0.05;               // Spring force toward target (0..1)
     const returnDamping = 0.9;              // Velocity damping (0..1)
     const maxVelocity = 200;                 // Safety clamp
@@ -84,6 +91,49 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
     const connectionLine = createTaggedGraphics('main');
     connectionLine.lineStyle(lineThickness, 0xffffff, 1);
     container.addChild(connectionLine);
+
+    // Create wiggly circles
+    const wigglyCircles: PIXI.Graphics[] = [];
+    const wigglyBasePositions: { x: number; y: number }[] = [];
+    
+    for (let i = 0; i < numWigglyCircles; i++) {
+        // Generate random position within screen bounds with margin
+        const margin = wigglyCircleRadius + 50;
+        const baseX = margin + Math.random() * (app.renderer.width - 2 * margin);
+        const baseY = margin + Math.random() * (app.renderer.height - 2 * margin);
+        
+        wigglyBasePositions.push({ x: baseX, y: baseY });
+        
+        // Create circle
+        const wigglyCircle = createTaggedGraphics('blurMap');
+        wigglyCircle.beginFill(0xffffff);
+        wigglyCircle.drawCircle(0, 0, wigglyCircleRadius);
+        wigglyCircle.endFill();
+        wigglyCircle.x = baseX;
+        wigglyCircle.y = baseY;
+        container.addChild(wigglyCircle);
+        wigglyCircles.push(wigglyCircle);
+        
+        // Create smooth wiggly animation for this circle
+        const animateWiggly = () => {
+            const basePos = wigglyBasePositions[i];
+            const randomOffsetX = (Math.random() - 0.5) * wigglyAnimationRange;
+            const randomOffsetY = (Math.random() - 0.5) * wigglyAnimationRange;
+            const targetX = basePos.x + randomOffsetX;
+            const targetY = basePos.y + randomOffsetY;
+            
+            gsap.to(wigglyCircle, {
+                x: targetX,
+                y: targetY,
+                duration: 2 + Math.random() * 3, // Random duration between 2-5 seconds
+                ease: wigglyAnimationEase,
+                onComplete: animateWiggly // Loop the animation
+            });
+        };
+        
+        // Start the wiggly animation with a random delay
+        gsap.delayedCall(Math.random() * 2, animateWiggly);
+    }
 
     // Physics state for damped snapping
     const cursorPos = { x: cursorCircle.x, y: cursorCircle.y };
@@ -303,6 +353,11 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
         mainShiftMaxOffset,
         mainShiftSoftness,
         lineThickness,
+        numWigglyCircles,
+        wigglyCircleRadius,
+        wigglyAnimationRange,
+        wigglyAnimationSpeed,
+        wigglyAnimationEase,
         get hoveringWithMargin() { return hoveringWithMargin; }
     };
 
@@ -351,7 +406,7 @@ const ELASTIC_BLOB_SCENE_CONFIG: SceneConfig = {
     antialiasingSharpenStrength: 0,
 
     // Blurred pass params
-    blurredStrength: 45.0,
+    blurredStrength: 55.0,
     blurredQuality: 1,
     blurredNoiseGrain: 0.4,
     blurredGrainSize: 1,
