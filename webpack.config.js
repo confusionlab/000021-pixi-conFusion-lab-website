@@ -9,7 +9,7 @@ module.exports = (env, argv) => {
   const mode = argv.mode || process.env.NODE_ENV || 'development';
   const isProd = mode === 'production';
 
-  // Build a multi-entry map from src/scenes/*.ts
+  // Build a multi-entry map from src/scenes/*.ts (used for production output only)
   const sceneEntryFiles = glob.sync(path.join(__dirname, 'src/scenes/*.ts'));
   const entry = sceneEntryFiles.reduce((acc, filePathAbs) => {
     const name = path.basename(filePathAbs, path.extname(filePathAbs));
@@ -20,8 +20,11 @@ module.exports = (env, argv) => {
   return {
     mode,
     target: ['web', 'es2020'],
-    // Build every scene file into its own output JS bundle
-    entry: Object.keys(entry).length > 0 ? entry : { homeScene: './src/scenes/landingPageScene.ts' },
+    // In development, use a single dev loader entry that selects scene via ?scene=
+    // In production, build every scene file into its own output JS bundle
+    entry: !isProd
+      ? { dev: path.join(__dirname, 'src/dev/devLoader.ts') }
+      : (Object.keys(entry).length > 0 ? entry : { homeScene: './src/scenes/landingPageScene.ts' }),
     experiments: {
       outputModule: true,
     },
@@ -102,6 +105,7 @@ module.exports = (env, argv) => {
             new HtmlWebpackPlugin({
               template: 'index.html',
               scriptLoading: 'module',
+              chunks: ['dev'],
             }),
           ]
         : []),

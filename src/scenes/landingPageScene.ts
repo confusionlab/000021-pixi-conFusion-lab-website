@@ -189,12 +189,20 @@ if (typeof window !== 'undefined') {
 	};
 }
 
-// In dev, auto-initialize for convenience on the demo index.html
+// In dev, auto-initialize for convenience on the demo index.html (guarded)
 if (typeof __DEV__ !== 'undefined' && __DEV__) {
-	window.addEventListener('load', () => {
+	let __sceneInitialized = false;
+	const bootstrap = () => {
+		if (__sceneInitialized) return;
+		__sceneInitialized = true;
 		initPixiRiveScenes();
 		initSliderControls();
-	});
+	};
+	if (document.readyState === 'complete') {
+		bootstrap();
+	} else {
+		window.addEventListener('load', bootstrap, { once: true });
+	}
 }
 
 

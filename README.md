@@ -68,6 +68,17 @@ npm start
 
 The project will be available at `http://localhost:9000`
 
+### Selecting scenes in development
+
+Use the dev loader with the `?scene=` URL parameter to load any scene from `src/scenes` in isolation. The page hard-loads and mounts only that scene.
+
+- Example: `http://localhost:9000/?scene=landingPageScene`
+- For a new scene file `src/scenes/myExperiment.ts`, use: `http://localhost:9000/?scene=myExperiment`
+
+Notes:
+- This affects only development builds. Production builds still output one bundle per scene.
+- Scenes remain isolated because only the selected module is imported at startup.
+
 ## Build
 
 To build for production:
