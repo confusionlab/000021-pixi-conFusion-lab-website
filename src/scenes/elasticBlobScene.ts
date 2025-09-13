@@ -135,6 +135,15 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
         gsap.delayedCall(Math.random() * 2, animateWiggly);
     }
 
+    // Cursor-following unBlur circle (black, always on top)
+    const unBlurCircle = createTaggedGraphics('blurMap');
+    unBlurCircle.beginFill(0x000000);
+    unBlurCircle.drawCircle(0, 0, 100); // Smaller than wiggly circles
+    unBlurCircle.endFill();
+    unBlurCircle.x = originX;
+    unBlurCircle.y = originY;
+    container.addChild(unBlurCircle); // Add last to ensure it's on top
+
     // Physics state for damped snapping
     const cursorPos = { x: cursorCircle.x, y: cursorCircle.y };
     const cursorVel = { x: 0, y: 0 };
@@ -316,6 +325,10 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
         cursorCircle.y = cursorPos.y;
         mainCircle.x = mainPos.x;
         mainCircle.y = mainPos.y;
+        
+        // Update unBlur circle to follow cursor directly
+        unBlurCircle.x = mouse.x;
+        unBlurCircle.y = mouse.y;
 
         // Scale cursor circle with distance from origin
         const distFromOrigin = Math.hypot(cursorPos.x - originX, cursorPos.y - originY);
