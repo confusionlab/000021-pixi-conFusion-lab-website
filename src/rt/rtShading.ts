@@ -320,43 +320,43 @@ void main(){
     vec2 dispUV = noiseVec * dispPx * inputSize.zw; // convert px -> UV
     vec2 warpedUV = clamp(uv + dispUV, vec2(0.0), vec2(1.0));
 
-    // When clouds are disabled, pass through the warped source EXACTLY like before
-    if (uCloudEnabled <= 0.5) {
-        gl_FragColor = texture2D(uSampler, warpedUV);
-        return;
+    // Compute source color once
+    vec4 srcCol = texture2D(uSampler, warpedUV);
+
+    // Compute background color: cloud gradient or flat color
+    vec3 bgCol;
+    if (uCloudEnabled > 0.5) {
+        // Base coordinates for clouds in pixel space so scale is resolution-independent
+        float cloudFreq = 1.0 / max(uCloudScale, 1e-3);
+        vec2 cloudP = (uv * uViewportSize) * cloudFreq;
+        
+        // Time-based animation for pure morphing (no coordinate shifting)
+        float timeOffset = uTime * uCloudSpeed;
+        
+        // Domain warp with simplex for more fluid look - also animate the warp
+        vec2 warp = vec2(
+            snoise(cloudP + vec2(12.3, 45.6) + timeOffset * 0.02),
+            snoise(cloudP + vec2(-31.7, 9.8) + timeOffset * 0.03)
+        );
+        warp = (warp * 2.0 - 1.0) * uCloudWarpStrength;
+        vec2 cw = cloudP + warp;
+        
+        // Pure 3D noise animation - no coordinate shifting, just morphing
+        // This creates flowing, morphing patterns without any translation
+        float time3D = timeOffset * 0.3; // Time component for noise evolution
+        vec3 timeSpace = vec3(cw, time3D);
+        float val = fbm_simplex3D(timeSpace, uCloudOctaves);
+        
+        // snoise/fbm ranges approximately [-1,1]; normalize to 0..1
+        val = 0.5 * (val + 1.0);
+        // Contrast shaping
+        val = pow(clamp(val, 0.0, 1.0), max(uCloudContrast, 1e-3));
+        bgCol = sampleColorRamp(val);
+    } else {
+        bgCol = uFlatBackgroundColor;
     }
 
-    // Compute cloud background color and composite
-    vec3 bgCol;
-    // Base coordinates for clouds in pixel space so scale is resolution-independent
-    float cloudFreq = 1.0 / max(uCloudScale, 1e-3);
-    vec2 cloudP = (uv * uViewportSize) * cloudFreq;
-    
-    // Time-based animation for pure morphing (no coordinate shifting)
-    float timeOffset = uTime * uCloudSpeed;
-    
-    // Domain warp with simplex for more fluid look - also animate the warp
-    vec2 warp = vec2(
-        snoise(cloudP + vec2(12.3, 45.6) + timeOffset * 0.02),
-        snoise(cloudP + vec2(-31.7, 9.8) + timeOffset * 0.03)
-    );
-    warp = (warp * 2.0 - 1.0) * uCloudWarpStrength;
-    vec2 cw = cloudP + warp;
-    
-    // Pure 3D noise animation - no coordinate shifting, just morphing
-    // This creates flowing, morphing patterns without any translation
-    float time3D = timeOffset * 0.3; // Time component for noise evolution
-    vec3 timeSpace = vec3(cw, time3D);
-    float val = fbm_simplex3D(timeSpace, uCloudOctaves);
-    
-    // snoise/fbm ranges approximately [-1,1]; normalize to 0..1
-    val = 0.5 * (val + 1.0);
-    // Contrast shaping
-    val = pow(clamp(val, 0.0, 1.0), max(uCloudContrast, 1e-3));
-    bgCol = sampleColorRamp(val);
-
     // Composite background first, then the warped source using its alpha
-    vec4 srcCol = texture2D(uSampler, warpedUV);
     vec3 outRgb = mix(bgCol, srcCol.rgb, srcCol.a);
     gl_FragColor = vec4(outRgb, 1.0);
 }
