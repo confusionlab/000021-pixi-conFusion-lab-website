@@ -356,9 +356,10 @@ void main(){
         vec3 outRgb = srcCol.rgb + (1.0 - srcCol.a) * bgCol;
         gl_FragColor = vec4(outRgb, 1.0);
     } else {
-        // Do NOT flatten onto any background when clouds are disabled.
-        // Preserve premultiplied RGB and alpha for correct downstream blur/composite.
-        gl_FragColor = srcCol;
+        // Flatten onto solid background color with PMA-correct compositing
+        vec3 bgCol = uFlatBackgroundColor;
+        vec3 outRgb = srcCol.rgb + (1.0 - srcCol.a) * bgCol;
+        gl_FragColor = vec4(outRgb, 1.0);
     }
 }
 `;
