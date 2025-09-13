@@ -155,7 +155,7 @@ export const DEFAULT_SCENE_CONFIG: SceneConfig = {
 	shadingFbmOctaves: 5,
 	shadingBlurBeforeWarp: true,
 	// Cloud gradient background parameters
-	shadingUseCloudBackground: false,
+	shadingUseCloudBackground: true,
 	shadingCloudColors: [0x0a1a3c, 0x1fb2aa, 0xff65a3, 0xffd166], // dark blue → teal → pink → yellow
 	shadingCloudScale: 400,
 	shadingCloudContrast: 1.0,

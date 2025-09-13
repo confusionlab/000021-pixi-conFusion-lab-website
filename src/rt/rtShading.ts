@@ -112,11 +112,52 @@ vec3 sampleColorRamp(float x) {
     if (count == 1) return uCloudColors[0];
     float t = clamp(x, 0.0, 1.0) * float(count - 1);
     int i = int(floor(t));
-    int j = min(i + 1, count - 1);
+    int j = i + 1;
+    if (j > count - 1) {
+        j = count - 1;
+    }
     float f = fract(t);
     // Smoothstep for nicer band transitions
     float sf = f * f * (3.0 - 2.0 * f);
-    return mix(uCloudColors[i], uCloudColors[j], sf);
+    // WebGL1: dynamic indexing on uniform arrays is not allowed.
+    // Use conditional selection for constant indices.
+    vec3 ci = uCloudColors[0];
+    if (i == 0) ci = uCloudColors[0];
+    else if (i == 1) ci = uCloudColors[1];
+    else if (i == 2) ci = uCloudColors[2];
+    else if (i == 3) ci = uCloudColors[3];
+    else if (i == 4) ci = uCloudColors[4];
+    else if (i == 5) ci = uCloudColors[5];
+    else if (i == 6) ci = uCloudColors[6];
+    else if (i == 7) ci = uCloudColors[7];
+    else if (i == 8) ci = uCloudColors[8];
+    else if (i == 9) ci = uCloudColors[9];
+    else if (i == 10) ci = uCloudColors[10];
+    else if (i == 11) ci = uCloudColors[11];
+    else if (i == 12) ci = uCloudColors[12];
+    else if (i == 13) ci = uCloudColors[13];
+    else if (i == 14) ci = uCloudColors[14];
+    else ci = uCloudColors[15];
+
+    vec3 cj = uCloudColors[0];
+    if (j == 0) cj = uCloudColors[0];
+    else if (j == 1) cj = uCloudColors[1];
+    else if (j == 2) cj = uCloudColors[2];
+    else if (j == 3) cj = uCloudColors[3];
+    else if (j == 4) cj = uCloudColors[4];
+    else if (j == 5) cj = uCloudColors[5];
+    else if (j == 6) cj = uCloudColors[6];
+    else if (j == 7) cj = uCloudColors[7];
+    else if (j == 8) cj = uCloudColors[8];
+    else if (j == 9) cj = uCloudColors[9];
+    else if (j == 10) cj = uCloudColors[10];
+    else if (j == 11) cj = uCloudColors[11];
+    else if (j == 12) cj = uCloudColors[12];
+    else if (j == 13) cj = uCloudColors[13];
+    else if (j == 14) cj = uCloudColors[14];
+    else cj = uCloudColors[15];
+
+    return mix(ci, cj, sf);
 }
 
 vec4 sampleLod(sampler2D tex, vec2 uv, float lod){
