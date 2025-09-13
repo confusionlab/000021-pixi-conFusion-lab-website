@@ -163,7 +163,7 @@ export class Engine {
             console.log('🎬 createScenePixiContainer value:', createScene);
             if (typeof createScene === 'function') {
                 console.log('🎬 Calling createScene function...');
-                const sceneContainer = createScene(this.app, this.inputManager);
+                const sceneContainer = createScene(this.app, this.inputManager, this);
                 setSceneContainer(this.pixiGraphic, sceneContainer);
             } else {
                 console.log('🎬 No createScenePixiContainer provided - using empty container');

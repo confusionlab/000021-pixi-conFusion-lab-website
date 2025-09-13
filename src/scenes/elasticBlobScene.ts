@@ -1,4 +1,5 @@
 import { mountPixiRive } from '../pipeline/engine';
+import type { Engine } from '../pipeline/engine';
 import type { SceneConfig } from '../pipeline/sceneConfig';
 import { DEFAULT_SCENE_CONFIG } from '../pipeline/sceneConfig';
 import { createTaggedGraphics, createTaggedContainer } from '../rt/rtPixiGraphic';
@@ -28,7 +29,7 @@ declare global {
 
 declare const __DEV__: boolean;
 
-function createElasticBlobScene(app: PIXI.Application, inputManager: InputManagerContext): PIXI.Container {
+function createElasticBlobScene(app: PIXI.Application, inputManager: InputManagerContext, engine: Engine): PIXI.Container {
     const container = createTaggedContainer('scene');
 
     // Renderer center
@@ -200,12 +201,10 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
                     overwrite: "auto",
                     onUpdate: function() {
                         // Update engine parameters
-                        if (window.pixiRiveEngine) {
-                            window.pixiRiveEngine.updateShadingParams({
-                                blurStrength: animatedShaderParams.shadingBlurStrength,
-                                displacementRadius: animatedShaderParams.displacementRadius
-                            });
-                        }
+                        engine.updateShadingParams({
+                            blurStrength: animatedShaderParams.shadingBlurStrength,
+                            displaceRadius: animatedShaderParams.displacementRadius
+                        });
                     }
                 });
             }
@@ -237,12 +236,10 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
                     overwrite: "auto",
                     onUpdate: function() {
                         // Update engine parameters
-                        if (window.pixiRiveEngine) {
-                            window.pixiRiveEngine.updateShadingParams({
-                                blurStrength: animatedShaderParams.shadingBlurStrength,
-                                displacementRadius: animatedShaderParams.displacementRadius
-                            });
-                        }
+                        engine.updateShadingParams({
+                            blurStrength: animatedShaderParams.shadingBlurStrength,
+                            displaceRadius: animatedShaderParams.displacementRadius
+                        });
                     }
                 });
             }

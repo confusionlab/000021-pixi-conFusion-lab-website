@@ -1,4 +1,5 @@
 import { mountPixiRive } from '../pipeline/engine';
+import type { Engine } from '../pipeline/engine';
 import type { SceneConfig } from '../pipeline/sceneConfig';
 import { DEFAULT_SCENE_CONFIG } from '../pipeline/sceneConfig';
 import { createTaggedGraphics, createTaggedContainer } from '../rt/rtPixiGraphic';
@@ -27,7 +28,7 @@ declare global {
 
 declare const __DEV__: boolean;
 
-function createCursorScene(app: PIXI.Application, inputManager: InputManagerContext): PIXI.Container {
+function createCursorScene(app: PIXI.Application, inputManager: InputManagerContext, engine: Engine): PIXI.Container {
     console.log('🎬 Creating cursor scene with renderer size:', app.renderer.width, 'x', app.renderer.height);
     const container = createTaggedContainer('scene');
     

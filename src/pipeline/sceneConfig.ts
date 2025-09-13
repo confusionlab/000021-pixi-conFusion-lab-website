@@ -1,6 +1,7 @@
 // Generalized scene configuration that can be used by any scene
 import type * as PIXI from 'pixi.js';
 import type { InputManagerContext } from './inputManager';
+import type { Engine } from './engine';
 
 export interface SceneConfig {
 	// Rive and overlay URLs
@@ -75,7 +76,7 @@ export interface SceneConfig {
 	blurMapBlurQuality: number;
 
 	// Optional: scene-provided Pixi container factory for unified tagging per scene
-	createScenePixiContainer?: (app: PIXI.Application, inputManager: InputManagerContext) => PIXI.Container;
+	createScenePixiContainer?: (app: PIXI.Application, inputManager: InputManagerContext, engine: Engine) => PIXI.Container;
 }
 
 // Central default configuration for all scenes and passes
