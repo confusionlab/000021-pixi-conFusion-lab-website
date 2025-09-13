@@ -26,6 +26,7 @@ export interface ShadingPassContext {
     preserveAlpha: boolean;
     blurGrainStrength: number;  // 0..1 randomness in blur sampling (0=smooth)
     fbmOctaves?: number;        // integer 1..8 controlling turbulence complexity
+    blurBeforeWarp?: boolean;   // if true, apply blur then warp; else warp then blur
 }
 
 export function createShadingPass(
@@ -137,6 +138,7 @@ void main(){
     blurFilter.quality = blurQuality;
 
     const sourceSprite = new PIXI.Sprite(shadingTexture);
+    // Default order: warp then blur (can be toggled at runtime)
     sourceSprite.filters = [inkBleedFilter, blurFilter];
 
     const tempRT = PIXI.RenderTexture.create({
@@ -161,6 +163,7 @@ void main(){
         preserveAlpha: DEFAULT_PRESERVE_ALPHA,
         blurGrainStrength: 1.0,
         fbmOctaves: 5,
+        blurBeforeWarp: false,
     };
 }
 
@@ -182,6 +185,14 @@ export function renderShadingPass(app: PIXI.Application, ctx: ShadingPassContext
     // Update Pixi blur filter params for clean blur
     ctx.blurFilter.blur = ctx.blurStrength;
     ctx.blurFilter.quality = ctx.blurQuality;
+
+    // Ensure filter order matches desired pipeline
+    const desiredOrderFirst = ctx.blurBeforeWarp ? ctx.blurFilter : ctx.inkBleedFilter;
+    const desiredOrderSecond = ctx.blurBeforeWarp ? ctx.inkBleedFilter : ctx.blurFilter;
+    const currentFilters = ctx.sourceSprite.filters || [];
+    if (currentFilters.length !== 2 || currentFilters[0] !== desiredOrderFirst || currentFilters[1] !== desiredOrderSecond) {
+        ctx.sourceSprite.filters = [desiredOrderFirst, desiredOrderSecond];
+    }
 
     // Pass 1: ink-bleed into tempRT
     app.renderer.render(ctx.sourceSprite, { renderTexture: ctx.tempRT, clear: true });

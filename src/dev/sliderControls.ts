@@ -205,6 +205,7 @@ function setupSliderControls(): void {
 	const shadingPreserveAlpha = document.getElementById('shading-preserve-alpha') as HTMLInputElement;
 	const shadingDisplaceRadius = document.getElementById('shading-displace-radius') as HTMLInputElement;
 	const shadingFbmOctaves = document.getElementById('shading-fbm-octaves') as HTMLInputElement;
+	const shadingBlurBeforeWarp = document.getElementById('shading-blur-before-warp') as HTMLInputElement;
 	
 	// BlurMap Pass Controls
 	const blurmapBlurRadius = document.getElementById('blurmap-blur-radius') as HTMLInputElement;
@@ -343,6 +344,13 @@ function setupSliderControls(): void {
 			const value = parseInt((e.target as HTMLInputElement).value);
 			updateValueDisplay('shading-fbm-octaves', value);
 			globalEngine.updateShadingParams({ fbmOctaves: value });
+		});
+	}
+
+	if (shadingBlurBeforeWarp) {
+		shadingBlurBeforeWarp.addEventListener('change', (e) => {
+			const checked = (e.target as HTMLInputElement).checked;
+			globalEngine.updateShadingParams({ blurBeforeWarp: checked });
 		});
 	}
 	

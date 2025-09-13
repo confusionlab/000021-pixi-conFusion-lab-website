@@ -258,7 +258,7 @@ export function createAntialiasingAdapter(name: string, inputKey: string, output
     return handle;
 }
 
-export function createShadingPostAdapter(name: string, shadingKey: string, opts?: { blurStrength?: number; backgroundColor?: number; blurQuality?: number; fiberScale?: number; preserveAlpha?: boolean; displaceRadius?: number; blurGrainStrength?: number; fbmOctaves?: number; }): PassHandle<ShadingPassContext> & { setParams: (p: { blurStrength?: number; backgroundColor?: number; blurQuality?: number; fiberScale?: number; preserveAlpha?: boolean; displaceRadius?: number; blurGrainStrength?: number; fbmOctaves?: number; }) => void } {
+export function createShadingPostAdapter(name: string, shadingKey: string, opts?: { blurStrength?: number; backgroundColor?: number; blurQuality?: number; fiberScale?: number; preserveAlpha?: boolean; displaceRadius?: number; blurGrainStrength?: number; fbmOctaves?: number; blurBeforeWarp?: boolean; }): PassHandle<ShadingPassContext> & { setParams: (p: { blurStrength?: number; backgroundColor?: number; blurQuality?: number; fiberScale?: number; preserveAlpha?: boolean; displaceRadius?: number; blurGrainStrength?: number; fbmOctaves?: number; blurBeforeWarp?: boolean; }) => void } {
     let ctxRef: ShadingPassContext | undefined;
     const handle: PassHandle<ShadingPassContext> & { setParams: (p: { blurStrength?: number; backgroundColor?: number; blurQuality?: number; fiberScale?: number; preserveAlpha?: boolean; displaceRadius?: number; blurGrainStrength?: number; }) => void } = {
         name,
@@ -280,6 +280,7 @@ export function createShadingPostAdapter(name: string, shadingKey: string, opts?
             if (typeof opts?.displaceRadius === 'number') ctxRef.displaceRadius = opts.displaceRadius;
             if (typeof opts?.blurGrainStrength === 'number') ctxRef.blurGrainStrength = opts.blurGrainStrength;
             if (typeof opts?.fbmOctaves === 'number') ctxRef.fbmOctaves = opts.fbmOctaves;
+            if (typeof opts?.blurBeforeWarp === 'boolean') ctxRef.blurBeforeWarp = opts.blurBeforeWarp;
         },
         render: (app: PIXI.Application) => {
             if (!ctxRef) return;
@@ -293,7 +294,7 @@ export function createShadingPostAdapter(name: string, shadingKey: string, opts?
             if (!ctxRef) return;
             cleanupShadingPass(ctxRef);
         },
-        setParams: (p: { blurStrength?: number; backgroundColor?: number; blurQuality?: number; fiberScale?: number; preserveAlpha?: boolean; displaceRadius?: number; blurGrainStrength?: number; fbmOctaves?: number; }) => {
+        setParams: (p: { blurStrength?: number; backgroundColor?: number; blurQuality?: number; fiberScale?: number; preserveAlpha?: boolean; displaceRadius?: number; blurGrainStrength?: number; fbmOctaves?: number; blurBeforeWarp?: boolean; }) => {
             if (!ctxRef) return;
             if (typeof p.blurStrength === 'number') ctxRef.blurStrength = p.blurStrength;
             if (typeof p.backgroundColor === 'number') ctxRef.backgroundColor = p.backgroundColor;
@@ -303,6 +304,7 @@ export function createShadingPostAdapter(name: string, shadingKey: string, opts?
             if (typeof p.displaceRadius === 'number') ctxRef.displaceRadius = p.displaceRadius;
             if (typeof p.blurGrainStrength === 'number') ctxRef.blurGrainStrength = p.blurGrainStrength;
             if (typeof p.fbmOctaves === 'number') ctxRef.fbmOctaves = p.fbmOctaves;
+            if (typeof p.blurBeforeWarp === 'boolean') ctxRef.blurBeforeWarp = p.blurBeforeWarp;
         }
     };
     return handle;

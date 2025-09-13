@@ -210,6 +210,7 @@ export class Engine {
             ...(config as any).shadingDisplaceRadius !== undefined ? { displaceRadius: (config as any).shadingDisplaceRadius } : {},
             ...(config as any).shadingBlurGrainStrength !== undefined ? { blurGrainStrength: (config as any).shadingBlurGrainStrength } : {},
             ...(config as any).shadingFbmOctaves !== undefined ? { fbmOctaves: (config as any).shadingFbmOctaves } : {},
+            ...(config as any).shadingBlurBeforeWarp !== undefined ? { blurBeforeWarp: (config as any).shadingBlurBeforeWarp } : {},
         } as any);
         this.pipeline.addPass(shadingPost);
         
@@ -568,7 +569,7 @@ export class Engine {
     /**
      * Updates shading post parameters in real time.
      */
-    public updateShadingParams(params: { blurStrength?: number; backgroundColor?: number; blurQuality?: number; fiberScale?: number; preserveAlpha?: boolean; displaceRadius?: number; blurGrainStrength?: number; fbmOctaves?: number; }): void {
+    public updateShadingParams(params: { blurStrength?: number; backgroundColor?: number; blurQuality?: number; fiberScale?: number; preserveAlpha?: boolean; displaceRadius?: number; blurGrainStrength?: number; fbmOctaves?: number; blurBeforeWarp?: boolean; }): void {
         this.updateParams('shadingPost', params as any);
     }
 
