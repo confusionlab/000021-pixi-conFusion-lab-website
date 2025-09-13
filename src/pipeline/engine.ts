@@ -204,7 +204,14 @@ export class Engine {
             blurStrength: config.shadingBlurStrength,
             backgroundColor: config.shadingBackgroundColor,
             blurQuality: config.shadingBlurQuality,
-        });
+            // Optional ink-bleed params: allow scene config extension without breaking existing configs
+            ...(config as any).shadingColorBleed !== undefined ? { colorBleed: (config as any).shadingColorBleed } : {},
+            ...(config as any).shadingAlphaBleed !== undefined ? { alphaBleed: (config as any).shadingAlphaBleed } : {},
+            ...(config as any).shadingSoak !== undefined ? { soak: (config as any).shadingSoak } : {},
+            ...(config as any).shadingFiberAmount !== undefined ? { fiberAmount: (config as any).shadingFiberAmount } : {},
+            ...(config as any).shadingFiberScale !== undefined ? { fiberScale: (config as any).shadingFiberScale } : {},
+            ...(config as any).shadingPreserveAlpha !== undefined ? { preserveAlpha: (config as any).shadingPreserveAlpha } : {},
+        } as any);
         this.pipeline.addPass(shadingPost);
         
         // Blur map post processing (in-place on rtBlurMapCombined)
@@ -562,8 +569,8 @@ export class Engine {
     /**
      * Updates shading post parameters in real time.
      */
-    public updateShadingParams(params: { blurStrength?: number; backgroundColor?: number; blurQuality?: number }): void {
-        this.updateParams('shadingPost', params);
+    public updateShadingParams(params: { blurStrength?: number; backgroundColor?: number; blurQuality?: number; colorBleed?: number; alphaBleed?: number; soak?: number; fiberAmount?: number; fiberScale?: number; preserveAlpha?: boolean; }): void {
+        this.updateParams('shadingPost', params as any);
     }
 
     /**
