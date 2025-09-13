@@ -103,10 +103,6 @@ function initializeSliderValues(): void {
 	// Get current scene config
 	const sceneConfig = getCurrentSceneConfig();
 	
-	// Helper function to convert decimal to hex
-	function decimalToHex(decimal: number): string {
-		return '#' + decimal.toString(16).padStart(6, '0').toUpperCase();
-	}
 	
 	// Helper function to update slider and display
 	function updateSliderValue(elementId: string, value: number | string) {
@@ -129,8 +125,6 @@ function initializeSliderValues(): void {
 	
 	updateSliderValue('shading-blur-strength', sceneConfig.shadingBlurRadius);
 	updateSliderValue('shading-blur-quality', sceneConfig.shadingBlurQuality);
-	updateSliderValue('shading-background-color', sceneConfig.shadingBackgroundColor);
-	updateSliderValue('shading-background-color-value', decimalToHex(sceneConfig.shadingBackgroundColor));
 	
 	// Ink-bleed parameters (with defaults if not in config)
 	updateSliderValue('shading-fiber-scale', (sceneConfig as any).shadingDisplacementScale ?? 6.0);
@@ -141,6 +135,21 @@ function initializeSliderValues(): void {
 	const shadingBlurBeforeWarp = document.getElementById('shading-blur-before-warp') as HTMLInputElement;
 	if (shadingBlurBeforeWarp) {
 		shadingBlurBeforeWarp.checked = (sceneConfig as any).shadingBlurBeforeWarp ?? true;
+	}
+	
+	// Cloud gradient background parameters
+	updateSliderValue('shading-cloud-scale', (sceneConfig as any).shadingCloudScale ?? 400);
+	updateSliderValue('shading-cloud-contrast', (sceneConfig as any).shadingCloudContrast ?? 1.0);
+	updateSliderValue('shading-cloud-warp-strength', (sceneConfig as any).shadingCloudWarpStrength ?? 0.05);
+	updateSliderValue('shading-cloud-octaves', (sceneConfig as any).shadingCloudOctaves ?? 5);
+	updateSliderValue('shading-cloud-speed', (sceneConfig as any).shadingCloudSpeed ?? 1.0);
+	updateSliderValue('shading-cloud-offset-x', (sceneConfig as any).shadingCloudOffsetX ?? 0);
+	updateSliderValue('shading-cloud-offset-y', (sceneConfig as any).shadingCloudOffsetY ?? 0);
+	
+	// Initialize checkbox for cloud background
+	const shadingUseCloudBackground = document.getElementById('shading-use-cloud-background') as HTMLInputElement;
+	if (shadingUseCloudBackground) {
+		shadingUseCloudBackground.checked = (sceneConfig as any).shadingUseCloudBackground ?? false;
 	}
 	
 	
@@ -160,8 +169,6 @@ function initializeSliderValues(): void {
 	updateSliderValue('composite-tile-size', sceneConfig.compositeTileSizePx);
 	updateSliderValue('composite-overlay-strength', sceneConfig.compositeOverlayStrength);
 	updateSliderValue('composite-base-mid-lift', sceneConfig.compositeBaseMidLift);
-	updateSliderValue('composite-background-color', sceneConfig.compositeBackgroundColor);
-	updateSliderValue('composite-background-color-value', decimalToHex(sceneConfig.compositeBackgroundColor));
 	updateSliderValue('composite-fps', sceneConfig.compositeFps);
 	
 	// Handle checkbox
@@ -217,13 +224,22 @@ function setupSliderControls(): void {
 	// Shading Pass Controls
 	const shadingBlurStrength = document.getElementById('shading-blur-strength') as HTMLInputElement;
 	const shadingBlurQuality = document.getElementById('shading-blur-quality') as HTMLInputElement;
-	const shadingBackgroundColor = document.getElementById('shading-background-color') as HTMLInputElement;
 	
 	// Ink-bleed Controls
 	const shadingFiberScale = document.getElementById('shading-fiber-scale') as HTMLInputElement;
 	const shadingDisplaceRadius = document.getElementById('shading-displace-radius') as HTMLInputElement;
 	const shadingFbmOctaves = document.getElementById('shading-fbm-octaves') as HTMLInputElement;
 	const shadingBlurBeforeWarp = document.getElementById('shading-blur-before-warp') as HTMLInputElement;
+	
+	// Cloud gradient background Controls
+	const shadingUseCloudBackground = document.getElementById('shading-use-cloud-background') as HTMLInputElement;
+	const shadingCloudScale = document.getElementById('shading-cloud-scale') as HTMLInputElement;
+	const shadingCloudContrast = document.getElementById('shading-cloud-contrast') as HTMLInputElement;
+	const shadingCloudWarpStrength = document.getElementById('shading-cloud-warp-strength') as HTMLInputElement;
+	const shadingCloudOctaves = document.getElementById('shading-cloud-octaves') as HTMLInputElement;
+	const shadingCloudSpeed = document.getElementById('shading-cloud-speed') as HTMLInputElement;
+	const shadingCloudOffsetX = document.getElementById('shading-cloud-offset-x') as HTMLInputElement;
+	const shadingCloudOffsetY = document.getElementById('shading-cloud-offset-y') as HTMLInputElement;
 	
 	// BlurMap Pass Controls
 	const blurmapBlurRadius = document.getElementById('blurmap-blur-radius') as HTMLInputElement;
@@ -245,7 +261,6 @@ function setupSliderControls(): void {
 	const compositeTileSize = document.getElementById('composite-tile-size') as HTMLInputElement;
 	const compositeOverlayStrength = document.getElementById('composite-overlay-strength') as HTMLInputElement;
 	const compositeBaseMidLift = document.getElementById('composite-base-mid-lift') as HTMLInputElement;
-	const compositeBackgroundColor = document.getElementById('composite-background-color') as HTMLInputElement;
 	const compositeDebugOverlayOnly = document.getElementById('composite-debug-overlay-only') as HTMLInputElement;
 	const compositeFPS = document.getElementById('composite-fps') as HTMLInputElement;
 	
@@ -262,10 +277,6 @@ function setupSliderControls(): void {
 		return parseInt(hex.replace('#', ''), 16);
 	}
 	
-	// Helper function to convert decimal to hex
-	function decimalToHex(decimal: number): string {
-		return '#' + decimal.toString(16).padStart(6, '0').toUpperCase();
-	}
 	
 	// Blob Pass Event Listeners
 	if (blobBlurRadius) {
@@ -318,14 +329,6 @@ function setupSliderControls(): void {
 	}
 
 	
-	if (shadingBackgroundColor) {
-		shadingBackgroundColor.addEventListener('input', (e) => {
-			const value = parseInt((e.target as HTMLInputElement).value);
-			const hexValue = decimalToHex(value);
-			updateValueDisplay('shading-background-color', hexValue);
-			globalEngine.updateShadingParams({ backgroundColor: value });
-		});
-	}
 	
 	if (shadingFiberScale) {
 		shadingFiberScale.addEventListener('input', (e) => {
@@ -356,6 +359,70 @@ function setupSliderControls(): void {
 		shadingBlurBeforeWarp.addEventListener('change', (e) => {
 			const checked = (e.target as HTMLInputElement).checked;
 			globalEngine.updateShadingParams({ blurBeforeWarp: checked });
+		});
+	}
+	
+	// Cloud gradient background Event Listeners
+	if (shadingUseCloudBackground) {
+		shadingUseCloudBackground.addEventListener('change', (e) => {
+			const checked = (e.target as HTMLInputElement).checked;
+			globalEngine.updateShadingParams({ useCloudBackground: checked });
+		});
+	}
+	
+	if (shadingCloudScale) {
+		shadingCloudScale.addEventListener('input', (e) => {
+			const value = parseFloat((e.target as HTMLInputElement).value);
+			updateValueDisplay('shading-cloud-scale', value);
+			globalEngine.updateShadingParams({ cloudScale: value });
+		});
+	}
+	
+	if (shadingCloudContrast) {
+		shadingCloudContrast.addEventListener('input', (e) => {
+			const value = parseFloat((e.target as HTMLInputElement).value);
+			updateValueDisplay('shading-cloud-contrast', value.toFixed(1));
+			globalEngine.updateShadingParams({ cloudContrast: value });
+		});
+	}
+	
+	if (shadingCloudWarpStrength) {
+		shadingCloudWarpStrength.addEventListener('input', (e) => {
+			const value = parseFloat((e.target as HTMLInputElement).value);
+			updateValueDisplay('shading-cloud-warp-strength', value.toFixed(2));
+			globalEngine.updateShadingParams({ cloudWarpStrength: value });
+		});
+	}
+	
+	if (shadingCloudOctaves) {
+		shadingCloudOctaves.addEventListener('input', (e) => {
+			const value = parseInt((e.target as HTMLInputElement).value);
+			updateValueDisplay('shading-cloud-octaves', value);
+			globalEngine.updateShadingParams({ cloudOctaves: value });
+		});
+	}
+	
+	if (shadingCloudSpeed) {
+		shadingCloudSpeed.addEventListener('input', (e) => {
+			const value = parseFloat((e.target as HTMLInputElement).value);
+			updateValueDisplay('shading-cloud-speed', value.toFixed(1));
+			globalEngine.updateShadingParams({ cloudSpeed: value });
+		});
+	}
+	
+	if (shadingCloudOffsetX) {
+		shadingCloudOffsetX.addEventListener('input', (e) => {
+			const value = parseInt((e.target as HTMLInputElement).value);
+			updateValueDisplay('shading-cloud-offset-x', value);
+			globalEngine.updateShadingParams({ cloudOffsetX: value });
+		});
+	}
+	
+	if (shadingCloudOffsetY) {
+		shadingCloudOffsetY.addEventListener('input', (e) => {
+			const value = parseInt((e.target as HTMLInputElement).value);
+			updateValueDisplay('shading-cloud-offset-y', value);
+			globalEngine.updateShadingParams({ cloudOffsetY: value });
 		});
 	}
 	
@@ -456,14 +523,6 @@ function setupSliderControls(): void {
 			const value = parseFloat((e.target as HTMLInputElement).value);
 			updateValueDisplay('composite-base-mid-lift', value.toFixed(2));
 			globalEngine.updateCompositeParams({ baseMidLift: value });
-		});
-	}
-	if (compositeBackgroundColor) {
-		compositeBackgroundColor.addEventListener('input', (e) => {
-			const value = parseInt((e.target as HTMLInputElement).value);
-			const hexValue = decimalToHex(value);
-			updateValueDisplay('composite-background-color', hexValue);
-			globalEngine.updateCompositeParams({ backgroundColor: value });
 		});
 	}
 	if (compositeDebugOverlayOnly) {

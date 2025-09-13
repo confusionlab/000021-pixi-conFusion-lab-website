@@ -61,6 +61,7 @@
             top: 20px;
             right: 20px;
             width: 240px;
+            max-height: calc(100vh - 40px);
             background: rgba(0, 0, 0, 0.9);
             color: white;
             padding: 16px;
@@ -71,10 +72,30 @@
             display: none;
             box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
             backdrop-filter: blur(10px);
+            overflow-y: auto;
         }
         
         #control-panel.visible {
             display: block;
+        }
+        
+        /* Custom scrollbar for control panel */
+        #control-panel::-webkit-scrollbar {
+            width: 8px;
+        }
+        
+        #control-panel::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+        }
+        
+        #control-panel::-webkit-scrollbar-thumb {
+            background: rgba(76, 175, 80, 0.6);
+            border-radius: 4px;
+        }
+        
+        #control-panel::-webkit-scrollbar-thumb:hover {
+            background: rgba(76, 175, 80, 0.8);
         }
         
         .control-group {
@@ -274,10 +295,49 @@
                 <span class="control-label">Blur Before Turbulence</span>
                 <input type="checkbox" id="shading-blur-before-warp">
             </div>
+        </div>
+        
+        <!-- Cloud Gradient Background Controls -->
+        <div class="control-group">
+            <h3>Cloud Gradient Background</h3>
             <div class="control-item">
-                <span class="control-label">Background Color</span>
-                <input type="range" class="control-slider" id="shading-background-color" min="0" max="16777215" value="12314557" step="1">
-                <span class="control-value" id="shading-background-color-value">#BBC2C5</span>
+                <span class="control-label">Use Cloud Background</span>
+                <input type="checkbox" id="shading-use-cloud-background">
+            </div>
+            <div class="control-item">
+                <span class="control-label">Cloud Scale</span>
+                <input type="range" class="control-slider" id="shading-cloud-scale" min="50" max="2000" value="400" step="10">
+                <span class="control-value" id="shading-cloud-scale-value">400</span>
+            </div>
+            <div class="control-item">
+                <span class="control-label">Cloud Contrast</span>
+                <input type="range" class="control-slider" id="shading-cloud-contrast" min="0.1" max="3" value="1.0" step="0.1">
+                <span class="control-value" id="shading-cloud-contrast-value">1.0</span>
+            </div>
+            <div class="control-item">
+                <span class="control-label">Cloud Warp Strength</span>
+                <input type="range" class="control-slider" id="shading-cloud-warp-strength" min="0" max="0.5" value="0.05" step="0.01">
+                <span class="control-value" id="shading-cloud-warp-strength-value">0.05</span>
+            </div>
+            <div class="control-item">
+                <span class="control-label">Cloud Octaves</span>
+                <input type="range" class="control-slider" id="shading-cloud-octaves" min="1" max="8" value="5" step="1">
+                <span class="control-value" id="shading-cloud-octaves-value">5</span>
+            </div>
+            <div class="control-item">
+                <span class="control-label">Cloud Speed</span>
+                <input type="range" class="control-slider" id="shading-cloud-speed" min="0" max="5" value="1.0" step="0.1">
+                <span class="control-value" id="shading-cloud-speed-value">1.0</span>
+            </div>
+            <div class="control-item">
+                <span class="control-label">Cloud Offset X</span>
+                <input type="range" class="control-slider" id="shading-cloud-offset-x" min="-1000" max="1000" value="0" step="10">
+                <span class="control-value" id="shading-cloud-offset-x-value">0</span>
+            </div>
+            <div class="control-item">
+                <span class="control-label">Cloud Offset Y</span>
+                <input type="range" class="control-slider" id="shading-cloud-offset-y" min="-1000" max="1000" value="0" step="10">
+                <span class="control-value" id="shading-cloud-offset-y-value">0</span>
             </div>
         </div>
         
@@ -363,11 +423,6 @@
                 <span class="control-label">Base Mid Lift</span>
                 <input type="range" class="control-slider" id="composite-base-mid-lift" min="0" max="1" value="0.35" step="0.01">
                 <span class="control-value" id="composite-base-mid-lift-value">0.35</span>
-            </div>
-            <div class="control-item">
-                <span class="control-label">Background Color</span>
-                <input type="range" class="control-slider" id="composite-background-color" min="0" max="16777215" value="16777215" step="1">
-                <span class="control-value" id="composite-background-color-value">#FFFFFF</span>
             </div>
             <div class="control-item">
                 <span class="control-label">Debug Overlay Only</span>
