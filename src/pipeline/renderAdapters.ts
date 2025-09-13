@@ -258,9 +258,9 @@ export function createAntialiasingAdapter(name: string, inputKey: string, output
     return handle;
 }
 
-export function createShadingPostAdapter(name: string, shadingKey: string, opts?: { blurStrength?: number; backgroundColor?: number; blurQuality?: number; colorBleed?: number; alphaBleed?: number; soak?: number; fiberAmount?: number; fiberScale?: number; preserveAlpha?: boolean; displaceRadius?: number; }): PassHandle<ShadingPassContext> & { setParams: (p: { blurStrength?: number; backgroundColor?: number; blurQuality?: number; colorBleed?: number; alphaBleed?: number; soak?: number; fiberAmount?: number; fiberScale?: number; preserveAlpha?: boolean; displaceRadius?: number; }) => void } {
+export function createShadingPostAdapter(name: string, shadingKey: string, opts?: { blurStrength?: number; backgroundColor?: number; blurQuality?: number; fiberScale?: number; preserveAlpha?: boolean; displaceRadius?: number; }): PassHandle<ShadingPassContext> & { setParams: (p: { blurStrength?: number; backgroundColor?: number; blurQuality?: number; fiberScale?: number; preserveAlpha?: boolean; displaceRadius?: number; }) => void } {
     let ctxRef: ShadingPassContext | undefined;
-    const handle: PassHandle<ShadingPassContext> & { setParams: (p: { blurStrength?: number; backgroundColor?: number; blurQuality?: number; colorBleed?: number; alphaBleed?: number; soak?: number; fiberAmount?: number; fiberScale?: number; preserveAlpha?: boolean; displaceRadius?: number; }) => void } = {
+    const handle: PassHandle<ShadingPassContext> & { setParams: (p: { blurStrength?: number; backgroundColor?: number; blurQuality?: number; fiberScale?: number; preserveAlpha?: boolean; displaceRadius?: number; }) => void } = {
         name,
         ctx: undefined as any,
         inputs: [shadingKey],
@@ -274,11 +274,7 @@ export function createShadingPostAdapter(name: string, shadingKey: string, opts?
             const ctx = createShadingPass(app, shading, strength, bg as any, quality);
             ctxRef = ctx;
             (handle as any).ctx = ctx;
-            // Apply optional ink-bleed params if provided
-            if (typeof opts?.colorBleed === 'number') ctxRef.colorBleed = opts.colorBleed;
-            if (typeof opts?.alphaBleed === 'number') ctxRef.alphaBleed = opts.alphaBleed;
-            if (typeof opts?.soak === 'number') ctxRef.soak = opts.soak;
-            if (typeof opts?.fiberAmount === 'number') ctxRef.fiberAmount = opts.fiberAmount;
+            // Apply optional params if provided
             if (typeof opts?.fiberScale === 'number') ctxRef.fiberScale = opts.fiberScale;
             if (typeof opts?.preserveAlpha === 'boolean') ctxRef.preserveAlpha = opts.preserveAlpha;
             if (typeof opts?.displaceRadius === 'number') ctxRef.displaceRadius = opts.displaceRadius;
@@ -295,15 +291,11 @@ export function createShadingPostAdapter(name: string, shadingKey: string, opts?
             if (!ctxRef) return;
             cleanupShadingPass(ctxRef);
         },
-        setParams: (p: { blurStrength?: number; backgroundColor?: number; blurQuality?: number; colorBleed?: number; alphaBleed?: number; soak?: number; fiberAmount?: number; fiberScale?: number; preserveAlpha?: boolean; displaceRadius?: number; }) => {
+        setParams: (p: { blurStrength?: number; backgroundColor?: number; blurQuality?: number; fiberScale?: number; preserveAlpha?: boolean; displaceRadius?: number; }) => {
             if (!ctxRef) return;
             if (typeof p.blurStrength === 'number') ctxRef.blurStrength = p.blurStrength;
             if (typeof p.backgroundColor === 'number') ctxRef.backgroundColor = p.backgroundColor;
             if (typeof p.blurQuality === 'number') ctxRef.blurQuality = p.blurQuality;
-            if (typeof p.colorBleed === 'number') ctxRef.colorBleed = p.colorBleed;
-            if (typeof p.alphaBleed === 'number') ctxRef.alphaBleed = p.alphaBleed;
-            if (typeof p.soak === 'number') ctxRef.soak = p.soak;
-            if (typeof p.fiberAmount === 'number') ctxRef.fiberAmount = p.fiberAmount;
             if (typeof p.fiberScale === 'number') ctxRef.fiberScale = p.fiberScale;
             if (typeof p.preserveAlpha === 'boolean') ctxRef.preserveAlpha = p.preserveAlpha;
             if (typeof p.displaceRadius === 'number') ctxRef.displaceRadius = p.displaceRadius;

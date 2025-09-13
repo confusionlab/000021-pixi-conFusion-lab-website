@@ -5,11 +5,7 @@ export const DEFAULT_SHADING_BLUR_STRENGTH = 50; // maps to bleedRadiusPx (pixel
 export const DEFAULT_SHADING_BACKGROUND_COLOR = 0xBBC7CF; // retained for compatibility
 export const DEFAULT_SHADING_BLUR_QUALITY = 8; // quality multiplier (affects neighbor taps)
 
-// Ink-bleed parameter defaults
-const DEFAULT_COLOR_BLEED = 1.0;     // 0..1
-const DEFAULT_ALPHA_BLEED = 1.0;     // 0..1
-const DEFAULT_SOAK = 1.0;            // 0..1 overall diffusion strength
-const DEFAULT_FIBER_AMOUNT = 0.6;    // 0..1 modulation strength
+// Ink-bleed parameter defaults (slimmed)
 const DEFAULT_FIBER_SCALE = 6.0;     // frequency scale of paper fibers
 const DEFAULT_PRESERVE_ALPHA = false;
 
@@ -24,11 +20,7 @@ export interface ShadingPassContext {
     displaceRadius: number;     // displacement radius in pixels (separate from blur)
     backgroundColor: number;    // currently unused but preserved
     blurQuality: number;        // quality multiplier
-    // New parameters
-    colorBleed: number;
-    alphaBleed: number;
-    soak: number;
-    fiberAmount: number;
+    // Tunables
     fiberScale: number;
     preserveAlpha: boolean;
 }
@@ -51,10 +43,6 @@ uniform sampler2D uSampler;
 uniform vec2 uViewportSize;
 uniform float uBleedRadiusPx;   // pixels
 uniform float uDisplaceRadiusPx; // pixels (separate displacement control)
-uniform float uColorBleed;      // 0..1
-uniform float uAlphaBleed;      // 0..1
-uniform float uSoak;            // 0..1 overall strength
-uniform float uFiberAmount;     // 0..1 noise modulation amount
 uniform float uFiberScale;      // noise frequency scale
 uniform bool  uPreserveAlpha;   // if true, keep input alpha
 uniform float uQuality;         // quality multiplier (affects neighbor taps)
@@ -122,7 +110,7 @@ void main(){
     vec2 noiseVec = vec2(n1, n2) * 2.0 - 1.0; // ~-1..1
 
     // Displacement amplitude in pixels derived from radius and parameters
-    float dispPx = uDisplaceRadiusPx * clamp(uFiberAmount * uSoak, 0.0, 1.0); // independent displacement radius
+    float dispPx = uDisplaceRadiusPx; // independent displacement radius
     vec2 dispUV = noiseVec * dispPx * inputSize.zw; // convert px -> UV
     vec2 warpedUV = clamp(uv + dispUV, vec2(0.0), vec2(1.0));
 
@@ -166,12 +154,9 @@ void main(){
 
     vec4 blurred = acc / max(wsum, 1e-6);
 
-    // Paper fiber modulation via FBM (use un-warped position for stable intensity modulation)
-    float fibers = fbm(uv * uViewportSize / max(uFiberScale, 1e-3));
-    float modulation = 1.0 + (uFiberAmount * 2.0) * (fibers - 0.5); // ~0..2 range centered at 1
-
-    float colorMixAmt = clamp(uColorBleed * uSoak * modulation, 0.0, 1.0);
-    float alphaMixAmt = uPreserveAlpha ? 0.0 : clamp(uAlphaBleed * uSoak * modulation, 0.0, 1.0);
+    // Optional additional fiber modulation removed; mixing is purely based on radius
+    float colorMixAmt = 1.0;
+    float alphaMixAmt = uPreserveAlpha ? 0.0 : 1.0;
 
     // Sample base at warped UV so the shape is displaced by turbulence
     vec4 base = texture2D(uSampler, warpedUV);
@@ -187,10 +172,6 @@ void main(){
         uViewportSize: [app.renderer.width, app.renderer.height],
         uBleedRadiusPx: blurStrength,
         uDisplaceRadiusPx: blurStrength,
-        uColorBleed: DEFAULT_COLOR_BLEED,
-        uAlphaBleed: DEFAULT_ALPHA_BLEED,
-        uSoak: DEFAULT_SOAK,
-        uFiberAmount: DEFAULT_FIBER_AMOUNT,
         uFiberScale: DEFAULT_FIBER_SCALE,
         uPreserveAlpha: DEFAULT_PRESERVE_ALPHA,
         uQuality: blurQuality,
@@ -216,10 +197,6 @@ void main(){
         displaceRadius: blurStrength,
         backgroundColor,
         blurQuality,
-        colorBleed: DEFAULT_COLOR_BLEED,
-        alphaBleed: DEFAULT_ALPHA_BLEED,
-        soak: DEFAULT_SOAK,
-        fiberAmount: DEFAULT_FIBER_AMOUNT,
         fiberScale: DEFAULT_FIBER_SCALE,
         preserveAlpha: DEFAULT_PRESERVE_ALPHA,
     };
@@ -238,10 +215,6 @@ export function renderShadingPass(app: PIXI.Application, ctx: ShadingPassContext
     (ctx.inkBleedFilter.uniforms as any).uViewportSize = [app.renderer.width, app.renderer.height];
     (ctx.inkBleedFilter.uniforms as any).uBleedRadiusPx = ctx.blurStrength;
     (ctx.inkBleedFilter.uniforms as any).uDisplaceRadiusPx = ctx.displaceRadius;
-    (ctx.inkBleedFilter.uniforms as any).uColorBleed = ctx.colorBleed;
-    (ctx.inkBleedFilter.uniforms as any).uAlphaBleed = ctx.alphaBleed;
-    (ctx.inkBleedFilter.uniforms as any).uSoak = ctx.soak;
-    (ctx.inkBleedFilter.uniforms as any).uFiberAmount = ctx.fiberAmount;
     (ctx.inkBleedFilter.uniforms as any).uFiberScale = ctx.fiberScale;
     (ctx.inkBleedFilter.uniforms as any).uPreserveAlpha = ctx.preserveAlpha;
     (ctx.inkBleedFilter.uniforms as any).uQuality = ctx.blurQuality;

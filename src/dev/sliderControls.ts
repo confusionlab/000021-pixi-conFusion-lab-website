@@ -115,10 +115,6 @@ function initializeSliderValues(): void {
 	updateSliderValue('shading-background-color-value', decimalToHex(sceneConfig.shadingBackgroundColor));
 	
 	// Ink-bleed parameters (with defaults if not in config)
-	updateSliderValue('shading-color-bleed', (sceneConfig as any).shadingColorBleed ?? 1.0);
-	updateSliderValue('shading-alpha-bleed', (sceneConfig as any).shadingAlphaBleed ?? 1.0);
-	updateSliderValue('shading-soak', (sceneConfig as any).shadingSoak ?? 1.0);
-	updateSliderValue('shading-fiber-amount', (sceneConfig as any).shadingFiberAmount ?? 0.6);
 	updateSliderValue('shading-fiber-scale', (sceneConfig as any).shadingFiberScale ?? 6.0);
 	updateSliderValue('shading-displace-radius', (sceneConfig as any).shadingDisplaceRadius ?? sceneConfig.shadingBlurStrength ?? 60);
 	
@@ -202,10 +198,6 @@ function setupSliderControls(): void {
 	const shadingBackgroundColor = document.getElementById('shading-background-color') as HTMLInputElement;
 	
 	// Ink-bleed Controls
-	const shadingColorBleed = document.getElementById('shading-color-bleed') as HTMLInputElement;
-	const shadingAlphaBleed = document.getElementById('shading-alpha-bleed') as HTMLInputElement;
-	const shadingSoak = document.getElementById('shading-soak') as HTMLInputElement;
-	const shadingFiberAmount = document.getElementById('shading-fiber-amount') as HTMLInputElement;
 	const shadingFiberScale = document.getElementById('shading-fiber-scale') as HTMLInputElement;
 	const shadingPreserveAlpha = document.getElementById('shading-preserve-alpha') as HTMLInputElement;
 	const shadingDisplaceRadius = document.getElementById('shading-displace-radius') as HTMLInputElement;
@@ -308,39 +300,6 @@ function setupSliderControls(): void {
 			const hexValue = decimalToHex(value);
 			updateValueDisplay('shading-background-color', hexValue);
 			globalEngine.updateShadingParams({ backgroundColor: value });
-		});
-	}
-	
-	// Ink-bleed Event Listeners
-	if (shadingColorBleed) {
-		shadingColorBleed.addEventListener('input', (e) => {
-			const value = parseFloat((e.target as HTMLInputElement).value);
-			updateValueDisplay('shading-color-bleed', value.toFixed(2));
-			globalEngine.updateShadingParams({ colorBleed: value });
-		});
-	}
-	
-	if (shadingAlphaBleed) {
-		shadingAlphaBleed.addEventListener('input', (e) => {
-			const value = parseFloat((e.target as HTMLInputElement).value);
-			updateValueDisplay('shading-alpha-bleed', value.toFixed(2));
-			globalEngine.updateShadingParams({ alphaBleed: value });
-		});
-	}
-	
-	if (shadingSoak) {
-		shadingSoak.addEventListener('input', (e) => {
-			const value = parseFloat((e.target as HTMLInputElement).value);
-			updateValueDisplay('shading-soak', value.toFixed(2));
-			globalEngine.updateShadingParams({ soak: value });
-		});
-	}
-	
-	if (shadingFiberAmount) {
-		shadingFiberAmount.addEventListener('input', (e) => {
-			const value = parseFloat((e.target as HTMLInputElement).value);
-			updateValueDisplay('shading-fiber-amount', value.toFixed(2));
-			globalEngine.updateShadingParams({ fiberAmount: value });
 		});
 	}
 	
