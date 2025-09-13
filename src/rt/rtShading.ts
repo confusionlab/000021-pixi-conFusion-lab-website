@@ -37,6 +37,7 @@ export interface ShadingPassContext {
         cloudContrast: number;       // contrast shaping power (>1 increases contrast)
         cloudWarpStrength: number;   // domain warp strength in UV units (0..0.25 typical)
         cloudOctaves: number;        // simplex fbm octaves (1..8)
+        cloudSpeed: number;          // animation speed multiplier for cloud movement
 }
 
 export function createShadingPass(
@@ -70,6 +71,8 @@ uniform float uCloudScale;       // frequency scale (pixels per feature)
 uniform float uCloudContrast;    // contrast pow
 uniform float uCloudWarpStrength;// UV warp amount (0..0.5 typical)
 uniform float uCloudOctaves;     // 1..8
+uniform float uCloudSpeed;       // animation speed multiplier
+uniform float uTime;             // current time for animation
 // Flat background color (used when cloud disabled)
 uniform vec3 uFlatBackgroundColor; // RGB in 0..1
 
@@ -207,10 +210,15 @@ void main(){
         // Base coordinates for clouds in pixel space so scale is resolution-independent
         float cloudFreq = 1.0 / max(uCloudScale, 1e-3);
         vec2 cloudP = (uv * uViewportSize) * cloudFreq;
+        
+        // Add time-based animation offset
+        float timeOffset = uTime * uCloudSpeed;
+        cloudP += vec2(timeOffset * 0.1, timeOffset * 0.05); // Different speeds for X and Y
+        
         // Domain warp with simplex for more fluid look
         vec2 warp = vec2(
-            snoise(cloudP + vec2(12.3, 45.6)),
-            snoise(cloudP + vec2(-31.7, 9.8))
+            snoise(cloudP + vec2(12.3, 45.6) + timeOffset * 0.02),
+            snoise(cloudP + vec2(-31.7, 9.8) + timeOffset * 0.03)
         );
         warp = (warp * 2.0 - 1.0) * uCloudWarpStrength;
         vec2 cw = cloudP + warp;
@@ -248,6 +256,8 @@ void main(){
         uCloudContrast: 1.0,
         uCloudWarpStrength: 0.05,
         uCloudOctaves: 5.0,
+        uCloudSpeed: 1.0,
+        uTime: 0.0,
         // Flat background color
         uFlatBackgroundColor: [__bgR__, __bgG__, __bgB__],
     });
@@ -287,6 +297,7 @@ void main(){
         cloudContrast: 1.0,
         cloudWarpStrength: 0.05,
         cloudOctaves: 5,
+        cloudSpeed: 1.0,
     };
 }
 
@@ -311,6 +322,8 @@ export function renderShadingPass(app: PIXI.Application, ctx: ShadingPassContext
     (ctx.inkBleedFilter.uniforms as any).uCloudContrast = typeof ctx.cloudContrast === 'number' ? ctx.cloudContrast : 1.0;
     (ctx.inkBleedFilter.uniforms as any).uCloudWarpStrength = typeof ctx.cloudWarpStrength === 'number' ? ctx.cloudWarpStrength : 0.05;
     (ctx.inkBleedFilter.uniforms as any).uCloudOctaves = Math.max(1, Math.min(8, (ctx.cloudOctaves ?? 5)));
+    (ctx.inkBleedFilter.uniforms as any).uCloudSpeed = typeof ctx.cloudSpeed === 'number' ? ctx.cloudSpeed : 1.0;
+    (ctx.inkBleedFilter.uniforms as any).uTime = performance.now() * 0.001; // Convert to seconds
     // Update color ramp if provided
     const maxColors = 16;
     const colorArray = new Float32Array(maxColors * 3);

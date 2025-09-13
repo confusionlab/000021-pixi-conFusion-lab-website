@@ -293,9 +293,9 @@ export function createAntialiasingAdapter(name: string, inputKey: string, output
     return handle;
 }
 
-export function createShadingPostAdapter(name: string, shadingKey: string, opts?: { blurRadius?: number; backgroundColor?: number; blurQuality?: number; displacementScale?: number; displacementRadius?: number; displacementFbmOctaves?: number; blurBeforeWarp?: boolean; useCloudBackground?: boolean; cloudColors?: number[]; cloudScale?: number; cloudContrast?: number; cloudWarpStrength?: number; cloudOctaves?: number; }): PassHandle<ShadingPassContext> & { setParams: (p: { blurRadius?: number; backgroundColor?: number; blurQuality?: number; displacementScale?: number; displacementRadius?: number; displacementFbmOctaves?: number; blurBeforeWarp?: boolean; useCloudBackground?: boolean; cloudColors?: number[]; cloudScale?: number; cloudContrast?: number; cloudWarpStrength?: number; cloudOctaves?: number; }) => void; getParams: () => { blurRadius?: number; backgroundColor?: number; blurQuality?: number; displacementScale?: number; displacementRadius?: number; displacementFbmOctaves?: number; blurBeforeWarp?: boolean; useCloudBackground?: boolean; cloudColors?: number[]; cloudScale?: number; cloudContrast?: number; cloudWarpStrength?: number; cloudOctaves?: number; } } {
+export function createShadingPostAdapter(name: string, shadingKey: string, opts?: { blurRadius?: number; backgroundColor?: number; blurQuality?: number; displacementScale?: number; displacementRadius?: number; displacementFbmOctaves?: number; blurBeforeWarp?: boolean; useCloudBackground?: boolean; cloudColors?: number[]; cloudScale?: number; cloudContrast?: number; cloudWarpStrength?: number; cloudOctaves?: number; cloudSpeed?: number; }): PassHandle<ShadingPassContext> & { setParams: (p: { blurRadius?: number; backgroundColor?: number; blurQuality?: number; displacementScale?: number; displacementRadius?: number; displacementFbmOctaves?: number; blurBeforeWarp?: boolean; useCloudBackground?: boolean; cloudColors?: number[]; cloudScale?: number; cloudContrast?: number; cloudWarpStrength?: number; cloudOctaves?: number; cloudSpeed?: number; }) => void; getParams: () => { blurRadius?: number; backgroundColor?: number; blurQuality?: number; displacementScale?: number; displacementRadius?: number; displacementFbmOctaves?: number; blurBeforeWarp?: boolean; useCloudBackground?: boolean; cloudColors?: number[]; cloudScale?: number; cloudContrast?: number; cloudWarpStrength?: number; cloudOctaves?: number; cloudSpeed?: number; } } {
     let ctxRef: ShadingPassContext | undefined;
-    const handle: PassHandle<ShadingPassContext> & { setParams: (p: { blurRadius?: number; backgroundColor?: number; blurQuality?: number; displacementScale?: number; displacementRadius?: number; displacementFbmOctaves?: number; blurBeforeWarp?: boolean; useCloudBackground?: boolean; cloudColors?: number[]; cloudScale?: number; cloudContrast?: number; cloudWarpStrength?: number; cloudOctaves?: number; }) => void; getParams: () => { blurRadius?: number; backgroundColor?: number; blurQuality?: number; displacementScale?: number; displacementRadius?: number; displacementFbmOctaves?: number; blurBeforeWarp?: boolean; useCloudBackground?: boolean; cloudColors?: number[]; cloudScale?: number; cloudContrast?: number; cloudWarpStrength?: number; cloudOctaves?: number; } } = {
+    const handle: PassHandle<ShadingPassContext> & { setParams: (p: { blurRadius?: number; backgroundColor?: number; blurQuality?: number; displacementScale?: number; displacementRadius?: number; displacementFbmOctaves?: number; blurBeforeWarp?: boolean; useCloudBackground?: boolean; cloudColors?: number[]; cloudScale?: number; cloudContrast?: number; cloudWarpStrength?: number; cloudOctaves?: number; cloudSpeed?: number; }) => void; getParams: () => { blurRadius?: number; backgroundColor?: number; blurQuality?: number; displacementScale?: number; displacementRadius?: number; displacementFbmOctaves?: number; blurBeforeWarp?: boolean; useCloudBackground?: boolean; cloudColors?: number[]; cloudScale?: number; cloudContrast?: number; cloudWarpStrength?: number; cloudOctaves?: number; cloudSpeed?: number; } } = {
         name,
         ctx: undefined as any,
         inputs: [shadingKey],
@@ -320,6 +320,7 @@ export function createShadingPostAdapter(name: string, shadingKey: string, opts?
             if (typeof opts?.cloudContrast === 'number') ctxRef.cloudContrast = opts.cloudContrast;
             if (typeof opts?.cloudWarpStrength === 'number') ctxRef.cloudWarpStrength = opts.cloudWarpStrength;
             if (typeof opts?.cloudOctaves === 'number') ctxRef.cloudOctaves = opts.cloudOctaves;
+            if (typeof opts?.cloudSpeed === 'number') ctxRef.cloudSpeed = opts.cloudSpeed;
         },
         render: (app: PIXI.Application) => {
             if (!ctxRef) return;
@@ -333,7 +334,7 @@ export function createShadingPostAdapter(name: string, shadingKey: string, opts?
             if (!ctxRef) return;
             cleanupShadingPass(ctxRef);
         },
-        setParams: (p: { blurRadius?: number; backgroundColor?: number; blurQuality?: number; displacementScale?: number; displacementRadius?: number; displacementFbmOctaves?: number; blurBeforeWarp?: boolean; useCloudBackground?: boolean; cloudColors?: number[]; cloudScale?: number; cloudContrast?: number; cloudWarpStrength?: number; cloudOctaves?: number; }) => {
+        setParams: (p: { blurRadius?: number; backgroundColor?: number; blurQuality?: number; displacementScale?: number; displacementRadius?: number; displacementFbmOctaves?: number; blurBeforeWarp?: boolean; useCloudBackground?: boolean; cloudColors?: number[]; cloudScale?: number; cloudContrast?: number; cloudWarpStrength?: number; cloudOctaves?: number; cloudSpeed?: number; }) => {
             if (!ctxRef) return;
             if (typeof p.blurRadius === 'number') ctxRef.blurRadius = p.blurRadius;
             if (typeof p.backgroundColor === 'number') ctxRef.solidBackgroundColor = p.backgroundColor;
@@ -348,6 +349,7 @@ export function createShadingPostAdapter(name: string, shadingKey: string, opts?
             if (typeof p.cloudContrast === 'number') ctxRef.cloudContrast = p.cloudContrast;
             if (typeof p.cloudWarpStrength === 'number') ctxRef.cloudWarpStrength = p.cloudWarpStrength;
             if (typeof p.cloudOctaves === 'number') ctxRef.cloudOctaves = p.cloudOctaves;
+            if (typeof p.cloudSpeed === 'number') ctxRef.cloudSpeed = p.cloudSpeed;
         },
         getParams: () => {
             if (!ctxRef) return {};
@@ -364,7 +366,8 @@ export function createShadingPostAdapter(name: string, shadingKey: string, opts?
                 cloudScale: ctxRef.cloudScale,
                 cloudContrast: ctxRef.cloudContrast,
                 cloudWarpStrength: ctxRef.cloudWarpStrength,
-                cloudOctaves: ctxRef.cloudOctaves
+                cloudOctaves: ctxRef.cloudOctaves,
+                cloudSpeed: ctxRef.cloudSpeed
             };
         }
     };

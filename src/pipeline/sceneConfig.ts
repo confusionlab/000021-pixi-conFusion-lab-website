@@ -77,6 +77,7 @@ export interface SceneConfig {
 	shadingCloudContrast: number;
 	shadingCloudWarpStrength: number;
 	shadingCloudOctaves: number;
+	shadingCloudSpeed: number;
 
 	// BlurMap post processing params
 	blurMapBlurRadius: number;
@@ -161,6 +162,7 @@ export const DEFAULT_SCENE_CONFIG: SceneConfig = {
 	shadingCloudContrast: 1.0,
 	shadingCloudWarpStrength: 0.05,
 	shadingCloudOctaves: 5,
+	shadingCloudSpeed: 1.0,
 
     // BlurMap post processing params (match HOME_SCENE_CONFIG from landingPageScene.ts)
     blurMapBlurRadius: 90,

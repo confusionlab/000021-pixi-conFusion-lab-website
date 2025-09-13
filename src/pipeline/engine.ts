@@ -221,6 +221,7 @@ export class Engine {
             ...(config as any).shadingCloudContrast !== undefined ? { cloudContrast: (config as any).shadingCloudContrast } : {},
             ...(config as any).shadingCloudWarpStrength !== undefined ? { cloudWarpStrength: (config as any).shadingCloudWarpStrength } : {},
             ...(config as any).shadingCloudOctaves !== undefined ? { cloudOctaves: (config as any).shadingCloudOctaves } : {},
+            ...(config as any).shadingCloudSpeed !== undefined ? { cloudSpeed: (config as any).shadingCloudSpeed } : {},
         } as any);
         this.pipeline.addPass(shadingPost);
         
@@ -579,7 +580,7 @@ export class Engine {
     /**
      * Updates shading post parameters in real time.
      */
-    public updateShadingParams(params: { blurRadius?: number; backgroundColor?: number; blurQuality?: number; displacementScale?: number; displacementRadius?: number; displacementFbmOctaves?: number; blurBeforeWarp?: boolean; }): void {
+    public updateShadingParams(params: { blurRadius?: number; backgroundColor?: number; blurQuality?: number; displacementScale?: number; displacementRadius?: number; displacementFbmOctaves?: number; blurBeforeWarp?: boolean; useCloudBackground?: boolean; cloudColors?: number[]; cloudScale?: number; cloudContrast?: number; cloudWarpStrength?: number; cloudOctaves?: number; cloudSpeed?: number; }): void {
         this.updateParams('shadingPost', params as any);
     }
 
@@ -730,6 +731,13 @@ export class Engine {
                 params.shadingDisplacementRadius = shadingParams.displacementRadius;
                 params.shadingDisplacementFbmOctaves = shadingParams.displacementFbmOctaves;
                 params.shadingBlurBeforeWarp = shadingParams.blurBeforeWarp;
+                params.shadingUseCloudBackground = shadingParams.useCloudBackground;
+                params.shadingCloudColors = shadingParams.cloudColors;
+                params.shadingCloudScale = shadingParams.cloudScale;
+                params.shadingCloudContrast = shadingParams.cloudContrast;
+                params.shadingCloudWarpStrength = shadingParams.cloudWarpStrength;
+                params.shadingCloudOctaves = shadingParams.cloudOctaves;
+                params.shadingCloudSpeed = shadingParams.cloudSpeed;
             }
         }
 
