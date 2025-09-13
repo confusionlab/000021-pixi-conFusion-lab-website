@@ -446,7 +446,7 @@ const ELASTIC_BLOB_SCENE_CONFIG: SceneConfig = {
 	shadingCloudOctaves: DEFAULT_SCENE_CONFIG.shadingCloudOctaves,
 	shadingCloudSpeed: DEFAULT_SCENE_CONFIG.shadingCloudSpeed,
 	shadingCloudOffsetX: DEFAULT_SCENE_CONFIG.shadingCloudOffsetX,
-	shadingCloudOffsetY: DEFAULT_SCENE_CONFIG.shadingCloudOffsetY,S
+	shadingCloudOffsetY: DEFAULT_SCENE_CONFIG.shadingCloudOffsetY,
     // BlurMap post params
     blurMapBlurRadius: DEFAULT_SCENE_CONFIG.blurMapBlurRadius,
 	blurMapBlurQuality: DEFAULT_SCENE_CONFIG.blurMapBlurQuality,
