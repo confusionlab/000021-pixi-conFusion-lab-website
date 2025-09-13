@@ -118,6 +118,7 @@ function initializeSliderValues(): void {
 	// Ink-bleed parameters (with defaults if not in config)
 	updateSliderValue('shading-fiber-scale', (sceneConfig as any).shadingFiberScale ?? 6.0);
 	updateSliderValue('shading-displace-radius', (sceneConfig as any).shadingDisplaceRadius ?? sceneConfig.shadingBlurStrength ?? 60);
+	updateSliderValue('shading-fbm-octaves', (sceneConfig as any).shadingFbmOctaves ?? 5);
 	
 	// Handle ink-bleed checkbox
 	const preserveAlphaCheckbox = document.getElementById('shading-preserve-alpha') as HTMLInputElement;
@@ -203,6 +204,7 @@ function setupSliderControls(): void {
 	const shadingFiberScale = document.getElementById('shading-fiber-scale') as HTMLInputElement;
 	const shadingPreserveAlpha = document.getElementById('shading-preserve-alpha') as HTMLInputElement;
 	const shadingDisplaceRadius = document.getElementById('shading-displace-radius') as HTMLInputElement;
+	const shadingFbmOctaves = document.getElementById('shading-fbm-octaves') as HTMLInputElement;
 	
 	// BlurMap Pass Controls
 	const blurmapBlurRadius = document.getElementById('blurmap-blur-radius') as HTMLInputElement;
@@ -333,6 +335,14 @@ function setupSliderControls(): void {
 			const value = parseInt((e.target as HTMLInputElement).value);
 			updateValueDisplay('shading-displace-radius', value);
 			globalEngine.updateShadingParams({ displaceRadius: value });
+		});
+	}
+
+	if (shadingFbmOctaves) {
+		shadingFbmOctaves.addEventListener('input', (e) => {
+			const value = parseInt((e.target as HTMLInputElement).value);
+			updateValueDisplay('shading-fbm-octaves', value);
+			globalEngine.updateShadingParams({ fbmOctaves: value });
 		});
 	}
 	

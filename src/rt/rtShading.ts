@@ -25,6 +25,7 @@ export interface ShadingPassContext {
     fiberScale: number;
     preserveAlpha: boolean;
     blurGrainStrength: number;  // 0..1 randomness in blur sampling (0=smooth)
+    fbmOctaves?: number;        // integer 1..8 controlling turbulence complexity
 }
 
 export function createShadingPass(
@@ -47,6 +48,7 @@ uniform float uDisplaceRadiusPx; // pixels (separate displacement control)
 uniform float uFiberScale;      // noise frequency scale
 uniform bool  uPreserveAlpha;   // if true, keep input alpha
 uniform vec4  inputSize;        // (w, h, 1/w, 1/h)
+uniform float uFbmOctaves;      // 1..8 number of fBm octaves
 
 #ifdef GL_EXT_shader_texture_lod
 #extension GL_EXT_shader_texture_lod : enable
@@ -74,7 +76,9 @@ float noise(vec2 p){
 float fbm(vec2 p){
     float v = 0.0;
     float a = 0.5;
-    for(int i=0;i<5;i++){
+    // Up to 8 octaves; controlled by uniform
+    for(int i=0;i<8;i++){
+        if (float(i) >= uFbmOctaves) break;
         v += a * noise(p);
         p *= 2.0;
         a *= 0.5;
@@ -125,6 +129,7 @@ void main(){
         uDisplaceRadiusPx: blurStrength,
         uFiberScale: DEFAULT_FIBER_SCALE,
         uPreserveAlpha: DEFAULT_PRESERVE_ALPHA,
+        uFbmOctaves: 5.0,
     });
 
     const blurFilter = new PIXI.BlurFilter();
@@ -155,6 +160,7 @@ void main(){
         fiberScale: DEFAULT_FIBER_SCALE,
         preserveAlpha: DEFAULT_PRESERVE_ALPHA,
         blurGrainStrength: 1.0,
+        fbmOctaves: 5,
     };
 }
 
@@ -172,6 +178,7 @@ export function renderShadingPass(app: PIXI.Application, ctx: ShadingPassContext
     (ctx.inkBleedFilter.uniforms as any).uDisplaceRadiusPx = ctx.displaceRadius;
     (ctx.inkBleedFilter.uniforms as any).uFiberScale = ctx.fiberScale;
     (ctx.inkBleedFilter.uniforms as any).uPreserveAlpha = ctx.preserveAlpha;
+    (ctx.inkBleedFilter.uniforms as any).uFbmOctaves = Math.max(1, Math.min(8, ctx.fbmOctaves || 5));
     // Update Pixi blur filter params for clean blur
     ctx.blurFilter.blur = ctx.blurStrength;
     ctx.blurFilter.quality = ctx.blurQuality;
