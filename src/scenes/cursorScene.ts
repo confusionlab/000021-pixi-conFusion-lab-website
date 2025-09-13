@@ -137,7 +137,7 @@ function createCursorScene(app: PIXI.Application, inputManager: InputManagerCont
 // Configuration for cursorScene
 const CURSOR_SCENE_CONFIG: SceneConfig = {
 	// Rive and overlay URLs (not used since useRive is false)
-	riveFileUrl: getAssetUrl('blank.riv'),  // Empty since Rive is disabled
+	riveFileUrl: getAssetUrl('rive/blank.riv'),
 	overlayImageUrl: getAssetUrl('Seamless_01_CompBW.jpeg'),
 		
 	// Rendering scales for different passes
