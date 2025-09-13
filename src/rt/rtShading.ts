@@ -112,24 +112,41 @@ void main(){
     // Primary blurred sample from mipmap
     vec4 m0 = sampleLod(uSampler, uv, lod);
 
-    // Neighbor taps to reduce blockiness from pure mip sampling
+    // Golden-angle spiral sampling around the pixel to improve quality without creating directional ghosts
     vec2 texel = inputSize.zw; // 1/width, 1/height
-    float q = clamp(uQuality, 0.25, 8.0);
-    float r = radiusPx;
+    const float PI = 3.14159265359;
+    const float TWO_PI = 6.28318530718;
+    const float GOLDEN_ANGLE = 2.39996323; // ~137.5 degrees
+
+    // Iteration count scales with quality and radius, not the offset magnitude
+    float baseSamples = 12.0;
+    float samplesPerPx = 0.25; // add more taps for larger radius
+    float iters = clamp(baseSamples + samplesPerPx * radiusPx * clamp(uQuality, 0.25, 8.0), 8.0, 72.0);
+
+    // Small random phase based on uv to avoid banding without time dependency
+    float phi = TWO_PI * hash(uv * inputSize.xy * 0.5);
+
+    // Gaussian weighting relative to radius
+    float sigma = max(1.0, 0.5 * radiusPx);
+    float invTwoSigma2 = 1.0 / (2.0 * sigma * sigma);
+
+    // Start with center mip sample
     vec4 acc = m0;
     float wsum = 1.0;
-    // 4 directional taps, scaled by quality
-    for (int i=0;i<4;i++){
-        float t = (float(i)+1.0) / 4.0;
-        float w = exp(-t*t);
-        vec2 off = vec2(0.0);
-        if(i==0) off = vec2( r,  0.0) * texel * q;
-        if(i==1) off = vec2(-r,  0.0) * texel * q;
-        if(i==2) off = vec2( 0.0,  r) * texel * q;
-        if(i==3) off = vec2( 0.0, -r) * texel * q;
-        acc += sampleLod(uSampler, uv + off, lod) * w;
+
+    for (int i = 0; i < 72; i++) {
+        if (float(i) >= iters) break;
+        float n = (float(i) + 0.5) / iters;     // 0..1
+        float rPix = sqrt(n) * radiusPx;        // area-uniform radius in pixels
+        float theta = n * GOLDEN_ANGLE + phi;   // golden-angle spiral
+        vec2 dir = vec2(cos(theta), sin(theta));
+        vec2 offset = dir * rPix * texel;       // convert pixel radius to UV
+        float w = exp(-(rPix * rPix) * invTwoSigma2);
+        vec4 s = sampleLod(uSampler, uv + offset, lod);
+        acc += s * w;
         wsum += w;
     }
+
     vec4 blurred = acc / max(wsum, 1e-6);
 
     // Paper fiber modulation via FBM
