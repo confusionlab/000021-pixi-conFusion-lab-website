@@ -120,6 +120,7 @@ function initializeSliderValues(): void {
 	updateSliderValue('shading-soak', (sceneConfig as any).shadingSoak ?? 1.0);
 	updateSliderValue('shading-fiber-amount', (sceneConfig as any).shadingFiberAmount ?? 0.6);
 	updateSliderValue('shading-fiber-scale', (sceneConfig as any).shadingFiberScale ?? 6.0);
+	updateSliderValue('shading-displace-radius', (sceneConfig as any).shadingDisplaceRadius ?? sceneConfig.shadingBlurStrength ?? 60);
 	
 	// Handle ink-bleed checkbox
 	const preserveAlphaCheckbox = document.getElementById('shading-preserve-alpha') as HTMLInputElement;
@@ -207,6 +208,7 @@ function setupSliderControls(): void {
 	const shadingFiberAmount = document.getElementById('shading-fiber-amount') as HTMLInputElement;
 	const shadingFiberScale = document.getElementById('shading-fiber-scale') as HTMLInputElement;
 	const shadingPreserveAlpha = document.getElementById('shading-preserve-alpha') as HTMLInputElement;
+	const shadingDisplaceRadius = document.getElementById('shading-displace-radius') as HTMLInputElement;
 	
 	// BlurMap Pass Controls
 	const blurmapBlurRadius = document.getElementById('blurmap-blur-radius') as HTMLInputElement;
@@ -354,6 +356,14 @@ function setupSliderControls(): void {
 		shadingPreserveAlpha.addEventListener('change', (e) => {
 			const checked = (e.target as HTMLInputElement).checked;
 			globalEngine.updateShadingParams({ preserveAlpha: checked });
+		});
+	}
+
+	if (shadingDisplaceRadius) {
+		shadingDisplaceRadius.addEventListener('input', (e) => {
+			const value = parseInt((e.target as HTMLInputElement).value);
+			updateValueDisplay('shading-displace-radius', value);
+			globalEngine.updateShadingParams({ displaceRadius: value });
 		});
 	}
 	

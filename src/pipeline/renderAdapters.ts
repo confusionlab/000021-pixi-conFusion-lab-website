@@ -258,9 +258,9 @@ export function createAntialiasingAdapter(name: string, inputKey: string, output
     return handle;
 }
 
-export function createShadingPostAdapter(name: string, shadingKey: string, opts?: { blurStrength?: number; backgroundColor?: number; blurQuality?: number; colorBleed?: number; alphaBleed?: number; soak?: number; fiberAmount?: number; fiberScale?: number; preserveAlpha?: boolean; }): PassHandle<ShadingPassContext> & { setParams: (p: { blurStrength?: number; backgroundColor?: number; blurQuality?: number; colorBleed?: number; alphaBleed?: number; soak?: number; fiberAmount?: number; fiberScale?: number; preserveAlpha?: boolean; }) => void } {
+export function createShadingPostAdapter(name: string, shadingKey: string, opts?: { blurStrength?: number; backgroundColor?: number; blurQuality?: number; colorBleed?: number; alphaBleed?: number; soak?: number; fiberAmount?: number; fiberScale?: number; preserveAlpha?: boolean; displaceRadius?: number; }): PassHandle<ShadingPassContext> & { setParams: (p: { blurStrength?: number; backgroundColor?: number; blurQuality?: number; colorBleed?: number; alphaBleed?: number; soak?: number; fiberAmount?: number; fiberScale?: number; preserveAlpha?: boolean; displaceRadius?: number; }) => void } {
     let ctxRef: ShadingPassContext | undefined;
-    const handle: PassHandle<ShadingPassContext> & { setParams: (p: { blurStrength?: number; backgroundColor?: number; blurQuality?: number; colorBleed?: number; alphaBleed?: number; soak?: number; fiberAmount?: number; fiberScale?: number; preserveAlpha?: boolean; }) => void } = {
+    const handle: PassHandle<ShadingPassContext> & { setParams: (p: { blurStrength?: number; backgroundColor?: number; blurQuality?: number; colorBleed?: number; alphaBleed?: number; soak?: number; fiberAmount?: number; fiberScale?: number; preserveAlpha?: boolean; displaceRadius?: number; }) => void } = {
         name,
         ctx: undefined as any,
         inputs: [shadingKey],
@@ -281,6 +281,7 @@ export function createShadingPostAdapter(name: string, shadingKey: string, opts?
             if (typeof opts?.fiberAmount === 'number') ctxRef.fiberAmount = opts.fiberAmount;
             if (typeof opts?.fiberScale === 'number') ctxRef.fiberScale = opts.fiberScale;
             if (typeof opts?.preserveAlpha === 'boolean') ctxRef.preserveAlpha = opts.preserveAlpha;
+            if (typeof opts?.displaceRadius === 'number') ctxRef.displaceRadius = opts.displaceRadius;
         },
         render: (app: PIXI.Application) => {
             if (!ctxRef) return;
@@ -294,7 +295,7 @@ export function createShadingPostAdapter(name: string, shadingKey: string, opts?
             if (!ctxRef) return;
             cleanupShadingPass(ctxRef);
         },
-        setParams: (p: { blurStrength?: number; backgroundColor?: number; blurQuality?: number; colorBleed?: number; alphaBleed?: number; soak?: number; fiberAmount?: number; fiberScale?: number; preserveAlpha?: boolean; }) => {
+        setParams: (p: { blurStrength?: number; backgroundColor?: number; blurQuality?: number; colorBleed?: number; alphaBleed?: number; soak?: number; fiberAmount?: number; fiberScale?: number; preserveAlpha?: boolean; displaceRadius?: number; }) => {
             if (!ctxRef) return;
             if (typeof p.blurStrength === 'number') ctxRef.blurStrength = p.blurStrength;
             if (typeof p.backgroundColor === 'number') ctxRef.backgroundColor = p.backgroundColor;
@@ -305,6 +306,7 @@ export function createShadingPostAdapter(name: string, shadingKey: string, opts?
             if (typeof p.fiberAmount === 'number') ctxRef.fiberAmount = p.fiberAmount;
             if (typeof p.fiberScale === 'number') ctxRef.fiberScale = p.fiberScale;
             if (typeof p.preserveAlpha === 'boolean') ctxRef.preserveAlpha = p.preserveAlpha;
+            if (typeof p.displaceRadius === 'number') ctxRef.displaceRadius = p.displaceRadius;
         }
     };
     return handle;

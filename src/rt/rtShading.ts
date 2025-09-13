@@ -21,6 +21,7 @@ export interface ShadingPassContext {
     inkBleedFilter: PIXI.Filter;
     // Parameters (back-compat names kept)
     blurStrength: number;       // maps to bleedRadiusPx
+    displaceRadius: number;     // displacement radius in pixels (separate from blur)
     backgroundColor: number;    // currently unused but preserved
     blurQuality: number;        // quality multiplier
     // New parameters
@@ -49,6 +50,7 @@ varying vec2 vTextureCoord;
 uniform sampler2D uSampler;
 uniform vec2 uViewportSize;
 uniform float uBleedRadiusPx;   // pixels
+uniform float uDisplaceRadiusPx; // pixels (separate displacement control)
 uniform float uColorBleed;      // 0..1
 uniform float uAlphaBleed;      // 0..1
 uniform float uSoak;            // 0..1 overall strength
@@ -120,7 +122,7 @@ void main(){
     vec2 noiseVec = vec2(n1, n2) * 2.0 - 1.0; // ~-1..1
 
     // Displacement amplitude in pixels derived from radius and parameters
-    float dispPx = radiusPx * clamp(uFiberAmount * uSoak, 0.0, 1.0) * 0.35; // 35% of radius by default
+    float dispPx = uDisplaceRadiusPx * clamp(uFiberAmount * uSoak, 0.0, 1.0); // independent displacement radius
     vec2 dispUV = noiseVec * dispPx * inputSize.zw; // convert px -> UV
     vec2 warpedUV = clamp(uv + dispUV, vec2(0.0), vec2(1.0));
 
@@ -184,6 +186,7 @@ void main(){
     const inkBleedFilter = new PIXI.Filter(undefined, frag, {
         uViewportSize: [app.renderer.width, app.renderer.height],
         uBleedRadiusPx: blurStrength,
+        uDisplaceRadiusPx: blurStrength,
         uColorBleed: DEFAULT_COLOR_BLEED,
         uAlphaBleed: DEFAULT_ALPHA_BLEED,
         uSoak: DEFAULT_SOAK,
@@ -210,6 +213,7 @@ void main(){
         copySprite,
         inkBleedFilter,
         blurStrength,
+        displaceRadius: blurStrength,
         backgroundColor,
         blurQuality,
         colorBleed: DEFAULT_COLOR_BLEED,
@@ -233,6 +237,7 @@ export function renderShadingPass(app: PIXI.Application, ctx: ShadingPassContext
     // Update uniforms
     (ctx.inkBleedFilter.uniforms as any).uViewportSize = [app.renderer.width, app.renderer.height];
     (ctx.inkBleedFilter.uniforms as any).uBleedRadiusPx = ctx.blurStrength;
+    (ctx.inkBleedFilter.uniforms as any).uDisplaceRadiusPx = ctx.displaceRadius;
     (ctx.inkBleedFilter.uniforms as any).uColorBleed = ctx.colorBleed;
     (ctx.inkBleedFilter.uniforms as any).uAlphaBleed = ctx.alphaBleed;
     (ctx.inkBleedFilter.uniforms as any).uSoak = ctx.soak;
