@@ -219,12 +219,12 @@ const CURSOR_SCENE_CONFIG: SceneConfig = {
 	compositeFps: DEFAULT_SCENE_CONFIG.compositeFps,  // 6 FPS for tile animation (changes every 0.1 seconds)
 
 	// Shading post params
-	shadingBlurStrength: 10,
+	shadingBlurStrength: 11,
 	shadingBackgroundColor: 0xBBC2C5,
 	shadingBlurQuality: 8,
 	// Ink-bleed parameters
 	shadingFiberScale: 6.0,
-	shadingDisplaceRadius: 60,
+	shadingDisplaceRadius: 4,
 	shadingFbmOctaves: 5,
 	shadingBlurBeforeWarp: true,
 
