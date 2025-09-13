@@ -294,9 +294,8 @@ void main(){
         float cloudFreq = 1.0 / max(uCloudScale, 1e-3);
         vec2 cloudP = (uv * uViewportSize) * cloudFreq;
         
-        // Add time-based animation offset for coordinate shifting
+        // Time-based animation for pure morphing (no coordinate shifting)
         float timeOffset = uTime * uCloudSpeed;
-        cloudP += vec2(timeOffset * 0.1, timeOffset * 0.05); // Different speeds for X and Y
         
         // Domain warp with simplex for more fluid look - also animate the warp
         vec2 warp = vec2(
@@ -306,13 +305,10 @@ void main(){
         warp = (warp * 2.0 - 1.0) * uCloudWarpStrength;
         vec2 cw = cloudP + warp;
         
-        // Animate the noise itself by adding time as a 3rd dimension (4D noise effect)
-        // This creates flowing, morphing patterns instead of just shifting
-        float time3D = timeOffset * 0.2; // Time component for noise evolution
-        // Create more complex temporal movement with different time scales
+        // Pure 3D noise animation - no coordinate shifting, just morphing
+        // This creates flowing, morphing patterns without any translation
+        float time3D = timeOffset * 0.3; // Time component for noise evolution
         vec3 timeSpace = vec3(cw, time3D);
-        // Add some rotation and scaling to the time dimension for more organic movement
-        timeSpace.xy += vec2(sin(time3D * 0.1), cos(time3D * 0.15)) * 0.1;
         float val = fbm_simplex3D(timeSpace, uCloudOctaves);
         
         // snoise/fbm ranges approximately [-1,1]; normalize to 0..1
