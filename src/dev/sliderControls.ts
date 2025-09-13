@@ -13,7 +13,6 @@ declare global {
 			getAvailableScenes?: () => string[];
 		};
 		pixiRiveEngine?: {
-			updateShadingParams: (params: { blurStrength: number; displacementRadius: number }) => void;
 			setAnimationStage: (stage: number) => void;
 			getAnimationStage: () => number;
 		};
