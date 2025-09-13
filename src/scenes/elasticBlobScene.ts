@@ -433,7 +433,7 @@ const ELASTIC_BLOB_SCENE_CONFIG: SceneConfig = {
 	shadingBackgroundColor: 0xBBC2C5,
 	shadingBlurQuality: 8,
 	// Ink-bleed parameters
-	shadingFiberScale: 6.0,
+	shadingFiberScale: 20,
 	shadingDisplaceRadius: 60,
 	shadingFbmOctaves: 5,
 	shadingBlurBeforeWarp: true,
