@@ -57,8 +57,9 @@ function createCursorScene(app: PIXI.Application, inputManager: InputManagerCont
     
     // Physics state
     let physicsVelocity = { x: 0, y: 0 };
-    // Start physics circle at center of screen
-    let physicsPosition = { x: app.renderer.width / 2, y: app.renderer.height / 2 };
+    // Start physics circle at the current cursor position (unifies dev/prod first frame)
+    const initialMouse = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
+    let physicsPosition = { x: initialMouse.x, y: initialMouse.y };
     
     // Set initial position of physics circle and ensure it's visible
     physicsCircle.x = physicsPosition.x;
@@ -89,11 +90,25 @@ function createCursorScene(app: PIXI.Application, inputManager: InputManagerCont
         const dx = mousePos.x - physicsPosition.x;
         const dy = mousePos.y - physicsPosition.y;
         const distance = Math.sqrt(dx * dx + dy * dy);
+
+        // Avoid division by zero (and NaN) when distance is zero
+        if (distance < 1e-6) {
+            // Still update the connection line for first frame correctness
+            connectionLine.clear();
+            connectionLine.lineStyle(lineThickness, 0x00ff00, 1);
+            connectionLine.moveTo(cursorCircle.x, cursorCircle.y);
+            connectionLine.lineTo(physicsPosition.x, physicsPosition.y);
+            // Maintain current physics position/velocity
+            physicsCircle.x = physicsPosition.x;
+            physicsCircle.y = physicsPosition.y;
+            return;
+        }
         
         // Calculate spring force (stronger when further away)
         const forceMultiplier = Math.min(distance * springForce, maxVelocity);
-        const forceX = (dx / distance) * forceMultiplier;
-        const forceY = (dy / distance) * forceMultiplier;
+        const invDist = 1 / distance;
+        const forceX = dx * invDist * forceMultiplier;
+        const forceY = dy * invDist * forceMultiplier;
         
         // Apply force to velocity
         physicsVelocity.x += forceX;
@@ -111,7 +126,6 @@ function createCursorScene(app: PIXI.Application, inputManager: InputManagerCont
         physicsCircle.x = physicsPosition.x;
         physicsCircle.y = physicsPosition.y;
         
-        
         // Update connection line
         connectionLine.clear();
         connectionLine.lineStyle(lineThickness, 0x00ff00, 1);
@@ -126,14 +140,10 @@ function createCursorScene(app: PIXI.Application, inputManager: InputManagerCont
         requestAnimationFrame(animate);
     };
     
-    // Initialize cursor position and physics immediately
+    // Initialize first frame (no delay so dev/prod look identical)
     updateCursorPosition();
     updatePhysics();
-    
-    // Start animation after a small delay to ensure scene is properly initialized
-    setTimeout(() => {
-        animate();
-    }, 100);
+    animate();
     
     // Store update functions on container for external access
     container.updateCursorPosition = updateCursorPosition;
