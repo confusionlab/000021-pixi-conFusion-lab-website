@@ -444,7 +444,7 @@ const ELASTIC_BLOB_SCENE_CONFIG: SceneConfig = {
     createScenePixiContainer: createElasticBlobScene,
 };
 
-export function initElasticBlobScene(): void {
+export function initPixiRiveScenes(): void {
     const nodes = document.querySelectorAll('[data-pixi-rive]');
     nodes.forEach((node) => {
         if (!(node instanceof HTMLElement)) return;
@@ -457,7 +457,7 @@ if (typeof __DEV__ !== 'undefined' && __DEV__) {
     const bootstrap = () => {
         if (__sceneInitialized) return;
         __sceneInitialized = true;
-        initElasticBlobScene();
+        initPixiRiveScenes();
         initSliderControls();
     };
     if (document.readyState === 'complete') {

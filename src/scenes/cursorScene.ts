@@ -211,8 +211,8 @@ const CURSOR_SCENE_CONFIG: SceneConfig = {
 	createScenePixiContainer: createCursorScene,
 };
 
-export function initCursorScene(): void {
-	console.log('🎬 initCursorScene called');
+export function initPixiRiveScenes(): void {
+	console.log('🎬 initPixiRiveScenes called');
 	const nodes = document.querySelectorAll('[data-cursor-scene]');
 	console.log(`🎬 Found ${nodes.length} nodes with data-cursor-scene`);
 	nodes.forEach((node) => {
@@ -229,7 +229,7 @@ if (typeof __DEV__ !== 'undefined' && __DEV__) {
 	const bootstrap = () => {
 		if (__sceneInitialized) return;
 		__sceneInitialized = true;
-		initCursorScene();
+		initPixiRiveScenes();
 		initSliderControls();
 	};
 	if (document.readyState === 'complete') {
