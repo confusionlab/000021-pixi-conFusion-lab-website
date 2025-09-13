@@ -136,8 +136,8 @@ function createCursorScene(app: PIXI.Application, inputManager: InputManagerCont
 
 // Configuration for cursorScene
 const CURSOR_SCENE_CONFIG: SceneConfig = {
-	// Rive and overlay URLs (not used since useRive is false)
-	riveFileUrl: getAssetUrl('rive/blank.riv'),
+
+    riveFileUrl: getAssetUrl('rive/blank.riv'),
 	overlayImageUrl: getAssetUrl('Seamless_01_CompBW.jpeg'),
 		
 	// Rendering scales for different passes
@@ -213,8 +213,8 @@ const CURSOR_SCENE_CONFIG: SceneConfig = {
 
 export function initPixiRiveScenes(): void {
 	console.log('🎬 initPixiRiveScenes called');
-	const nodes = document.querySelectorAll('[data-cursor-scene]');
-	console.log(`🎬 Found ${nodes.length} nodes with data-cursor-scene`);
+	const nodes = document.querySelectorAll('[data-pixi-rive]');
+	console.log(`🎬 Found ${nodes.length} nodes with data-pixi-rive`);
 	nodes.forEach((node) => {
 		if (!(node instanceof HTMLElement)) return;
 		console.log('🎬 Mounting CursorScene to node:', node);
