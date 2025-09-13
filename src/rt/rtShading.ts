@@ -7,7 +7,6 @@ export const DEFAULT_SHADING_BLUR_QUALITY = 8; // quality multiplier (affects ne
 
 // Ink-bleed parameter defaults (slimmed)
 const DEFAULT_FIBER_SCALE = 6.0;     // frequency scale of paper fibers
-const DEFAULT_PRESERVE_ALPHA = false;
 
 export interface ShadingPassContext {
     rtShading: PIXI.RenderTexture;
@@ -23,8 +22,6 @@ export interface ShadingPassContext {
     blurQuality: number;        // quality multiplier
     // Tunables
     fiberScale: number;
-    preserveAlpha: boolean;
-    blurGrainStrength: number;  // 0..1 randomness in blur sampling (0=smooth)
     fbmOctaves?: number;        // integer 1..8 controlling turbulence complexity
     blurBeforeWarp?: boolean;   // if true, apply blur then warp; else warp then blur
 }
@@ -47,7 +44,6 @@ uniform sampler2D uSampler;
 uniform vec2 uViewportSize;
 uniform float uDisplaceRadiusPx; // pixels (separate displacement control)
 uniform float uFiberScale;      // noise frequency scale
-uniform bool  uPreserveAlpha;   // if true, keep input alpha
 uniform vec4  inputSize;        // (w, h, 1/w, 1/h)
 uniform float uFbmOctaves;      // 1..8 number of fBm octaves
 
@@ -115,13 +111,7 @@ void main(){
     vec2 warpedUV = clamp(uv + dispUV, vec2(0.0), vec2(1.0));
 
     // Output only the warped source; downstream Pixi BlurFilter will apply clean separable blur
-    vec4 base = texture2D(uSampler, warpedUV);
-    if (uPreserveAlpha) {
-        float aOrig = texture2D(uSampler, uv).a;
-        gl_FragColor = vec4(base.rgb, aOrig);
-    } else {
-        gl_FragColor = base;
-    }
+    gl_FragColor = texture2D(uSampler, warpedUV);
 }
 `;
 
@@ -129,7 +119,6 @@ void main(){
         uViewportSize: [app.renderer.width, app.renderer.height],
         uDisplaceRadiusPx: blurStrength,
         uFiberScale: DEFAULT_FIBER_SCALE,
-        uPreserveAlpha: DEFAULT_PRESERVE_ALPHA,
         uFbmOctaves: 5.0,
     });
 
@@ -160,10 +149,8 @@ void main(){
         backgroundColor,
         blurQuality,
         fiberScale: DEFAULT_FIBER_SCALE,
-        preserveAlpha: DEFAULT_PRESERVE_ALPHA,
-        blurGrainStrength: 1.0,
         fbmOctaves: 5,
-        blurBeforeWarp: false,
+        blurBeforeWarp: true,
     };
 }
 
@@ -180,7 +167,6 @@ export function renderShadingPass(app: PIXI.Application, ctx: ShadingPassContext
     (ctx.inkBleedFilter.uniforms as any).uViewportSize = [app.renderer.width, app.renderer.height];
     (ctx.inkBleedFilter.uniforms as any).uDisplaceRadiusPx = ctx.displaceRadius;
     (ctx.inkBleedFilter.uniforms as any).uFiberScale = ctx.fiberScale;
-    (ctx.inkBleedFilter.uniforms as any).uPreserveAlpha = ctx.preserveAlpha;
     (ctx.inkBleedFilter.uniforms as any).uFbmOctaves = Math.max(1, Math.min(8, ctx.fbmOctaves || 5));
     // Update Pixi blur filter params for clean blur
     ctx.blurFilter.blur = ctx.blurStrength;

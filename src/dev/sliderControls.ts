@@ -111,7 +111,6 @@ function initializeSliderValues(): void {
 	
 	updateSliderValue('shading-blur-strength', sceneConfig.shadingBlurStrength);
 	updateSliderValue('shading-blur-quality', sceneConfig.shadingBlurQuality);
-	updateSliderValue('shading-blur-grain', (sceneConfig as any).shadingBlurGrainStrength ?? 1.0);
 	updateSliderValue('shading-background-color', sceneConfig.shadingBackgroundColor);
 	updateSliderValue('shading-background-color-value', decimalToHex(sceneConfig.shadingBackgroundColor));
 	
@@ -120,11 +119,12 @@ function initializeSliderValues(): void {
 	updateSliderValue('shading-displace-radius', (sceneConfig as any).shadingDisplaceRadius ?? sceneConfig.shadingBlurStrength ?? 60);
 	updateSliderValue('shading-fbm-octaves', (sceneConfig as any).shadingFbmOctaves ?? 5);
 	
-	// Handle ink-bleed checkbox
-	const preserveAlphaCheckbox = document.getElementById('shading-preserve-alpha') as HTMLInputElement;
-	if (preserveAlphaCheckbox) {
-		preserveAlphaCheckbox.checked = (sceneConfig as any).shadingPreserveAlpha ?? false;
+	// Initialize checkbox for blur before warp
+	const shadingBlurBeforeWarp = document.getElementById('shading-blur-before-warp') as HTMLInputElement;
+	if (shadingBlurBeforeWarp) {
+		shadingBlurBeforeWarp.checked = (sceneConfig as any).shadingBlurBeforeWarp ?? true;
 	}
+	
 	
 	updateSliderValue('blurmap-blur-radius', sceneConfig.blurMapBlurRadius);
 	updateSliderValue('blurmap-blur-quality', sceneConfig.blurMapBlurQuality);
@@ -197,12 +197,10 @@ function setupSliderControls(): void {
 	// Shading Pass Controls
 	const shadingBlurStrength = document.getElementById('shading-blur-strength') as HTMLInputElement;
 	const shadingBlurQuality = document.getElementById('shading-blur-quality') as HTMLInputElement;
-	const shadingBlurGrain = document.getElementById('shading-blur-grain') as HTMLInputElement;
 	const shadingBackgroundColor = document.getElementById('shading-background-color') as HTMLInputElement;
 	
 	// Ink-bleed Controls
 	const shadingFiberScale = document.getElementById('shading-fiber-scale') as HTMLInputElement;
-	const shadingPreserveAlpha = document.getElementById('shading-preserve-alpha') as HTMLInputElement;
 	const shadingDisplaceRadius = document.getElementById('shading-displace-radius') as HTMLInputElement;
 	const shadingFbmOctaves = document.getElementById('shading-fbm-octaves') as HTMLInputElement;
 	const shadingBlurBeforeWarp = document.getElementById('shading-blur-before-warp') as HTMLInputElement;
@@ -299,13 +297,6 @@ function setupSliderControls(): void {
 		});
 	}
 
-	if (shadingBlurGrain) {
-		shadingBlurGrain.addEventListener('input', (e) => {
-			const value = parseFloat((e.target as HTMLInputElement).value);
-			updateValueDisplay('shading-blur-grain', value.toFixed(2));
-			globalEngine.updateShadingParams({ blurGrainStrength: value });
-		});
-	}
 	
 	if (shadingBackgroundColor) {
 		shadingBackgroundColor.addEventListener('input', (e) => {
@@ -324,12 +315,6 @@ function setupSliderControls(): void {
 		});
 	}
 	
-	if (shadingPreserveAlpha) {
-		shadingPreserveAlpha.addEventListener('change', (e) => {
-			const checked = (e.target as HTMLInputElement).checked;
-			globalEngine.updateShadingParams({ preserveAlpha: checked });
-		});
-	}
 
 	if (shadingDisplaceRadius) {
 		shadingDisplaceRadius.addEventListener('input', (e) => {
