@@ -1,16 +1,7 @@
 import * as PIXI from 'pixi.js';
 
-// Matte choker configuration
-const MATTE_THRESHOLD = 0.5;  // 0..1
-const MATTE_FEATHER = 0.03;    // 0..0.2
-
-// Blur configuration
-const BLUR_RADIUS = 50;        // Blur strength
-const BLUR_QUALITY = 12;       // Blur quality (higher = better but slower)
-
-// Default downscale factor for the blur+matte processing RT
-// e.g., 0.5 renders at half-resolution for a 4x pixel reduction.
-export const DEFAULT_BLOB_DOWNSCALE = 0.5;
+// Note: Default values are now centralized in sceneConfig.ts
+export const DEFAULT_BLOB_DOWNSCALE = 0.5; // Kept for backward compatibility
 
 export interface BlobPassContext {
     rtBlob: PIXI.RenderTexture;
@@ -37,8 +28,8 @@ export function createBlobPass(app: PIXI.Application, sourceTexture: PIXI.Render
     const blurFilter = new PIXI.BlurFilter();
     // Use configurable blur settings
     // Keep visual radius consistent when downscaling by applying strength in low-res pixels
-    const effectiveBlurRadius = typeof opts?.blurRadius === 'number' ? opts.blurRadius : BLUR_RADIUS;
-    const effectiveBlurQuality = typeof opts?.blurQuality === 'number' ? opts.blurQuality : BLUR_QUALITY;
+    const effectiveBlurRadius = typeof opts?.blurRadius === 'number' ? opts.blurRadius : 50; // Will be overridden by context values
+    const effectiveBlurQuality = typeof opts?.blurQuality === 'number' ? opts.blurQuality : 12; // Will be overridden by context values
     blurFilter.blur = effectiveBlurRadius * downscale;
     blurFilter.quality = effectiveBlurQuality;
     // Keep blur resolution at 1 since the RT is already downscaled
@@ -65,8 +56,8 @@ export function createBlobPass(app: PIXI.Application, sourceTexture: PIXI.Render
         }
     `;
     const matteFilter = new PIXI.Filter(undefined, matteChokerFragment, {
-        uThreshold: typeof opts?.matteThreshold === 'number' ? opts.matteThreshold : MATTE_THRESHOLD,
-        uFeather: typeof opts?.matteFeather === 'number' ? opts.matteFeather : MATTE_FEATHER,
+        uThreshold: typeof opts?.matteThreshold === 'number' ? opts.matteThreshold : 0.5, // Will be overridden by context values
+        uFeather: typeof opts?.matteFeather === 'number' ? opts.matteFeather : 0.03, // Will be overridden by context values
     });
 
     // Create processing sprite and scale down to match low-res RT
@@ -108,8 +99,8 @@ export function createBlobPass(app: PIXI.Application, sourceTexture: PIXI.Render
         downscale,
         blurRadius: effectiveBlurRadius,
         blurQuality: effectiveBlurQuality,
-        matteThreshold: typeof opts?.matteThreshold === 'number' ? opts.matteThreshold : MATTE_THRESHOLD,
-        matteFeather: typeof opts?.matteFeather === 'number' ? opts.matteFeather : MATTE_FEATHER,
+        matteThreshold: typeof opts?.matteThreshold === 'number' ? opts.matteThreshold : 0.5, // Will be overridden by context values
+        matteFeather: typeof opts?.matteFeather === 'number' ? opts.matteFeather : 0.03, // Will be overridden by context values
     };
 }
 

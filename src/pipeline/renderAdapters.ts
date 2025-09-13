@@ -2,7 +2,7 @@ import * as PIXI from 'pixi.js';
 
 import { createBlobPass, renderBlobPass, resizeBlobPass, cleanupBlobPass, BlobPassContext, DEFAULT_BLOB_DOWNSCALE } from '../rt/rtBlob';
 import { createBlurredPass, renderBlurredPass, resizeBlurredPass, cleanupBlurredPass, BlurredPassContext, DEFAULT_BLURRED_DOWNSCALE } from '../rt/rtBlurred';
-import { createShadingPass, renderShadingPass, resizeShadingPass, cleanupShadingPass, ShadingPassContext, DEFAULT_SHADING_BLUR_STRENGTH, DEFAULT_SHADING_BLUR_QUALITY } from '../rt/rtShading';
+import { createShadingPass, renderShadingPass, resizeShadingPass, cleanupShadingPass, ShadingPassContext } from '../rt/rtShading';
 import { createCompositePass, renderCompositePass, resizeCompositePass, cleanupCompositePass, CompositePassContext } from '../rt/rtComposite';
 import { createWobblePass, renderWobblePass, resizeWobblePass, cleanupWobblePass, WobblePassContext } from '../rt/rtWobble';
 import { createAntialiasingPass, renderAntialiasingPass, resizeAntialiasingPass, cleanupAntialiasingPass, AntialiasingPassContext } from '../rt/rtAntialiasing';
@@ -186,7 +186,7 @@ export function createWobbleAdapter(name: string, inputKey: string, outputKey: s
         create: (app: PIXI.Application, resources: ResourceMap) => {
             const src = resources.get(inputKey);
             if (!src) throw new Error(`WobbleAdapter: missing resource ${inputKey}`);
-            const ctx = createWobblePass(app, src, opts?.strengthPx, opts?.scale, opts?.fps);
+            const ctx = createWobblePass(app, src, opts?.strengthPx ?? 3, opts?.scale ?? 0.035, opts?.fps ?? 3);
             ctxRef = ctx;
             (handle as any).ctx = ctx;
             resources.set(outputKey, ctx.rtWobble);
@@ -227,7 +227,7 @@ export function createAntialiasingAdapter(name: string, inputKey: string, output
         create: (app: PIXI.Application, resources: ResourceMap) => {
             const src = resources.get(inputKey);
             if (!src) throw new Error(`AntialiasingAdapter: missing resource ${inputKey}`);
-            const ctx = createAntialiasingPass(app, src, opts?.strength, opts?.quality, opts?.sharpenStrength);
+            const ctx = createAntialiasingPass(app, src, opts?.strength ?? 2.0, opts?.quality ?? 1.5, opts?.sharpenStrength ?? 0.3);
             ctxRef = ctx;
             (handle as any).ctx = ctx;
             resources.set(outputKey, ctx.rtAntialiasing);
@@ -268,8 +268,8 @@ export function createShadingPostAdapter(name: string, shadingKey: string, opts?
         create: (app: PIXI.Application, resources: ResourceMap) => {
             const shading = resources.get(shadingKey);
             if (!shading) throw new Error(`ShadingPostAdapter: missing resource ${shadingKey}`);
-            const strength = typeof opts?.blurStrength === 'number' ? opts.blurStrength : DEFAULT_SHADING_BLUR_STRENGTH;
-            const quality = typeof opts?.blurQuality === 'number' ? opts.blurQuality : DEFAULT_SHADING_BLUR_QUALITY;
+            const strength = typeof opts?.blurStrength === 'number' ? opts.blurStrength : 60;
+            const quality = typeof opts?.blurQuality === 'number' ? opts.blurQuality : 8;
             const bg = typeof opts?.backgroundColor === 'number' ? opts.backgroundColor : undefined;
             const ctx = createShadingPass(app, shading, strength, bg as any, quality);
             ctxRef = ctx;

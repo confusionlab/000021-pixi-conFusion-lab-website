@@ -32,6 +32,7 @@ export interface SceneConfig {
 	blobBlurQuality: number;
 	blobMatteThreshold: number;
 	blobMatteFeather: number;
+	blobDownscale: number;
 
 	// Wobble pass params
 	wobbleStrengthPx: number;
@@ -49,6 +50,7 @@ export interface SceneConfig {
 	blurredNoiseGrain: number;
 	blurredGrainSize: number;
 	blurredGrainFPS: number;
+	blurredDownscale: number;
 
 	// Composite pass params
 	compositeTileSizePx: number;
@@ -62,6 +64,11 @@ export interface SceneConfig {
 	shadingBlurStrength: number;
 	shadingBackgroundColor: number;
 	shadingBlurQuality: number;
+	// Ink-bleed parameters
+	shadingFiberScale: number;
+	shadingDisplaceRadius: number;
+	shadingFbmOctaves: number;
+	shadingBlurBeforeWarp: boolean;
 
 	// BlurMap post processing params
 	blurMapBlurRadius: number;
@@ -102,6 +109,7 @@ export const DEFAULT_SCENE_CONFIG: SceneConfig = {
     blobBlurQuality: 12,
     blobMatteThreshold: 0.25,
     blobMatteFeather: 0.01,
+    blobDownscale: 0.5,
 
     // Wobble pass params (match HOME_SCENE_CONFIG from landingPageScene.ts)
     wobbleStrengthPx: 2.5,
@@ -109,9 +117,9 @@ export const DEFAULT_SCENE_CONFIG: SceneConfig = {
     wobbleFPS: 3,
 
     // Antialiasing pass params (match HOME_SCENE_CONFIG from landingPageScene.ts)
-    antialiasingStrength: 0,
-    antialiasingQuality: 0,
-    antialiasingSharpenStrength: 0,
+    antialiasingStrength: 2.0,
+    antialiasingQuality: 1.5,
+    antialiasingSharpenStrength: 0.3,
 
     // Blurred pass params (match HOME_SCENE_CONFIG from landingPageScene.ts)
     blurredStrength: 45.0,
@@ -119,6 +127,7 @@ export const DEFAULT_SCENE_CONFIG: SceneConfig = {
     blurredNoiseGrain: 0.4,
     blurredGrainSize: 1,
     blurredGrainFPS: 3,
+    blurredDownscale: 0.4,
 
     // Composite pass params (match HOME_SCENE_CONFIG from landingPageScene.ts)
     compositeTileSizePx: 320.0,
@@ -128,10 +137,15 @@ export const DEFAULT_SCENE_CONFIG: SceneConfig = {
     compositeDebugOverlayOnly: false,
     compositeFps: 3.0,
 
-    // Shading post params (match HOME_SCENE_CONFIG from landingPageScene.ts)
-    shadingBlurStrength: 60,
-    shadingBackgroundColor: 0xBBC2C5,
-    shadingBlurQuality: 8,
+	// Shading post params (match HOME_SCENE_CONFIG from landingPageScene.ts)
+	shadingBlurStrength: 60,
+	shadingBackgroundColor: 0xBBC2C5,
+	shadingBlurQuality: 8,
+	// Ink-bleed parameters
+	shadingFiberScale: 6.0,
+	shadingDisplaceRadius: 60,
+	shadingFbmOctaves: 5,
+	shadingBlurBeforeWarp: true,
 
     // BlurMap post processing params (match HOME_SCENE_CONFIG from landingPageScene.ts)
     blurMapBlurRadius: 90,

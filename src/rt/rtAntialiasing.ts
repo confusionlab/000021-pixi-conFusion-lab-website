@@ -1,8 +1,6 @@
 import * as PIXI from 'pixi.js';
 
-const DEFAULT_ANTIALIASING_STRENGTH = 2.0; // Antialiasing strength multiplier (increased for more impact)
-const DEFAULT_ANTIALIASING_QUALITY = 1.5;  // Quality level (1.0 = normal, 2.0+ = higher quality)
-const DEFAULT_SHARPEN_STRENGTH = 0.3;      // Sharpen strength to counteract blur
+// Note: Default values are now centralized in sceneConfig.ts
 
 export interface AntialiasingPassContext {
     rtAntialiasing: PIXI.RenderTexture;
@@ -14,7 +12,7 @@ export interface AntialiasingPassContext {
     sharpenStrength: number;
 }
 
-export function createAntialiasingPass(app: PIXI.Application, sourceTexture: PIXI.RenderTexture, strength: number = DEFAULT_ANTIALIASING_STRENGTH, quality: number = DEFAULT_ANTIALIASING_QUALITY, sharpenStrength: number = DEFAULT_SHARPEN_STRENGTH): AntialiasingPassContext {
+export function createAntialiasingPass(app: PIXI.Application, sourceTexture: PIXI.RenderTexture, strength: number, quality: number, sharpenStrength: number): AntialiasingPassContext {
     const frag = `
         precision highp float;
         varying vec2 vTextureCoord;

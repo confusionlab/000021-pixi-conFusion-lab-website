@@ -4,13 +4,7 @@ import * as PIXI from 'pixi.js';
 const OVERLAY_IMAGE_PATH_WEBP = './Seamless_01_CompBW.webp';
 const OVERLAY_IMAGE_PATH_JPEG = './Seamless_01_CompBW.jpeg';
 
-// Size in pixels for the overlay image tiling (both width and height)
-const DEFAULT_TILE_SIZE_PX = 320.0;
-const DEFAULT_OVERLAY_STRENGTH = 1.0; // 0..1
-const DEFAULT_BASE_MID_LIFT = 0.35;   // 0..1 amount to lift base toward midtones before soft-light
-const DEFAULT_BACKGROUND_COLOR = 0xffffff; // background color behind shading
-const DEBUG_OVERLAY_ONLY = false; // Set to true to see just the overlay texture
-const DEFAULT_FPS = 120.0; // frames per second for animation
+// Note: Default values are now centralized in sceneConfig.ts
 
 export interface CompositePassContext {
     rtComposite: PIXI.RenderTexture;
@@ -114,11 +108,11 @@ export function createCompositePass(app: PIXI.Application, shadingTexture: PIXI.
         }
     `;
 
-    const tileSizePx = typeof opts?.tileSizePx === 'number' ? opts.tileSizePx : DEFAULT_TILE_SIZE_PX;
-    const overlayStrength = typeof opts?.overlayStrength === 'number' ? opts.overlayStrength : DEFAULT_OVERLAY_STRENGTH;
-    const baseMidLift = typeof opts?.baseMidLift === 'number' ? opts.baseMidLift : DEFAULT_BASE_MID_LIFT;
-    const backgroundColor = typeof opts?.backgroundColor === 'number' ? opts.backgroundColor : DEFAULT_BACKGROUND_COLOR;
-    const debugOverlayOnly = typeof opts?.debugOverlayOnly === 'boolean' ? opts.debugOverlayOnly : DEBUG_OVERLAY_ONLY;
+    const tileSizePx = typeof opts?.tileSizePx === 'number' ? opts.tileSizePx : 320.0; // Will be overridden by context values
+    const overlayStrength = typeof opts?.overlayStrength === 'number' ? opts.overlayStrength : 1.0; // Will be overridden by context values
+    const baseMidLift = typeof opts?.baseMidLift === 'number' ? opts.baseMidLift : 0.35; // Will be overridden by context values
+    const backgroundColor = typeof opts?.backgroundColor === 'number' ? opts.backgroundColor : 0xffffff; // Will be overridden by context values
+    const debugOverlayOnly = typeof opts?.debugOverlayOnly === 'boolean' ? opts.debugOverlayOnly : false; // Will be overridden by context values
 
     const compositeFilter = new PIXI.Filter(undefined, frag, {
         uShading: shadingTexture,
@@ -164,7 +158,7 @@ export function createCompositePass(app: PIXI.Application, shadingTexture: PIXI.
         }
     }
 
-    const FPS = typeof opts?.FPS === 'number' ? opts.FPS : DEFAULT_FPS;
+    const FPS = typeof opts?.FPS === 'number' ? opts.FPS : 120.0; // Will be overridden by context values
     const framesPerVariant = Math.round(60.0 / FPS); // higher FPS = faster animation (fewer frames per variant)
 
     return {

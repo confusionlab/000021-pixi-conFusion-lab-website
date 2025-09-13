@@ -1,17 +1,7 @@
 import * as PIXI from 'pixi.js';
 
-// Progressive blur tuning
-const BLUR_STRENGTH = 70.0; // blur radius in screen pixels
-const BLUR_QUALITY = 1.0;   // quality multiplier (1.0 = normal, 0.1 = low, 2.0+ = high)
-// Controls how much random dithering/jitter is used in the blur sampling (0 = none, 1 = full)
-const BLUR_GRAIN = 0.4;
-// Controls the size of the noise grain in pixels (0.1 = very fine grain, 1.0 = fine grain, larger = coarser grain)
-const BLUR_GRAIN_SIZE = 1.0;
-// Controls the animation speed of the noise grain (0 = no animation, >0 = FPS)
-const BLUR_GRAIN_FPS = 0.0;
-// Default downscale factor for the blur render target to improve GPU performance
-// Smaller values increase performance; 0.5 renders at half resolution.
-export const DEFAULT_BLURRED_DOWNSCALE = 0.4;
+// Note: Default values are now centralized in sceneConfig.ts
+export const DEFAULT_BLURRED_DOWNSCALE = 0.4; // Kept for backward compatibility
 
 export interface BlurredPassContext {
     rtBlurred: PIXI.RenderTexture;
@@ -144,11 +134,11 @@ void main(void) {
 }
 `;
 
-    const effectiveStrength = typeof opts?.blurStrength === 'number' ? opts.blurStrength : BLUR_STRENGTH;
-    const effectiveQuality = typeof opts?.blurQuality === 'number' ? opts.blurQuality : BLUR_QUALITY;
-    const effectiveGrain = typeof opts?.noiseGrain === 'number' ? opts.noiseGrain : BLUR_GRAIN;
-    const effectiveGrainSize = typeof opts?.grainSize === 'number' ? opts.grainSize : BLUR_GRAIN_SIZE;
-    const effectiveGrainFPS = typeof opts?.grainFPS === 'number' ? opts.grainFPS : BLUR_GRAIN_FPS;
+    const effectiveStrength = typeof opts?.blurStrength === 'number' ? opts.blurStrength : 70.0; // Will be overridden by context values
+    const effectiveQuality = typeof opts?.blurQuality === 'number' ? opts.blurQuality : 1.0; // Will be overridden by context values
+    const effectiveGrain = typeof opts?.noiseGrain === 'number' ? opts.noiseGrain : 0.4; // Will be overridden by context values
+    const effectiveGrainSize = typeof opts?.grainSize === 'number' ? opts.grainSize : 1.0; // Will be overridden by context values
+    const effectiveGrainFPS = typeof opts?.grainFPS === 'number' ? opts.grainFPS : 0.0; // Will be overridden by context values
 
     const progressiveBlurFilter = new PIXI.Filter(undefined, blurFrag, {
         uViewportSize: [app.renderer.width, app.renderer.height],

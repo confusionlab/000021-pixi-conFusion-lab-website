@@ -172,6 +172,7 @@ const CURSOR_SCENE_CONFIG: SceneConfig = {
 	blobBlurQuality: 12,
 	blobMatteThreshold: 0.25,
 	blobMatteFeather: 0.01,
+	blobDownscale: 0.5,
 
 	// Wobble pass params
 	wobbleStrengthPx: 2.5,
@@ -189,6 +190,7 @@ const CURSOR_SCENE_CONFIG: SceneConfig = {
 	blurredNoiseGrain: 0.4,
 	blurredGrainSize: 1,
 	blurredGrainFPS: 3,
+	blurredDownscale: 0.4,
 
 	// Composite pass params
 	compositeTileSizePx: 320.0,
@@ -202,6 +204,11 @@ const CURSOR_SCENE_CONFIG: SceneConfig = {
 	shadingBlurStrength: 10,
 	shadingBackgroundColor: 0xBBC2C5,
 	shadingBlurQuality: 8,
+	// Ink-bleed parameters
+	shadingFiberScale: 6.0,
+	shadingDisplaceRadius: 60,
+	shadingFbmOctaves: 5,
+	shadingBlurBeforeWarp: true,
 
 	// BlurMap post processing params
 	blurMapBlurRadius: 90,

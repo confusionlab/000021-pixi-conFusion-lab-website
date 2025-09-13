@@ -114,6 +114,7 @@ const HOME_SCENE_CONFIG: SceneConfig = {
 	blobBlurQuality: 12,
 	blobMatteThreshold: 0.25,
 	blobMatteFeather: 0.01,
+	blobDownscale: 0.5,
 
 	// Wobble pass params (mirror rtWobble defaults)
 	wobbleStrengthPx: 2.5,
@@ -131,6 +132,7 @@ const HOME_SCENE_CONFIG: SceneConfig = {
 	blurredNoiseGrain: 0.4,
 	blurredGrainSize: 1,  // 0.1 = very fine grain, 1.0 = fine grain, 4.0 = medium grain, 16.0+ = coarse grain
 	blurredGrainFPS: 3,  // 0 = no animation, 6 = 6 FPS grain animation
+	blurredDownscale: 0.4,
 
 	// Composite pass params (mirror rtComposite defaults)
 	compositeTileSizePx:  320.0,
@@ -144,6 +146,11 @@ const HOME_SCENE_CONFIG: SceneConfig = {
 	shadingBlurStrength: 60,
 	shadingBackgroundColor: 0xBBC2C5,
 	shadingBlurQuality: 8,
+	// Ink-bleed parameters
+	shadingFiberScale: 6.0,
+	shadingDisplaceRadius: 60,
+	shadingFbmOctaves: 5,
+	shadingBlurBeforeWarp: true,
 
 	// BlurMap post processing params
 	blurMapBlurRadius: 90,

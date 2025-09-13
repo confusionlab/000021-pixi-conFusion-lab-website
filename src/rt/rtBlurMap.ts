@@ -1,8 +1,6 @@
 import * as PIXI from 'pixi.js';
 
-// Default blur configuration
-const DEFAULT_BLUR_RADIUS = 0;
-const DEFAULT_BLUR_QUALITY = 2;
+// Note: Default values are now centralized in sceneConfig.ts
 
 export interface BlurMapPassContext {
     rtBlurMapCombined: PIXI.RenderTexture;
@@ -20,8 +18,8 @@ export interface BlurMapPassOptions {
 }
 
 export function createBlurMapPass(app: PIXI.Application, sourceTexture: PIXI.RenderTexture, opts?: BlurMapPassOptions): BlurMapPassContext {
-    const blurRadius = opts?.blurRadius ?? DEFAULT_BLUR_RADIUS;
-    const blurQuality = opts?.blurQuality ?? DEFAULT_BLUR_QUALITY;
+    const blurRadius = opts?.blurRadius ?? 0; // Will be overridden by context values
+    const blurQuality = opts?.blurQuality ?? 2; // Will be overridden by context values
 
     // Create blur filter
     const blurFilter = new PIXI.BlurFilter();

@@ -1,8 +1,6 @@
 import * as PIXI from 'pixi.js';
 
-const DEFAULT_WOBBLE_STRENGTH_PX = 3; // peak displacement in pixels
-const DEFAULT_WOBBLE_SCALE = 0.035;      // cycles per pixel (lower = larger features)
-const DEFAULT_WOBBLE_FPS = 3;             // frames per second for discrete phase shifts
+// Note: Default values are now centralized in sceneConfig.ts
 
 export interface WobblePassContext {
     rtWobble: PIXI.RenderTexture;
@@ -17,7 +15,7 @@ export interface WobblePassContext {
     lastPhaseUpdateFrame: number;
 }
 
-export function createWobblePass(app: PIXI.Application, sourceTexture: PIXI.RenderTexture, strengthPx: number = DEFAULT_WOBBLE_STRENGTH_PX, scale: number = DEFAULT_WOBBLE_SCALE, fps: number = DEFAULT_WOBBLE_FPS): WobblePassContext {
+export function createWobblePass(app: PIXI.Application, sourceTexture: PIXI.RenderTexture, strengthPx: number, scale: number, fps: number): WobblePassContext {
     const frag = `
         precision highp float;
         varying vec2 vTextureCoord;

@@ -402,11 +402,12 @@ const ELASTIC_BLOB_SCENE_CONFIG: SceneConfig = {
     backgroundColor: 0x0f1115,
     powerPreference: 'high-performance',
 
-    // Blob pass params
-    blobBlurRadius: 70,
-    blobBlurQuality: 20,
-    blobMatteThreshold: 0.25,
-    blobMatteFeather: 0.001,
+	// Blob pass params
+	blobBlurRadius: 70,
+	blobBlurQuality: 20,
+	blobMatteThreshold: 0.25,
+	blobMatteFeather: 0.001,
+	blobDownscale: 0.5,
 
     // Wobble pass params
     wobbleStrengthPx: 2.5,
@@ -418,12 +419,13 @@ const ELASTIC_BLOB_SCENE_CONFIG: SceneConfig = {
     antialiasingQuality: 0,
     antialiasingSharpenStrength: 0,
 
-    // Blurred pass params
-    blurredStrength: 55.0,
-    blurredQuality: 1,
-    blurredNoiseGrain: 0.4,
-    blurredGrainSize: 1,
-    blurredGrainFPS: 3,
+	// Blurred pass params
+	blurredStrength: 55.0,
+	blurredQuality: 1,
+	blurredNoiseGrain: 0.4,
+	blurredGrainSize: 1,
+	blurredGrainFPS: 3,
+	blurredDownscale: 0.4,
 
     // Composite pass params
     compositeTileSizePx: 320.0,
@@ -433,10 +435,15 @@ const ELASTIC_BLOB_SCENE_CONFIG: SceneConfig = {
     compositeDebugOverlayOnly: false,
     compositeFps: 3.0,
 
-    // Shading post params
-    shadingBlurStrength: 30,
-    shadingBackgroundColor: 0xBBC2C5,
-    shadingBlurQuality: 8,
+	// Shading post params
+	shadingBlurStrength: 30,
+	shadingBackgroundColor: 0xBBC2C5,
+	shadingBlurQuality: 8,
+	// Ink-bleed parameters
+	shadingFiberScale: 6.0,
+	shadingDisplaceRadius: 60,
+	shadingFbmOctaves: 5,
+	shadingBlurBeforeWarp: true,
 
     // BlurMap post params
     blurMapBlurRadius: 90,

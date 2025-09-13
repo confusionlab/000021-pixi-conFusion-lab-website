@@ -1,12 +1,6 @@
 import * as PIXI from 'pixi.js';
 
-// Default configuration
-export const DEFAULT_SHADING_BLUR_STRENGTH = 50; // maps to bleedRadiusPx (pixels)
-export const DEFAULT_SHADING_BACKGROUND_COLOR = 0xBBC7CF; // retained for compatibility
-export const DEFAULT_SHADING_BLUR_QUALITY = 8; // quality multiplier (affects neighbor taps)
-
-// Ink-bleed parameter defaults (slimmed)
-const DEFAULT_FIBER_SCALE = 6.0;     // frequency scale of paper fibers
+// Note: Default values are now centralized in sceneConfig.ts
 
 export interface ShadingPassContext {
     rtShading: PIXI.RenderTexture;
@@ -29,9 +23,9 @@ export interface ShadingPassContext {
 export function createShadingPass(
     app: PIXI.Application,
     shadingTexture: PIXI.RenderTexture,
-    blurStrength: number = DEFAULT_SHADING_BLUR_STRENGTH,
-    backgroundColor: number = DEFAULT_SHADING_BACKGROUND_COLOR,
-    blurQuality: number = DEFAULT_SHADING_BLUR_QUALITY
+    blurStrength: number,
+    backgroundColor: number,
+    blurQuality: number
 ): ShadingPassContext {
     // Ensure linear sampling and enable mipmaps on source texture for textureLod
     (shadingTexture.baseTexture as any).scaleMode = PIXI.SCALE_MODES.LINEAR;
@@ -118,8 +112,8 @@ void main(){
     const inkBleedFilter = new PIXI.Filter(undefined, frag, {
         uViewportSize: [app.renderer.width, app.renderer.height],
         uDisplaceRadiusPx: blurStrength,
-        uFiberScale: DEFAULT_FIBER_SCALE,
-        uFbmOctaves: 5.0,
+        uFiberScale: 6.0, // Will be overridden by context values
+        uFbmOctaves: 5.0, // Will be overridden by context values
     });
 
     const blurFilter = new PIXI.BlurFilter();
@@ -148,9 +142,9 @@ void main(){
         displaceRadius: blurStrength,
         backgroundColor,
         blurQuality,
-        fiberScale: DEFAULT_FIBER_SCALE,
-        fbmOctaves: 5,
-        blurBeforeWarp: true,
+        fiberScale: 6.0, // Will be overridden by context values
+        fbmOctaves: 5,    // Will be overridden by context values
+        blurBeforeWarp: true, // Will be overridden by context values
     };
 }
 
