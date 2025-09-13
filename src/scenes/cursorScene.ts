@@ -60,9 +60,11 @@ function createCursorScene(app: PIXI.Application, inputManager: InputManagerCont
     // Start physics circle at center of screen
     let physicsPosition = { x: app.renderer.width / 2, y: app.renderer.height / 2 };
     
-    // Set initial position of physics circle
+    // Set initial position of physics circle and ensure it's visible
     physicsCircle.x = physicsPosition.x;
     physicsCircle.y = physicsPosition.y;
+    physicsCircle.visible = true;
+    physicsCircle.alpha = 1.0;
     
     // Create line graphics to connect the circles
     const connectionLine = createTaggedGraphics('main');
@@ -123,6 +125,10 @@ function createCursorScene(app: PIXI.Application, inputManager: InputManagerCont
         updatePhysics();
         requestAnimationFrame(animate);
     };
+    
+    // Initialize cursor position and physics immediately
+    updateCursorPosition();
+    updatePhysics();
     
     // Start animation after a small delay to ensure scene is properly initialized
     setTimeout(() => {
