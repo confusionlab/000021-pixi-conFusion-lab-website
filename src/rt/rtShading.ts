@@ -103,14 +103,29 @@ vec4 sampleLod(sampler2D tex, vec2 uv, float lod){
 
 void main(){
     vec2 uv = vTextureCoord;
-    vec4 base = texture2D(uSampler, uv);
 
     // Convert bleed radius in pixels to mip level. lod≈log2(radius).
     float radiusPx = max(0.0, uBleedRadiusPx);
     float lod = log2(max(1.0, radiusPx));
 
-    // Primary blurred sample from mipmap
-    vec4 m0 = sampleLod(uSampler, uv, lod);
+    // Domain warp the sampling coordinates using fBm so the SHAPE displaces with fibers
+    // Build pixel-space position to keep fiberScale in pixels
+    vec2 posPx = uv * uViewportSize;
+    float freq = 1.0 / max(uFiberScale, 1e-3);
+    vec2 p = posPx * freq;
+
+    // 2-channel fBm for vector displacement
+    float n1 = fbm(p + vec2(37.2, 17.9));
+    float n2 = fbm(p + vec2(-11.5, 8.3));
+    vec2 noiseVec = vec2(n1, n2) * 2.0 - 1.0; // ~-1..1
+
+    // Displacement amplitude in pixels derived from radius and parameters
+    float dispPx = radiusPx * clamp(uFiberAmount * uSoak, 0.0, 1.0) * 0.35; // 35% of radius by default
+    vec2 dispUV = noiseVec * dispPx * inputSize.zw; // convert px -> UV
+    vec2 warpedUV = clamp(uv + dispUV, vec2(0.0), vec2(1.0));
+
+    // Primary blurred sample from mipmap at warped UV
+    vec4 m0 = sampleLod(uSampler, warpedUV, lod);
 
     // Golden-angle spiral sampling around the pixel to improve quality without creating directional ghosts
     vec2 texel = inputSize.zw; // 1/width, 1/height
@@ -142,20 +157,22 @@ void main(){
         vec2 dir = vec2(cos(theta), sin(theta));
         vec2 offset = dir * rPix * texel;       // convert pixel radius to UV
         float w = exp(-(rPix * rPix) * invTwoSigma2);
-        vec4 s = sampleLod(uSampler, uv + offset, lod);
+        vec4 s = sampleLod(uSampler, warpedUV + offset, lod);
         acc += s * w;
         wsum += w;
     }
 
     vec4 blurred = acc / max(wsum, 1e-6);
 
-    // Paper fiber modulation via FBM
+    // Paper fiber modulation via FBM (use un-warped position for stable intensity modulation)
     float fibers = fbm(uv * uViewportSize / max(uFiberScale, 1e-3));
     float modulation = 1.0 + (uFiberAmount * 2.0) * (fibers - 0.5); // ~0..2 range centered at 1
 
     float colorMixAmt = clamp(uColorBleed * uSoak * modulation, 0.0, 1.0);
     float alphaMixAmt = uPreserveAlpha ? 0.0 : clamp(uAlphaBleed * uSoak * modulation, 0.0, 1.0);
 
+    // Sample base at warped UV so the shape is displaced by turbulence
+    vec4 base = texture2D(uSampler, warpedUV);
     vec3 outRgb = mix(base.rgb, blurred.rgb, colorMixAmt);
     float outA = mix(base.a, blurred.a, alphaMixAmt);
     if (uPreserveAlpha) outA = base.a;
