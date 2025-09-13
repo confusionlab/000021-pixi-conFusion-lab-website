@@ -23,6 +23,7 @@ export interface ShadingPassContext {
     // Tunables
     fiberScale: number;
     preserveAlpha: boolean;
+    blurGrainStrength: number;  // 0..1 randomness in blur sampling (0=smooth)
 }
 
 export function createShadingPass(
@@ -43,6 +44,7 @@ uniform sampler2D uSampler;
 uniform vec2 uViewportSize;
 uniform float uBleedRadiusPx;   // pixels
 uniform float uDisplaceRadiusPx; // pixels (separate displacement control)
+uniform float uBlurGrainStrength; // 0..1 controls randomness in sampling phase
 uniform float uFiberScale;      // noise frequency scale
 uniform bool  uPreserveAlpha;   // if true, keep input alpha
 uniform float uQuality;         // quality multiplier (affects neighbor taps)
@@ -128,8 +130,9 @@ void main(){
     float samplesPerPx = 0.25; // add more taps for larger radius
     float iters = clamp(baseSamples + samplesPerPx * radiusPx * clamp(uQuality, 0.25, 8.0), 8.0, 72.0);
 
-    // Small random phase based on uv to avoid banding without time dependency
-    float phi = TWO_PI * hash(uv * inputSize.xy * 0.5);
+    // Random phase scaled by blur grain strength (0 = none -> smoother Gaussian-like)
+    float basePhi = TWO_PI * hash(uv * inputSize.xy * 0.5);
+    float phi = basePhi * clamp(uBlurGrainStrength, 0.0, 1.0);
 
     // Gaussian weighting relative to radius
     float sigma = max(1.0, 0.5 * radiusPx);
@@ -172,6 +175,7 @@ void main(){
         uViewportSize: [app.renderer.width, app.renderer.height],
         uBleedRadiusPx: blurStrength,
         uDisplaceRadiusPx: blurStrength,
+        uBlurGrainStrength: 1.0,
         uFiberScale: DEFAULT_FIBER_SCALE,
         uPreserveAlpha: DEFAULT_PRESERVE_ALPHA,
         uQuality: blurQuality,
@@ -199,6 +203,7 @@ void main(){
         blurQuality,
         fiberScale: DEFAULT_FIBER_SCALE,
         preserveAlpha: DEFAULT_PRESERVE_ALPHA,
+        blurGrainStrength: 1.0,
     };
 }
 
@@ -215,6 +220,7 @@ export function renderShadingPass(app: PIXI.Application, ctx: ShadingPassContext
     (ctx.inkBleedFilter.uniforms as any).uViewportSize = [app.renderer.width, app.renderer.height];
     (ctx.inkBleedFilter.uniforms as any).uBleedRadiusPx = ctx.blurStrength;
     (ctx.inkBleedFilter.uniforms as any).uDisplaceRadiusPx = ctx.displaceRadius;
+    (ctx.inkBleedFilter.uniforms as any).uBlurGrainStrength = ctx.blurGrainStrength;
     (ctx.inkBleedFilter.uniforms as any).uFiberScale = ctx.fiberScale;
     (ctx.inkBleedFilter.uniforms as any).uPreserveAlpha = ctx.preserveAlpha;
     (ctx.inkBleedFilter.uniforms as any).uQuality = ctx.blurQuality;

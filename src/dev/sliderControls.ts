@@ -111,6 +111,7 @@ function initializeSliderValues(): void {
 	
 	updateSliderValue('shading-blur-strength', sceneConfig.shadingBlurStrength);
 	updateSliderValue('shading-blur-quality', sceneConfig.shadingBlurQuality);
+	updateSliderValue('shading-blur-grain', (sceneConfig as any).shadingBlurGrainStrength ?? 1.0);
 	updateSliderValue('shading-background-color', sceneConfig.shadingBackgroundColor);
 	updateSliderValue('shading-background-color-value', decimalToHex(sceneConfig.shadingBackgroundColor));
 	
@@ -195,6 +196,7 @@ function setupSliderControls(): void {
 	// Shading Pass Controls
 	const shadingBlurStrength = document.getElementById('shading-blur-strength') as HTMLInputElement;
 	const shadingBlurQuality = document.getElementById('shading-blur-quality') as HTMLInputElement;
+	const shadingBlurGrain = document.getElementById('shading-blur-grain') as HTMLInputElement;
 	const shadingBackgroundColor = document.getElementById('shading-background-color') as HTMLInputElement;
 	
 	// Ink-bleed Controls
@@ -291,6 +293,14 @@ function setupSliderControls(): void {
 			const value = parseInt((e.target as HTMLInputElement).value);
 			updateValueDisplay('shading-blur-quality', value);
 			globalEngine.updateShadingParams({ blurQuality: value });
+		});
+	}
+
+	if (shadingBlurGrain) {
+		shadingBlurGrain.addEventListener('input', (e) => {
+			const value = parseFloat((e.target as HTMLInputElement).value);
+			updateValueDisplay('shading-blur-grain', value.toFixed(2));
+			globalEngine.updateShadingParams({ blurGrainStrength: value });
 		});
 	}
 	
