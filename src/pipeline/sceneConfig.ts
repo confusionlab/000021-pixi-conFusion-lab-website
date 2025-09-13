@@ -157,12 +157,17 @@ export const DEFAULT_SCENE_CONFIG: SceneConfig = {
 	shadingBlurBeforeWarp: true,
 	// Cloud gradient background parameters
 	shadingUseCloudBackground: true,
-	shadingCloudColors: [0x0a1a3c, 0x1fb2aa, 0xff65a3, 0xffd166], // dark blue → teal → pink → yellow
-	shadingCloudScale: 400,
+	shadingCloudColors: [
+		0x364a3d, // brunswick-green (#364a3dff)
+		0x2b3e30, // brunswick-green-2 (#2b3e30ff)
+		0xa1a8aa, // cadet-gray (#a1a8aaff)
+		0x798c8a  // battleship-gray (#798c8aff)
+	],
+	shadingCloudScale: 500,
 	shadingCloudContrast: 1.0,
-	shadingCloudWarpStrength: 0.05,
-	shadingCloudOctaves: 5,
-	shadingCloudSpeed: 1.0,
+	shadingCloudWarpStrength: 0.2,
+	shadingCloudOctaves: 2,
+	shadingCloudSpeed: 0.1,
 
     // BlurMap post processing params (match HOME_SCENE_CONFIG from landingPageScene.ts)
     blurMapBlurRadius: 90,
