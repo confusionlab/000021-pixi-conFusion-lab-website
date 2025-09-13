@@ -335,6 +335,12 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
         connectionLine.lineStyle(dynamicLineThickness, 0xffffff, 1);
         connectionLine.moveTo(mainCircle.x, mainCircle.y);
         connectionLine.lineTo(cursorCircle.x, cursorCircle.y);
+
+        // Update cloud offset with mouse position every frame
+        engine.updateShadingParams({
+            cloudOffsetX: mouse.x,
+            cloudOffsetY: mouse.y
+        });
     };
 
     // Expose update for engine tick
