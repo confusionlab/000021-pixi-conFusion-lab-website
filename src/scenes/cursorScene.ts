@@ -222,6 +222,7 @@ export function initCursorScene(): void {
 	});
 }
 
+
 // In dev, auto-initialize for convenience on the demo index.html (guarded)
 if (typeof __DEV__ !== 'undefined' && __DEV__) {
 	let __sceneInitialized = false;
