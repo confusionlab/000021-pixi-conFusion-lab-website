@@ -89,9 +89,9 @@ export class RenderPipeline {
 
 // Pass Adapters
 
-export function createBlobAdapter(name: string, inputKey: string, outputKey: string, downscale: number = DEFAULT_BLOB_DOWNSCALE, opts?: { blurRadius?: number; blurQuality?: number; matteThreshold?: number; matteFeather?: number; }): PassHandle<BlobPassContext> & { setParams: (p: { blurRadius?: number; blurQuality?: number; matteThreshold?: number; matteFeather?: number; }) => void } {
+export function createBlobAdapter(name: string, inputKey: string, outputKey: string, downscale: number = DEFAULT_BLOB_DOWNSCALE, opts?: { blurRadius?: number; blurQuality?: number; matteThreshold?: number; matteFeather?: number; }): PassHandle<BlobPassContext> & { setParams: (p: { blurRadius?: number; blurQuality?: number; matteThreshold?: number; matteFeather?: number; }) => void; getParams: () => { blurRadius?: number; blurQuality?: number; matteThreshold?: number; matteFeather?: number; } } {
     let ctxRef: BlobPassContext | undefined;
-    const handle: PassHandle<BlobPassContext> & { setParams: (p: { blurRadius?: number; blurQuality?: number; matteThreshold?: number; matteFeather?: number; }) => void } = {
+    const handle: PassHandle<BlobPassContext> & { setParams: (p: { blurRadius?: number; blurQuality?: number; matteThreshold?: number; matteFeather?: number; }) => void; getParams: () => { blurRadius?: number; blurQuality?: number; matteThreshold?: number; matteFeather?: number; } } = {
         name,
         ctx: undefined as any,
         inputs: [inputKey],
@@ -126,15 +126,24 @@ export function createBlobAdapter(name: string, inputKey: string, outputKey: str
             if (typeof p.blurQuality === 'number') ctxRef.blurQuality = p.blurQuality;
             if (typeof p.matteThreshold === 'number') ctxRef.matteThreshold = p.matteThreshold;
             if (typeof p.matteFeather === 'number') ctxRef.matteFeather = p.matteFeather;
+        },
+        getParams: () => {
+            if (!ctxRef) return {};
+            return {
+                blurRadius: ctxRef.blurRadius,
+                blurQuality: ctxRef.blurQuality,
+                matteThreshold: ctxRef.matteThreshold,
+                matteFeather: ctxRef.matteFeather
+            };
         }
     };
     return handle;
 }
 
 
-export function createBlurredAdapter(name: string, inputKey: string, blurMapKey: string, outputKey: string, downscale: number = DEFAULT_BLURRED_DOWNSCALE, opts?: { blurStrength?: number; blurQuality?: number; noiseGrain?: number; grainSize?: number; grainFPS?: number; }): PassHandle<BlurredPassContext> & { setParams: (p: { blurStrength?: number; blurQuality?: number; noiseGrain?: number; grainSize?: number; grainFPS?: number; }) => void } {
+export function createBlurredAdapter(name: string, inputKey: string, blurMapKey: string, outputKey: string, downscale: number = DEFAULT_BLURRED_DOWNSCALE, opts?: { blurStrength?: number; blurQuality?: number; noiseGrain?: number; grainSize?: number; grainFPS?: number; }): PassHandle<BlurredPassContext> & { setParams: (p: { blurStrength?: number; blurQuality?: number; noiseGrain?: number; grainSize?: number; grainFPS?: number; }) => void; getParams: () => { blurStrength?: number; blurQuality?: number; noiseGrain?: number; grainSize?: number; grainFPS?: number; } } {
     let ctxRef: BlurredPassContext | undefined;
-    const handle: PassHandle<BlurredPassContext> & { setParams: (p: { blurStrength?: number; blurQuality?: number; noiseGrain?: number; grainSize?: number; grainFPS?: number; }) => void } = {
+    const handle: PassHandle<BlurredPassContext> & { setParams: (p: { blurStrength?: number; blurQuality?: number; noiseGrain?: number; grainSize?: number; grainFPS?: number; }) => void; getParams: () => { blurStrength?: number; blurQuality?: number; noiseGrain?: number; grainSize?: number; grainFPS?: number; } } = {
         name,
         ctx: undefined as any,
         inputs: [inputKey, blurMapKey],
@@ -171,12 +180,22 @@ export function createBlurredAdapter(name: string, inputKey: string, blurMapKey:
             if (typeof p.noiseGrain === 'number') ctxRef.noiseGrain = p.noiseGrain;
             if (typeof p.grainSize === 'number') ctxRef.grainSize = p.grainSize;
             if (typeof p.grainFPS === 'number') ctxRef.grainFPS = p.grainFPS;
+        },
+        getParams: () => {
+            if (!ctxRef) return {};
+            return {
+                blurStrength: ctxRef.blurStrength,
+                blurQuality: ctxRef.blurQuality,
+                noiseGrain: ctxRef.noiseGrain,
+                grainSize: ctxRef.grainSize,
+                grainFPS: ctxRef.grainFPS
+            };
         }
     };
     return handle;
 }
 
-export function createWobbleAdapter(name: string, inputKey: string, outputKey: string, opts?: { strengthPx?: number; scale?: number; fps?: number; }): PassHandle<WobblePassContext> & { setParams: (p: { strengthPx?: number; scale?: number; fps?: number; }) => void } {
+export function createWobbleAdapter(name: string, inputKey: string, outputKey: string, opts?: { strengthPx?: number; scale?: number; fps?: number; }): PassHandle<WobblePassContext> & { setParams: (p: { strengthPx?: number; scale?: number; fps?: number; }) => void; getParams: () => { strengthPx?: number; scale?: number; fps?: number; } } {
     let ctxRef: WobblePassContext | undefined;
     const handle = {
         name,
@@ -212,12 +231,20 @@ export function createWobbleAdapter(name: string, inputKey: string, outputKey: s
             if (typeof p.strengthPx === 'number') ctxRef.strengthPx = p.strengthPx;
             if (typeof p.scale === 'number') ctxRef.scale = p.scale;
             if (typeof p.fps === 'number') ctxRef.fps = p.fps;
+        },
+        getParams: () => {
+            if (!ctxRef) return {};
+            return {
+                strengthPx: ctxRef.strengthPx,
+                scale: ctxRef.scale,
+                fps: ctxRef.fps
+            };
         }
-    } as PassHandle<WobblePassContext> & { setParams: (p: { strengthPx?: number; scale?: number; fps?: number; }) => void };
+    } as PassHandle<WobblePassContext> & { setParams: (p: { strengthPx?: number; scale?: number; fps?: number; }) => void; getParams: () => { strengthPx?: number; scale?: number; fps?: number; } };
     return handle;
 }
 
-export function createAntialiasingAdapter(name: string, inputKey: string, outputKey: string, opts?: { strength?: number; quality?: number; sharpenStrength?: number; }): PassHandle<AntialiasingPassContext> & { setParams: (p: { strength?: number; quality?: number; sharpenStrength?: number; }) => void } {
+export function createAntialiasingAdapter(name: string, inputKey: string, outputKey: string, opts?: { strength?: number; quality?: number; sharpenStrength?: number; }): PassHandle<AntialiasingPassContext> & { setParams: (p: { strength?: number; quality?: number; sharpenStrength?: number; }) => void; getParams: () => { strength?: number; quality?: number; sharpenStrength?: number; } } {
     let ctxRef: AntialiasingPassContext | undefined;
     const handle = {
         name,
@@ -253,14 +280,22 @@ export function createAntialiasingAdapter(name: string, inputKey: string, output
             if (typeof p.strength === 'number') ctxRef.strength = p.strength;
             if (typeof p.quality === 'number') ctxRef.quality = p.quality;
             if (typeof p.sharpenStrength === 'number') ctxRef.sharpenStrength = p.sharpenStrength;
+        },
+        getParams: () => {
+            if (!ctxRef) return {};
+            return {
+                strength: ctxRef.strength,
+                quality: ctxRef.quality,
+                sharpenStrength: ctxRef.sharpenStrength
+            };
         }
-    } as PassHandle<AntialiasingPassContext> & { setParams: (p: { strength?: number; quality?: number; sharpenStrength?: number; }) => void };
+    } as PassHandle<AntialiasingPassContext> & { setParams: (p: { strength?: number; quality?: number; sharpenStrength?: number; }) => void; getParams: () => { strength?: number; quality?: number; sharpenStrength?: number; } };
     return handle;
 }
 
-export function createShadingPostAdapter(name: string, shadingKey: string, opts?: { blurStrength?: number; backgroundColor?: number; blurQuality?: number; fiberScale?: number; displaceRadius?: number; fbmOctaves?: number; blurBeforeWarp?: boolean; }): PassHandle<ShadingPassContext> & { setParams: (p: { blurStrength?: number; backgroundColor?: number; blurQuality?: number; fiberScale?: number; displaceRadius?: number; fbmOctaves?: number; blurBeforeWarp?: boolean; }) => void } {
+export function createShadingPostAdapter(name: string, shadingKey: string, opts?: { blurStrength?: number; backgroundColor?: number; blurQuality?: number; fiberScale?: number; displaceRadius?: number; fbmOctaves?: number; blurBeforeWarp?: boolean; }): PassHandle<ShadingPassContext> & { setParams: (p: { blurStrength?: number; backgroundColor?: number; blurQuality?: number; fiberScale?: number; displaceRadius?: number; fbmOctaves?: number; blurBeforeWarp?: boolean; }) => void; getParams: () => { blurStrength?: number; backgroundColor?: number; blurQuality?: number; fiberScale?: number; displaceRadius?: number; fbmOctaves?: number; blurBeforeWarp?: boolean; } } {
     let ctxRef: ShadingPassContext | undefined;
-    const handle: PassHandle<ShadingPassContext> & { setParams: (p: { blurStrength?: number; backgroundColor?: number; blurQuality?: number; fiberScale?: number; preserveAlpha?: boolean; displaceRadius?: number; blurGrainStrength?: number; }) => void } = {
+    const handle: PassHandle<ShadingPassContext> & { setParams: (p: { blurStrength?: number; backgroundColor?: number; blurQuality?: number; fiberScale?: number; displaceRadius?: number; fbmOctaves?: number; blurBeforeWarp?: boolean; }) => void; getParams: () => { blurStrength?: number; backgroundColor?: number; blurQuality?: number; fiberScale?: number; displaceRadius?: number; fbmOctaves?: number; blurBeforeWarp?: boolean; } } = {
         name,
         ctx: undefined as any,
         inputs: [shadingKey],
@@ -301,14 +336,26 @@ export function createShadingPostAdapter(name: string, shadingKey: string, opts?
             if (typeof p.displaceRadius === 'number') ctxRef.displaceRadius = p.displaceRadius;
             if (typeof p.fbmOctaves === 'number') ctxRef.fbmOctaves = p.fbmOctaves;
             if (typeof p.blurBeforeWarp === 'boolean') ctxRef.blurBeforeWarp = p.blurBeforeWarp;
+        },
+        getParams: () => {
+            if (!ctxRef) return {};
+            return {
+                blurStrength: ctxRef.blurStrength,
+                backgroundColor: ctxRef.backgroundColor,
+                blurQuality: ctxRef.blurQuality,
+                fiberScale: ctxRef.fiberScale,
+                displaceRadius: ctxRef.displaceRadius,
+                fbmOctaves: ctxRef.fbmOctaves,
+                blurBeforeWarp: ctxRef.blurBeforeWarp
+            };
         }
     };
     return handle;
 }
 
-export function createCompositeAdapter(name: string, shadingKey: string, alphaKey: string, outputKey: string, overlayImageUrl?: string, opts?: { tileSizePx?: number; overlayStrength?: number; baseMidLift?: number; backgroundColor?: number; debugOverlayOnly?: boolean; FPS?: number; }): PassHandle<CompositePassContext> & { setParams: (p: { tileSizePx?: number; overlayStrength?: number; baseMidLift?: number; backgroundColor?: number; debugOverlayOnly?: boolean; FPS?: number; }) => void } {
+export function createCompositeAdapter(name: string, shadingKey: string, alphaKey: string, outputKey: string, overlayImageUrl?: string, opts?: { tileSizePx?: number; overlayStrength?: number; baseMidLift?: number; backgroundColor?: number; debugOverlayOnly?: boolean; FPS?: number; }): PassHandle<CompositePassContext> & { setParams: (p: { tileSizePx?: number; overlayStrength?: number; baseMidLift?: number; backgroundColor?: number; debugOverlayOnly?: boolean; FPS?: number; }) => void; getParams: () => { tileSizePx?: number; overlayStrength?: number; baseMidLift?: number; backgroundColor?: number; debugOverlayOnly?: boolean; FPS?: number; } } {
     let ctxRef: CompositePassContext | undefined;
-    const handle: PassHandle<CompositePassContext> & { setParams: (p: { tileSizePx?: number; overlayStrength?: number; baseMidLift?: number; backgroundColor?: number; debugOverlayOnly?: boolean; FPS?: number; }) => void } = {
+    const handle: PassHandle<CompositePassContext> & { setParams: (p: { tileSizePx?: number; overlayStrength?: number; baseMidLift?: number; backgroundColor?: number; debugOverlayOnly?: boolean; FPS?: number; }) => void; getParams: () => { tileSizePx?: number; overlayStrength?: number; baseMidLift?: number; backgroundColor?: number; debugOverlayOnly?: boolean; FPS?: number; } } = {
         name,
         ctx: undefined as any,
         inputs: [shadingKey, alphaKey],
@@ -350,14 +397,25 @@ export function createCompositeAdapter(name: string, shadingKey: string, alphaKe
                 ctxRef.FPS = p.FPS;
                 ctxRef.framesPerVariant = Math.max(1, Math.round(60.0 / ctxRef.FPS));
             }
+        },
+        getParams: () => {
+            if (!ctxRef) return {};
+            return {
+                tileSizePx: ctxRef.tileSizePx,
+                overlayStrength: ctxRef.overlayStrength,
+                baseMidLift: ctxRef.baseMidLift,
+                backgroundColor: ctxRef.backgroundColor,
+                debugOverlayOnly: ctxRef.debugOverlayOnly,
+                FPS: ctxRef.FPS
+            };
         }
     };
     return handle;
 }
 
-export function createBlurMapPostAdapter(name: string, blurMapKey: string, opts?: { blurRadius?: number; blurQuality?: number }): PassHandle<BlurMapPassContext> & { setParams: (p: { blurRadius?: number; blurQuality?: number; }) => void } {
+export function createBlurMapPostAdapter(name: string, blurMapKey: string, opts?: { blurRadius?: number; blurQuality?: number }): PassHandle<BlurMapPassContext> & { setParams: (p: { blurRadius?: number; blurQuality?: number; }) => void; getParams: () => { blurRadius?: number; blurQuality?: number; } } {
     let ctxRef: BlurMapPassContext | undefined;
-    const handle: PassHandle<BlurMapPassContext> & { setParams: (p: { blurRadius?: number; blurQuality?: number; }) => void } = {
+    const handle: PassHandle<BlurMapPassContext> & { setParams: (p: { blurRadius?: number; blurQuality?: number; }) => void; getParams: () => { blurRadius?: number; blurQuality?: number; } } = {
         name,
         ctx: undefined as any,
         inputs: [blurMapKey],
@@ -401,6 +459,13 @@ export function createBlurMapPostAdapter(name: string, blurMapKey: string, opts?
             if (!ctxRef) return;
             if (typeof p.blurRadius === 'number') ctxRef.blurRadius = p.blurRadius;
             if (typeof p.blurQuality === 'number') ctxRef.blurQuality = p.blurQuality;
+        },
+        getParams: () => {
+            if (!ctxRef) return {};
+            return {
+                blurRadius: ctxRef.blurRadius,
+                blurQuality: ctxRef.blurQuality
+            };
         }
     };
     return handle;

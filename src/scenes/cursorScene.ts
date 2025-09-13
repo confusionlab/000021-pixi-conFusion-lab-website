@@ -9,8 +9,6 @@ import { getAssetUrl } from '../pipeline/assetUrl';
 import * as PIXI from 'pixi.js';
 import { initSliderControls } from '../dev/sliderControls';
 
-// CursorSceneContainer now extends the standard SceneContainer interface
-
 declare const __DEV__: boolean;
 
 function createCursorScene(app: PIXI.Application, inputManager: InputManagerContext, engine: Engine): SceneContainer {

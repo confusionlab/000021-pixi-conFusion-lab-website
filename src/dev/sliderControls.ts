@@ -82,6 +82,16 @@ function setupBlurControlPanel(): void {
 			console.warn('❌ Engine not available for slider controls');
 		}
 	}, 1000);
+	
+	// Also try to initialize sliders periodically in case engine loads later
+	const retryInterval = setInterval(() => {
+		if (window.pixiRiveEngine && !globalEngine) {
+			globalEngine = window.pixiRiveEngine;
+			setupSliderControls();
+			initializeSliderValues();
+			clearInterval(retryInterval);
+		}
+	}, 500);
 }
 
 /**
@@ -167,13 +177,15 @@ function initializeSliderValues(): void {
  * Get current scene configuration from engine or fallback to default
  */
 function getCurrentSceneConfig() {
-	// Try to get config from the engine if available
+	// Try to get config from the engine if available (this will have current parameter values)
 	if (globalEngine && globalEngine.getSceneConfig) {
+		console.log('🎛️ Getting scene config from engine (includes current parameter values)');
 		return globalEngine.getSceneConfig();
 	}
 	
 	// Try to get config from the global scene object
 	if (window.pixiRiveScene && window.pixiRiveScene.getCurrentSceneConfig) {
+		console.log('🎛️ Getting scene config from global scene object');
 		return window.pixiRiveScene.getCurrentSceneConfig();
 	}
 	

@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Slider Sync Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background: #f0f0f0;
+        }
+        .test-container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        .test-result {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+        }
+        .success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        .slider-test {
+            margin: 10px 0;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        .slider-test label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        .slider-test input {
+            width: 200px;
+            margin-right: 10px;
+        }
+        .slider-test span {
+            font-family: monospace;
+            background: #f8f9fa;
+            padding: 2px 6px;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body>
+    <h1>Slider Sync Test</h1>
+    
+    <div class="test-container">
+        <h2>Test Controls</h2>
+        <button onclick="runTests()">Run Tests</button>
+        <button onclick="clearResults()">Clear Results</button>
+        <button onclick="checkEngineStatus()">Check Engine Status</button>
+    </div>
+    
+    <div class="test-container">
+        <h2>Test Results</h2>
+        <div id="test-results"></div>
+    </div>
+    
+    <div class="test-container">
+        <h2>Slider Value Tests</h2>
+        <div id="slider-tests"></div>
+    </div>
+
+    <script>
+        let testResults = [];
+        
+        function log(message, type = 'info') {
+            const timestamp = new Date().toLocaleTimeString();
+            const result = {
+                timestamp,
+                message,
+                type
+            };
+            testResults.push(result);
+            updateResultsDisplay();
+        }
+        
+        function updateResultsDisplay() {
+            const container = document.getElementById('test-results');
+            container.innerHTML = testResults.map(result => 
+                `<div class="test-result ${result.type}">
+                    <strong>[${result.timestamp}]</strong> ${result.message}
+                </div>`
+            ).join('');
+        }
+        
+        function clearResults() {
+            testResults = [];
+            updateResultsDisplay();
+            document.getElementById('slider-tests').innerHTML = '';
+        }
+        
+        function checkEngineStatus() {
+            log('Checking engine status...', 'info');
+            
+            if (window.pixiRiveEngine) {
+                log('✅ Engine found!', 'success');
+                
+                if (window.pixiRiveEngine.getSceneConfig) {
+                    log('✅ getSceneConfig method available', 'success');
+                    
+                    try {
+                        const config = window.pixiRiveEngine.getSceneConfig();
+                        log(`✅ Scene config retrieved successfully. Keys: ${Object.keys(config).length}`, 'success');
+                        log(`Config preview: ${JSON.stringify(config, null, 2).substring(0, 200)}...`, 'info');
+                    } catch (error) {
+                        log(`❌ Error getting scene config: ${error.message}`, 'error');
+                    }
+                } else {
+                    log('❌ getSceneConfig method not available', 'error');
+                }
+            } else {
+                log('❌ Engine not found', 'error');
+            }
+        }
+        
+        function runTests() {
+            clearResults();
+            log('Starting slider sync tests...', 'info');
+            
+            // Test 1: Check if engine is available
+            if (!window.pixiRiveEngine) {
+                log('❌ Test failed: Engine not available', 'error');
+                return;
+            }
+            
+            log('✅ Engine available', 'success');
+            
+            // Test 2: Check if getSceneConfig works
+            if (!window.pixiRiveEngine.getSceneConfig) {
+                log('❌ Test failed: getSceneConfig method not available', 'error');
+                return;
+            }
+            
+            log('✅ getSceneConfig method available', 'success');
+            
+            // Test 3: Get current scene config
+            let sceneConfig;
+            try {
+                sceneConfig = window.pixiRiveEngine.getSceneConfig();
+                log('✅ Scene config retrieved successfully', 'success');
+            } catch (error) {
+                log(`❌ Test failed: Error getting scene config: ${error.message}`, 'error');
+                return;
+            }
+            
+            // Test 4: Check if sliders exist and have correct values
+            const sliderTests = [
+                { id: 'blob-blur-radius', expected: sceneConfig.blobBlurRadius, name: 'Blob Blur Radius' },
+                { id: 'blob-blur-quality', expected: sceneConfig.blobBlurQuality, name: 'Blob Blur Quality' },
+                { id: 'blob-matte-threshold', expected: sceneConfig.blobMatteThreshold, name: 'Blob Matte Threshold' },
+                { id: 'blob-matte-feather', expected: sceneConfig.blobMatteFeather, name: 'Blob Matte Feather' },
+                { id: 'shading-blur-strength', expected: sceneConfig.shadingBlurStrength, name: 'Shading Blur Strength' },
+                { id: 'shading-blur-quality', expected: sceneConfig.shadingBlurQuality, name: 'Shading Blur Quality' },
+                { id: 'shading-fiber-scale', expected: sceneConfig.shadingFiberScale, name: 'Shading Fiber Scale' },
+                { id: 'shading-displace-radius', expected: sceneConfig.shadingDisplaceRadius, name: 'Shading Displace Radius' },
+                { id: 'shading-fbm-octaves', expected: sceneConfig.shadingFbmOctaves, name: 'Shading FBM Octaves' },
+                { id: 'shading-background-color', expected: sceneConfig.shadingBackgroundColor, name: 'Shading Background Color' },
+                { id: 'blurmap-blur-radius', expected: sceneConfig.blurMapBlurRadius, name: 'BlurMap Blur Radius' },
+                { id: 'blurmap-blur-quality', expected: sceneConfig.blurMapBlurQuality, name: 'BlurMap Blur Quality' },
+                { id: 'wobble-strength', expected: sceneConfig.wobbleStrengthPx, name: 'Wobble Strength' },
+                { id: 'wobble-scale', expected: sceneConfig.wobbleScale, name: 'Wobble Scale' },
+                { id: 'wobble-fps', expected: sceneConfig.wobbleFPS, name: 'Wobble FPS' },
+                { id: 'blurred-strength', expected: sceneConfig.blurredStrength, name: 'Blurred Strength' },
+                { id: 'blurred-quality', expected: sceneConfig.blurredQuality, name: 'Blurred Quality' },
+                { id: 'blurred-noise', expected: sceneConfig.blurredNoiseGrain, name: 'Blurred Noise' },
+                { id: 'blurred-grain-size', expected: sceneConfig.blurredGrainSize, name: 'Blurred Grain Size' },
+                { id: 'blurred-grain-fps', expected: sceneConfig.blurredGrainFPS, name: 'Blurred Grain FPS' },
+                { id: 'composite-tile-size', expected: sceneConfig.compositeTileSizePx, name: 'Composite Tile Size' },
+                { id: 'composite-overlay-strength', expected: sceneConfig.compositeOverlayStrength, name: 'Composite Overlay Strength' },
+                { id: 'composite-base-mid-lift', expected: sceneConfig.compositeBaseMidLift, name: 'Composite Base Mid Lift' },
+                { id: 'composite-background-color', expected: sceneConfig.compositeBackgroundColor, name: 'Composite Background Color' },
+                { id: 'composite-fps', expected: sceneConfig.compositeFps, name: 'Composite FPS' }
+            ];
+            
+            let passedTests = 0;
+            let totalTests = sliderTests.length;
+            
+            const sliderTestsContainer = document.getElementById('slider-tests');
+            sliderTestsContainer.innerHTML = '';
+            
+            sliderTests.forEach(test => {
+                const slider = document.getElementById(test.id);
+                const valueDisplay = document.getElementById(test.id + '-value');
+                
+                if (!slider) {
+                    log(`❌ Slider ${test.id} not found`, 'error');
+                    return;
+                }
+                
+                const actualValue = parseFloat(slider.value);
+                const expectedValue = test.expected;
+                const tolerance = 0.001; // Small tolerance for floating point comparison
+                const isMatch = Math.abs(actualValue - expectedValue) < tolerance;
+                
+                if (isMatch) {
+                    passedTests++;
+                    log(`✅ ${test.name}: ${actualValue} (expected: ${expectedValue})`, 'success');
+                } else {
+                    log(`❌ ${test.name}: ${actualValue} (expected: ${expectedValue})`, 'error');
+                }
+                
+                // Create visual test element
+                const testElement = document.createElement('div');
+                testElement.className = 'slider-test';
+                testElement.innerHTML = `
+                    <label>${test.name}</label>
+                    <input type="range" id="test-${test.id}" min="0" max="${test.expected * 2}" value="${actualValue}" step="0.01">
+                    <span>Actual: ${actualValue}</span>
+                    <span>Expected: ${expectedValue}</span>
+                    <span style="color: ${isMatch ? 'green' : 'red'}">${isMatch ? '✓' : '✗'}</span>
+                `;
+                sliderTestsContainer.appendChild(testElement);
+            });
+            
+            const successRate = (passedTests / totalTests * 100).toFixed(1);
+            log(`Test Results: ${passedTests}/${totalTests} tests passed (${successRate}%)`, 
+                passedTests === totalTests ? 'success' : 'error');
+        }
+        
+        // Auto-run tests when page loads
+        window.addEventListener('load', () => {
+            log('Page loaded, waiting for engine...', 'info');
+            
+            // Wait for engine to be available
+            const checkEngine = setInterval(() => {
+                if (window.pixiRiveEngine) {
+                    clearInterval(checkEngine);
+                    log('Engine detected, running tests in 2 seconds...', 'info');
+                    setTimeout(runTests, 2000);
+                }
+            }, 500);
+            
+            // Timeout after 30 seconds
+            setTimeout(() => {
+                clearInterval(checkEngine);
+                if (!window.pixiRiveEngine) {
+                    log('❌ Engine not detected after 30 seconds', 'error');
+                }
+            }, 30000);
+        });
+    </script>
+</body>
+</html>

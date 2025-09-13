@@ -63,6 +63,8 @@ export class Engine {
     private maxRenderDimension: number;
     // Animation stage control
     private currentAnimationStage: number;
+    // Store the original scene config for reference
+    private sceneConfig: SceneConfig;
 
     constructor(mountContainer?: HTMLElement, maxRenderDimension: number = DEFAULT_MAX_RENDER_DIMENSION, sceneConfig?: Partial<SceneConfig>) {
         console.log('🚀 Engine constructor called', { mountContainer, maxRenderDimension, __DEV__ });
@@ -70,6 +72,9 @@ export class Engine {
         
         // Apply scene configuration with centralized defaults
         const config: SceneConfig = { ...DEFAULT_SCENE_CONFIG, ...sceneConfig } as SceneConfig;
+        
+        // Store the config for reference
+        this.sceneConfig = config;
         
         // Set instance variables from config
         this.usePixi = config.usePixi;
@@ -645,6 +650,131 @@ export class Engine {
      */
     public getAudioStatus(): { main: boolean; shading: boolean; blurMap: boolean } {
         return getRiveAudioStatus(this.riveCanvasManager);
+    }
+
+    /**
+     * Gets the current scene configuration.
+     * This is used by development tools like slider controls to sync with current values.
+     */
+    public getSceneConfig(): SceneConfig {
+        // Return the current configuration used by this engine instance
+        // This includes any runtime parameter updates that have been applied
+        return {
+            // Use stored config values for static properties
+            riveFileUrl: this.sceneConfig.riveFileUrl,
+            overlayImageUrl: this.sceneConfig.overlayImageUrl,
+            
+            // Rendering scales
+            scaleRiveMain: this.sceneConfig.scaleRiveMain,
+            scaleRiveShading: this.sceneConfig.scaleRiveShading,
+            scaleRiveBlurMap: this.sceneConfig.scaleRiveBlurMap,
+            scaleBlob: this.sceneConfig.scaleBlob,
+            scaleBlurred: this.sceneConfig.scaleBlurred,
+            scaleBlurMapPixi: this.sceneConfig.scaleBlurMapPixi,
+            
+            // Layer control flags
+            useRive: getRiveState(this.riveCanvasManager).useRive,
+            usePixi: this.usePixi,
+            riveOnTop: getRiveState(this.riveCanvasManager).riveOnTop,
+            
+            // Animation stage
+            animationStage: this.currentAnimationStage,
+            
+            // PIXI Application settings
+            backgroundColor: this.app.renderer.background?.color || this.sceneConfig.backgroundColor,
+            powerPreference: this.sceneConfig.powerPreference,
+            
+            // Get current parameter values from the pipeline passes
+            // These will reflect any runtime updates made via slider controls
+            ...this.getCurrentPipelineParams(),
+        } as SceneConfig;
+    }
+
+    /**
+     * Gets current parameter values from all pipeline passes.
+     * This ensures sliders reflect the actual current values, not just defaults.
+     */
+    private getCurrentPipelineParams(): Partial<SceneConfig> {
+        const params: Partial<SceneConfig> = {};
+        
+        if (!this.pipeline) return params;
+
+        // Get blob pass parameters
+        const blobHandle = (this.pipeline as any).getPassHandle?.('blob');
+        if (blobHandle && typeof blobHandle.getParams === 'function') {
+            const blobParams = blobHandle.getParams();
+            if (blobParams) {
+                params.blobBlurRadius = blobParams.blurRadius;
+                params.blobBlurQuality = blobParams.blurQuality;
+                params.blobMatteThreshold = blobParams.matteThreshold;
+                params.blobMatteFeather = blobParams.matteFeather;
+            }
+        }
+
+        // Get shading pass parameters
+        const shadingHandle = (this.pipeline as any).getPassHandle?.('shadingPost');
+        if (shadingHandle && typeof shadingHandle.getParams === 'function') {
+            const shadingParams = shadingHandle.getParams();
+            if (shadingParams) {
+                params.shadingBlurStrength = shadingParams.blurStrength;
+                params.shadingBlurQuality = shadingParams.blurQuality;
+                params.shadingBackgroundColor = shadingParams.backgroundColor;
+                params.shadingFiberScale = shadingParams.fiberScale;
+                params.shadingDisplaceRadius = shadingParams.displaceRadius;
+                params.shadingFbmOctaves = shadingParams.fbmOctaves;
+                params.shadingBlurBeforeWarp = shadingParams.blurBeforeWarp;
+            }
+        }
+
+        // Get blur map pass parameters
+        const blurMapHandle = (this.pipeline as any).getPassHandle?.('blurMapPost');
+        if (blurMapHandle && typeof blurMapHandle.getParams === 'function') {
+            const blurMapParams = blurMapHandle.getParams();
+            if (blurMapParams) {
+                params.blurMapBlurRadius = blurMapParams.blurRadius;
+                params.blurMapBlurQuality = blurMapParams.blurQuality;
+            }
+        }
+
+        // Get wobble pass parameters
+        const wobbleHandle = (this.pipeline as any).getPassHandle?.('wobble');
+        if (wobbleHandle && typeof wobbleHandle.getParams === 'function') {
+            const wobbleParams = wobbleHandle.getParams();
+            if (wobbleParams) {
+                params.wobbleStrengthPx = wobbleParams.strengthPx;
+                params.wobbleScale = wobbleParams.scale;
+                params.wobbleFPS = wobbleParams.fps;
+            }
+        }
+
+        // Get blurred pass parameters
+        const blurredHandle = (this.pipeline as any).getPassHandle?.('blurred');
+        if (blurredHandle && typeof blurredHandle.getParams === 'function') {
+            const blurredParams = blurredHandle.getParams();
+            if (blurredParams) {
+                params.blurredStrength = blurredParams.blurStrength;
+                params.blurredQuality = blurredParams.blurQuality;
+                params.blurredNoiseGrain = blurredParams.noiseGrain;
+                params.blurredGrainSize = blurredParams.grainSize;
+                params.blurredGrainFPS = blurredParams.grainFPS;
+            }
+        }
+
+        // Get composite pass parameters
+        const compositeHandle = (this.pipeline as any).getPassHandle?.('composite');
+        if (compositeHandle && typeof compositeHandle.getParams === 'function') {
+            const compositeParams = compositeHandle.getParams();
+            if (compositeParams) {
+                params.compositeTileSizePx = compositeParams.tileSizePx;
+                params.compositeOverlayStrength = compositeParams.overlayStrength;
+                params.compositeBaseMidLift = compositeParams.baseMidLift;
+                params.compositeBackgroundColor = compositeParams.backgroundColor;
+                params.compositeDebugOverlayOnly = compositeParams.debugOverlayOnly;
+                params.compositeFps = compositeParams.FPS;
+            }
+        }
+
+        return params;
     }
 }
 
