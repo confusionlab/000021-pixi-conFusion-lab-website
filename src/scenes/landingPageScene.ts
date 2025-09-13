@@ -143,7 +143,7 @@ const HOME_SCENE_CONFIG: SceneConfig = {
 	shadingDisplacementFbmOctaves: DEFAULT_SCENE_CONFIG.shadingDisplacementFbmOctaves,
 	shadingBlurBeforeWarp: DEFAULT_SCENE_CONFIG.shadingBlurBeforeWarp,
 	// Cloud gradient background parameters
-	shadingUseCloudBackground: DEFAULT_SCENE_CONFIG.shadingUseCloudBackground,
+	shadingUseCloudBackground: false,
 	shadingCloudColors: DEFAULT_SCENE_CONFIG.shadingCloudColors,
 	shadingCloudScale: DEFAULT_SCENE_CONFIG.shadingCloudScale,
 	shadingCloudContrast: DEFAULT_SCENE_CONFIG.shadingCloudContrast,
