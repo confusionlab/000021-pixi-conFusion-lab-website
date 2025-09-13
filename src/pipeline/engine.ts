@@ -222,6 +222,8 @@ export class Engine {
             ...(config as any).shadingCloudWarpStrength !== undefined ? { cloudWarpStrength: (config as any).shadingCloudWarpStrength } : {},
             ...(config as any).shadingCloudOctaves !== undefined ? { cloudOctaves: (config as any).shadingCloudOctaves } : {},
             ...(config as any).shadingCloudSpeed !== undefined ? { cloudSpeed: (config as any).shadingCloudSpeed } : {},
+            ...(config as any).shadingCloudOffsetX !== undefined ? { cloudOffsetX: (config as any).shadingCloudOffsetX } : {},
+            ...(config as any).shadingCloudOffsetY !== undefined ? { cloudOffsetY: (config as any).shadingCloudOffsetY } : {},
         } as any);
         this.pipeline.addPass(shadingPost);
         

@@ -38,6 +38,8 @@ export interface ShadingPassContext {
         cloudWarpStrength: number;   // domain warp strength in UV units (0..0.25 typical)
         cloudOctaves: number;        // simplex fbm octaves (1..8)
         cloudSpeed: number;          // animation speed multiplier for cloud movement
+        cloudOffsetX?: number;       // cloud offset in pixels (X)
+        cloudOffsetY?: number;       // cloud offset in pixels (Y)
 }
 
 export function createShadingPass(
@@ -75,6 +77,8 @@ uniform float uCloudSpeed;       // animation speed multiplier
 uniform float uTime;             // current time for animation
 // Flat background color (used when cloud disabled)
 uniform vec3 uFlatBackgroundColor; // RGB in 0..1
+// Cloud offset in pixels (applied before scaling by uCloudScale)
+uniform vec2 uCloudOffsetPx;     // pixel-space offset for cloud background
 
 #ifdef GL_EXT_shader_texture_lod
 #extension GL_EXT_shader_texture_lod : enable
@@ -328,7 +332,7 @@ void main(){
     if (uCloudEnabled > 0.5) {
         // Base coordinates for clouds in pixel space so scale is resolution-independent
         float cloudFreq = 1.0 / max(uCloudScale, 1e-3);
-        vec2 cloudP = (uv * uViewportSize) * cloudFreq;
+        vec2 cloudP = ((uv * uViewportSize) + uCloudOffsetPx) * cloudFreq;
 
         // Time-based animation for pure morphing (no coordinate shifting)
         float timeOffset = uTime * uCloudSpeed;
@@ -384,6 +388,7 @@ void main(){
         uCloudOctaves: 5.0,
         uCloudSpeed: 1.0,
         uTime: 0.0,
+        uCloudOffsetPx: [0.0, 0.0],
         // Flat background color
         uFlatBackgroundColor: [__bgR__, __bgG__, __bgB__],
     });
@@ -449,6 +454,10 @@ export function renderShadingPass(app: PIXI.Application, ctx: ShadingPassContext
     (ctx.inkBleedFilter.uniforms as any).uCloudWarpStrength = typeof ctx.cloudWarpStrength === 'number' ? ctx.cloudWarpStrength : 0.05;
     (ctx.inkBleedFilter.uniforms as any).uCloudOctaves = Math.max(1, Math.min(8, (ctx.cloudOctaves ?? 5)));
     (ctx.inkBleedFilter.uniforms as any).uCloudSpeed = typeof ctx.cloudSpeed === 'number' ? ctx.cloudSpeed : 1.0;
+    // Cloud offset in pixels
+    const offX = typeof (ctx as any).cloudOffsetX === 'number' ? (ctx as any).cloudOffsetX : 0.0;
+    const offY = typeof (ctx as any).cloudOffsetY === 'number' ? (ctx as any).cloudOffsetY : 0.0;
+    (ctx.inkBleedFilter.uniforms as any).uCloudOffsetPx = [offX, offY];
     (ctx.inkBleedFilter.uniforms as any).uTime = performance.now() * 0.001; // Convert to seconds
     // Update color ramp if provided
     const maxColors = 16;
