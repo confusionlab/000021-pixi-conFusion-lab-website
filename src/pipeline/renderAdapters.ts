@@ -321,8 +321,8 @@ export function createShadingPostAdapter(name: string, shadingKey: string, opts?
             if (typeof opts?.cloudWarpStrength === 'number') ctxRef.cloudWarpStrength = opts.cloudWarpStrength;
             if (typeof opts?.cloudOctaves === 'number') ctxRef.cloudOctaves = opts.cloudOctaves;
             if (typeof opts?.cloudSpeed === 'number') ctxRef.cloudSpeed = opts.cloudSpeed;
-            if (typeof (opts as any)?.cloudOffsetX === 'number') (ctxRef as any).cloudOffsetX = (opts as any).cloudOffsetX;
-            if (typeof (opts as any)?.cloudOffsetY === 'number') (ctxRef as any).cloudOffsetY = (opts as any).cloudOffsetY;
+            if (typeof opts?.cloudOffsetX === 'number') ctxRef.cloudOffsetX = opts.cloudOffsetX;
+            if (typeof opts?.cloudOffsetY === 'number') ctxRef.cloudOffsetY = opts.cloudOffsetY;
         },
         render: (app: PIXI.Application) => {
             if (!ctxRef) return;
@@ -352,8 +352,8 @@ export function createShadingPostAdapter(name: string, shadingKey: string, opts?
             if (typeof p.cloudWarpStrength === 'number') ctxRef.cloudWarpStrength = p.cloudWarpStrength;
             if (typeof p.cloudOctaves === 'number') ctxRef.cloudOctaves = p.cloudOctaves;
             if (typeof p.cloudSpeed === 'number') ctxRef.cloudSpeed = p.cloudSpeed;
-            if (typeof (p as any).cloudOffsetX === 'number') (ctxRef as any).cloudOffsetX = (p as any).cloudOffsetX;
-            if (typeof (p as any).cloudOffsetY === 'number') (ctxRef as any).cloudOffsetY = (p as any).cloudOffsetY;
+            if (typeof p.cloudOffsetX === 'number') ctxRef.cloudOffsetX = p.cloudOffsetX;
+            if (typeof p.cloudOffsetY === 'number') ctxRef.cloudOffsetY = p.cloudOffsetY;
         },
         getParams: () => {
             if (!ctxRef) return {};
@@ -372,8 +372,8 @@ export function createShadingPostAdapter(name: string, shadingKey: string, opts?
                 cloudWarpStrength: ctxRef.cloudWarpStrength,
                 cloudOctaves: ctxRef.cloudOctaves,
                 cloudSpeed: ctxRef.cloudSpeed,
-                cloudOffsetX: (ctxRef as any).cloudOffsetX,
-                cloudOffsetY: (ctxRef as any).cloudOffsetY
+                cloudOffsetX: ctxRef.cloudOffsetX,
+                cloudOffsetY: ctxRef.cloudOffsetY
             };
         }
     };

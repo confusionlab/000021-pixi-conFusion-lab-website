@@ -38,8 +38,8 @@ export interface ShadingPassContext {
         cloudWarpStrength: number;   // domain warp strength in UV units (0..0.25 typical)
         cloudOctaves: number;        // simplex fbm octaves (1..8)
         cloudSpeed: number;          // animation speed multiplier for cloud movement
-        cloudOffsetX?: number;       // cloud offset in pixels (X)
-        cloudOffsetY?: number;       // cloud offset in pixels (Y)
+        cloudOffsetX: number;       // cloud offset in pixels (X)
+        cloudOffsetY: number;       // cloud offset in pixels (Y)
 }
 
 export function createShadingPass(
@@ -429,6 +429,8 @@ void main(){
         cloudWarpStrength: 0.05,
         cloudOctaves: 5,
         cloudSpeed: 1.0,
+        cloudOffsetX: 0.0,
+        cloudOffsetY: 0.0,
     };
 }
 
@@ -455,9 +457,7 @@ export function renderShadingPass(app: PIXI.Application, ctx: ShadingPassContext
     (ctx.inkBleedFilter.uniforms as any).uCloudOctaves = Math.max(1, Math.min(8, (ctx.cloudOctaves ?? 5)));
     (ctx.inkBleedFilter.uniforms as any).uCloudSpeed = typeof ctx.cloudSpeed === 'number' ? ctx.cloudSpeed : 1.0;
     // Cloud offset in pixels
-    const offX = typeof (ctx as any).cloudOffsetX === 'number' ? (ctx as any).cloudOffsetX : 0.0;
-    const offY = typeof (ctx as any).cloudOffsetY === 'number' ? (ctx as any).cloudOffsetY : 0.0;
-    (ctx.inkBleedFilter.uniforms as any).uCloudOffsetPx = [offX, offY];
+    (ctx.inkBleedFilter.uniforms as any).uCloudOffsetPx = [ctx.cloudOffsetX, ctx.cloudOffsetY];
     (ctx.inkBleedFilter.uniforms as any).uTime = performance.now() * 0.001; // Convert to seconds
     // Update color ramp if provided
     const maxColors = 16;

@@ -206,24 +206,25 @@ export class Engine {
 
         // Passes: shading blur (in-place on rtShading)
         const shadingPost = createShadingPostAdapter('shadingPost', 'rtShadingCombined', {
+            // Blur parameters
             blurRadius: config.shadingBlurRadius,
             backgroundColor: config.shadingBackgroundColor,
             blurQuality: config.shadingBlurQuality,
-            // Optional params: allow scene config extension without breaking existing configs
-            ...(config as any).shadingDisplacementScale !== undefined ? { displacementScale: (config as any).shadingDisplacementScale } : {},
-            ...(config as any).shadingDisplacementRadius !== undefined ? { displacementRadius: (config as any).shadingDisplacementRadius } : {},
-            ...(config as any).shadingDisplacementFbmOctaves !== undefined ? { displacementFbmOctaves: (config as any).shadingDisplacementFbmOctaves } : {},
-            ...(config as any).shadingBlurBeforeWarp !== undefined ? { blurBeforeWarp: (config as any).shadingBlurBeforeWarp } : {},
+            // Displacement parameters
+            displacementScale: config.shadingDisplacementScale,
+            displacementRadius: config.shadingDisplacementRadius,
+            displacementFbmOctaves: config.shadingDisplacementFbmOctaves,
+            blurBeforeWarp: config.shadingBlurBeforeWarp,
             // Cloud params from scene config
-            ...(config as any).shadingUseCloudBackground !== undefined ? { useCloudBackground: (config as any).shadingUseCloudBackground } : {},
-            ...(config as any).shadingCloudColors !== undefined ? { cloudColors: (config as any).shadingCloudColors } : {},
-            ...(config as any).shadingCloudScale !== undefined ? { cloudScale: (config as any).shadingCloudScale } : {},
-            ...(config as any).shadingCloudContrast !== undefined ? { cloudContrast: (config as any).shadingCloudContrast } : {},
-            ...(config as any).shadingCloudWarpStrength !== undefined ? { cloudWarpStrength: (config as any).shadingCloudWarpStrength } : {},
-            ...(config as any).shadingCloudOctaves !== undefined ? { cloudOctaves: (config as any).shadingCloudOctaves } : {},
-            ...(config as any).shadingCloudSpeed !== undefined ? { cloudSpeed: (config as any).shadingCloudSpeed } : {},
-            ...(config as any).shadingCloudOffsetX !== undefined ? { cloudOffsetX: (config as any).shadingCloudOffsetX } : {},
-            ...(config as any).shadingCloudOffsetY !== undefined ? { cloudOffsetY: (config as any).shadingCloudOffsetY } : {},
+            useCloudBackground: config.shadingUseCloudBackground,
+            cloudColors: config.shadingCloudColors,
+            cloudScale: config.shadingCloudScale,
+            cloudContrast: config.shadingCloudContrast,
+            cloudWarpStrength: config.shadingCloudWarpStrength,
+            cloudOctaves: config.shadingCloudOctaves,
+            cloudSpeed: config.shadingCloudSpeed,
+            cloudOffsetX: config.shadingCloudOffsetX,
+            cloudOffsetY: config.shadingCloudOffsetY,
         } as any);
         this.pipeline.addPass(shadingPost);
         
@@ -582,7 +583,7 @@ export class Engine {
     /**
      * Updates shading post parameters in real time.
      */
-    public updateShadingParams(params: { blurRadius?: number; backgroundColor?: number; blurQuality?: number; displacementScale?: number; displacementRadius?: number; displacementFbmOctaves?: number; blurBeforeWarp?: boolean; useCloudBackground?: boolean; cloudColors?: number[]; cloudScale?: number; cloudContrast?: number; cloudWarpStrength?: number; cloudOctaves?: number; cloudSpeed?: number; }): void {
+    public updateShadingParams(params: { blurRadius?: number; backgroundColor?: number; blurQuality?: number; displacementScale?: number; displacementRadius?: number; displacementFbmOctaves?: number; blurBeforeWarp?: boolean; useCloudBackground?: boolean; cloudColors?: number[]; cloudScale?: number; cloudContrast?: number; cloudWarpStrength?: number; cloudOctaves?: number; cloudSpeed?: number; cloudOffsetX?: number; cloudOffsetY?: number; }): void {
         this.updateParams('shadingPost', params as any);
     }
 
@@ -740,6 +741,8 @@ export class Engine {
                 params.shadingCloudWarpStrength = shadingParams.cloudWarpStrength;
                 params.shadingCloudOctaves = shadingParams.cloudOctaves;
                 params.shadingCloudSpeed = shadingParams.cloudSpeed;
+                params.shadingCloudOffsetX = shadingParams.cloudOffsetX;
+                params.shadingCloudOffsetY = shadingParams.cloudOffsetY;
             }
         }
 

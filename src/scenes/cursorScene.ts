@@ -233,7 +233,8 @@ const CURSOR_SCENE_CONFIG: SceneConfig = {
 	shadingCloudWarpStrength: DEFAULT_SCENE_CONFIG.shadingCloudWarpStrength,
 	shadingCloudOctaves: DEFAULT_SCENE_CONFIG.shadingCloudOctaves,
 	shadingCloudSpeed: DEFAULT_SCENE_CONFIG.shadingCloudSpeed,
-
+	shadingCloudOffsetX: DEFAULT_SCENE_CONFIG.shadingCloudOffsetX,
+	shadingCloudOffsetY: DEFAULT_SCENE_CONFIG.shadingCloudOffsetY,
 	// BlurMap post processing params
 	blurMapBlurRadius: DEFAULT_SCENE_CONFIG.blurMapBlurRadius,
 	blurMapBlurQuality: DEFAULT_SCENE_CONFIG.blurMapBlurQuality,
