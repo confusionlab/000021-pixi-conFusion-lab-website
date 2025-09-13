@@ -3,28 +3,40 @@ import * as PIXI from 'pixi.js';
 // Note: Default values are now centralized in sceneConfig.ts
 
 export interface ShadingPassContext {
+    // === RENDER TARGETS ===
     rtShading: PIXI.RenderTexture;
     tempRT: PIXI.RenderTexture;
     sourceSprite: PIXI.Sprite;  // uses rtShading with ink-bleed filter
     copySprite: PIXI.Sprite;    // uses tempRT without filters to copy back
+    
+    // === FILTERS ===
     inkBleedFilter: PIXI.Filter; // now warp-only
     blurFilter: PIXI.BlurFilter; // Pixi's clean separable blur
-    // Parameters (back-compat names kept)
-    blurStrength: number;       // maps to bleedRadiusPx
-    displaceRadius: number;     // displacement radius in pixels (separate from blur)
-    backgroundColor: number;    // currently unused but preserved
-    blurQuality: number;        // quality multiplier
-    // Tunables
-    fiberScale: number;
-    fbmOctaves?: number;        // integer 1..8 controlling turbulence complexity
-    blurBeforeWarp?: boolean;   // if true, apply blur then warp; else warp then blur
-    // Cloud gradient background options
-    useCloudBackground?: boolean; // when true, ignore sampler and draw gradient cloud
-    cloudColors?: number[];       // array of hex colors (0xRRGGBB)
-    cloudScale?: number;          // frequency scale of cloud noise (larger = coarser)
-    cloudContrast?: number;       // contrast shaping power (>1 increases contrast)
-    cloudWarpStrength?: number;   // domain warp strength in UV units (0..0.25 typical)
-    cloudOctaves?: number;        // simplex fbm octaves (1..8)
+
+    // === BLUR vs DISPLACEMENT ORDER ===
+    blurBeforeWarp: boolean;     // if true, apply blur then warp; else warp then blur
+
+        // === BLUR EFFECTS ===
+        blurRadius: number;          // blur strength in pixels (renamed from blurStrength)
+        blurQuality: number;         // quality multiplier for blur
+        
+        // === DISPLACEMENT EFFECTS ===
+        displacementRadius: number;  // displacement radius in pixels (renamed from displaceRadius)
+        displacementScale: number;          // noise frequency scale for displacement
+        displacementFbmOctaves: number;          // integer 1..8 controlling turbulence complexity
+    
+    // === BACKGROUND ===
+    useCloudBackground: boolean; // when true, ignore sampler and draw gradient cloud
+
+        // === SOLID BACKGROUND ===
+        solidBackgroundColor: number;      // flat background color (currently unused but preserved)
+        
+        // === CLOUD GRADIENT (when useCloudBackground is true) ===
+        cloudColors: number[];       // array of hex colors (0xRRGGBB)
+        cloudScale: number;          // frequency scale of cloud noise (larger = coarser)
+        cloudContrast: number;       // contrast shaping power (>1 increases contrast)
+        cloudWarpStrength: number;   // domain warp strength in UV units (0..0.25 typical)
+        cloudOctaves: number;        // simplex fbm octaves (1..8)
 }
 
 export function createShadingPass(
@@ -271,7 +283,7 @@ void main(){
         blurBeforeWarp: true, // Will be overridden by context values
         // Cloud defaults (disabled by default)
         useCloudBackground: false,
-        cloudColors: undefined,
+        cloudColors: [],
         cloudScale: 400.0,
         cloudContrast: 1.0,
         cloudWarpStrength: 0.05,
