@@ -9,22 +9,6 @@ import { getAssetUrl } from '../pipeline/assetUrl';
 import * as PIXI from 'pixi.js';
 import { initSliderControls } from '../dev/sliderControls';
 
-declare global {
-	interface Window {
-		pixiRiveScene?: {
-			initPixiRiveScenes: () => void;
-			setAnimationStage: (stage: number) => void;
-			getAnimationStage: () => number;
-			getCurrentSceneConfig: () => any;
-			getAvailableScenes?: () => string[];
-		};
-		pixiRiveEngine?: {
-			setAnimationStage: (stage: number) => void;
-			getAnimationStage: () => number;
-		};
-	}
-}
-
 declare const __DEV__: boolean;
 
 function createCursorScene(app: PIXI.Application, inputManager: InputManagerContext, engine: Engine): PIXI.Container {
@@ -234,26 +218,6 @@ export function initCursorScene(): void {
 		console.log('🎬 Mounting CursorScene to node:', node);
 		mountPixiRive(node, undefined, CURSOR_SCENE_CONFIG);
 	});
-}
-
-// Expose global for the embed to call
-if (typeof window !== 'undefined') {
-	window.pixiRiveScene = {
-        ...(window.pixiRiveScene ?? {}),
-		initPixiRiveScenes: initCursorScene,
-		// Helper function to control animation stage from console
-		setAnimationStage: (stage: number) => {
-			window.pixiRiveEngine!.setAnimationStage(stage);
-			console.log('🎬 Animation stage set to:', stage);
-		},
-		getAnimationStage: () => {
-			const stage = window.pixiRiveEngine!.getAnimationStage();
-			console.log('🎬 Current animation stage:', stage);
-			return stage;
-		},
-		// Expose current scene configuration for slider controls
-		getCurrentSceneConfig: () => CURSOR_SCENE_CONFIG
-	};
 }
 
 // In dev, auto-initialize for convenience on the demo index.html (guarded)

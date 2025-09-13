@@ -374,8 +374,10 @@ export class Engine {
         // Start unified animation loop for scene + pipeline
         this.startAnimationLoop();
         
-        // Expose engine globally for scene access and slider controls
-        (window as any).pixiRiveEngine = this;
+        // Expose engine globally for development tools only
+        if (__DEV__) {
+            (window as any).pixiRiveEngine = this;
+        }
     }
 
 

@@ -87,8 +87,8 @@ async function loadScene(sceneName: string): Promise<void> {
     }
 }
 
-// Expose available scenes globally for the control panel
-if (typeof window !== 'undefined') {
+// Expose available scenes globally for the control panel (development only)
+if (typeof window !== 'undefined' && __DEV__) {
     window.pixiRiveScene = {
         ...(window.pixiRiveScene ?? {}),
         getAvailableScenes: getAvailableScenes

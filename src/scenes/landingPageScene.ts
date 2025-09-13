@@ -9,22 +9,6 @@ import { getAssetUrl } from '../pipeline/assetUrl';
 import * as PIXI from 'pixi.js';
 import { initSliderControls } from '../dev/sliderControls';
 
-declare global {
-	interface Window {
-		pixiRiveScene?: {
-			initPixiRiveScenes: () => void;
-			setAnimationStage: (stage: number) => void;
-			getAnimationStage: () => number;
-			getCurrentSceneConfig: () => any;
-			getAvailableScenes?: () => string[];
-		};
-		pixiRiveEngine?: {
-			setAnimationStage: (stage: number) => void;
-			getAnimationStage: () => number;
-		};
-	}
-}
-
 declare const __DEV__: boolean;
 
 function createSimpleTaggedScene(app: PIXI.Application, inputManager: InputManagerContext, engine: Engine): PIXI.Container {
@@ -176,26 +160,6 @@ export function initPixiRiveScenes(): void {
 		console.log('🎬 Mounting PixiRive to node:', node);
 		mountPixiRive(node, undefined, HOME_SCENE_CONFIG);
 	});
-}
-
-// Expose a tiny global for the embed to call
-if (typeof window !== 'undefined') {
-	window.pixiRiveScene = {
-        ...(window.pixiRiveScene ?? {}),
-		initPixiRiveScenes,
-		// Helper function to control animation stage from console
-		setAnimationStage: (stage: number) => {
-			window.pixiRiveEngine!.setAnimationStage(stage);
-			console.log('🎬 Animation stage set to:', stage);
-		},
-		getAnimationStage: () => {
-			const stage = window.pixiRiveEngine!.getAnimationStage();
-			console.log('🎬 Current animation stage:', stage);
-			return stage;
-		},
-		// Expose current scene configuration for slider controls
-		getCurrentSceneConfig: () => HOME_SCENE_CONFIG
-	};
 }
 
 // In dev, auto-initialize for convenience on the demo index.html (guarded)

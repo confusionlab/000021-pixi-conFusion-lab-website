@@ -10,22 +10,6 @@ import * as PIXI from 'pixi.js';
 import { initSliderControls } from '../dev/sliderControls';
 import { gsap } from 'gsap';
 
-declare global {
-    interface Window {
-        pixiRiveScene?: {
-            initPixiRiveScenes: () => void;
-            setAnimationStage: (stage: number) => void;
-            getAnimationStage: () => number;
-            getCurrentSceneConfig: () => any;
-            getAvailableScenes?: () => string[];
-        };
-        pixiRiveEngine?: {
-            setAnimationStage: (stage: number) => void;
-            getAnimationStage: () => number;
-        };
-    }
-}
-
 declare const __DEV__: boolean;
 
 function createElasticBlobScene(app: PIXI.Application, inputManager: InputManagerContext, engine: Engine): PIXI.Container {
@@ -466,20 +450,6 @@ export function initElasticBlobScene(): void {
         if (!(node instanceof HTMLElement)) return;
         mountPixiRive(node, undefined, ELASTIC_BLOB_SCENE_CONFIG);
     });
-}
-
-if (typeof window !== 'undefined') {
-    window.pixiRiveScene = {
-        ...(window.pixiRiveScene ?? {}),
-        initPixiRiveScenes: initElasticBlobScene,
-        setAnimationStage: (stage: number) => {
-            window.pixiRiveEngine!.setAnimationStage(stage);
-        },
-        getAnimationStage: () => {
-            return window.pixiRiveEngine!.getAnimationStage();
-        },
-        getCurrentSceneConfig: () => ELASTIC_BLOB_SCENE_CONFIG
-    };
 }
 
 if (typeof __DEV__ !== 'undefined' && __DEV__) {
