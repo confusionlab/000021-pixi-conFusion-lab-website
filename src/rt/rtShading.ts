@@ -58,6 +58,8 @@ uniform float uCloudScale;       // frequency scale (pixels per feature)
 uniform float uCloudContrast;    // contrast pow
 uniform float uCloudWarpStrength;// UV warp amount (0..0.5 typical)
 uniform float uCloudOctaves;     // 1..8
+// Flat background color (used when cloud disabled)
+uniform vec3 uFlatBackgroundColor; // RGB in 0..1
 
 #ifdef GL_EXT_shader_texture_lod
 #extension GL_EXT_shader_texture_lod : enable
@@ -187,7 +189,8 @@ void main(){
     vec2 dispUV = noiseVec * dispPx * inputSize.zw; // convert px -> UV
     vec2 warpedUV = clamp(uv + dispUV, vec2(0.0), vec2(1.0));
 
-    // Optional cloud background path
+    // Compute background color: cloud gradient or flat color
+    vec3 bgCol;
     if (uCloudEnabled > 0.5) {
         // Base coordinates for clouds in pixel space so scale is resolution-independent
         float cloudFreq = 1.0 / max(uCloudScale, 1e-3);
@@ -204,15 +207,22 @@ void main(){
         val = 0.5 * (val + 1.0);
         // Contrast shaping
         val = pow(clamp(val, 0.0, 1.0), max(uCloudContrast, 1e-3));
-        vec3 col = sampleColorRamp(val);
-        gl_FragColor = vec4(col, 1.0);
+        bgCol = sampleColorRamp(val);
     } else {
-        // Output only the warped source; downstream Pixi BlurFilter will apply clean separable blur
-        gl_FragColor = texture2D(uSampler, warpedUV);
+        bgCol = uFlatBackgroundColor;
     }
+    // Composite background first, then the warped source using its alpha
+    vec4 srcCol = texture2D(uSampler, warpedUV);
+    vec3 outRgb = mix(bgCol, srcCol.rgb, srcCol.a);
+    gl_FragColor = vec4(outRgb, 1.0);
 }
 `;
 
+    // Initialize flat background color uniform from provided backgroundColor
+    const __bg__ = (backgroundColor >>> 0);
+    const __bgR__ = ((__bg__ >> 16) & 0xFF) / 255;
+    const __bgG__ = ((__bg__ >> 8) & 0xFF) / 255;
+    const __bgB__ = (__bg__ & 0xFF) / 255;
     const inkBleedFilter = new PIXI.Filter(undefined, frag, {
         uViewportSize: [app.renderer.width, app.renderer.height],
         uDisplaceRadiusPx: blurStrength,
@@ -226,6 +236,8 @@ void main(){
         uCloudContrast: 1.0,
         uCloudWarpStrength: 0.05,
         uCloudOctaves: 5.0,
+        // Flat background color
+        uFlatBackgroundColor: [__bgR__, __bgG__, __bgB__],
     });
 
     const blurFilter = new PIXI.BlurFilter();
@@ -307,6 +319,12 @@ export function renderShadingPass(app: PIXI.Application, ctx: ShadingPassContext
     }
     (ctx.inkBleedFilter.uniforms as any).uCloudColorCount = count;
     (ctx.inkBleedFilter.uniforms as any).uCloudColors = colorArray;
+    // Keep flat background color uniform in sync with context backgroundColor
+    const __bgc__ = (ctx.backgroundColor >>> 0);
+    const __r__ = ((__bgc__ >> 16) & 0xFF) / 255;
+    const __g__ = ((__bgc__ >> 8) & 0xFF) / 255;
+    const __b__ = (__bgc__ & 0xFF) / 255;
+    (ctx.inkBleedFilter.uniforms as any).uFlatBackgroundColor = [__r__, __g__, __b__];
     // Update Pixi blur filter params for clean blur
     ctx.blurFilter.blur = ctx.blurStrength;
     ctx.blurFilter.quality = ctx.blurQuality;
