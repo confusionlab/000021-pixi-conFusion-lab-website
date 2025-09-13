@@ -50,7 +50,7 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
     let hoveringWithMargin = false;
     
     // Shader parameter animation state
-    const animatedShaderParams = { shadingBlurStrength: 8,  displacementRadius: 60};
+    const animatedShaderParams = { shadingBlurRadius: 8,  displacementRadius: 60};
 
     // Main circle (center blob)
     const mainCircle = createTaggedGraphics('main');
@@ -178,7 +178,7 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
                 });
                 // Animate shading blur strength to 10 on hover
                 gsap.to(animatedShaderParams, {
-                    shadingBlurStrength: 8,
+                    shadingBlurRadius: 8,
                     displacementRadius: 6,
                     duration: 0.8,
                     ease: "elastic.out(1, 0.4)",
@@ -186,8 +186,8 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
                     onUpdate: function() {
                         // Update engine parameters
                         engine.updateShadingParams({
-                            blurStrength: animatedShaderParams.shadingBlurStrength,
-                            displaceRadius: animatedShaderParams.displacementRadius
+                            blurRadius: animatedShaderParams.shadingBlurRadius,
+                            displacementRadius: animatedShaderParams.displacementRadius
                         });
                     }
                 });
@@ -213,7 +213,7 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
                 });
                 // Animate shading blur strength back to 30 when not hovering
                 gsap.to(animatedShaderParams, {
-                    shadingBlurStrength: 90,
+                    shadingBlurRadius: 90,
                     displacementRadius: 60,
                     duration: 0.8,
                     ease: "elastic.out(1, 0.4)",
@@ -221,8 +221,8 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
                     onUpdate: function() {
                         // Update engine parameters
                         engine.updateShadingParams({
-                            blurStrength: animatedShaderParams.shadingBlurStrength,
-                            displaceRadius: animatedShaderParams.displacementRadius
+                            blurRadius: animatedShaderParams.shadingBlurRadius,
+                            displacementRadius: animatedShaderParams.displacementRadius
                         });
                     }
                 });
@@ -429,13 +429,13 @@ const ELASTIC_BLOB_SCENE_CONFIG: SceneConfig = {
 	compositeFps: DEFAULT_SCENE_CONFIG.compositeFps,
 
 	// Shading post params
-	shadingBlurStrength: 30,
+	shadingBlurRadius: 30,
 	shadingBackgroundColor: 0xBBC2C5,
 	shadingBlurQuality: 8,
 	// Ink-bleed parameters
-	shadingFiberScale: 20,
-	shadingDisplaceRadius: 60,
-	shadingFbmOctaves: 5,
+	shadingDisplacementScale: 20,
+	shadingDisplacementRadius: 60,
+	shadingDisplacementFbmOctaves: 5,
 	shadingBlurBeforeWarp: true,
 	// Cloud gradient background parameters
 	shadingUseCloudBackground: DEFAULT_SCENE_CONFIG.shadingUseCloudBackground,

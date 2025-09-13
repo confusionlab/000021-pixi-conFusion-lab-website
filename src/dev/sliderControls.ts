@@ -127,15 +127,15 @@ function initializeSliderValues(): void {
 	updateSliderValue('blob-matte-threshold', sceneConfig.blobMatteThreshold);
 	updateSliderValue('blob-matte-feather', sceneConfig.blobMatteFeather);
 	
-	updateSliderValue('shading-blur-strength', sceneConfig.shadingBlurStrength);
+	updateSliderValue('shading-blur-strength', sceneConfig.shadingBlurRadius);
 	updateSliderValue('shading-blur-quality', sceneConfig.shadingBlurQuality);
 	updateSliderValue('shading-background-color', sceneConfig.shadingBackgroundColor);
 	updateSliderValue('shading-background-color-value', decimalToHex(sceneConfig.shadingBackgroundColor));
 	
 	// Ink-bleed parameters (with defaults if not in config)
-	updateSliderValue('shading-fiber-scale', (sceneConfig as any).shadingFiberScale ?? 6.0);
-	updateSliderValue('shading-displace-radius', (sceneConfig as any).shadingDisplaceRadius ?? sceneConfig.shadingBlurStrength ?? 60);
-	updateSliderValue('shading-fbm-octaves', (sceneConfig as any).shadingFbmOctaves ?? 5);
+	updateSliderValue('shading-fiber-scale', (sceneConfig as any).shadingDisplacementScale ?? 6.0);
+	updateSliderValue('shading-displace-radius', (sceneConfig as any).shadingDisplacementRadius ?? sceneConfig.shadingBlurRadius ?? 60);
+	updateSliderValue('shading-fbm-octaves', (sceneConfig as any).shadingDisplacementFbmOctaves ?? 5);
 	
 	// Initialize checkbox for blur before warp
 	const shadingBlurBeforeWarp = document.getElementById('shading-blur-before-warp') as HTMLInputElement;
@@ -305,7 +305,7 @@ function setupSliderControls(): void {
 		shadingBlurStrength.addEventListener('input', (e) => {
 			const value = parseInt((e.target as HTMLInputElement).value);
 			updateValueDisplay('shading-blur-strength', value);
-			globalEngine.updateShadingParams({ blurStrength: value });
+			globalEngine.updateShadingParams({ blurRadius: value });
 		});
 	}
 	
@@ -331,7 +331,7 @@ function setupSliderControls(): void {
 		shadingFiberScale.addEventListener('input', (e) => {
 			const value = parseFloat((e.target as HTMLInputElement).value);
 			updateValueDisplay('shading-fiber-scale', value.toFixed(1));
-			globalEngine.updateShadingParams({ fiberScale: value });
+			globalEngine.updateShadingParams({ displacementScale: value });
 		});
 	}
 	
@@ -340,7 +340,7 @@ function setupSliderControls(): void {
 		shadingDisplaceRadius.addEventListener('input', (e) => {
 			const value = parseInt((e.target as HTMLInputElement).value);
 			updateValueDisplay('shading-displace-radius', value);
-			globalEngine.updateShadingParams({ displaceRadius: value });
+			globalEngine.updateShadingParams({ displacementRadius: value });
 		});
 	}
 
@@ -348,7 +348,7 @@ function setupSliderControls(): void {
 		shadingFbmOctaves.addEventListener('input', (e) => {
 			const value = parseInt((e.target as HTMLInputElement).value);
 			updateValueDisplay('shading-fbm-octaves', value);
-			globalEngine.updateShadingParams({ fbmOctaves: value });
+			globalEngine.updateShadingParams({ displacementFbmOctaves: value });
 		});
 	}
 

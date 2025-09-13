@@ -134,13 +134,13 @@ const HOME_SCENE_CONFIG: SceneConfig = {
 	compositeFps: DEFAULT_SCENE_CONFIG.compositeFps,  // 6 FPS for tile animation (changes every 0.1 seconds)
 
 	// Shading post params (mirror rtShading defaults)
-	shadingBlurStrength: DEFAULT_SCENE_CONFIG.shadingBlurStrength,
+	shadingBlurRadius: DEFAULT_SCENE_CONFIG.shadingBlurRadius,
 	shadingBackgroundColor: DEFAULT_SCENE_CONFIG.shadingBackgroundColor,
 	shadingBlurQuality: DEFAULT_SCENE_CONFIG.shadingBlurQuality,
 	// Ink-bleed parameters
-	shadingFiberScale: DEFAULT_SCENE_CONFIG.shadingFiberScale,
-	shadingDisplaceRadius: DEFAULT_SCENE_CONFIG.shadingDisplaceRadius,
-	shadingFbmOctaves: DEFAULT_SCENE_CONFIG.shadingFbmOctaves,
+	shadingDisplacementScale: DEFAULT_SCENE_CONFIG.shadingDisplacementScale,
+	shadingDisplacementRadius: DEFAULT_SCENE_CONFIG.shadingDisplacementRadius,
+	shadingDisplacementFbmOctaves: DEFAULT_SCENE_CONFIG.shadingDisplacementFbmOctaves,
 	shadingBlurBeforeWarp: DEFAULT_SCENE_CONFIG.shadingBlurBeforeWarp,
 	// Cloud gradient background parameters
 	shadingUseCloudBackground: DEFAULT_SCENE_CONFIG.shadingUseCloudBackground,

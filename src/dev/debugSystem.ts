@@ -37,7 +37,7 @@ export function initializeDebugSystem(
         onTogglePerformanceMonitoring?: () => void;
         onTogglePerformanceOverlay?: () => void;
         onUpdateBlobParams?: (params: { blurRadius?: number; blurQuality?: number; matteThreshold?: number; matteFeather?: number }) => void;
-        onUpdateShadingParams?: (params: { blurStrength?: number; backgroundColor?: number; blurQuality?: number }) => void;
+        onUpdateShadingParams?: (params: { blurRadius?: number; backgroundColor?: number; blurQuality?: number }) => void;
         onUpdateBlurMapParams?: (params: { blurRadius?: number; blurQuality?: number }) => void;
         onIncrementAnimationStage?: () => void;
         onDecrementAnimationStage?: () => void;

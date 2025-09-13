@@ -274,15 +274,14 @@ void main(){
         copySprite,
         inkBleedFilter,
         blurFilter,
-        blurStrength,
-        displaceRadius: blurStrength,
-        backgroundColor,
-        blurQuality,
-        fiberScale: 6.0, // Will be overridden by context values
-        fbmOctaves: 5,    // Will be overridden by context values
         blurBeforeWarp: true, // Will be overridden by context values
-        // Cloud defaults (disabled by default)
+        blurRadius: blurStrength,
+        blurQuality,
+        displacementRadius: blurStrength,
+        displacementScale: 6.0, // Will be overridden by context values
+        displacementFbmOctaves: 5,    // Will be overridden by context values
         useCloudBackground: false,
+        solidBackgroundColor: backgroundColor,
         cloudColors: [],
         cloudScale: 400.0,
         cloudContrast: 1.0,
@@ -302,9 +301,9 @@ export function renderShadingPass(app: PIXI.Application, ctx: ShadingPassContext
 
     // Update uniforms
     (ctx.inkBleedFilter.uniforms as any).uViewportSize = [app.renderer.width, app.renderer.height];
-    (ctx.inkBleedFilter.uniforms as any).uDisplaceRadiusPx = ctx.displaceRadius;
-    (ctx.inkBleedFilter.uniforms as any).uFiberScale = ctx.fiberScale;
-    (ctx.inkBleedFilter.uniforms as any).uFbmOctaves = Math.max(1, Math.min(8, ctx.fbmOctaves || 5));
+    (ctx.inkBleedFilter.uniforms as any).uDisplaceRadiusPx = ctx.displacementRadius;
+    (ctx.inkBleedFilter.uniforms as any).uFiberScale = ctx.displacementScale;
+    (ctx.inkBleedFilter.uniforms as any).uFbmOctaves = Math.max(1, Math.min(8, ctx.displacementFbmOctaves || 5));
     // Cloud uniforms
     const cloudEnabled = !!ctx.useCloudBackground;
     (ctx.inkBleedFilter.uniforms as any).uCloudEnabled = cloudEnabled ? 1.0 : 0.0;
@@ -331,14 +330,14 @@ export function renderShadingPass(app: PIXI.Application, ctx: ShadingPassContext
     }
     (ctx.inkBleedFilter.uniforms as any).uCloudColorCount = count;
     (ctx.inkBleedFilter.uniforms as any).uCloudColors = colorArray;
-    // Keep flat background color uniform in sync with context backgroundColor
-    const __bgc__ = (ctx.backgroundColor >>> 0);
+    // Keep flat background color uniform in sync with context solidBackgroundColor
+    const __bgc__ = (ctx.solidBackgroundColor >>> 0);
     const __r__ = ((__bgc__ >> 16) & 0xFF) / 255;
     const __g__ = ((__bgc__ >> 8) & 0xFF) / 255;
     const __b__ = (__bgc__ & 0xFF) / 255;
     (ctx.inkBleedFilter.uniforms as any).uFlatBackgroundColor = [__r__, __g__, __b__];
     // Update Pixi blur filter params for clean blur
-    ctx.blurFilter.blur = ctx.blurStrength;
+    ctx.blurFilter.blur = ctx.blurRadius;
     ctx.blurFilter.quality = ctx.blurQuality;
 
     // Ensure filter order matches desired pipeline

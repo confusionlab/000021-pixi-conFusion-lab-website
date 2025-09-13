@@ -206,13 +206,13 @@ export class Engine {
 
         // Passes: shading blur (in-place on rtShading)
         const shadingPost = createShadingPostAdapter('shadingPost', 'rtShadingCombined', {
-            blurStrength: config.shadingBlurStrength,
+            blurRadius: config.shadingBlurRadius,
             backgroundColor: config.shadingBackgroundColor,
             blurQuality: config.shadingBlurQuality,
             // Optional params: allow scene config extension without breaking existing configs
-            ...(config as any).shadingFiberScale !== undefined ? { fiberScale: (config as any).shadingFiberScale } : {},
-            ...(config as any).shadingDisplaceRadius !== undefined ? { displaceRadius: (config as any).shadingDisplaceRadius } : {},
-            ...(config as any).shadingFbmOctaves !== undefined ? { fbmOctaves: (config as any).shadingFbmOctaves } : {},
+            ...(config as any).shadingDisplacementScale !== undefined ? { displacementScale: (config as any).shadingDisplacementScale } : {},
+            ...(config as any).shadingDisplacementRadius !== undefined ? { displacementRadius: (config as any).shadingDisplacementRadius } : {},
+            ...(config as any).shadingDisplacementFbmOctaves !== undefined ? { displacementFbmOctaves: (config as any).shadingDisplacementFbmOctaves } : {},
             ...(config as any).shadingBlurBeforeWarp !== undefined ? { blurBeforeWarp: (config as any).shadingBlurBeforeWarp } : {},
             // Cloud params from scene config
             ...(config as any).shadingUseCloudBackground !== undefined ? { useCloudBackground: (config as any).shadingUseCloudBackground } : {},
@@ -579,7 +579,7 @@ export class Engine {
     /**
      * Updates shading post parameters in real time.
      */
-    public updateShadingParams(params: { blurStrength?: number; backgroundColor?: number; blurQuality?: number; fiberScale?: number; displaceRadius?: number; fbmOctaves?: number; blurBeforeWarp?: boolean; }): void {
+    public updateShadingParams(params: { blurRadius?: number; backgroundColor?: number; blurQuality?: number; displacementScale?: number; displacementRadius?: number; displacementFbmOctaves?: number; blurBeforeWarp?: boolean; }): void {
         this.updateParams('shadingPost', params as any);
     }
 
@@ -723,12 +723,12 @@ export class Engine {
         if (shadingHandle && typeof shadingHandle.getParams === 'function') {
             const shadingParams = shadingHandle.getParams();
             if (shadingParams) {
-                params.shadingBlurStrength = shadingParams.blurStrength;
+                params.shadingBlurRadius = shadingParams.blurRadius;
                 params.shadingBlurQuality = shadingParams.blurQuality;
                 params.shadingBackgroundColor = shadingParams.backgroundColor;
-                params.shadingFiberScale = shadingParams.fiberScale;
-                params.shadingDisplaceRadius = shadingParams.displaceRadius;
-                params.shadingFbmOctaves = shadingParams.fbmOctaves;
+                params.shadingDisplacementScale = shadingParams.displacementScale;
+                params.shadingDisplacementRadius = shadingParams.displacementRadius;
+                params.shadingDisplacementFbmOctaves = shadingParams.displacementFbmOctaves;
                 params.shadingBlurBeforeWarp = shadingParams.blurBeforeWarp;
             }
         }

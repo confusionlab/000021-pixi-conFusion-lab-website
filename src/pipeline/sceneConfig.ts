@@ -62,13 +62,13 @@ export interface SceneConfig {
 	compositeFps: number;
 
 	// Shading post params
-	shadingBlurStrength: number;
+	shadingBlurRadius: number;
 	shadingBackgroundColor: number;
 	shadingBlurQuality: number;
 	// Ink-bleed parameters
-	shadingFiberScale: number;
-	shadingDisplaceRadius: number;
-	shadingFbmOctaves: number;
+	shadingDisplacementScale: number;
+	shadingDisplacementRadius: number;
+	shadingDisplacementFbmOctaves: number;
 	shadingBlurBeforeWarp: boolean;
 	// Cloud gradient background parameters
 	shadingUseCloudBackground: boolean;
@@ -146,13 +146,13 @@ export const DEFAULT_SCENE_CONFIG: SceneConfig = {
     compositeFps: 3.0,
 
 	// Shading post params (match HOME_SCENE_CONFIG from landingPageScene.ts)
-	shadingBlurStrength: 45,
+	shadingBlurRadius: 45,
 	shadingBackgroundColor: 0xBBC2C5,
 	shadingBlurQuality: 5,
 	// Ink-bleed parameters
-	shadingFiberScale: 20,
-	shadingDisplaceRadius: 20,
-	shadingFbmOctaves: 5,
+	shadingDisplacementScale: 20,
+	shadingDisplacementRadius: 20,
+	shadingDisplacementFbmOctaves: 5,
 	shadingBlurBeforeWarp: true,
 	// Cloud gradient background parameters
 	shadingUseCloudBackground: true,
