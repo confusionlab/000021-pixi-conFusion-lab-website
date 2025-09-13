@@ -7,8 +7,6 @@ declare global {
 	interface Window {
 		pixiRiveScene?: {
 			initPixiRiveScenes: () => void;
-			setAnimationStage: (stage: number) => void;
-			getAnimationStage: () => number;
 			getCurrentSceneConfig: () => any;
 			getAvailableScenes?: () => string[];
 		};

@@ -47,18 +47,21 @@ sceneFiles.forEach(sceneFile => {
 </div>
 
 <!-- Load the scene script -->
-<script type="module">
-    import('./${sceneName}.js').then(module => {
-        console.log('Scene module loaded, initializing...');
-        // Call the init function directly from the module
-        if (module.init${sceneName.charAt(0).toUpperCase() + sceneName.slice(1)}) {
-            module.init${sceneName.charAt(0).toUpperCase() + sceneName.slice(1)}();
+<script type="module" src="https://confusion-lab-graphics.vercel.app/${sceneName}.js"></script>
+<script>
+    console.log('Embed script starting...');
+    
+    // Wait for the module to load
+    setTimeout(() => {
+        console.log('Checking for pixiRiveScene:', window.pixiRiveScene);
+        
+        if (window.pixiRiveScene && window.pixiRiveScene.initPixiRiveScenes) {
+            console.log('Initializing scenes...');
+            window.pixiRiveScene.initPixiRiveScenes();
         } else {
-            console.error('Init function not found in module');
+            console.error('pixiRiveScene not found or initPixiRiveScenes method missing');
         }
-    }).catch(error => {
-        console.error('Failed to load scene module:', error);
-    });
+    }, 1000);
 </script>`;
 
     // Write the embed file
