@@ -2,7 +2,7 @@ import { mountPixiRive } from '../pipeline/engine';
 import type { Engine } from '../pipeline/engine';
 import type { SceneConfig } from '../pipeline/sceneConfig';
 import { DEFAULT_SCENE_CONFIG } from '../pipeline/sceneConfig';
-import { createTaggedGraphics, createTaggedContainer } from '../rt/rtPixiGraphic';
+import { createTaggedGraphics, createTaggedContainer, type SceneContainer } from '../rt/rtPixiGraphic';
 import type { InputManagerContext } from '../pipeline/inputManager';
 import { cssToRenderer } from '../pipeline/inputManager';
 import { getAssetUrl } from '../pipeline/assetUrl';
@@ -11,7 +11,7 @@ import { initSliderControls } from '../dev/sliderControls';
 
 declare const __DEV__: boolean;
 
-function createSimpleTaggedScene(app: PIXI.Application, inputManager: InputManagerContext, engine: Engine): PIXI.Container {
+function createSimpleTaggedScene(app: PIXI.Application, inputManager: InputManagerContext, engine: Engine): SceneContainer {
     console.log('🎬 Creating simple tagged scene with renderer size:', app.renderer.width, 'x', app.renderer.height);
     const container = createTaggedContainer('scene');
     const centerX = app.renderer.width / 2;
@@ -59,10 +59,10 @@ function createSimpleTaggedScene(app: PIXI.Application, inputManager: InputManag
     };
 
     // Store the update function on the container for external access
-    (container as any).updateBlurMapPosition = updateBlurMapPosition;
+    container.updateBlurMapPosition = updateBlurMapPosition;
     
     // Animation stage handler - responds to animationStage changes
-    (container as any).updateAnimationStage = (stage: number) => {
+    container.updateAnimationStage = (stage: number) => {
         console.log('🎬 Animation stage changed to:', stage);
         // Add your custom animation stage logic here
     };

@@ -3,7 +3,7 @@ import { RenderPipeline, createBlobAdapter, createBlurredAdapter, createShadingP
 import type { ShadingPassContext } from '../rt/rtShading';
 import type { CombineContext } from '../rt/rtCombine';
 import { createCombinePass, updateCombinedContent, resizeCombinePass, cleanupCombinePass } from '../rt/rtCombine';
-import type { PixiGraphicContext } from '../rt/rtPixiGraphic';
+import type { PixiGraphicContext, SceneContainer } from '../rt/rtPixiGraphic';
 import { createPixiGraphicContext, setSceneContainer, renderSceneToTextures, resizePixiGraphicContext, cleanupPixiGraphicContext } from '../rt/rtPixiGraphic';
 import type { DebugSystemContext } from '../dev/debugSystem';
 import { createDebugSystem, initializeDebugSystem, refreshDebugTextures, handleDebugResize, logDebugControls, cleanupDebugSystem } from '../dev/debugSystem';
@@ -511,8 +511,8 @@ export class Engine {
     private updateSceneMouseTracking(): void {
         // Get the scene container and call its mouse tracking update if it exists
         const sceneContainer = this.pixiGraphic.sceneContainer;
-        if (sceneContainer && (sceneContainer as any).updateBlurMapPosition) {
-            (sceneContainer as any).updateBlurMapPosition();
+        if (sceneContainer && sceneContainer.updateBlurMapPosition) {
+            sceneContainer.updateBlurMapPosition();
         }
     }
 
@@ -627,8 +627,8 @@ export class Engine {
      */
     private notifyAnimationStageChange(stage: number): void {
         const sceneContainer = this.pixiGraphic.sceneContainer;
-        if (sceneContainer && typeof (sceneContainer as any).updateAnimationStage === 'function') {
-            (sceneContainer as any).updateAnimationStage(stage);
+        if (sceneContainer && sceneContainer.updateAnimationStage) {
+            sceneContainer.updateAnimationStage(stage);
         }
     }
 

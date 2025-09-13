@@ -2,16 +2,18 @@ import { mountPixiRive } from '../pipeline/engine';
 import type { Engine } from '../pipeline/engine';
 import type { SceneConfig } from '../pipeline/sceneConfig';
 import { DEFAULT_SCENE_CONFIG } from '../pipeline/sceneConfig';
-import { createTaggedGraphics, createTaggedContainer } from '../rt/rtPixiGraphic';
+import { createTaggedGraphics, createTaggedContainer, type SceneContainer } from '../rt/rtPixiGraphic';
 import type { InputManagerContext } from '../pipeline/inputManager';
 import { cssToRenderer } from '../pipeline/inputManager';
 import { getAssetUrl } from '../pipeline/assetUrl';
 import * as PIXI from 'pixi.js';
 import { initSliderControls } from '../dev/sliderControls';
 
+// CursorSceneContainer now extends the standard SceneContainer interface
+
 declare const __DEV__: boolean;
 
-function createCursorScene(app: PIXI.Application, inputManager: InputManagerContext, engine: Engine): PIXI.Container {
+function createCursorScene(app: PIXI.Application, inputManager: InputManagerContext, engine: Engine): SceneContainer {
     console.log('🎬 Creating cursor scene with renderer size:', app.renderer.width, 'x', app.renderer.height);
     const container = createTaggedContainer('scene');
     
@@ -119,11 +121,11 @@ function createCursorScene(app: PIXI.Application, inputManager: InputManagerCont
     animate();
     
     // Store update functions on container for external access
-    (container as any).updateCursorPosition = updateCursorPosition;
-    (container as any).updatePhysics = updatePhysics;
+    container.updateCursorPosition = updateCursorPosition;
+    container.updatePhysics = updatePhysics;
     
     // Animation stage handler
-    (container as any).updateAnimationStage = (stage: number) => {
+    container.updateAnimationStage = (stage: number) => {
         console.log('🎬 Animation stage changed to:', stage);
         // Add your custom animation stage logic here
     };

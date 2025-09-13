@@ -4,7 +4,7 @@ export interface PixiGraphicContext {
     rtMainPixi: PIXI.RenderTexture;
     rtShadingPixi: PIXI.RenderTexture;
     rtBlurMapPixi: PIXI.RenderTexture;
-    sceneContainer?: PIXI.Container;
+    sceneContainer?: SceneContainer;
 }
 
 /**
@@ -38,7 +38,7 @@ export function createPixiGraphicContext(app: PIXI.Application): PixiGraphicCont
  * Sets the scene container for the Pixi graphic context.
  * This container should contain tagged children that will be rendered to different layers.
  */
-export function setSceneContainer(ctx: PixiGraphicContext, sceneContainer: PIXI.Container): void {
+export function setSceneContainer(ctx: PixiGraphicContext, sceneContainer: SceneContainer): void {
     ctx.sceneContainer = sceneContainer;
     console.log('🎨 Scene container set with', sceneContainer.children.length, 'children');
     
@@ -75,7 +75,7 @@ export function renderSceneToTextures(app: PIXI.Application, ctx: PixiGraphicCon
             return;
         }
 
-        const root = ctx.sceneContainer as PIXI.Container;
+        const root = ctx.sceneContainer;
 
         const getName = (obj: any): string => {
             return typeof obj?.name === 'string' ? obj.name : '';
@@ -179,13 +179,39 @@ export function cleanupPixiGraphicContext(ctx: PixiGraphicContext): void {
     ctx.sceneContainer?.destroy({ children: true });
 }
 
+// Extend PIXI types to include the name property that exists at runtime
+interface NamedPIXIObject {
+    name: string;
+}
+
+/**
+ * Standard interface for all scene containers.
+ * All scenes should implement these methods for consistent engine integration.
+ */
+export interface SceneContainer extends PIXI.Container {
+    /** Called by engine to update blur map positioning (optional) */
+    updateBlurMapPosition?: () => void;
+    
+    /** Called by engine to update cursor position (optional) */
+    updateCursorPosition?: () => void;
+    
+    /** Called by engine to update physics (optional) */
+    updatePhysics?: () => void;
+    
+    /** Called by engine when animation stage changes (optional) */
+    updateAnimationStage?: (stage: number) => void;
+    
+    /** Optional parameters object for debugging/tweaking */
+    params?: Record<string, any>;
+}
+
 /**
  * Helper function to create a tagged container for scene content.
  * This can be used by scene files to organize their content by layer.
  */
-export function createTaggedContainer(name: string): PIXI.Container {
-    const container = new PIXI.Container();
-    (container as any).name = name;
+export function createTaggedContainer(name: string): SceneContainer {
+    const container = new PIXI.Container() as SceneContainer;
+    (container as NamedPIXIObject).name = name;
     return container;
 }
 
@@ -194,7 +220,7 @@ export function createTaggedContainer(name: string): PIXI.Container {
  * This makes it easier for scenes to organize their content.
  */
 export function addToTaggedContainer(parent: PIXI.Container, child: PIXI.DisplayObject, tag: string): void {
-    (child as any).name = tag;
+    (child as NamedPIXIObject).name = tag;
     parent.addChild(child);
 }
 
@@ -204,7 +230,7 @@ export function addToTaggedContainer(parent: PIXI.Container, child: PIXI.Display
  */
 export function createTaggedGraphics(tag: string): PIXI.Graphics {
     const graphics = new PIXI.Graphics();
-    (graphics as any).name = tag;
+    (graphics as NamedPIXIObject).name = tag;
     return graphics;
 }
 
@@ -214,6 +240,6 @@ export function createTaggedGraphics(tag: string): PIXI.Graphics {
  */
 export function createTaggedSprite(tag: string, texture?: PIXI.Texture): PIXI.Sprite {
     const sprite = new PIXI.Sprite(texture);
-    (sprite as any).name = tag;
+    (sprite as NamedPIXIObject).name = tag;
     return sprite;
 }

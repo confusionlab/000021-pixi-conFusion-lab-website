@@ -2,7 +2,7 @@ import { mountPixiRive } from '../pipeline/engine';
 import type { Engine } from '../pipeline/engine';
 import type { SceneConfig } from '../pipeline/sceneConfig';
 import { DEFAULT_SCENE_CONFIG } from '../pipeline/sceneConfig';
-import { createTaggedGraphics, createTaggedContainer } from '../rt/rtPixiGraphic';
+import { createTaggedGraphics, createTaggedContainer, type SceneContainer } from '../rt/rtPixiGraphic';
 import type { InputManagerContext } from '../pipeline/inputManager';
 import { cssToRenderer } from '../pipeline/inputManager';
 import { getAssetUrl } from '../pipeline/assetUrl';
@@ -12,7 +12,7 @@ import { gsap } from 'gsap';
 
 declare const __DEV__: boolean;
 
-function createElasticBlobScene(app: PIXI.Application, inputManager: InputManagerContext, engine: Engine): PIXI.Container {
+function createElasticBlobScene(app: PIXI.Application, inputManager: InputManagerContext, engine: Engine): SceneContainer {
     const container = createTaggedContainer('scene');
 
     // Renderer center
@@ -337,11 +337,11 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
     };
 
     // Expose update for engine tick
-    (container as any).updateBlurMapPosition = updateFrame;
-    (container as any).updateAnimationStage = (_stage: number) => {};
+    container.updateBlurMapPosition = updateFrame;
+    container.updateAnimationStage = (_stage: number) => {};
 
     // Expose params for quick tweaking via console/slider panel
-    (container as any).params = {
+    container.params = {
         mainCircleRadius,
         hoverMargin,
         cursorCircleRadius,
