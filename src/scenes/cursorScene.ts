@@ -243,22 +243,13 @@ if (typeof window !== 'undefined') {
 		initPixiRiveScenes: initCursorScene,
 		// Helper function to control animation stage from console
 		setAnimationStage: (stage: number) => {
-			if (window.pixiRiveEngine) {
-				window.pixiRiveEngine.setAnimationStage(stage);
-				console.log('🎬 Animation stage set to:', stage);
-			} else {
-				console.warn('🎬 Engine not available yet');
-			}
+			window.pixiRiveEngine!.setAnimationStage(stage);
+			console.log('🎬 Animation stage set to:', stage);
 		},
 		getAnimationStage: () => {
-			if (window.pixiRiveEngine) {
-				const stage = window.pixiRiveEngine.getAnimationStage();
-				console.log('🎬 Current animation stage:', stage);
-				return stage;
-			} else {
-				console.warn('🎬 Engine not available yet');
-				return -1;
-			}
+			const stage = window.pixiRiveEngine!.getAnimationStage();
+			console.log('🎬 Current animation stage:', stage);
+			return stage;
 		},
 		// Expose current scene configuration for slider controls
 		getCurrentSceneConfig: () => CURSOR_SCENE_CONFIG

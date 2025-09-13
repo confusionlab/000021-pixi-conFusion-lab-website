@@ -473,15 +473,10 @@ if (typeof window !== 'undefined') {
         ...(window.pixiRiveScene ?? {}),
         initPixiRiveScenes: initElasticBlobScene,
         setAnimationStage: (stage: number) => {
-            if (window.pixiRiveEngine) {
-                window.pixiRiveEngine.setAnimationStage(stage);
-            }
+            window.pixiRiveEngine!.setAnimationStage(stage);
         },
         getAnimationStage: () => {
-            if (window.pixiRiveEngine) {
-                return window.pixiRiveEngine.getAnimationStage();
-            }
-            return -1;
+            return window.pixiRiveEngine!.getAnimationStage();
         },
         getCurrentSceneConfig: () => ELASTIC_BLOB_SCENE_CONFIG
     };
