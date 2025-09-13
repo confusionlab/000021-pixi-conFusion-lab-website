@@ -214,6 +214,13 @@ export class Engine {
             ...(config as any).shadingDisplaceRadius !== undefined ? { displaceRadius: (config as any).shadingDisplaceRadius } : {},
             ...(config as any).shadingFbmOctaves !== undefined ? { fbmOctaves: (config as any).shadingFbmOctaves } : {},
             ...(config as any).shadingBlurBeforeWarp !== undefined ? { blurBeforeWarp: (config as any).shadingBlurBeforeWarp } : {},
+            // Cloud params from scene config
+            ...(config as any).shadingUseCloudBackground !== undefined ? { useCloudBackground: (config as any).shadingUseCloudBackground } : {},
+            ...(config as any).shadingCloudColors !== undefined ? { cloudColors: (config as any).shadingCloudColors } : {},
+            ...(config as any).shadingCloudScale !== undefined ? { cloudScale: (config as any).shadingCloudScale } : {},
+            ...(config as any).shadingCloudContrast !== undefined ? { cloudContrast: (config as any).shadingCloudContrast } : {},
+            ...(config as any).shadingCloudWarpStrength !== undefined ? { cloudWarpStrength: (config as any).shadingCloudWarpStrength } : {},
+            ...(config as any).shadingCloudOctaves !== undefined ? { cloudOctaves: (config as any).shadingCloudOctaves } : {},
         } as any);
         this.pipeline.addPass(shadingPost);
         
