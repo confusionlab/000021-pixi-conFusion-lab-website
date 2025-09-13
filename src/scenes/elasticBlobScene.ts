@@ -370,7 +370,7 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
 
 const ELASTIC_BLOB_SCENE_CONFIG: SceneConfig = {
     // Rive disabled per requirements
-    riveFileUrl: '',
+    riveFileUrl: getAssetUrl('blank.riv'),
 	overlayImageUrl: getAssetUrl('Seamless_01_CompBW.jpeg'),
 
    // Rendering scales for different passes
