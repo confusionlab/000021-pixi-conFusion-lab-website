@@ -18,6 +18,13 @@ export interface ShadingPassContext {
     fiberScale: number;
     fbmOctaves?: number;        // integer 1..8 controlling turbulence complexity
     blurBeforeWarp?: boolean;   // if true, apply blur then warp; else warp then blur
+    // Cloud gradient background options
+    useCloudBackground?: boolean; // when true, ignore sampler and draw gradient cloud
+    cloudColors?: number[];       // array of hex colors (0xRRGGBB)
+    cloudScale?: number;          // frequency scale of cloud noise (larger = coarser)
+    cloudContrast?: number;       // contrast shaping power (>1 increases contrast)
+    cloudWarpStrength?: number;   // domain warp strength in UV units (0..0.25 typical)
+    cloudOctaves?: number;        // simplex fbm octaves (1..8)
 }
 
 export function createShadingPass(
@@ -41,40 +48,75 @@ uniform float uFiberScale;      // noise frequency scale
 uniform vec4  inputSize;        // (w, h, 1/w, 1/h)
 uniform float uFbmOctaves;      // 1..8 number of fBm octaves
 
+// Cloud gradient uniforms
+uniform float uCloudEnabled;    // >0.5 to enable cloud background
+uniform int   uCloudColorCount; // number of colors provided
+// Limit max colors for WebGL1 uniform limits
+const int MAX_COLORS = 16;
+uniform vec3 uCloudColors[MAX_COLORS]; // RGB in 0..1
+uniform float uCloudScale;       // frequency scale (pixels per feature)
+uniform float uCloudContrast;    // contrast pow
+uniform float uCloudWarpStrength;// UV warp amount (0..0.5 typical)
+uniform float uCloudOctaves;     // 1..8
+
 #ifdef GL_EXT_shader_texture_lod
 #extension GL_EXT_shader_texture_lod : enable
 #define HAS_TEX_LOD 1
 #endif
 
-// Hash and noise helpers
-float hash(vec2 p){
-    p = fract(p * vec2(123.34, 345.45));
-    p += dot(p, p + 34.345);
-    return fract(p.x * p.y);
+// Simplex noise (2D) based on IQ's reference implementation
+vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+vec2 mod289(vec2 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+vec3 permute(vec3 x) { return mod289(((x*34.0)+1.0)*x); }
+float snoise(vec2 v){
+    const vec4 C = vec4(0.211324865405187,  // (3.0-sqrt(3.0))/6.0
+                        0.366025403784439,  // 0.5*(sqrt(3.0)-1.0)
+                       -0.577350269189626,  // -1.0 + 2.0 * C.x
+                        0.024390243902439); // 1.0 / 41.0
+    vec2 i  = floor(v + dot(v, C.yy));
+    vec2 x0 = v - i + dot(i, C.xx);
+    vec2 i1 = (x0.x > x0.y) ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
+    vec4 x12 = x0.xyxy + C.xxzz;
+    x12.xy -= i1;
+    i = mod289(i);
+    vec3 p = permute(permute( i.y + vec3(0.0, i1.y, 1.0 ))
+                                + i.x + vec3(0.0, i1.x, 1.0 ));
+    vec3 m = max(0.5 - vec3(dot(x0,x0), dot(x12.xy,x12.xy), dot(x12.zw,x12.zw)), 0.0);
+    m = m*m; m = m*m;
+    vec3 x = 2.0 * fract(p * C.www) - 1.0;
+    vec3 h = abs(x) - 0.5;
+    vec3 ox = floor(x + 0.5);
+    vec3 a0 = x - ox;
+    m *= 1.79284291400159 - 0.85373472095314 * (a0*a0 + h*h);
+    vec3 g;
+    g.x  = a0.x * x0.x + h.x * x0.y;
+    g.yz = a0.yz * x12.xz + h.yz * x12.yw;
+    return 130.0 * dot(m, g);
 }
 
-float noise(vec2 p){
-    vec2 i = floor(p);
-    vec2 f = fract(p);
-    float a = hash(i);
-    float b = hash(i + vec2(1.0, 0.0));
-    float c = hash(i + vec2(0.0, 1.0));
-    float d = hash(i + vec2(1.0, 1.0));
-    vec2 u = f * f * (3.0 - 2.0 * f);
-    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
-}
-
-float fbm(vec2 p){
+float fbm_simplex(vec2 p, float octaves){
     float v = 0.0;
     float a = 0.5;
-    // Up to 8 octaves; controlled by uniform
     for(int i=0;i<8;i++){
-        if (float(i) >= uFbmOctaves) break;
-        v += a * noise(p);
+        if (float(i) >= octaves) break;
+        v += a * snoise(p);
         p *= 2.0;
         a *= 0.5;
     }
     return v;
+}
+
+vec3 sampleColorRamp(float x) {
+    int count = uCloudColorCount;
+    if (count <= 0) return vec3(0.0);
+    if (count == 1) return uCloudColors[0];
+    float t = clamp(x, 0.0, 1.0) * float(count - 1);
+    int i = int(floor(t));
+    int j = min(i + 1, count - 1);
+    float f = fract(t);
+    // Smoothstep for nicer band transitions
+    float sf = f * f * (3.0 - 2.0 * f);
+    return mix(uCloudColors[i], uCloudColors[j], sf);
 }
 
 vec4 sampleLod(sampler2D tex, vec2 uv, float lod){
@@ -95,8 +137,8 @@ void main(){
     vec2 p = posPx * freq;
 
     // 2-channel fBm for vector displacement
-    float n1 = fbm(p + vec2(37.2, 17.9));
-    float n2 = fbm(p + vec2(-11.5, 8.3));
+    float n1 = fbm_simplex(p + vec2(37.2, 17.9), uFbmOctaves);
+    float n2 = fbm_simplex(p + vec2(-11.5, 8.3), uFbmOctaves);
     vec2 noiseVec = vec2(n1, n2) * 2.0 - 1.0; // ~-1..1
 
     // Displacement amplitude in pixels derived from radius and parameters
@@ -104,8 +146,29 @@ void main(){
     vec2 dispUV = noiseVec * dispPx * inputSize.zw; // convert px -> UV
     vec2 warpedUV = clamp(uv + dispUV, vec2(0.0), vec2(1.0));
 
-    // Output only the warped source; downstream Pixi BlurFilter will apply clean separable blur
-    gl_FragColor = texture2D(uSampler, warpedUV);
+    // Optional cloud background path
+    if (uCloudEnabled > 0.5) {
+        // Base coordinates for clouds in pixel space so scale is resolution-independent
+        float cloudFreq = 1.0 / max(uCloudScale, 1e-3);
+        vec2 cloudP = (uv * uViewportSize) * cloudFreq;
+        // Domain warp with simplex for more fluid look
+        vec2 warp = vec2(
+            snoise(cloudP + vec2(12.3, 45.6)),
+            snoise(cloudP + vec2(-31.7, 9.8))
+        );
+        warp = (warp * 2.0 - 1.0) * uCloudWarpStrength;
+        vec2 cw = cloudP + warp;
+        float val = fbm_simplex(cw, uCloudOctaves);
+        // snoise/fbm ranges approximately [-1,1]; normalize to 0..1
+        val = 0.5 * (val + 1.0);
+        // Contrast shaping
+        val = pow(clamp(val, 0.0, 1.0), max(uCloudContrast, 1e-3));
+        vec3 col = sampleColorRamp(val);
+        gl_FragColor = vec4(col, 1.0);
+    } else {
+        // Output only the warped source; downstream Pixi BlurFilter will apply clean separable blur
+        gl_FragColor = texture2D(uSampler, warpedUV);
+    }
 }
 `;
 
@@ -114,6 +177,14 @@ void main(){
         uDisplaceRadiusPx: blurStrength,
         uFiberScale: 6.0, // Will be overridden by context values
         uFbmOctaves: 5.0, // Will be overridden by context values
+        // Cloud defaults
+        uCloudEnabled: 0.0,
+        uCloudColorCount: 0,
+        uCloudColors: new Float32Array(16 * 3),
+        uCloudScale: 400.0,
+        uCloudContrast: 1.0,
+        uCloudWarpStrength: 0.05,
+        uCloudOctaves: 5.0,
     });
 
     const blurFilter = new PIXI.BlurFilter();
@@ -145,6 +216,13 @@ void main(){
         fiberScale: 6.0, // Will be overridden by context values
         fbmOctaves: 5,    // Will be overridden by context values
         blurBeforeWarp: true, // Will be overridden by context values
+        // Cloud defaults (disabled by default)
+        useCloudBackground: false,
+        cloudColors: undefined,
+        cloudScale: 400.0,
+        cloudContrast: 1.0,
+        cloudWarpStrength: 0.05,
+        cloudOctaves: 5,
     };
 }
 
@@ -162,6 +240,32 @@ export function renderShadingPass(app: PIXI.Application, ctx: ShadingPassContext
     (ctx.inkBleedFilter.uniforms as any).uDisplaceRadiusPx = ctx.displaceRadius;
     (ctx.inkBleedFilter.uniforms as any).uFiberScale = ctx.fiberScale;
     (ctx.inkBleedFilter.uniforms as any).uFbmOctaves = Math.max(1, Math.min(8, ctx.fbmOctaves || 5));
+    // Cloud uniforms
+    const cloudEnabled = !!ctx.useCloudBackground;
+    (ctx.inkBleedFilter.uniforms as any).uCloudEnabled = cloudEnabled ? 1.0 : 0.0;
+    (ctx.inkBleedFilter.uniforms as any).uCloudScale = typeof ctx.cloudScale === 'number' ? ctx.cloudScale : 400.0;
+    (ctx.inkBleedFilter.uniforms as any).uCloudContrast = typeof ctx.cloudContrast === 'number' ? ctx.cloudContrast : 1.0;
+    (ctx.inkBleedFilter.uniforms as any).uCloudWarpStrength = typeof ctx.cloudWarpStrength === 'number' ? ctx.cloudWarpStrength : 0.05;
+    (ctx.inkBleedFilter.uniforms as any).uCloudOctaves = Math.max(1, Math.min(8, (ctx.cloudOctaves ?? 5)));
+    // Update color ramp if provided
+    const maxColors = 16;
+    const colorArray = new Float32Array(maxColors * 3);
+    let count = 0;
+    if (Array.isArray(ctx.cloudColors)) {
+        const limit = Math.min(ctx.cloudColors.length, maxColors);
+        for (let i = 0; i < limit; i++) {
+            const hex = ctx.cloudColors[i] >>> 0;
+            const r = ((hex >> 16) & 0xFF) / 255;
+            const g = ((hex >> 8) & 0xFF) / 255;
+            const b = (hex & 0xFF) / 255;
+            colorArray[i * 3 + 0] = r;
+            colorArray[i * 3 + 1] = g;
+            colorArray[i * 3 + 2] = b;
+        }
+        count = limit;
+    }
+    (ctx.inkBleedFilter.uniforms as any).uCloudColorCount = count;
+    (ctx.inkBleedFilter.uniforms as any).uCloudColors = colorArray;
     // Update Pixi blur filter params for clean blur
     ctx.blurFilter.blur = ctx.blurStrength;
     ctx.blurFilter.quality = ctx.blurQuality;

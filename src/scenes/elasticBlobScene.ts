@@ -437,6 +437,13 @@ const ELASTIC_BLOB_SCENE_CONFIG: SceneConfig = {
 	shadingDisplaceRadius: 60,
 	shadingFbmOctaves: 5,
 	shadingBlurBeforeWarp: true,
+	// Cloud gradient background parameters
+	shadingUseCloudBackground: DEFAULT_SCENE_CONFIG.shadingUseCloudBackground,
+	shadingCloudColors: DEFAULT_SCENE_CONFIG.shadingCloudColors,
+	shadingCloudScale: DEFAULT_SCENE_CONFIG.shadingCloudScale,
+	shadingCloudContrast: DEFAULT_SCENE_CONFIG.shadingCloudContrast,
+	shadingCloudWarpStrength: DEFAULT_SCENE_CONFIG.shadingCloudWarpStrength,
+	shadingCloudOctaves: DEFAULT_SCENE_CONFIG.shadingCloudOctaves,
 
     // BlurMap post params
     blurMapBlurRadius: DEFAULT_SCENE_CONFIG.blurMapBlurRadius,

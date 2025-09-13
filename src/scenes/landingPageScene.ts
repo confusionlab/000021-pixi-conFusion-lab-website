@@ -142,6 +142,13 @@ const HOME_SCENE_CONFIG: SceneConfig = {
 	shadingDisplaceRadius: DEFAULT_SCENE_CONFIG.shadingDisplaceRadius,
 	shadingFbmOctaves: DEFAULT_SCENE_CONFIG.shadingFbmOctaves,
 	shadingBlurBeforeWarp: DEFAULT_SCENE_CONFIG.shadingBlurBeforeWarp,
+	// Cloud gradient background parameters
+	shadingUseCloudBackground: DEFAULT_SCENE_CONFIG.shadingUseCloudBackground,
+	shadingCloudColors: DEFAULT_SCENE_CONFIG.shadingCloudColors,
+	shadingCloudScale: DEFAULT_SCENE_CONFIG.shadingCloudScale,
+	shadingCloudContrast: DEFAULT_SCENE_CONFIG.shadingCloudContrast,
+	shadingCloudWarpStrength: DEFAULT_SCENE_CONFIG.shadingCloudWarpStrength,
+	shadingCloudOctaves: DEFAULT_SCENE_CONFIG.shadingCloudOctaves,
 
 	// BlurMap post processing params
 	blurMapBlurRadius: DEFAULT_SCENE_CONFIG.blurMapBlurRadius,
