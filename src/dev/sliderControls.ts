@@ -5,7 +5,18 @@ import { DEFAULT_SCENE_CONFIG } from '../pipeline/sceneConfig';
 
 declare global {
 	interface Window {
-		pixiRiveEngine?: any;
+		pixiRiveScene?: {
+			initPixiRiveScenes: () => void;
+			setAnimationStage: (stage: number) => void;
+			getAnimationStage: () => number;
+			getCurrentSceneConfig: () => any;
+			getAvailableScenes?: () => string[];
+		};
+		pixiRiveEngine?: {
+			updateShadingParams: (params: { blurStrength: number; displacementRadius: number }) => void;
+			setAnimationStage: (stage: number) => void;
+			getAnimationStage: () => number;
+		};
 	}
 }
 
@@ -65,8 +76,8 @@ function setupBlurControlPanel(): void {
 	// Get engine reference from the global window object
 	setTimeout(() => {
 		// Try to get engine from window object
-		if ((window as any).pixiRiveEngine) {
-			globalEngine = (window as any).pixiRiveEngine;
+		if (window.pixiRiveEngine) {
+			globalEngine = window.pixiRiveEngine;
 			setupSliderControls();
 			// Re-initialize slider values with current scene config after engine is available
 			initializeSliderValues();
@@ -165,8 +176,8 @@ function getCurrentSceneConfig() {
 	}
 	
 	// Try to get config from the global scene object
-	if ((window as any).pixiRiveScene && (window as any).pixiRiveScene.getCurrentSceneConfig) {
-		return (window as any).pixiRiveScene.getCurrentSceneConfig();
+	if (window.pixiRiveScene && window.pixiRiveScene.getCurrentSceneConfig) {
+		return window.pixiRiveScene.getCurrentSceneConfig();
 	}
 	
 	// Fallback to default config

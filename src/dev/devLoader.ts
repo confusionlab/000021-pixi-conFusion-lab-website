@@ -11,6 +11,27 @@
  *   dispatch a 'load' to trigger that scene's existing dev auto-init logic.
  */
 
+// Export to make this a module
+export {};
+
+// Global interface declarations
+declare global {
+	interface Window {
+		pixiRiveScene?: {
+			initPixiRiveScenes: () => void;
+			setAnimationStage: (stage: number) => void;
+			getAnimationStage: () => number;
+			getCurrentSceneConfig: () => any;
+			getAvailableScenes?: () => string[];
+		};
+		pixiRiveEngine?: {
+			updateShadingParams: (params: { blurStrength: number; displacementRadius: number }) => void;
+			setAnimationStage: (stage: number) => void;
+			getAnimationStage: () => number;
+		};
+	}
+}
+
 declare const __DEV__: boolean;
 
 function getSceneParam(): string | undefined {
@@ -69,10 +90,10 @@ async function loadScene(sceneName: string): Promise<void> {
 
 // Expose available scenes globally for the control panel
 if (typeof window !== 'undefined') {
-    (window as any).pixiRiveScene = {
-        ...((window as any).pixiRiveScene || {}),
+    window.pixiRiveScene = {
+        ...(window.pixiRiveScene ?? {}),
         getAvailableScenes: getAvailableScenes
-    };
+    } as Window['pixiRiveScene'];
 }
 
 (async () => {

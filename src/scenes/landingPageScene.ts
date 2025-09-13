@@ -15,6 +15,12 @@ declare global {
 			setAnimationStage: (stage: number) => void;
 			getAnimationStage: () => number;
 			getCurrentSceneConfig: () => any;
+			getAvailableScenes?: () => string[];
+		};
+		pixiRiveEngine?: {
+			updateShadingParams: (params: { blurStrength: number; displacementRadius: number }) => void;
+			setAnimationStage: (stage: number) => void;
+			getAnimationStage: () => number;
 		};
 	}
 }
@@ -175,20 +181,20 @@ export function initPixiRiveScenes(): void {
 // Expose a tiny global for the embed to call
 if (typeof window !== 'undefined') {
 	window.pixiRiveScene = {
-		...(window as any).pixiRiveScene || {},
+        ...(window.pixiRiveScene ?? {}),
 		initPixiRiveScenes,
 		// Helper function to control animation stage from console
 		setAnimationStage: (stage: number) => {
-			if ((window as any).pixiRiveEngine) {
-				(window as any).pixiRiveEngine.setAnimationStage(stage);
+			if (window.pixiRiveEngine) {
+				window.pixiRiveEngine.setAnimationStage(stage);
 				console.log('🎬 Animation stage set to:', stage);
 			} else {
 				console.warn('🎬 Engine not available yet');
 			}
 		},
 		getAnimationStage: () => {
-			if ((window as any).pixiRiveEngine) {
-				const stage = (window as any).pixiRiveEngine.getAnimationStage();
+			if (window.pixiRiveEngine) {
+				const stage = window.pixiRiveEngine.getAnimationStage();
 				console.log('🎬 Current animation stage:', stage);
 				return stage;
 			} else {

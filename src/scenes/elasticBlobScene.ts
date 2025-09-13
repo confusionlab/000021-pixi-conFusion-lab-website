@@ -16,6 +16,12 @@ declare global {
             setAnimationStage: (stage: number) => void;
             getAnimationStage: () => number;
             getCurrentSceneConfig: () => any;
+            getAvailableScenes?: () => string[];
+        };
+        pixiRiveEngine?: {
+            updateShadingParams: (params: { blurStrength: number; displacementRadius: number }) => void;
+            setAnimationStage: (stage: number) => void;
+            getAnimationStage: () => number;
         };
     }
 }
@@ -59,7 +65,7 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
     let hoveringWithMargin = false;
     
     // Shader parameter animation state
-    const animatedShaderParams = { shadingBlurStrength: 8 }; // Start at 30
+    const animatedShaderParams = { shadingBlurStrength: 8,  displacementRadius: 60};
 
     // Main circle (center blob)
     const mainCircle = createTaggedGraphics('main');
@@ -188,14 +194,16 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
                 // Animate shading blur strength to 10 on hover
                 gsap.to(animatedShaderParams, {
                     shadingBlurStrength: 8,
+                    displacementRadius: 6,
                     duration: 0.8,
                     ease: "elastic.out(1, 0.4)",
                     overwrite: "auto",
                     onUpdate: function() {
                         // Update engine parameters
-                        if ((window as any).pixiRiveEngine) {
-                            (window as any).pixiRiveEngine.updateShadingParams({
-                                blurStrength: animatedShaderParams.shadingBlurStrength
+                        if (window.pixiRiveEngine) {
+                            window.pixiRiveEngine.updateShadingParams({
+                                blurStrength: animatedShaderParams.shadingBlurStrength,
+                                displacementRadius: animatedShaderParams.displacementRadius
                             });
                         }
                     }
@@ -223,14 +231,16 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
                 // Animate shading blur strength back to 30 when not hovering
                 gsap.to(animatedShaderParams, {
                     shadingBlurStrength: 90,
+                    displacementRadius: 60,
                     duration: 0.8,
                     ease: "elastic.out(1, 0.4)",
                     overwrite: "auto",
                     onUpdate: function() {
                         // Update engine parameters
-                        if ((window as any).pixiRiveEngine) {
-                            (window as any).pixiRiveEngine.updateShadingParams({
-                                blurStrength: animatedShaderParams.shadingBlurStrength
+                        if (window.pixiRiveEngine) {
+                            window.pixiRiveEngine.updateShadingParams({
+                                blurStrength: animatedShaderParams.shadingBlurStrength,
+                                displacementRadius: animatedShaderParams.displacementRadius
                             });
                         }
                     }
@@ -464,16 +474,16 @@ export function initElasticBlobScene(): void {
 
 if (typeof window !== 'undefined') {
     window.pixiRiveScene = {
-        ...((window as any).pixiRiveScene || {}),
+        ...(window.pixiRiveScene ?? {}),
         initPixiRiveScenes: initElasticBlobScene,
         setAnimationStage: (stage: number) => {
-            if ((window as any).pixiRiveEngine) {
-                (window as any).pixiRiveEngine.setAnimationStage(stage);
+            if (window.pixiRiveEngine) {
+                window.pixiRiveEngine.setAnimationStage(stage);
             }
         },
         getAnimationStage: () => {
-            if ((window as any).pixiRiveEngine) {
-                return (window as any).pixiRiveEngine.getAnimationStage();
+            if (window.pixiRiveEngine) {
+                return window.pixiRiveEngine.getAnimationStage();
             }
             return -1;
         },
