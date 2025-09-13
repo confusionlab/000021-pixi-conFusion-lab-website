@@ -13,6 +13,7 @@ import { gsap } from 'gsap';
 declare const __DEV__: boolean;
 
 function createElasticBlobScene(app: PIXI.Application, inputManager: InputManagerContext, engine: Engine): SceneContainer {
+    console.log('🎬 Creating elastic blob scene with renderer size:', app.renderer.width, 'x', app.renderer.height);
     const container = createTaggedContainer('scene');
 
     // Renderer center
@@ -365,6 +366,7 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
         get hoveringWithMargin() { return hoveringWithMargin; }
     };
 
+    console.log('🎬 Elastic blob scene container created with', container.children.length, 'children');
     return container;
 }
 
@@ -397,7 +399,7 @@ const ELASTIC_BLOB_SCENE_CONFIG: SceneConfig = {
 	blobBlurRadius: 70,
 	blobBlurQuality: 20,
 	blobMatteThreshold: 0.25,
-	blobMatteFeather: 0.001,
+	blobMatteFeather: 0.001, //this value DO work
 	blobDownscale: 0.5,
 
     // Wobble pass params (mirror rtWobble defaults)
@@ -445,11 +447,14 @@ const ELASTIC_BLOB_SCENE_CONFIG: SceneConfig = {
 };
 
 export function initPixiRiveScenes(): void {
-    const nodes = document.querySelectorAll('[data-pixi-rive]');
-    nodes.forEach((node) => {
-        if (!(node instanceof HTMLElement)) return;
-        mountPixiRive(node, undefined, ELASTIC_BLOB_SCENE_CONFIG);
-    });
+	console.log('🎬 initPixiRiveScenes called');
+	const nodes = document.querySelectorAll('[data-pixi-rive]');
+	console.log(`🎬 Found ${nodes.length} nodes with data-pixi-rive`);
+	nodes.forEach((node) => {
+		if (!(node instanceof HTMLElement)) return;
+		console.log('🎬 Mounting ElasticBlobScene to node:', node);
+		mountPixiRive(node, undefined, ELASTIC_BLOB_SCENE_CONFIG);
+	});
 }
 
 if (typeof __DEV__ !== 'undefined' && __DEV__) {
