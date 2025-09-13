@@ -1,5 +1,6 @@
 import { mountPixiRive } from '../pipeline/engine';
 import type { SceneConfig } from '../pipeline/sceneConfig';
+import { DEFAULT_SCENE_CONFIG } from '../pipeline/sceneConfig';
 import { createTaggedGraphics, createTaggedContainer } from '../rt/rtPixiGraphic';
 import type { InputManagerContext } from '../pipeline/inputManager';
 import { cssToRenderer } from '../pipeline/inputManager';
@@ -382,13 +383,13 @@ const ELASTIC_BLOB_SCENE_CONFIG: SceneConfig = {
     riveFileUrl: '',
 	overlayImageUrl: getAssetUrl('Seamless_01_CompBW.jpeg'),
 
-    // Rendering scales (keep defaults for pipeline)
-    scaleRiveMain: 0.5,
-    scaleRiveShading: 0.25,
-    scaleRiveBlurMap: 0.25,
-    scaleBlob: 1,
-    scaleBlurred: 1,
-    scaleBlurMapPixi: 0.25,
+   // Rendering scales for different passes
+	scaleRiveMain: DEFAULT_SCENE_CONFIG.scaleRiveMain,	
+	scaleRiveShading: DEFAULT_SCENE_CONFIG.scaleRiveShading,
+	scaleRiveBlurMap: DEFAULT_SCENE_CONFIG.scaleRiveBlurMap,
+	scaleBlob: DEFAULT_SCENE_CONFIG.scaleBlob,
+	scaleBlurred: DEFAULT_SCENE_CONFIG.scaleBlurred,
+	scaleBlurMapPixi: DEFAULT_SCENE_CONFIG.scaleBlurMapPixi,
 
     // Layer control
     useRive: false,
@@ -396,11 +397,11 @@ const ELASTIC_BLOB_SCENE_CONFIG: SceneConfig = {
     riveOnTop: false,
 
     // Animation stage
-    animationStage: 0,
+    animationStage: DEFAULT_SCENE_CONFIG.animationStage,
 
     // PIXI Application
-    backgroundColor: 0x0f1115,
-    powerPreference: 'high-performance',
+    backgroundColor: DEFAULT_SCENE_CONFIG.backgroundColor,
+    powerPreference: DEFAULT_SCENE_CONFIG.powerPreference,
 
 	// Blob pass params
 	blobBlurRadius: 70,
@@ -409,15 +410,15 @@ const ELASTIC_BLOB_SCENE_CONFIG: SceneConfig = {
 	blobMatteFeather: 0.001,
 	blobDownscale: 0.5,
 
-    // Wobble pass params
-    wobbleStrengthPx: 2.5,
-    wobbleScale: 0.03,
-    wobbleFPS: 3,
+    // Wobble pass params (mirror rtWobble defaults)
+	wobbleStrengthPx: DEFAULT_SCENE_CONFIG.wobbleStrengthPx,
+	wobbleScale: DEFAULT_SCENE_CONFIG.wobbleScale,
+	wobbleFPS: DEFAULT_SCENE_CONFIG.wobbleFPS,
 
-    // Antialiasing pass params
-    antialiasingStrength: 0,
-    antialiasingQuality: 0,
-    antialiasingSharpenStrength: 0,
+	// Antialiasing pass params
+	antialiasingStrength: DEFAULT_SCENE_CONFIG.antialiasingStrength,
+	antialiasingQuality: DEFAULT_SCENE_CONFIG.antialiasingQuality,
+	antialiasingSharpenStrength: DEFAULT_SCENE_CONFIG.antialiasingSharpenStrength,
 
 	// Blurred pass params
 	blurredStrength: 55.0,
@@ -428,12 +429,12 @@ const ELASTIC_BLOB_SCENE_CONFIG: SceneConfig = {
 	blurredDownscale: 0.4,
 
     // Composite pass params
-    compositeTileSizePx: 320.0,
-    compositeOverlayStrength: 1,
-    compositeBaseMidLift: 0.35,
-    compositeBackgroundColor: 0xffffff,
-    compositeDebugOverlayOnly: false,
-    compositeFps: 3.0,
+    compositeTileSizePx: DEFAULT_SCENE_CONFIG.compositeTileSizePx,
+	compositeOverlayStrength: DEFAULT_SCENE_CONFIG.compositeOverlayStrength,
+	compositeBaseMidLift: DEFAULT_SCENE_CONFIG.compositeBaseMidLift,
+	compositeBackgroundColor: DEFAULT_SCENE_CONFIG.compositeBackgroundColor,
+	compositeDebugOverlayOnly: DEFAULT_SCENE_CONFIG.compositeDebugOverlayOnly,
+	compositeFps: DEFAULT_SCENE_CONFIG.compositeFps,
 
 	// Shading post params
 	shadingBlurStrength: 30,
@@ -446,8 +447,8 @@ const ELASTIC_BLOB_SCENE_CONFIG: SceneConfig = {
 	shadingBlurBeforeWarp: true,
 
     // BlurMap post params
-    blurMapBlurRadius: 90,
-    blurMapBlurQuality: 8,
+    blurMapBlurRadius: DEFAULT_SCENE_CONFIG.blurMapBlurRadius,
+	blurMapBlurQuality: DEFAULT_SCENE_CONFIG.blurMapBlurQuality,
 
     // Scene container factory
     createScenePixiContainer: createElasticBlobScene,

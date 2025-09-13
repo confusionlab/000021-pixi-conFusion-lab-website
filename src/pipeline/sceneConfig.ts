@@ -117,9 +117,9 @@ export const DEFAULT_SCENE_CONFIG: SceneConfig = {
     wobbleFPS: 3,
 
     // Antialiasing pass params (match HOME_SCENE_CONFIG from landingPageScene.ts)
-    antialiasingStrength: 2.0,
-    antialiasingQuality: 1.5,
-    antialiasingSharpenStrength: 0.3,
+    antialiasingStrength: 0,
+    antialiasingQuality: 0,
+    antialiasingSharpenStrength: 0,
 
     // Blurred pass params (match HOME_SCENE_CONFIG from landingPageScene.ts)
     blurredStrength: 45.0,
@@ -138,12 +138,12 @@ export const DEFAULT_SCENE_CONFIG: SceneConfig = {
     compositeFps: 3.0,
 
 	// Shading post params (match HOME_SCENE_CONFIG from landingPageScene.ts)
-	shadingBlurStrength: 60,
+	shadingBlurStrength: 45,
 	shadingBackgroundColor: 0xBBC2C5,
-	shadingBlurQuality: 8,
+	shadingBlurQuality: 5,
 	// Ink-bleed parameters
-	shadingFiberScale: 6.0,
-	shadingDisplaceRadius: 60,
+	shadingFiberScale: 20,
+	shadingDisplaceRadius: 20,
 	shadingFbmOctaves: 5,
 	shadingBlurBeforeWarp: true,
 

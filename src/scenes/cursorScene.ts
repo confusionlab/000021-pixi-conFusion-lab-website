@@ -1,5 +1,6 @@
 import { mountPixiRive } from '../pipeline/engine';
 import type { SceneConfig } from '../pipeline/sceneConfig';
+import { DEFAULT_SCENE_CONFIG } from '../pipeline/sceneConfig';
 import { createTaggedGraphics, createTaggedContainer } from '../rt/rtPixiGraphic';
 import type { InputManagerContext } from '../pipeline/inputManager';
 import { cssToRenderer } from '../pipeline/inputManager';
@@ -147,13 +148,13 @@ const CURSOR_SCENE_CONFIG: SceneConfig = {
 	riveFileUrl: '',  // Empty since Rive is disabled
 	overlayImageUrl: getAssetUrl('Seamless_01_CompBW.jpeg'),
 		
-	// Rendering scales for different passes (Rive scales not used)
-	scaleRiveMain: 0.5,
-	scaleRiveShading: 0.25,
-	scaleRiveBlurMap: 0.25,
-	scaleBlob: 1,
-	scaleBlurred: 1,
-	scaleBlurMapPixi: 0.25,
+	// Rendering scales for different passes
+	scaleRiveMain: DEFAULT_SCENE_CONFIG.scaleRiveMain,	
+	scaleRiveShading: DEFAULT_SCENE_CONFIG.scaleRiveShading,
+	scaleRiveBlurMap: DEFAULT_SCENE_CONFIG.scaleRiveBlurMap,
+	scaleBlob: DEFAULT_SCENE_CONFIG.scaleBlob,
+	scaleBlurred: DEFAULT_SCENE_CONFIG.scaleBlurred,
+	scaleBlurMapPixi: DEFAULT_SCENE_CONFIG.scaleBlurMapPixi,
 	
 	// Layer control flags - Rive disabled as requested
 	useRive: false,           // Disabled as requested
@@ -161,44 +162,44 @@ const CURSOR_SCENE_CONFIG: SceneConfig = {
 	riveOnTop: false,
 	
 	// Animation stage control
-	animationStage: 0,
+	animationStage: DEFAULT_SCENE_CONFIG.animationStage,
 	
 	// PIXI Application settings
-	backgroundColor: 0x222222, // Dark background for better visibility
-	powerPreference: 'high-performance',
+	backgroundColor: DEFAULT_SCENE_CONFIG.backgroundColor,
+	powerPreference: DEFAULT_SCENE_CONFIG.powerPreference,
 
 	// Blob pass params
-	blobBlurRadius: 20,
-	blobBlurQuality: 12,
-	blobMatteThreshold: 0.25,
-	blobMatteFeather: 0.01,
-	blobDownscale: 0.5,
+	blobBlurRadius: DEFAULT_SCENE_CONFIG.blobBlurRadius,
+	blobBlurQuality: DEFAULT_SCENE_CONFIG.blobBlurQuality,
+	blobMatteThreshold: DEFAULT_SCENE_CONFIG.blobMatteThreshold,
+	blobMatteFeather: DEFAULT_SCENE_CONFIG.blobMatteFeather,
+	blobDownscale: DEFAULT_SCENE_CONFIG.blobDownscale,
 
-	// Wobble pass params
-	wobbleStrengthPx: 2.5,
-	wobbleScale: 0.03,
-	wobbleFPS: 3,
+	// Wobble pass params (mirror rtWobble defaults)
+	wobbleStrengthPx: DEFAULT_SCENE_CONFIG.wobbleStrengthPx,
+	wobbleScale: DEFAULT_SCENE_CONFIG.wobbleScale,
+	wobbleFPS: DEFAULT_SCENE_CONFIG.wobbleFPS,
 
 	// Antialiasing pass params
-	antialiasingStrength: 0,
-	antialiasingQuality: 0,
-	antialiasingSharpenStrength: 0,
+	antialiasingStrength: DEFAULT_SCENE_CONFIG.antialiasingStrength,
+	antialiasingQuality: DEFAULT_SCENE_CONFIG.antialiasingQuality,
+	antialiasingSharpenStrength: DEFAULT_SCENE_CONFIG.antialiasingSharpenStrength,
 
-	// Blurred pass params
-	blurredStrength: 45.0,
-	blurredQuality: 1,
-	blurredNoiseGrain: 0.4,
-	blurredGrainSize: 1,
-	blurredGrainFPS: 3,
-	blurredDownscale: 0.4,
+	// Blurred pass params (mirror rtBlurred defaults)
+	blurredStrength: DEFAULT_SCENE_CONFIG.blurredStrength,
+	blurredQuality: DEFAULT_SCENE_CONFIG.blurredQuality,  // 1.0 = normal quality, 0.1 = low quality, 2.0+ = high quality
+	blurredNoiseGrain: DEFAULT_SCENE_CONFIG.blurredNoiseGrain,
+	blurredGrainSize: DEFAULT_SCENE_CONFIG.blurredGrainSize,  // 0.1 = very fine grain, 1.0 = fine grain, 4.0 = medium grain, 16.0+ = coarse grain
+	blurredGrainFPS: DEFAULT_SCENE_CONFIG.blurredGrainFPS,  // 0 = no animation, 6 = 6 FPS grain animation
+	blurredDownscale: DEFAULT_SCENE_CONFIG.blurredDownscale,
 
-	// Composite pass params
-	compositeTileSizePx: 320.0,
-	compositeOverlayStrength: 1,
-	compositeBaseMidLift: 0.35,
-	compositeBackgroundColor: 0xffffff,
-	compositeDebugOverlayOnly: false,
-	compositeFps: 3.0,
+	// Composite pass params (mirror rtComposite defaults)
+	compositeTileSizePx: DEFAULT_SCENE_CONFIG.compositeTileSizePx,
+	compositeOverlayStrength: DEFAULT_SCENE_CONFIG.compositeOverlayStrength,
+	compositeBaseMidLift: DEFAULT_SCENE_CONFIG.compositeBaseMidLift,
+	compositeBackgroundColor: DEFAULT_SCENE_CONFIG.compositeBackgroundColor,
+	compositeDebugOverlayOnly: DEFAULT_SCENE_CONFIG.compositeDebugOverlayOnly,
+	compositeFps: DEFAULT_SCENE_CONFIG.compositeFps,  // 6 FPS for tile animation (changes every 0.1 seconds)
 
 	// Shading post params
 	shadingBlurStrength: 10,
@@ -211,8 +212,8 @@ const CURSOR_SCENE_CONFIG: SceneConfig = {
 	shadingBlurBeforeWarp: true,
 
 	// BlurMap post processing params
-	blurMapBlurRadius: 90,
-	blurMapBlurQuality: 8,
+	blurMapBlurRadius: DEFAULT_SCENE_CONFIG.blurMapBlurRadius,
+	blurMapBlurQuality: DEFAULT_SCENE_CONFIG.blurMapBlurQuality,
 
 	// Provide scene-level Pixi container factory
 	createScenePixiContainer: createCursorScene,
