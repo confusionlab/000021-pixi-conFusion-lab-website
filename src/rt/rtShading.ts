@@ -14,7 +14,8 @@ export interface ShadingPassContext {
     tempRT: PIXI.RenderTexture;
     sourceSprite: PIXI.Sprite;  // uses rtShading with ink-bleed filter
     copySprite: PIXI.Sprite;    // uses tempRT without filters to copy back
-    inkBleedFilter: PIXI.Filter;
+    inkBleedFilter: PIXI.Filter; // now warp-only
+    blurFilter: PIXI.BlurFilter; // Pixi's clean separable blur
     // Parameters (back-compat names kept)
     blurStrength: number;       // maps to bleedRadiusPx
     displaceRadius: number;     // displacement radius in pixels (separate from blur)
@@ -42,12 +43,9 @@ precision highp float;
 varying vec2 vTextureCoord;
 uniform sampler2D uSampler;
 uniform vec2 uViewportSize;
-uniform float uBleedRadiusPx;   // pixels
 uniform float uDisplaceRadiusPx; // pixels (separate displacement control)
-uniform float uBlurGrainStrength; // 0..1 controls randomness in sampling phase
 uniform float uFiberScale;      // noise frequency scale
 uniform bool  uPreserveAlpha;   // if true, keep input alpha
-uniform float uQuality;         // quality multiplier (affects neighbor taps)
 uniform vec4  inputSize;        // (w, h, 1/w, 1/h)
 
 #ifdef GL_EXT_shader_texture_lod
@@ -95,11 +93,6 @@ vec4 sampleLod(sampler2D tex, vec2 uv, float lod){
 
 void main(){
     vec2 uv = vTextureCoord;
-
-    // Convert bleed radius in pixels to mip level. lod≈log2(radius).
-    float radiusPx = max(0.0, uBleedRadiusPx);
-    float lod = log2(max(1.0, radiusPx));
-
     // Domain warp the sampling coordinates using fBm so the SHAPE displaces with fibers
     // Build pixel-space position to keep fiberScale in pixels
     vec2 posPx = uv * uViewportSize;
@@ -116,73 +109,30 @@ void main(){
     vec2 dispUV = noiseVec * dispPx * inputSize.zw; // convert px -> UV
     vec2 warpedUV = clamp(uv + dispUV, vec2(0.0), vec2(1.0));
 
-    // Primary blurred sample from mipmap at warped UV
-    vec4 m0 = sampleLod(uSampler, warpedUV, lod);
-
-    // Golden-angle spiral sampling around the pixel to improve quality without creating directional ghosts
-    vec2 texel = inputSize.zw; // 1/width, 1/height
-    const float PI = 3.14159265359;
-    const float TWO_PI = 6.28318530718;
-    const float GOLDEN_ANGLE = 2.39996323; // ~137.5 degrees
-
-    // Iteration count scales with quality and radius, not the offset magnitude
-    float baseSamples = 12.0;
-    float samplesPerPx = 0.25; // add more taps for larger radius
-    float iters = clamp(baseSamples + samplesPerPx * radiusPx * clamp(uQuality, 0.25, 8.0), 8.0, 72.0);
-
-    // Random phase scaled by blur grain strength (0 = none -> smoother Gaussian-like)
-    float basePhi = TWO_PI * hash(uv * inputSize.xy * 0.5);
-    float phi = basePhi * clamp(uBlurGrainStrength, 0.0, 1.0);
-
-    // Gaussian weighting relative to radius
-    float sigma = max(1.0, 0.5 * radiusPx);
-    float invTwoSigma2 = 1.0 / (2.0 * sigma * sigma);
-
-    // Start with center mip sample
-    vec4 acc = m0;
-    float wsum = 1.0;
-
-    for (int i = 0; i < 72; i++) {
-        if (float(i) >= iters) break;
-        float n = (float(i) + 0.5) / iters;     // 0..1
-        float rPix = sqrt(n) * radiusPx;        // area-uniform radius in pixels
-        float theta = n * GOLDEN_ANGLE + phi;   // golden-angle spiral
-        vec2 dir = vec2(cos(theta), sin(theta));
-        vec2 offset = dir * rPix * texel;       // convert pixel radius to UV
-        float w = exp(-(rPix * rPix) * invTwoSigma2);
-        vec4 s = sampleLod(uSampler, warpedUV + offset, lod);
-        acc += s * w;
-        wsum += w;
-    }
-
-    vec4 blurred = acc / max(wsum, 1e-6);
-
-    // Optional additional fiber modulation removed; mixing is purely based on radius
-    float colorMixAmt = 1.0;
-    float alphaMixAmt = uPreserveAlpha ? 0.0 : 1.0;
-
-    // Sample base at warped UV so the shape is displaced by turbulence
+    // Output only the warped source; downstream Pixi BlurFilter will apply clean separable blur
     vec4 base = texture2D(uSampler, warpedUV);
-    vec3 outRgb = mix(base.rgb, blurred.rgb, colorMixAmt);
-    float outA = mix(base.a, blurred.a, alphaMixAmt);
-    if (uPreserveAlpha) outA = base.a;
-
-    gl_FragColor = vec4(outRgb, outA);
+    if (uPreserveAlpha) {
+        float aOrig = texture2D(uSampler, uv).a;
+        gl_FragColor = vec4(base.rgb, aOrig);
+    } else {
+        gl_FragColor = base;
+    }
 }
 `;
 
     const inkBleedFilter = new PIXI.Filter(undefined, frag, {
         uViewportSize: [app.renderer.width, app.renderer.height],
-        uBleedRadiusPx: blurStrength,
         uDisplaceRadiusPx: blurStrength,
-        uBlurGrainStrength: 1.0,
         uFiberScale: DEFAULT_FIBER_SCALE,
         uPreserveAlpha: DEFAULT_PRESERVE_ALPHA,
-        uQuality: blurQuality,
     });
 
+    const blurFilter = new PIXI.BlurFilter();
+    blurFilter.blur = blurStrength;
+    blurFilter.quality = blurQuality;
+
     const sourceSprite = new PIXI.Sprite(shadingTexture);
-    sourceSprite.filters = [inkBleedFilter];
+    sourceSprite.filters = [inkBleedFilter, blurFilter];
 
     const tempRT = PIXI.RenderTexture.create({
         width: app.renderer.width,
@@ -197,6 +147,7 @@ void main(){
         sourceSprite,
         copySprite,
         inkBleedFilter,
+        blurFilter,
         blurStrength,
         displaceRadius: blurStrength,
         backgroundColor,
@@ -218,12 +169,12 @@ export function renderShadingPass(app: PIXI.Application, ctx: ShadingPassContext
 
     // Update uniforms
     (ctx.inkBleedFilter.uniforms as any).uViewportSize = [app.renderer.width, app.renderer.height];
-    (ctx.inkBleedFilter.uniforms as any).uBleedRadiusPx = ctx.blurStrength;
     (ctx.inkBleedFilter.uniforms as any).uDisplaceRadiusPx = ctx.displaceRadius;
-    (ctx.inkBleedFilter.uniforms as any).uBlurGrainStrength = ctx.blurGrainStrength;
     (ctx.inkBleedFilter.uniforms as any).uFiberScale = ctx.fiberScale;
     (ctx.inkBleedFilter.uniforms as any).uPreserveAlpha = ctx.preserveAlpha;
-    (ctx.inkBleedFilter.uniforms as any).uQuality = ctx.blurQuality;
+    // Update Pixi blur filter params for clean blur
+    ctx.blurFilter.blur = ctx.blurStrength;
+    ctx.blurFilter.quality = ctx.blurQuality;
 
     // Pass 1: ink-bleed into tempRT
     app.renderer.render(ctx.sourceSprite, { renderTexture: ctx.tempRT, clear: true });
