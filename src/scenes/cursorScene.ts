@@ -54,9 +54,15 @@ function createCursorScene(app: PIXI.Application, inputManager: InputManagerCont
     physicsCircle.endFill();
     container.addChild(physicsCircle);
     
+    
     // Physics state
     let physicsVelocity = { x: 0, y: 0 };
+    // Start physics circle at center of screen
     let physicsPosition = { x: app.renderer.width / 2, y: app.renderer.height / 2 };
+    
+    // Set initial position of physics circle
+    physicsCircle.x = physicsPosition.x;
+    physicsCircle.y = physicsPosition.y;
     
     // Create line graphics to connect the circles
     const connectionLine = createTaggedGraphics('main');
@@ -103,6 +109,7 @@ function createCursorScene(app: PIXI.Application, inputManager: InputManagerCont
         physicsCircle.x = physicsPosition.x;
         physicsCircle.y = physicsPosition.y;
         
+        
         // Update connection line
         connectionLine.clear();
         connectionLine.lineStyle(lineThickness, 0x00ff00, 1);
@@ -117,8 +124,10 @@ function createCursorScene(app: PIXI.Application, inputManager: InputManagerCont
         requestAnimationFrame(animate);
     };
     
-    // Start animation
-    animate();
+    // Start animation after a small delay to ensure scene is properly initialized
+    setTimeout(() => {
+        animate();
+    }, 100);
     
     // Store update functions on container for external access
     container.updateCursorPosition = updateCursorPosition;
