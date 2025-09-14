@@ -12,6 +12,7 @@ export interface SceneConfig {
 	scaleRiveMain: number;
 	scaleRiveShading: number;
 	scaleRiveBlurMap: number;
+	scaleRiveOverlay: number;
 	scaleBlob: number;
 	scaleBlurred: number;
 	scaleBlurMapPixi: number;
@@ -99,6 +100,7 @@ export const DEFAULT_SCENE_CONFIG: SceneConfig = {
     scaleRiveMain: 0.5,
     scaleRiveShading: 0.25,
     scaleRiveBlurMap: 0.25,
+    scaleRiveOverlay: 0.5,
     scaleBlob: 1,
     scaleBlurred: 1,
     scaleBlurMapPixi: 0.25,

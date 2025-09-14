@@ -94,6 +94,7 @@ export class Engine {
         const SCALE_RIVE_MAIN = config.scaleRiveMain;
         const SCALE_RIVE_SHADING = config.scaleRiveShading;
         const SCALE_RIVE_BLURMAP = config.scaleRiveBlurMap;
+        const SCALE_RIVE_OVERLAY = config.scaleRiveOverlay;
         const SCALE_BLOB = config.scaleBlob;
         const SCALE_BLURRED = config.scaleBlurred;
         const SCALE_BLURMAP_PIXI = config.scaleBlurMapPixi;
@@ -107,11 +108,17 @@ export class Engine {
             SCALE_RIVE_MAIN,
             SCALE_RIVE_SHADING,
             SCALE_RIVE_BLURMAP,
+            SCALE_RIVE_OVERLAY,
             config.riveOnTop,
+            config.animationStage,
             config.animationStage,
             config.animationStage,
             config.animationStage
         );
+
+        // Ensure overlay canvas is visible and on top of Pixi
+        this.riveCanvasManager.canvasOverlayRive.setVisible(true);
+        this.riveCanvasManager.canvasOverlayRive.setZIndex(100);
 
         // Initialize combine passes for merging Pixi and Rive content
         this.mainCombine = createCombinePass(this.app, undefined, this.riveCanvasManager.rtMainRive.getTexture());
@@ -156,7 +163,7 @@ export class Engine {
         this.resizeManager = createResizeManager(this.maxRenderDimension);
 
         // Initialize input management system with Rive canvases
-        initializeInputManager(this.app, this.inputManager, this.riveCanvasManager.canvasMainRive, this.riveCanvasManager.canvasShadingRive, this.riveCanvasManager.canvasBlurMapRive);
+        initializeInputManager(this.app, this.inputManager, this.riveCanvasManager.canvasMainRive, this.riveCanvasManager.canvasShadingRive, this.riveCanvasManager.canvasBlurMapRive, this.riveCanvasManager.canvasOverlayRive);
 
         // Setup Rive canvas layering and event delegation
         setupRiveCanvasLayering(this.riveCanvasManager);

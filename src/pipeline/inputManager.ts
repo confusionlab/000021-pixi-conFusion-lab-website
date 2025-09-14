@@ -11,6 +11,7 @@ export interface InputManagerContext {
     canvasMainRive?: any; // Will be set by the engine
     canvasShadingRive?: any; // Will be set by the engine
     canvasBlurMapRive?: any; // Will be set by the engine
+    canvasOverlayRive?: any; // Will be set by the engine
 }
 
 /**
@@ -28,6 +29,7 @@ export function createInputManager(): InputManagerContext {
         canvasMainRive: undefined,
         canvasShadingRive: undefined,
         canvasBlurMapRive: undefined,
+        canvasOverlayRive: undefined,
     };
 }
 
@@ -39,12 +41,14 @@ export function initializeInputManager(
     ctx: InputManagerContext,
     canvasMainRive: any,
     canvasShadingRive: any,
-    canvasBlurMapRive: any
+    canvasBlurMapRive: any,
+    canvasOverlayRive: any
 ): void {
     // Store Rive canvas references
     ctx.canvasMainRive = canvasMainRive;
     ctx.canvasShadingRive = canvasShadingRive;
     ctx.canvasBlurMapRive = canvasBlurMapRive;
+    ctx.canvasOverlayRive = canvasOverlayRive;
 
     // Initialize mouse position to center of screen
     ctx.mouseX = window.innerWidth / 2;
@@ -129,6 +133,9 @@ export function updateRiveMousePositions(ctx: InputManagerContext): void {
     ctx.canvasMainRive.updateMousePosition(ctx.mouseX, ctx.mouseY, true);
     ctx.canvasShadingRive.updateMousePosition(ctx.mouseX, ctx.mouseY, true);
     ctx.canvasBlurMapRive.updateMousePosition(ctx.mouseX, ctx.mouseY, true);
+    if (ctx.canvasOverlayRive) {
+        ctx.canvasOverlayRive.updateMousePosition(ctx.mouseX, ctx.mouseY, true);
+    }
 }
 
 /**
@@ -260,6 +267,7 @@ export function cleanupInputManager(ctx: InputManagerContext): void {
     ctx.canvasMainRive = undefined;
     ctx.canvasShadingRive = undefined;
     ctx.canvasBlurMapRive = undefined;
+    ctx.canvasOverlayRive = undefined;
     ctx.mousemoveHandler = undefined;
     ctx.touchstartHandler = undefined;
     ctx.touchmoveHandler = undefined;

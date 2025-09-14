@@ -167,6 +167,7 @@ const CURSOR_SCENE_CONFIG: SceneConfig = {
 	scaleRiveMain: DEFAULT_SCENE_CONFIG.scaleRiveMain,	
 	scaleRiveShading: DEFAULT_SCENE_CONFIG.scaleRiveShading,
 	scaleRiveBlurMap: DEFAULT_SCENE_CONFIG.scaleRiveBlurMap,
+	scaleRiveOverlay: DEFAULT_SCENE_CONFIG.scaleRiveOverlay,
 	scaleBlob: DEFAULT_SCENE_CONFIG.scaleBlob,
 	scaleBlurred: DEFAULT_SCENE_CONFIG.scaleBlurred,
 	scaleBlurMapPixi: DEFAULT_SCENE_CONFIG.scaleBlurMapPixi,

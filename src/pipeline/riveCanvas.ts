@@ -502,6 +502,7 @@ export interface RiveCanvasManagerContext {
     canvasMainRive: RiveCanvas;
     canvasShadingRive: RiveCanvas;
     canvasBlurMapRive: RiveCanvas;
+    canvasOverlayRive: RiveCanvas;
     rtMainRive: RtRive;
     rtShadingRive: RtRive;
     rtBlurMapRive: RtRive;
@@ -520,15 +521,18 @@ export function createRiveCanvasManager(
     scaleRiveMain: number = 0.5,
     scaleRiveShading: number = 0.25,
     scaleRiveBlurMap: number = 0.25,
+    scaleRiveOverlay: number = 1,
     riveOnTop: boolean = true,
     animationStageMain: number = 0,
     animationStageShading: number = 0,
-    animationStageBlurMap: number = 0
+    animationStageBlurMap: number = 0,
+    animationStageOverlay: number = 0
 ): RiveCanvasManagerContext {
     // Initialize Rive canvases (explicit render scales and animationStage values)
     const canvasMainRive = new RiveCanvas('rive-canvas-main', 1, animationStageMain, scaleRiveMain, maxRenderDimension, mountContainer, riveFileUrl);
     const canvasShadingRive = new RiveCanvas('rive-canvas-shading', 2, animationStageShading, scaleRiveShading, maxRenderDimension, mountContainer, riveFileUrl);
     const canvasBlurMapRive = new RiveCanvas('rive-canvas-blurmap', 3, animationStageBlurMap, scaleRiveBlurMap, maxRenderDimension, mountContainer, riveFileUrl);
+    const canvasOverlayRive = new RiveCanvas('rive-canvas-overlay', 4, animationStageOverlay, scaleRiveOverlay, maxRenderDimension, mountContainer, riveFileUrl);
 
     // Initialize Rive texture integrations with Pixi for different layers
     const rtMainRive = new RtRive(app, canvasMainRive);
@@ -541,21 +545,25 @@ export function createRiveCanvasManager(
         canvasMainRive.setAnimationStage(newStage);
         canvasShadingRive.setAnimationStage(newStage);
         canvasBlurMapRive.setAnimationStage(newStage);
+        canvasOverlayRive.setAnimationStage(newStage);
     };
     
     canvasMainRive.setOnAnimationStageChange(syncAnimationStages);
     canvasShadingRive.setOnAnimationStageChange(syncAnimationStages);
     canvasBlurMapRive.setOnAnimationStageChange(syncAnimationStages);
+    canvasOverlayRive.setOnAnimationStageChange(syncAnimationStages);
 
     // Prewarm to eliminate first-use spikes
     rtMainRive.prewarm();
     rtShadingRive.prewarm();
     rtBlurMapRive.prewarm();
+    // No RtRive for overlay; it is not passed into Pixi
 
     return {
         canvasMainRive,
         canvasShadingRive,
         canvasBlurMapRive,
+        canvasOverlayRive,
         rtMainRive,
         rtShadingRive,
         rtBlurMapRive,
@@ -579,6 +587,7 @@ export function pauseRiveCanvases(ctx: RiveCanvasManagerContext): void {
     ctx.canvasMainRive.pause();
     ctx.canvasShadingRive.pause();
     ctx.canvasBlurMapRive.pause();
+    ctx.canvasOverlayRive.pause();
 }
 
 /**
@@ -588,6 +597,7 @@ export function resumeRiveCanvases(ctx: RiveCanvasManagerContext): void {
     ctx.canvasMainRive.resume();
     ctx.canvasShadingRive.resume();
     ctx.canvasBlurMapRive.resume();
+    ctx.canvasOverlayRive.resume();
 }
 
 /**
@@ -601,6 +611,7 @@ export function resizeRiveCanvases(ctx: RiveCanvasManagerContext): void {
     ctx.rtMainRive.resize();
     ctx.rtShadingRive.resize();
     ctx.rtBlurMapRive.resize();
+    // Overlay lives only as Rive canvas; it resizes via its own listener
 }
 
 /**
@@ -615,6 +626,7 @@ export function updateRiveMousePositions(
     ctx.canvasMainRive.updateMousePosition(mouseX, mouseY, normalize);
     ctx.canvasShadingRive.updateMousePosition(mouseX, mouseY, normalize);
     ctx.canvasBlurMapRive.updateMousePosition(mouseX, mouseY, normalize);
+    ctx.canvasOverlayRive.updateMousePosition(mouseX, mouseY, normalize);
 }
 
 /**
@@ -661,11 +673,13 @@ export function setRiveAnimationStages(
     ctx: RiveCanvasManagerContext,
     animationStageMain: number,
     animationStageShading: number,
-    animationStageBlurMap: number
+    animationStageBlurMap: number,
+    animationStageOverlay: number
 ): void {
     ctx.canvasMainRive.setAnimationStage(animationStageMain);
     ctx.canvasShadingRive.setAnimationStage(animationStageShading);
     ctx.canvasBlurMapRive.setAnimationStage(animationStageBlurMap);
+    ctx.canvasOverlayRive.setAnimationStage(animationStageOverlay);
 }
 
 /**
@@ -675,6 +689,7 @@ export function setRiveAnimationStageAll(ctx: RiveCanvasManagerContext, animatio
     ctx.canvasMainRive.setAnimationStage(animationStage);
     ctx.canvasShadingRive.setAnimationStage(animationStage);
     ctx.canvasBlurMapRive.setAnimationStage(animationStage);
+    ctx.canvasOverlayRive.setAnimationStage(animationStage);
 }
 
 /**
@@ -683,12 +698,14 @@ export function setRiveAnimationStageAll(ctx: RiveCanvasManagerContext, animatio
 export function getRiveAnimationStages(ctx: RiveCanvasManagerContext): { 
     animationStageMain: number; 
     animationStageShading: number; 
-    animationStageBlurMap: number 
+    animationStageBlurMap: number; 
+    animationStageOverlay: number 
 } {
     return {
         animationStageMain: ctx.canvasMainRive.getAnimationStage(),
         animationStageShading: ctx.canvasShadingRive.getAnimationStage(),
-        animationStageBlurMap: ctx.canvasBlurMapRive.getAnimationStage()
+        animationStageBlurMap: ctx.canvasBlurMapRive.getAnimationStage(),
+        animationStageOverlay: ctx.canvasOverlayRive.getAnimationStage()
     };
 }
 
@@ -699,6 +716,7 @@ export function enableRiveAudio(ctx: RiveCanvasManagerContext): void {
     ctx.canvasMainRive.enableAudio();
     ctx.canvasShadingRive.enableAudio();
     ctx.canvasBlurMapRive.enableAudio();
+    ctx.canvasOverlayRive.enableAudio();
     console.log('🔊 Audio enabled for all Rive canvases');
 }
 
@@ -708,12 +726,14 @@ export function enableRiveAudio(ctx: RiveCanvasManagerContext): void {
 export function getRiveAudioStatus(ctx: RiveCanvasManagerContext): { 
     main: boolean; 
     shading: boolean; 
-    blurMap: boolean 
+    blurMap: boolean; 
+    overlay: boolean 
 } {
     return {
         main: ctx.canvasMainRive.isAudioEnabled(),
         shading: ctx.canvasShadingRive.isAudioEnabled(),
-        blurMap: ctx.canvasBlurMapRive.isAudioEnabled()
+        blurMap: ctx.canvasBlurMapRive.isAudioEnabled(),
+        overlay: ctx.canvasOverlayRive.isAudioEnabled()
     };
 }
 
@@ -727,4 +747,5 @@ export function cleanupRiveCanvases(ctx: RiveCanvasManagerContext): void {
     ctx.canvasMainRive.cleanup();
     ctx.canvasShadingRive.cleanup();
     ctx.canvasBlurMapRive.cleanup();
+    ctx.canvasOverlayRive.cleanup();
 }
