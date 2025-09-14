@@ -348,7 +348,7 @@ export class Engine {
                     console.log(`🎬 Animation stage incremented to: ${newStage}`);
                 },
                 onDecrementAnimationStage: () => {
-                    const newStage = Math.max(0, this.currentAnimationStage - 1);
+                    const newStage = Math.max(1, this.currentAnimationStage - 1);
                     this.setAnimationStage(newStage);
                     console.log(`🎬 Animation stage decremented to: ${newStage}`);
                 }

@@ -41,7 +41,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     container.updateAnimationStage = (stage: number) => {
         console.log('🎬 Animation stage changed to:', stage);
         // Add your custom animation stage logic here
-        // You can access stage values: 0, 1, 2, etc.
+        // You can access stage values: 1, 2, 3, etc.
     };
     
     // ===== INITIALIZATION =====

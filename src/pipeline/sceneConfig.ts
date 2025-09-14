@@ -111,7 +111,7 @@ export const DEFAULT_SCENE_CONFIG: SceneConfig = {
     riveOnTop: false,
     
     // Animation stage control
-    animationStage: 0,
+    animationStage: 1,
 
     // PIXI Application settings
     backgroundColor: 0x00ff44,

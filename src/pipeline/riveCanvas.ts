@@ -24,7 +24,7 @@ export class RiveCanvas {
     private onAnimationStageChange?: (newStage: number) => void;
     private audioEnabled: boolean = false;
 
-    constructor(id: string, passes: number, animationStage: number = 0, renderScale: number = 1, maxRenderDimension: number = DEFAULT_MAX_RENDER_DIMENSION, mountContainer?: HTMLElement, riveFileUrl: string = '/rive/pixitest.riv') {
+    constructor(id: string, passes: number, animationStage: number = 1, renderScale: number = 1, maxRenderDimension: number = DEFAULT_MAX_RENDER_DIMENSION, mountContainer?: HTMLElement, riveFileUrl: string = '/rive/pixitest.riv') {
         this.passesValue = passes;
         this.animationStageValue = animationStage;
         this.devicePixelRatio = 1; // Force pixel density to 1 for consistency
@@ -523,10 +523,10 @@ export function createRiveCanvasManager(
     scaleRiveBlurMap: number = 0.25,
     scaleRiveOverlay: number = 1,
     riveOnTop: boolean = true,
-    animationStageMain: number = 0,
-    animationStageShading: number = 0,
-    animationStageBlurMap: number = 0,
-    animationStageOverlay: number = 0
+    animationStageMain: number = 1,
+    animationStageShading: number = 1,
+    animationStageBlurMap: number = 1,
+    animationStageOverlay: number = 1
 ): RiveCanvasManagerContext {
     // Initialize Rive canvases (explicit render scales and animationStage values)
     const canvasMainRive = new RiveCanvas('rive-canvas-main', 1, animationStageMain, scaleRiveMain, maxRenderDimension, mountContainer, riveFileUrl);
