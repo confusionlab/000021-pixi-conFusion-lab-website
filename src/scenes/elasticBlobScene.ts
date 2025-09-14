@@ -27,7 +27,8 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
     const cursorRubberBandingClampOffset = 150; // Rubber-band engage offset before edge
     const cursorRubberBandingStiffness = 0.75; // iOS-like stiffness constant
     const cursorScaleFactor = 0.25;           // Scale at edge (1 at origin -> factor at edge)
-    const cursorShadingColor = 0x333333;     // Color of the shading circle
+    // Color of the shading circle (HSB: 0, 0, 0.2)
+    const cursorShadingColor = { h: 130, s: 15, v: 40 };
     const cursorShadingSizePercent = 2;    // Size as percentage of cursor circle
 
     // Wiggly circles parameters
@@ -73,7 +74,7 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
 
     // Shading circle (child of cursor circle)
     const cursorShading = createTaggedGraphics('shading');
-    cursorShading.beginFill(cursorShadingColor);
+    cursorShading.beginFill(new PIXI.Color({ h: cursorShadingColor.h, s: cursorShadingColor.s, v: cursorShadingColor.v }).toNumber());
     cursorShading.drawCircle(0, 0, cursorCircleRadius * cursorShadingSizePercent);
     cursorShading.endFill();
     cursorCircle.addChild(cursorShading);
@@ -178,7 +179,7 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
                 });
                 // Animate shading blur strength to 10 on hover
                 gsap.to(animatedShaderParams, {
-                    shadingBlurRadius: 8,
+                    shadingBlurRadius: 22,
                     displacementRadius: 6,
                     duration: 0.8,
                     ease: "elastic.out(1, 0.4)",
@@ -190,6 +191,14 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
                             displacementRadius: animatedShaderParams.displacementRadius
                         });
                     }
+                });
+                gsap.to(cursorShadingColor, {
+                    s: 4,
+                    v: 90,
+                    duration: 1.6,
+                    // delay: 0.4,
+                    ease: "elastic.out(1, 0.4)",
+                    overwrite: "auto",
                 });
             }
         } else {
@@ -208,6 +217,13 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
                     x: 1,
                     y: 1,
                     duration: 0.6,
+                    ease: "elastic.out(1, 0.4)",
+                    overwrite: "auto",
+                });
+                gsap.to(cursorShadingColor, {
+                    s: 15,
+                    v: 40,
+                    duration: 0.8,
                     ease: "elastic.out(1, 0.4)",
                     overwrite: "auto",
                 });
@@ -335,6 +351,12 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
         connectionLine.lineStyle(dynamicLineThickness, 0xffffff, 1);
         connectionLine.moveTo(mainCircle.x, mainCircle.y);
         connectionLine.lineTo(cursorCircle.x, cursorCircle.y);
+
+        // Update shading circle color
+        cursorShading.clear();
+        cursorShading.beginFill(new PIXI.Color({ h: cursorShadingColor.h, s: cursorShadingColor.s, v: cursorShadingColor.v }).toNumber());
+        cursorShading.drawCircle(0, 0, cursorCircleRadius * cursorShadingSizePercent);
+        cursorShading.endFill();
 
         // Update cloud offset with inverted mouse position every frame
         engine.updateShadingParams({
