@@ -70,6 +70,9 @@ function setupBlurControlPanel(): void {
 		}
 	});
 	
+	// Setup section title click handlers for copying values
+	setupSectionCopyHandlers();
+	
 	// Get engine reference from the global window object
 	setTimeout(() => {
 		// Try to get engine from window object
@@ -541,4 +544,194 @@ function setupSliderControls(): void {
 	
 	
 	console.log('✅ All slider controls initialized successfully');
+}
+
+/**
+ * Setup click handlers for section titles to copy values
+ */
+function setupSectionCopyHandlers(): void {
+	console.log('🎛️ Setting up section copy handlers');
+	
+	// Define section mappings - each section maps to its slider IDs and config property names
+	const sectionMappings: Record<string, { sliders?: { id: string; configKey: string }[]; checkboxes?: { id: string; configKey: string }[] }> = {
+		'Blob Pass': {
+			sliders: [
+				{ id: 'blob-blur-radius', configKey: 'blobBlurRadius' },
+				{ id: 'blob-blur-quality', configKey: 'blobBlurQuality' },
+				{ id: 'blob-matte-threshold', configKey: 'blobMatteThreshold' },
+				{ id: 'blob-matte-feather', configKey: 'blobMatteFeather' }
+			]
+		},
+		'Shading Pass (Ink Bleed)': {
+			sliders: [
+				{ id: 'shading-blur-strength', configKey: 'shadingBlurRadius' },
+				{ id: 'shading-blur-quality', configKey: 'shadingBlurQuality' },
+				{ id: 'shading-fiber-scale', configKey: 'shadingDisplacementScale' },
+				{ id: 'shading-fbm-octaves', configKey: 'shadingDisplacementFbmOctaves' },
+				{ id: 'shading-displace-radius', configKey: 'shadingDisplacementRadius' }
+			],
+			checkboxes: [
+				{ id: 'shading-blur-before-warp', configKey: 'shadingBlurBeforeWarp' }
+			]
+		},
+		'Cloud Gradient Background': {
+			sliders: [
+				{ id: 'shading-cloud-scale', configKey: 'shadingCloudScale' },
+				{ id: 'shading-cloud-contrast', configKey: 'shadingCloudContrast' },
+				{ id: 'shading-cloud-warp-strength', configKey: 'shadingCloudWarpStrength' },
+				{ id: 'shading-cloud-octaves', configKey: 'shadingCloudOctaves' },
+				{ id: 'shading-cloud-speed', configKey: 'shadingCloudSpeed' },
+				{ id: 'shading-cloud-offset-x', configKey: 'shadingCloudOffsetX' },
+				{ id: 'shading-cloud-offset-y', configKey: 'shadingCloudOffsetY' }
+			],
+			checkboxes: [
+				{ id: 'shading-use-cloud-background', configKey: 'shadingUseCloudBackground' }
+			]
+		},
+		'BlurMap Pass': {
+			sliders: [
+				{ id: 'blurmap-blur-radius', configKey: 'blurMapBlurRadius' },
+				{ id: 'blurmap-blur-quality', configKey: 'blurMapBlurQuality' }
+			]
+		},
+		'Wobble Pass': {
+			sliders: [
+				{ id: 'wobble-strength', configKey: 'wobbleStrengthPx' },
+				{ id: 'wobble-scale', configKey: 'wobbleScale' },
+				{ id: 'wobble-fps', configKey: 'wobbleFPS' }
+			]
+		},
+		'Blurred Pass': {
+			sliders: [
+				{ id: 'blurred-strength', configKey: 'blurredStrength' },
+				{ id: 'blurred-quality', configKey: 'blurredQuality' },
+				{ id: 'blurred-noise', configKey: 'blurredNoiseGrain' },
+				{ id: 'blurred-grain-size', configKey: 'blurredGrainSize' },
+				{ id: 'blurred-grain-fps', configKey: 'blurredGrainFPS' }
+			]
+		},
+		'Composite Pass': {
+			sliders: [
+				{ id: 'composite-tile-size', configKey: 'compositeTileSizePx' },
+				{ id: 'composite-overlay-strength', configKey: 'compositeOverlayStrength' },
+				{ id: 'composite-base-mid-lift', configKey: 'compositeBaseMidLift' },
+				{ id: 'composite-fps', configKey: 'compositeFps' }
+			],
+			checkboxes: [
+				{ id: 'composite-debug-overlay-only', configKey: 'compositeDebugOverlayOnly' }
+			]
+		}
+	};
+	
+	// Add click handlers to all section titles
+	Object.keys(sectionMappings).forEach(sectionTitle => {
+		const sectionElement = Array.from(document.querySelectorAll('h3')).find(h3 => h3.textContent === sectionTitle);
+		if (sectionElement) {
+			sectionElement.style.cursor = 'pointer';
+			sectionElement.title = 'Click to copy section values to clipboard';
+			
+			sectionElement.addEventListener('click', () => {
+				const sectionConfig = sectionMappings[sectionTitle];
+				const configString = generateSectionConfigString(sectionConfig, sectionTitle);
+				copyToClipboard(configString, sectionTitle);
+			});
+		}
+	});
+}
+
+/**
+ * Generate config string for a section
+ */
+function generateSectionConfigString(sectionConfig: { sliders?: { id: string; configKey: string }[]; checkboxes?: { id: string; configKey: string }[] }, sectionTitle: string): string {
+	const configLines: string[] = [];
+	
+	// Add sliders
+	if (sectionConfig.sliders) {
+		sectionConfig.sliders.forEach((slider) => {
+			const element = document.getElementById(slider.id) as HTMLInputElement;
+			if (element) {
+				const value = element.value;
+				// Format the value appropriately
+				let formattedValue = value;
+				if (element.type === 'range') {
+					// Check if it's a float value
+					const floatValue = parseFloat(value);
+					if (!isNaN(floatValue) && floatValue % 1 !== 0) {
+						formattedValue = floatValue.toString();
+					} else {
+						formattedValue = parseInt(value).toString();
+					}
+				}
+				configLines.push(`    ${slider.configKey}: ${formattedValue},`);
+			}
+		});
+	}
+	
+	// Add checkboxes
+	if (sectionConfig.checkboxes) {
+		sectionConfig.checkboxes.forEach((checkbox) => {
+			const element = document.getElementById(checkbox.id) as HTMLInputElement;
+			if (element) {
+				configLines.push(`    ${checkbox.configKey}: ${element.checked},`);
+			}
+		});
+	}
+	
+	// Format as a comment block
+	const commentHeader = `// ${sectionTitle} Configuration`;
+	const configBlock = configLines.join('\n');
+	
+	return `${commentHeader}\n${configBlock}`;
+}
+
+/**
+ * Copy text to clipboard with visual feedback
+ */
+async function copyToClipboard(text: string, sectionTitle: string): Promise<void> {
+	try {
+		await navigator.clipboard.writeText(text);
+		
+		// Show visual feedback
+		showCopyFeedback(sectionTitle);
+		
+		console.log(`📋 Copied ${sectionTitle} values to clipboard:`, text);
+	} catch (err) {
+		console.error('Failed to copy to clipboard:', err);
+		
+		// Fallback: show in alert
+		alert(`Copy this ${sectionTitle} configuration:\n\n${text}`);
+	}
+}
+
+/**
+ * Show visual feedback when values are copied
+ */
+function showCopyFeedback(sectionTitle: string): void {
+	// Create temporary feedback element
+	const feedback = document.createElement('div');
+	feedback.textContent = `✅ Copied ${sectionTitle} values!`;
+	feedback.style.cssText = `
+		position: fixed;
+		top: 50%;
+		left: 50%;
+		transform: translate(-50%, -50%);
+		background: rgba(76, 175, 80, 0.9);
+		color: white;
+		padding: 12px 24px;
+		border-radius: 6px;
+		font-family: 'Courier New', monospace;
+		font-size: 12px;
+		z-index: 10000;
+		pointer-events: none;
+		box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+	`;
+	
+	document.body.appendChild(feedback);
+	
+	// Remove after 2 seconds
+	setTimeout(() => {
+		if (feedback.parentNode) {
+			feedback.parentNode.removeChild(feedback);
+		}
+	}, 2000);
 }
