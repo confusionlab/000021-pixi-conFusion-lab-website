@@ -332,7 +332,7 @@ void main(){
     if (uCloudEnabled > 0.5) {
         // Base coordinates for clouds in pixel space so scale is resolution-independent
         float cloudFreq = 1.0 / max(uCloudScale, 1e-3);
-        vec2 cloudP = ((uv * uViewportSize) + uCloudOffsetPx) * cloudFreq;
+        vec2 cloudP = ((uv * uViewportSize) + vec2(-uCloudOffsetPx.x, -uCloudOffsetPx.y)) * cloudFreq;
 
         // Time-based animation for pure morphing (no coordinate shifting)
         float timeOffset = uTime * uCloudSpeed;

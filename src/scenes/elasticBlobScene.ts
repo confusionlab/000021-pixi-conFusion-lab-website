@@ -336,10 +336,10 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
         connectionLine.moveTo(mainCircle.x, mainCircle.y);
         connectionLine.lineTo(cursorCircle.x, cursorCircle.y);
 
-        // Update cloud offset with mouse position every frame
+        // Update cloud offset with inverted mouse position every frame
         engine.updateShadingParams({
-            cloudOffsetX: mouse.x,
-            cloudOffsetY: mouse.y
+            cloudOffsetX: mouse.x/2,
+            cloudOffsetY: mouse.y/2
         });
     };
 

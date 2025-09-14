@@ -160,16 +160,16 @@ export const DEFAULT_SCENE_CONFIG: SceneConfig = {
 	// Cloud gradient background parameters
 	shadingUseCloudBackground: true,
 	shadingCloudColors: [
-		0x364a3d, // brunswick-green (#364a3dff)
+		0x4A5E55, // brunswick-green (#364a3dff)
 		0x2b3e30, // brunswick-green-2 (#2b3e30ff)
 		0xa1a8aa, // cadet-gray (#a1a8aaff)
-		0x798c8a  // battleship-gray (#798c8aff)
+		0xD4DDDF  // battleship-gray (#798c8aff)
 	],
 	shadingCloudScale: 500,
 	shadingCloudContrast: 1.0,
 	shadingCloudWarpStrength: 0.2,
 	shadingCloudOctaves: 2,
-	shadingCloudSpeed: 0.1,
+	shadingCloudSpeed: 1,
 	shadingCloudOffsetX: 0,
 	shadingCloudOffsetY: 0,
 
