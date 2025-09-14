@@ -134,7 +134,7 @@ export const DEFAULT_SCENE_CONFIG: SceneConfig = {
 
     // Blurred pass params (match HOME_SCENE_CONFIG from landingPageScene.ts)
     blurredStrength: 45.0,
-    blurredQuality: 1,
+    blurredQuality: 3,
     blurredNoiseGrain: 0.4,
     blurredGrainSize: 1,
     blurredGrainFPS: 3,
@@ -165,11 +165,11 @@ export const DEFAULT_SCENE_CONFIG: SceneConfig = {
 		0xa1a8aa, // cadet-gray (#a1a8aaff)
 		0xD4DDDF  // battleship-gray (#798c8aff)
 	],
-	shadingCloudScale: 500,
+	shadingCloudScale: 400,
 	shadingCloudContrast: 1.0,
-	shadingCloudWarpStrength: 0.2,
+	shadingCloudWarpStrength: 0.05,
 	shadingCloudOctaves: 2,
-	shadingCloudSpeed: 1,
+	shadingCloudSpeed: 0.8,
 	shadingCloudOffsetX: 0,
 	shadingCloudOffsetY: 0,
 

@@ -179,8 +179,8 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
                 });
                 // Animate shading blur strength to 10 on hover
                 gsap.to(animatedShaderParams, {
-                    shadingBlurRadius: 22,
-                    displacementRadius: 6,
+                    shadingBlurRadius: 32,
+                    displacementRadius: 12,
                     duration: 0.8,
                     ease: "elastic.out(1, 0.4)",
                     overwrite: "auto",
@@ -441,8 +441,8 @@ const ELASTIC_BLOB_SCENE_CONFIG: SceneConfig = {
 	antialiasingSharpenStrength: DEFAULT_SCENE_CONFIG.antialiasingSharpenStrength,
 
 	// Blurred pass params
-	blurredStrength: 55.0,
-	blurredQuality: 1,
+	blurredStrength: 40.0,
+	blurredQuality: 3,
 	blurredNoiseGrain: 0.4,
 	blurredGrainSize: 1,
 	blurredGrainFPS: 3,
