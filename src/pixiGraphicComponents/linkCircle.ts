@@ -1,4 +1,5 @@
 import * as PIXI from 'pixi.js';
+import { gsap } from 'gsap';
 
 /**
  * LinkCircle: a circle that links to other LinkCircles on contact and unlinks beyond a threshold.
@@ -65,6 +66,18 @@ export class LinkCircle extends PIXI.Graphics {
     }
 }
 
+// Animation state for link widths (per linked pair)
+type LinkWidthAnimationState = {
+    currentWidth: number;
+    tween?: gsap.core.Tween;
+    completed: boolean;
+    seenToken: number;
+};
+
+// Store animations as nested maps keyed by LinkCircle references (a -> b)
+const linkWidthAnimations: Map<LinkCircle, Map<LinkCircle, LinkWidthAnimationState>> = new Map();
+let linkAnimationFrameToken = 0;
+
 /**
  * Collects all LinkCircle instances under a container (recursively).
  */
@@ -122,6 +135,9 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
     const indexByRef = new Map<LinkCircle, number>();
     circles.forEach((c, i) => indexByRef.set(c, i));
 
+    // Bump token to mark which pairs are seen this frame
+    linkAnimationFrameToken++;
+
     for (const a of circles) {
         const aIndex = indexByRef.get(a) ?? -1;
         for (const b of a.linked) {
@@ -133,31 +149,60 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
             const dist = Math.sqrt(dx * dx + dy * dy);
             if (dist < 1e-6) continue;
             
-            // Calculate dynamic line width based on distance to threshold
-            let currentLineWidth = lineWidth;
+            // Calculate dynamic target line width based on distance to threshold
+            let targetLineWidth = lineWidth;
             if (useDynamicWidth) {
                 const sumRadii = a.radius + b.radius;
                 const edgeDistance = dist - sumRadii;
                 const threshold = Math.max(a.unlinkThreshold, b.unlinkThreshold);
-                
-                // Calculate percentage: 0% at threshold, 100% when touching (edgeDistance = 0)
                 const percentage = Math.max(0, Math.min(1, (threshold - edgeDistance) / threshold));
-                
-                // Line width: 0% = 0px, 100% = diameter of smaller circle
                 const smallerRadius = Math.min(a.radius, b.radius);
                 const maxWidth = smallerRadius * 2; // diameter
-                currentLineWidth = percentage * maxWidth;
+                targetLineWidth = percentage * maxWidth;
+            }
+
+            // Look up/create animation state for this pair (aIndex < bIndex ensures single orientation)
+            let inner = linkWidthAnimations.get(a);
+            if (!inner) {
+                inner = new Map<LinkCircle, LinkWidthAnimationState>();
+                linkWidthAnimations.set(a, inner);
+            }
+            let state = inner.get(b);
+            if (!state) {
+                // New link detected for drawing: animate 0 -> target over 0.5s
+                state = { currentWidth: 0, completed: false, seenToken: linkAnimationFrameToken };
+                inner.set(b, state);
+                state.tween = gsap.to(state, {
+                    currentWidth: targetLineWidth,
+                    duration: 0.5,
+                    ease: 'power2.out',
+                    onComplete: () => { state!.completed = true; state!.tween = undefined; }
+                });
+            } else {
+                state.seenToken = linkAnimationFrameToken;
             }
             
             // Only draw if line width is greater than 0
-            if (currentLineWidth > 0) {
-                lineGfx.lineStyle(currentLineWidth, lineColor, lineAlpha);
+            const widthToDraw = state.completed ? targetLineWidth : Math.min(state.currentWidth, targetLineWidth);
+            if (widthToDraw > 0) {
+                lineGfx.lineStyle(widthToDraw, lineColor, lineAlpha);
                 
                 // Draw line from center to center
                 lineGfx.moveTo(a.x, a.y);
                 lineGfx.lineTo(b.x, b.y);
             }
         }
+    }
+
+    // Prune animation states for pairs not seen this frame (unlinked or not processed)
+    for (const [a, inner] of Array.from(linkWidthAnimations.entries())) {
+        for (const [b, state] of Array.from(inner.entries())) {
+            if (state.seenToken !== linkAnimationFrameToken) {
+                if (state.tween) state.tween.kill();
+                inner.delete(b);
+            }
+        }
+        if (inner.size === 0) linkWidthAnimations.delete(a);
     }
 
     return lineGfx;
