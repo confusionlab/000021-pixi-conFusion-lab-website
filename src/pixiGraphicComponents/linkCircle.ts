@@ -155,10 +155,13 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
                 const sumRadii = a.radius + b.radius;
                 const edgeDistance = dist - sumRadii;
                 const threshold = Math.max(a.unlinkThreshold, b.unlinkThreshold);
-                const percentage = Math.max(0, Math.min(1, (threshold - edgeDistance) / threshold));
+                // Linear closeness percentage (0 at threshold, 1 when touching)
+                const linear = Math.max(0, Math.min(1, (threshold - edgeDistance) / threshold));
+                // Ease-out curve (quadratic): fast to grow near touching, slow near threshold
+                const eased = 1 - (1 - linear) * (1 - linear);
                 const smallerRadius = Math.min(a.radius, b.radius);
                 const maxWidth = smallerRadius * 2; // diameter
-                targetLineWidth = percentage * maxWidth;
+                targetLineWidth = eased * maxWidth;
             }
 
             // Look up/create animation state for this pair (aIndex < bIndex ensures single orientation)
