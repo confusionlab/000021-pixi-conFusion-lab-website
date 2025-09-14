@@ -22,7 +22,7 @@ function createLinkCircleDemoScene(app: PIXI.Application, inputManager: InputMan
     
     // ===== SCENE PARAMETERS =====
     const circleRadius = 25;
-    const unlinkThreshold = 50;
+    const unlinkThreshold = 100;
     
     // ===== CREATE LINK CIRCLES =====
     // Center circle (stationary)
@@ -52,12 +52,12 @@ function createLinkCircleDemoScene(app: PIXI.Application, inputManager: InputMan
         // Update link states between all circles
         updateLinks(container);
         
-        // Draw lines between linked circles
+        // Draw lines between linked circles with dynamic width
         lineLinkCircles(container, {
             graphics: lineGraphics,
             lineColor: 0xffffff,
             lineAlpha: 0.8,
-            lineWidth: 3
+            useDynamicWidth: true
         });
     };
     

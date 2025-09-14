@@ -99,14 +99,16 @@ export function updateLinks(container: PIXI.Container): void {
  * - Clears and reuses a provided PIXI.Graphics, or creates one if not provided.
  * - Lines are drawn between circle edge points along the center-to-center direction.
  * - The line graphics is tagged as 'main' for default rendering.
+ * - Line width is dynamically calculated based on distance to threshold (0% = 0px, 100% = smaller circle diameter).
  */
 export function lineLinkCircles(container: PIXI.Container, options?: {
     graphics?: PIXI.Graphics;
     lineColor?: number;
     lineAlpha?: number;
     lineWidth?: number;
+    useDynamicWidth?: boolean;
 }): PIXI.Graphics {
-    const { graphics, lineColor = 0xffffff, lineAlpha = 1, lineWidth = 1 } = options || {};
+    const { graphics, lineColor = 0xffffff, lineAlpha = 1, lineWidth = 1, useDynamicWidth = true } = options || {};
     const lineGfx = graphics ?? new PIXI.Graphics();
     if (!(graphics)) {
         (lineGfx as any).name = 'main';
@@ -115,7 +117,6 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
 
     const circles = getLinkCirclesIn(container);
     lineGfx.clear();
-    lineGfx.lineStyle(lineWidth, lineColor, lineAlpha);
 
     // To avoid drawing duplicates, only draw from circle to linked where index < otherIndex
     const indexByRef = new Map<LinkCircle, number>();
@@ -131,15 +132,31 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
             const dy = b.y - a.y;
             const dist = Math.sqrt(dx * dx + dy * dy);
             if (dist < 1e-6) continue;
-            const ux = dx / dist;
-            const uy = dy / dist;
-            const ax = a.x + ux * a.radius;
-            const ay = a.y + uy * a.radius;
-            const bx = b.x - ux * b.radius;
-            const by = b.y - uy * b.radius;
-
-            lineGfx.moveTo(ax, ay);
-            lineGfx.lineTo(bx, by);
+            
+            // Calculate dynamic line width based on distance to threshold
+            let currentLineWidth = lineWidth;
+            if (useDynamicWidth) {
+                const sumRadii = a.radius + b.radius;
+                const edgeDistance = dist - sumRadii;
+                const threshold = Math.max(a.unlinkThreshold, b.unlinkThreshold);
+                
+                // Calculate percentage: 0% at threshold, 100% when touching (edgeDistance = 0)
+                const percentage = Math.max(0, Math.min(1, (threshold - edgeDistance) / threshold));
+                
+                // Line width: 0% = 0px, 100% = diameter of smaller circle
+                const smallerRadius = Math.min(a.radius, b.radius);
+                const maxWidth = smallerRadius * 2; // diameter
+                currentLineWidth = percentage * maxWidth;
+            }
+            
+            // Only draw if line width is greater than 0
+            if (currentLineWidth > 0) {
+                lineGfx.lineStyle(currentLineWidth, lineColor, lineAlpha);
+                
+                // Draw line from center to center
+                lineGfx.moveTo(a.x, a.y);
+                lineGfx.lineTo(b.x, b.y);
+            }
         }
     }
 
