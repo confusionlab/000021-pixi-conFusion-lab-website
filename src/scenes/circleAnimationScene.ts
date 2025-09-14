@@ -84,10 +84,10 @@ const SCENE_CONFIG: SceneConfig = {
     powerPreference: DEFAULT_SCENE_CONFIG.powerPreference,
     
     // Blob pass params (affects blur effect)
-    blobBlurRadius: DEFAULT_SCENE_CONFIG.blobBlurRadius,
-    blobBlurQuality: DEFAULT_SCENE_CONFIG.blobBlurQuality,
-    blobMatteThreshold: DEFAULT_SCENE_CONFIG.blobMatteThreshold,
-    blobMatteFeather: DEFAULT_SCENE_CONFIG.blobMatteFeather,
+    blobBlurRadius: 102,
+    blobBlurQuality: 20,
+    blobMatteThreshold: 0.37,
+    blobMatteFeather: 0.01,
     blobDownscale: DEFAULT_SCENE_CONFIG.blobDownscale,
     
     // Wobble pass params (adds subtle movement)
