@@ -9,6 +9,7 @@ import { getAssetUrl } from '../pipeline/assetUrl';
 import * as PIXI from 'pixi.js';
 import { initSliderControls } from '../dev/sliderControls';
 import { LinkCircle, updateLinks, lineLinkCircles } from '../pixiGraphicComponents/linkCircle';
+import { getGlobalDecayPoints, createDecayPolygon } from '../pixiGraphicComponents/decayCircle';
 
 declare const __DEV__: boolean;
 
@@ -21,44 +22,19 @@ function createLinkCircleDemoScene(app: PIXI.Application, inputManager: InputMan
     const centerY = app.renderer.height / 2;
     
     // ===== SCENE PARAMETERS =====
-    const circleRadius = 25;
-    const unlinkThreshold = 100;
     
-    // ===== CREATE LINK CIRCLES =====
-    // Center circle (stationary)
-    const centerCircle = new LinkCircle(circleRadius, 0xff5555, unlinkThreshold, 'center');
-    centerCircle.x = centerX;
-    centerCircle.y = centerY;
-    container.addChild(centerCircle);
-    
-    // Cursor-following circle
-    const cursorCircle = new LinkCircle(circleRadius, 0x5555ff, unlinkThreshold, 'cursor');
-    container.addChild(cursorCircle);
-    
-    // Line graphics for connections
-    const lineGraphics = createTaggedGraphics('main');
-    container.addChild(lineGraphics);
-    
+    // Decay polygon parameters
+    const decayRadius = 200;
+    const decaySegments = 3;
+    const decayStartPoint = { x: centerX, y: centerY };
+    const decayEndPoint = { x: centerX + 500, y: centerY };
+    const width = 80;
+
     // ===== ANIMATION AND INTERACTION =====
     
     // Update function for cursor circle and link updates
     const updateFrame = () => {
         const mouse = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
-        
-        // Update cursor circle position
-        cursorCircle.x = mouse.x;
-        cursorCircle.y = mouse.y;
-        
-        // Update link states between all circles
-        updateLinks(container);
-        
-        // Draw lines between linked circles with dynamic width
-        lineLinkCircles(container, {
-            graphics: lineGraphics,
-            lineColor: 0xffffff,
-            lineAlpha: 0.8,
-            useDynamicWidth: true
-        });
     };
     
     // Store update functions on container for external access
@@ -72,6 +48,30 @@ function createLinkCircleDemoScene(app: PIXI.Application, inputManager: InputMan
     };
     
     // ===== INITIALIZATION =====
+    
+    // Create decay polygon
+    const decayPoints = getGlobalDecayPoints(
+        decayStartPoint,
+        decayEndPoint,
+        decayRadius,
+        decaySegments,
+        width * 2  // width is full vertical width, so multiply by 2
+    );
+    
+    const decayPolygon = createDecayPolygon(
+        decayPoints,
+        0xff6b6b,  // Red fill color
+        0.7,       // Fill alpha
+        0x2c3e50,  // Dark blue stroke color
+        3,         // Stroke width
+        1          // Stroke alpha
+    );
+    
+    // Name the polygon as "main"
+    (decayPolygon as any).name = 'main';
+    
+    // Add decay polygon to container
+    container.addChild(decayPolygon);
     
     // Set up initial position
     updateFrame();
