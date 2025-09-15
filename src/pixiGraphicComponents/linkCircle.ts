@@ -149,17 +149,8 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
 
             const ra = a.radius;
             const rb = b.radius;
-            const t = ra / (ra + rb); // position of waist from A towards B
-            // Choose a waist position that is safely inside both radii to guarantee a solution
-            // Distances from A and B to waist should be < respective radii
-            const desiredA = t * dist;
-            const desiredB = (1 - t) * dist;
-            const eps = 0.98; // safety margin inside the circle radius
-            let k = 1;
-            if (desiredA > 0) k = Math.min(k, (eps * ra) / desiredA);
-            if (desiredB > 0) k = Math.min(k, (eps * rb) / desiredB);
-            if (!isFinite(k) || k <= 0) k = eps; // fallback
-            const waist = { x: ax + (t * k) * dx, y: ay + (t * k) * dy };
+            // TEST: Use midpoint as waist for validation
+            const waist = { x: (ax + bx) * 0.5, y: (ay + by) * 0.5 };
 
             // A -> waist polygon
             try {

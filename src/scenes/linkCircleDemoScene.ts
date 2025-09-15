@@ -25,21 +25,21 @@ function createLinkCircleDemoScene(app: PIXI.Application, inputManager: InputMan
     // Decay demo parameters
     const decayRadius = 100; // radius for circle A
     const decayStartPoint = { x: centerX, y: centerY };
-    const radiusB = Math.round(decayRadius * 0.7); // smaller circle for waist shift
+    const radiusB = 100; // smaller circle for waist shift
     const decayEndPoint = { x: centerX + 500, y: centerY }; // ensure touching
     const width = 20; // half-width; full waist width will be width * 2
 
     // ===== ANIMATION AND INTERACTION =====
     
     // Create two LinkCircles
-    const circleA = new LinkCircle(decayRadius, 0xff6b6b, 20, 'A');
+    const circleA = new LinkCircle(decayRadius, 0xff6b6b, 500, 'A');
     circleA.x = decayStartPoint.x;
     circleA.y = decayStartPoint.y;
-    const circleB = new LinkCircle(radiusB, 0x4ecdc4, 20, 'B');
+    const circleB = new LinkCircle(radiusB, 0x4ecdc4, 500, 'B');
     circleB.x = decayEndPoint.x;
     circleB.y = decayEndPoint.y;
-    container.addChild(circleA);
     container.addChild(circleB);
+    container.addChild(circleA);
     
     console.log('🎬 Created circles:', {
         circleA: { x: circleA.x, y: circleA.y, radius: circleA.radius, visible: circleA.visible },
@@ -58,11 +58,11 @@ function createLinkCircleDemoScene(app: PIXI.Application, inputManager: InputMan
         
         updateLinks(container);
         lineLinkCircles(container, {
-            waistWidth: width * 2,
+            waistWidth: width,
             fillColor: 0xff6b6b,
-            fillAlpha: 0.7,
+            fillAlpha: 1,
             strokeColor: 0x2c3e50,
-            strokeWidth: 3,
+            strokeWidth: 0,
             strokeAlpha: 1,
         });
     };
