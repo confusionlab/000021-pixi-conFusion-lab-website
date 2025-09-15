@@ -28,12 +28,12 @@ function createLinkCircleDemo2Scene(app: PIXI.Application, inputManager: InputMa
     const radiusB = 25; // smaller circle for waist shift
     const decayEndPoint = { x: centerX + 500, y: centerY }; // ensure touching
     const width = 8; // waist width
-    const unlinkThreshold = 300;
+    const unlinkThreshold = 600;
 
     // ===== ANIMATION AND INTERACTION =====
     
     // Create hexagon pattern of LinkCircles
-    const hexagonRadius = 150;
+    const hexagonRadius = 300;
     const numCircles = 6;
     const hexagonCircles: LinkCircle[] = [];
     
