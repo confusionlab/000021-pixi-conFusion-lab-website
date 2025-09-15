@@ -171,34 +171,46 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
 
     // Compute and apply accumulated pull offsets to circle bodies (visual-only)
     const pullByCircle = new Map<LinkCircle, { x: number; y: number }>();
-    if (pulledIntensity !== 0) {
-        // Precompute unit pull per link and accumulate per circle
-        for (const a of circles) {
-            let sumX = 0;
-            let sumY = 0;
-            for (const b of a.linked) {
-                const dx = b.x - a.x;
-                const dy = b.y - a.y;
-                const dist = Math.sqrt(dx * dx + dy * dy);
-                if (dist > 1e-6) {
-                    sumX += dx / dist;
-                    sumY += dy / dist;
-                }
+    const pullSmoothing = 0.18; // 0..1, higher = faster response
+    for (const a of circles) {
+        let sumX = 0;
+        let sumY = 0;
+        for (const b of a.linked) {
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            if (dist > 1e-6) {
+                // Modulate pull by normalized edge distance: 0 at touching, 1 at unlink threshold
+                const totalRadius = a.radius + b.radius;
+                const edgeDistance = Math.max(0, dist - totalRadius);
+                const threshold = Math.max(1e-6, Math.min(a.unlinkThreshold, b.unlinkThreshold));
+                const modulation = Math.min(1, edgeDistance / threshold);
+
+                sumX += (dx / dist) * modulation;
+                sumY += (dy / dist) * modulation;
             }
-            const len = Math.sqrt(sumX * sumX + sumY * sumY);
-            let px = 0, py = 0;
-            if (len > 1e-6) {
-                px = (sumX / len) * pulledIntensity;
-                py = (sumY / len) * pulledIntensity;
-            }
-            pullByCircle.set(a, { x: px, y: py });
-            if (a.body) a.body.position.set(px, py);
         }
-    } else {
-        // Reset any previous offsets to keep visuals consistent
-        for (const a of circles) {
-            if (a.body) a.body.position.set(0, 0);
+
+        // Determine target offset magnitude scaled by pulledIntensity
+        const len = Math.sqrt(sumX * sumX + sumY * sumY);
+        let targetX = 0, targetY = 0;
+        if (pulledIntensity > 0 && len > 1e-6) {
+            const nx = sumX / len;
+            const ny = sumY / len;
+            const mag = Math.min(1, len) * pulledIntensity; // clamp to [0, pulledIntensity]
+            targetX = nx * mag;
+            targetY = ny * mag;
         }
+
+        // Smoothly approach target to avoid instant jumps
+        const body = a.body as PIXI.Graphics | undefined;
+        const curX = body ? body.position.x : 0;
+        const curY = body ? body.position.y : 0;
+        const newX = curX + (targetX - curX) * pullSmoothing;
+        const newY = curY + (targetY - curY) * pullSmoothing;
+        if (body) body.position.set(newX, newY);
+
+        pullByCircle.set(a, { x: newX, y: newY });
     }
 
     // To avoid duplicates, only draw for pairs where index < otherIndex
