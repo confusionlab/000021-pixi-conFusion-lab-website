@@ -23,26 +23,39 @@ function createLinkCircleDemoScene(app: PIXI.Application, inputManager: InputMan
     // ===== SCENE PARAMETERS =====
     
     // Decay demo parameters
-    const decayRadius = 200; // radius for circle A
-    const decayStartPoint = { x: centerX - 200, y: centerY };
+    const decayRadius = 100; // radius for circle A
+    const decayStartPoint = { x: centerX, y: centerY };
     const radiusB = Math.round(decayRadius * 0.7); // smaller circle for waist shift
-    const decayEndPoint = { x: decayStartPoint.x + decayRadius + radiusB - 10, y: centerY }; // ensure touching
+    const decayEndPoint = { x: centerX + 500, y: centerY }; // ensure touching
     const width = 20; // half-width; full waist width will be width * 2
 
     // ===== ANIMATION AND INTERACTION =====
     
     // Create two LinkCircles
-    const circleA = new LinkCircle(decayRadius, 0xffffff, 20, 'A');
+    const circleA = new LinkCircle(decayRadius, 0xff6b6b, 20, 'A');
     circleA.x = decayStartPoint.x;
     circleA.y = decayStartPoint.y;
-    const circleB = new LinkCircle(radiusB, 0xffffff, 20, 'B');
+    const circleB = new LinkCircle(radiusB, 0x4ecdc4, 20, 'B');
     circleB.x = decayEndPoint.x;
     circleB.y = decayEndPoint.y;
     container.addChild(circleA);
     container.addChild(circleB);
+    
+    console.log('🎬 Created circles:', {
+        circleA: { x: circleA.x, y: circleA.y, radius: circleA.radius, visible: circleA.visible },
+        circleB: { x: circleB.x, y: circleB.y, radius: circleB.radius, visible: circleB.visible }
+    });
 
     // Update function for link updates and decay polygons
     const updateFrame = () => {
+        const mouse = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
+        
+        // Make circleB follow mouse cursor
+        if (mouse.x !== undefined && mouse.y !== undefined) {
+            circleB.x = mouse.x;
+            circleB.y = mouse.y;
+        }
+        
         updateLinks(container);
         lineLinkCircles(container, {
             waistWidth: width * 2,
@@ -71,6 +84,14 @@ function createLinkCircleDemoScene(app: PIXI.Application, inputManager: InputMan
     // Optional: Add any custom initialization logic here
     
     console.log('🎬 LinkCircleDemo scene container created with', container.children.length, 'children');
+    console.log('🎬 Container children:', container.children.map((child, i) => ({
+        index: i,
+        name: (child as any).name,
+        visible: child.visible,
+        x: child.x,
+        y: child.y,
+        type: child.constructor.name
+    })));
     return container;
 }
 

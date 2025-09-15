@@ -150,33 +150,52 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
             const ra = a.radius;
             const rb = b.radius;
             const t = ra / (ra + rb); // position of waist from A towards B
-            const waist = { x: ax + t * dx, y: ay + t * dy };
+            // Choose a waist position that is safely inside both radii to guarantee a solution
+            // Distances from A and B to waist should be < respective radii
+            const desiredA = t * dist;
+            const desiredB = (1 - t) * dist;
+            const eps = 0.98; // safety margin inside the circle radius
+            let k = 1;
+            if (desiredA > 0) k = Math.min(k, (eps * ra) / desiredA);
+            if (desiredB > 0) k = Math.min(k, (eps * rb) / desiredB);
+            if (!isFinite(k) || k <= 0) k = eps; // fallback
+            const waist = { x: ax + (t * k) * dx, y: ay + (t * k) * dy };
 
             // A -> waist polygon
-            const pointsA = getGlobalDecayPoints(
-                { x: ax, y: ay },
-                waist,
-                ra,
-                7,
-                waistWidth
-            );
-            const polyA = createDecayPolygon(pointsA, fillColor, fillAlpha, strokeColor, strokeWidth, strokeAlpha);
-            (polyA as any).name = 'main';
-            (polyA as any)._isDecayLinkPolygon = true;
-            container.addChild(polyA);
+            try {
+                const pointsA = getGlobalDecayPoints(
+                    { x: ax, y: ay },
+                    waist,
+                    ra,
+                    7,
+                    waistWidth
+                );
+                const polyA = createDecayPolygon(pointsA, fillColor, fillAlpha, strokeColor, strokeWidth, strokeAlpha);
+                (polyA as any).name = 'main';
+                (polyA as any)._isDecayLinkPolygon = true;
+                container.addChild(polyA);
+            } catch (e) {
+                // Skip if parameters are infeasible
+                // console.warn('Skipping A->waist decay polygon due to infeasible parameters', e);
+            }
 
             // B -> waist polygon
-            const pointsB = getGlobalDecayPoints(
-                { x: bx, y: by },
-                waist,
-                rb,
-                7,
-                waistWidth
-            );
-            const polyB = createDecayPolygon(pointsB, fillColor, fillAlpha, strokeColor, strokeWidth, strokeAlpha);
-            (polyB as any).name = 'main';
-            (polyB as any)._isDecayLinkPolygon = true;
-            container.addChild(polyB);
+            try {
+                const pointsB = getGlobalDecayPoints(
+                    { x: bx, y: by },
+                    waist,
+                    rb,
+                    7,
+                    waistWidth
+                );
+                const polyB = createDecayPolygon(pointsB, fillColor, fillAlpha, strokeColor, strokeWidth, strokeAlpha);
+                (polyB as any).name = 'main';
+                (polyB as any)._isDecayLinkPolygon = true;
+                container.addChild(polyB);
+            } catch (e) {
+                // Skip if parameters are infeasible
+                // console.warn('Skipping B->waist decay polygon due to infeasible parameters', e);
+            }
         }
     }
 }
