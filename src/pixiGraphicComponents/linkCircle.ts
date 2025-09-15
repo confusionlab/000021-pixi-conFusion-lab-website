@@ -158,6 +158,16 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
                 y: ay + dy * ratio 
             };
 
+            // Calculate 90% waist positions for decay points
+            const waist90A = {
+                x: ax + (waist.x - ax) * 0.9,
+                y: ay + (waist.y - ay) * 0.9
+            };
+            const waist90B = {
+                x: bx + (waist.x - bx) * 0.9,
+                y: by + (waist.y - by) * 0.9
+            };
+
             // Calculate dynamic waist width based on distance to unlink threshold
             const edgeDistance = dist - totalRadius; // Current edge-to-edge distance
             const unlinkThreshold = a.unlinkThreshold; // Use circle A's threshold
@@ -172,7 +182,7 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
             try {
                 const pointsA = getGlobalDecayPoints(
                     { x: ax, y: ay },
-                    waist,
+                    waist90A,
                     ra,
                     7,
                     dynamicWaistWidth
@@ -190,7 +200,7 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
             try {
                 const pointsB = getGlobalDecayPoints(
                     { x: bx, y: by },
-                    waist,
+                    waist90B,
                     rb,
                     7,
                     dynamicWaistWidth
@@ -202,6 +212,36 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
             } catch (e) {
                 // Skip if parameters are infeasible
                 // console.warn('Skipping B->waist decay polygon due to infeasible parameters', e);
+            }
+
+            // Fill the gap between 90% waist positions with straight lines
+            try {
+                // Calculate perpendicular direction for line width
+                const perpX = -dy / dist;
+                const perpY = dx / dist;
+                const halfWidth = dynamicWaistWidth * 0.5;
+
+                // Create straight line polygon to fill the gap
+                const linePoly = new PIXI.Graphics();
+                linePoly.beginFill(fillColor, fillAlpha);
+                if (strokeWidth > 0) {
+                    linePoly.lineStyle(strokeWidth, strokeColor, strokeAlpha);
+                }
+                
+                // Draw rectangle connecting the two 90% waist positions
+                linePoly.moveTo(waist90A.x + perpX * halfWidth, waist90A.y + perpY * halfWidth);
+                linePoly.lineTo(waist90A.x - perpX * halfWidth, waist90A.y - perpY * halfWidth);
+                linePoly.lineTo(waist90B.x - perpX * halfWidth, waist90B.y - perpY * halfWidth);
+                linePoly.lineTo(waist90B.x + perpX * halfWidth, waist90B.y + perpY * halfWidth);
+                linePoly.closePath();
+                linePoly.endFill();
+
+                (linePoly as any).name = 'main';
+                (linePoly as any)._isDecayLinkPolygon = true;
+                container.addChild(linePoly);
+            } catch (e) {
+                // Skip if parameters are infeasible
+                // console.warn('Skipping straight line due to infeasible parameters', e);
             }
         }
     }
