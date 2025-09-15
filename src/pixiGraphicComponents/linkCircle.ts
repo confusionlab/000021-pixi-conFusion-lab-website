@@ -158,6 +158,16 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
                 y: ay + dy * ratio 
             };
 
+            // Calculate dynamic waist width based on distance to unlink threshold
+            const edgeDistance = dist - totalRadius; // Current edge-to-edge distance
+            const unlinkThreshold = a.unlinkThreshold; // Use circle A's threshold
+            const minWidth = Math.min(ra, rb); // Radius of smaller circle
+            const maxWidth = waistWidth; // Maximum width at threshold
+            
+            // Linear interpolation: 0% at touching (edgeDistance = 0), 100% at threshold
+            const progress = Math.min(Math.max(edgeDistance / unlinkThreshold, 0), 1);
+            const dynamicWaistWidth = minWidth + (maxWidth - minWidth) * progress;
+
             // A -> waist polygon
             try {
                 const pointsA = getGlobalDecayPoints(
@@ -165,7 +175,7 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
                     waist,
                     ra,
                     7,
-                    waistWidth
+                    dynamicWaistWidth
                 );
                 const polyA = createDecayPolygon(pointsA, fillColor, fillAlpha, strokeColor, strokeWidth, strokeAlpha);
                 (polyA as any).name = 'main';
@@ -183,7 +193,7 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
                     waist,
                     rb,
                     7,
-                    waistWidth
+                    dynamicWaistWidth
                 );
                 const polyB = createDecayPolygon(pointsB, fillColor, fillAlpha, strokeColor, strokeWidth, strokeAlpha);
                 (polyB as any).name = 'main';

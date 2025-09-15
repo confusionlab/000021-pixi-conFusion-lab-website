@@ -23,19 +23,19 @@ function createLinkCircleDemoScene(app: PIXI.Application, inputManager: InputMan
     // ===== SCENE PARAMETERS =====
     
     // Decay demo parameters
-    const decayRadius = 100; // radius for circle A
+    const decayRadius = 50; // radius for circle A
     const decayStartPoint = { x: centerX, y: centerY };
     const radiusB = 50; // smaller circle for waist shift
     const decayEndPoint = { x: centerX + 500, y: centerY }; // ensure touching
-    const width = 20; // half-width; full waist width will be width * 2
+    const width = 5; // waist width
 
     // ===== ANIMATION AND INTERACTION =====
     
     // Create two LinkCircles
-    const circleA = new LinkCircle(decayRadius, 0xff6b6b, 500, 'A');
+    const circleA = new LinkCircle(decayRadius, 0xff6b6b, 250, 'A');
     circleA.x = decayStartPoint.x;
     circleA.y = decayStartPoint.y;
-    const circleB = new LinkCircle(radiusB, 0x4ecdc4, 500, 'B');
+    const circleB = new LinkCircle(radiusB, 0x4ecdc4, 250, 'B');
     circleB.x = decayEndPoint.x;
     circleB.y = decayEndPoint.y;
     container.addChild(circleB);
