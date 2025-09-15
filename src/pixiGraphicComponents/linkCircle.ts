@@ -342,15 +342,18 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
                 y: by + (waist.y - by) * decayPercentage
             };
 
-            // Calculate dynamic waist width based on distance to unlink threshold
-            const edgeDistance = dist - totalRadius; // Current edge-to-edge distance
-            const unlinkThreshold = a.unlinkThreshold; // Use circle A's threshold
-            const minWidth = Math.min(ra, rb); // Radius of smaller circle
-            const maxWidth = waistWidth; // Maximum width at threshold
+            // Calculate dynamic waist width based on BASE distance to unlink threshold (ignore visual offsets)
+            const baseDx = b.x - a.x;
+            const baseDy = b.y - a.y;
+            const baseDist = Math.sqrt(baseDx * baseDx + baseDy * baseDy);
+            const edgeDistance = baseDist - totalRadius; // Current edge-to-edge distance (base)
+            const unlinkThreshold = Math.max(1e-6, Math.min(a.unlinkThreshold, b.unlinkThreshold));
+            const minWidth = waistWidth; // Minimum width at threshold
+            const maxWidth = Math.min(ra, rb)*1.5; // Maximum width when touching (smaller circle radius)
             
-            // Linear interpolation: 0% at touching (edgeDistance = 0), 100% at threshold
+            // Linear interpolation: 0 at touching (edgeDistance = 0), 1 at threshold
             const progress = Math.min(Math.max(edgeDistance / unlinkThreshold, 0), 1);
-            const dynamicWaistWidth = minWidth + (maxWidth - minWidth) * progress;
+            const dynamicWaistWidth = maxWidth + (minWidth - maxWidth) * progress;
 
             // A -> waist polygon
             try {
