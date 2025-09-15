@@ -18,8 +18,10 @@ export class LinkCircle extends PIXI.Graphics {
      */
     public id?: string;
 
-    constructor(radius: number, color: number = 0xffffff, unlinkThreshold: number = 20, id?: string) {
+    constructor(x: number, y: number, radius: number, color: number = 0xffffff, unlinkThreshold: number = 20, id?: string) {
         super();
+        this.x = x;
+        this.y = y;
         this.radius = radius;
         this.unlinkThreshold = unlinkThreshold;
         this.linked = new Set<LinkCircle>();
@@ -107,21 +109,16 @@ export function updateLinks(container: PIXI.Container): void {
 export function lineLinkCircles(container: PIXI.Container, options?: {
     waistWidth?: number;
     fillColor?: number;
-    fillAlpha?: number;
-    strokeColor?: number;
-    strokeWidth?: number;
-    strokeAlpha?: number;
-    decayPercentage?: number;
+    straightLinePercentage?: number;
 }): void {
     const {
         waistWidth = 40,
         fillColor = 0xffffff,
-        fillAlpha = 1,
-        strokeColor = 0x000000,
-        strokeWidth = 0,
-        strokeAlpha = 1,
-        decayPercentage = 0.9,
+        straightLinePercentage = 0.1,
     } = options || {};
+
+    // Update linking state among all LinkCircles first
+    updateLinks(container);
 
     // Remove previously drawn decay polygons from prior calls
     const toRemove: PIXI.DisplayObject[] = [];
@@ -161,6 +158,8 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
             };
 
             // Calculate decay percentage waist positions for decay points
+            // straightLinePercentage represents the straight line portion, so decay portion is 1 - straightLinePercentage
+            const decayPercentage = 1 - straightLinePercentage;
             const waistDecayA = {
                 x: ax + (waist.x - ax) * decayPercentage,
                 y: ay + (waist.y - ay) * decayPercentage
@@ -189,7 +188,7 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
                     7,
                     dynamicWaistWidth
                 );
-                const polyA = createDecayPolygon(pointsA, fillColor, fillAlpha, strokeColor, strokeWidth, strokeAlpha);
+                const polyA = createDecayPolygon(pointsA, fillColor);
                 (polyA as any).name = 'main';
                 (polyA as any)._isDecayLinkPolygon = true;
                 container.addChild(polyA);
@@ -207,7 +206,7 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
                     7,
                     dynamicWaistWidth
                 );
-                const polyB = createDecayPolygon(pointsB, fillColor, fillAlpha, strokeColor, strokeWidth, strokeAlpha);
+                const polyB = createDecayPolygon(pointsB, fillColor);
                 (polyB as any).name = 'main';
                 (polyB as any)._isDecayLinkPolygon = true;
                 container.addChild(polyB);
@@ -229,10 +228,7 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
 
                 // Blue line for side A (from waistDecayA to midpoint)
                 const linePolyA = new PIXI.Graphics();
-                linePolyA.beginFill(0x0000ff, fillAlpha); // Blue
-                if (strokeWidth > 0) {
-                    linePolyA.lineStyle(strokeWidth, 0x0000ff, strokeAlpha); // Blue stroke
-                }
+                linePolyA.beginFill(0x0000ff); // Blue
                 
                 linePolyA.moveTo(waistDecayA.x + perpX * halfWidth, waistDecayA.y + perpY * halfWidth);
                 linePolyA.lineTo(waistDecayA.x - perpX * halfWidth, waistDecayA.y - perpY * halfWidth);
@@ -247,10 +243,7 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
 
                 // Purple line for side B (from midpoint to waistDecayB)
                 const linePolyB = new PIXI.Graphics();
-                linePolyB.beginFill(0x800080, fillAlpha); // Purple
-                if (strokeWidth > 0) {
-                    linePolyB.lineStyle(strokeWidth, 0x800080, strokeAlpha); // Purple stroke
-                }
+                linePolyB.beginFill(0x800080); // Purple
                 
                 linePolyB.moveTo(midX + perpX * halfWidth, midY + perpY * halfWidth);
                 linePolyB.lineTo(midX - perpX * halfWidth, midY - perpY * halfWidth);

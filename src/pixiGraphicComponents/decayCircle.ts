@@ -104,19 +104,12 @@ export function getGlobalDecayPoints(p1: Point, p2: Point, r: number, s: number,
  */
 export function createDecayPolygon(
   points: Point[],
-  fillColor: number = 0x00ff00,
-  fillAlpha: number = 0.5,
-  strokeColor: number = 0x000000,
-  strokeWidth: number = 2,
-  strokeAlpha: number = 1
+  fillColor: number = 0x00ff00
 ): PIXI.Graphics {
   const graphics = new PIXI.Graphics();
   
   // Set fill properties
-  graphics.beginFill(fillColor, fillAlpha);
-  
-  // Set stroke properties
-  graphics.lineStyle(strokeWidth, strokeColor, strokeAlpha);
+  graphics.beginFill(fillColor);
   
   // Move to first point
   if (points.length > 0) {

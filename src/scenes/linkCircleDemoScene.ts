@@ -32,19 +32,11 @@ function createLinkCircleDemoScene(app: PIXI.Application, inputManager: InputMan
     // ===== ANIMATION AND INTERACTION =====
     
     // Create two LinkCircles
-    const circleA = new LinkCircle(decayRadius, 0xff6b6b, 250, 'A');
-    circleA.x = decayStartPoint.x;
-    circleA.y = decayStartPoint.y;
-    const circleB = new LinkCircle(radiusB, 0x4ecdc4, 250, 'B');
-    circleB.x = decayEndPoint.x;
-    circleB.y = decayEndPoint.y;
+    const circleA = new LinkCircle(decayStartPoint.x, decayStartPoint.y, decayRadius, 0xff6b6b, 250, 'A');
+    const circleB = new LinkCircle(decayEndPoint.x, decayEndPoint.y, radiusB, 0x4ecdc4, 250, 'B');
     container.addChild(circleB);
     container.addChild(circleA);
     
-    console.log('🎬 Created circles:', {
-        circleA: { x: circleA.x, y: circleA.y, radius: circleA.radius, visible: circleA.visible },
-        circleB: { x: circleB.x, y: circleB.y, radius: circleB.radius, visible: circleB.visible }
-    });
 
     // Update function for link updates and decay polygons
     const updateFrame = () => {
@@ -56,14 +48,9 @@ function createLinkCircleDemoScene(app: PIXI.Application, inputManager: InputMan
             circleB.y = mouse.y;
         }
         
-        updateLinks(container);
         lineLinkCircles(container, {
             waistWidth: width,
             fillColor: 0xff6b6b,
-            fillAlpha: 1,
-            strokeColor: 0x2c3e50,
-            strokeWidth: 0,
-            strokeAlpha: 1,
         });
     };
     
