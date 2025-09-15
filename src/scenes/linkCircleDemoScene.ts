@@ -25,10 +25,10 @@ function createLinkCircleDemoScene(app: PIXI.Application, inputManager: InputMan
     
     // Decay polygon parameters
     const decayRadius = 200;
-    const decaySegments = 3;
+    const decaySegments = 7;
     const decayStartPoint = { x: centerX, y: centerY };
     const decayEndPoint = { x: centerX + 500, y: centerY };
-    const width = 80;
+    const width = 20;
 
     // ===== ANIMATION AND INTERACTION =====
     
@@ -70,8 +70,19 @@ function createLinkCircleDemoScene(app: PIXI.Application, inputManager: InputMan
     // Name the polygon as "main"
     (decayPolygon as any).name = 'main';
     
-    // Add decay polygon to container
+    // Create circle based on decay radius and start point
+    const decayCircle = new PIXI.Graphics();
+    decayCircle.beginFill(0x4ecdc4); // Teal color with transparency
+    decayCircle.lineStyle(2, 0x2c3e50); // Dark blue stroke
+    decayCircle.drawCircle(0, 0, decayRadius);
+    decayCircle.endFill();
+    decayCircle.x = decayStartPoint.x;
+    decayCircle.y = decayStartPoint.y;
+    (decayCircle as any).name = 'main';
+    
+    // Add decay polygon and circle to container
     container.addChild(decayPolygon);
+    container.addChild(decayCircle);
     
     // Set up initial position
     updateFrame();
