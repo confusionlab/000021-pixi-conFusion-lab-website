@@ -14,6 +14,8 @@ export class LinkCircle extends PIXI.Graphics {
     public radius: number;
     public unlinkThreshold: number;
     public linked: Set<LinkCircle>;
+    /** Inner shape we can offset without changing the base position */
+    public body: PIXI.Graphics;
     /**
      * Optional identifier for debugging.
      */
@@ -28,10 +30,13 @@ export class LinkCircle extends PIXI.Graphics {
         this.linked = new Set<LinkCircle>();
         this.id = id;
 
-        // Draw initial circle
-        this.beginFill(color);
-        this.drawCircle(0, 0, radius);
-        this.endFill();
+        // Draw initial circle into inner body so we can offset visuals without changing base x/y
+        this.body = new PIXI.Graphics();
+        (this.body as any).name = 'main';
+        this.addChild(this.body);
+        this.body.beginFill(color);
+        this.body.drawCircle(0, 0, radius);
+        this.body.endFill();
 
         // Tag to 'main' by default so it renders in primary pass
         (this as any).name = 'main';
@@ -142,12 +147,14 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
     fillColor?: number;
     straightLinePercentage?: number;
     unlinkAnimateSeconds?: number;
+    pulledIntensity?: number;
 }): void {
     const {
         waistWidth = 40,
         fillColor = 0xffffff,
         straightLinePercentage = 0.1,
         unlinkAnimateSeconds = 0.5,
+        pulledIntensity = 0,
     } = options || {};
 
     // Update linking state among all LinkCircles first
@@ -161,6 +168,38 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
     for (const child of toRemove) container.removeChild(child);
 
     const circles = getLinkCirclesIn(container);
+
+    // Compute and apply accumulated pull offsets to circle bodies (visual-only)
+    const pullByCircle = new Map<LinkCircle, { x: number; y: number }>();
+    if (pulledIntensity !== 0) {
+        // Precompute unit pull per link and accumulate per circle
+        for (const a of circles) {
+            let sumX = 0;
+            let sumY = 0;
+            for (const b of a.linked) {
+                const dx = b.x - a.x;
+                const dy = b.y - a.y;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+                if (dist > 1e-6) {
+                    sumX += dx / dist;
+                    sumY += dy / dist;
+                }
+            }
+            const len = Math.sqrt(sumX * sumX + sumY * sumY);
+            let px = 0, py = 0;
+            if (len > 1e-6) {
+                px = (sumX / len) * pulledIntensity;
+                py = (sumY / len) * pulledIntensity;
+            }
+            pullByCircle.set(a, { x: px, y: py });
+            if (a.body) a.body.position.set(px, py);
+        }
+    } else {
+        // Reset any previous offsets to keep visuals consistent
+        for (const a of circles) {
+            if (a.body) a.body.position.set(0, 0);
+        }
+    }
 
     // To avoid duplicates, only draw for pairs where index < otherIndex
     const indexByRef = new Map<LinkCircle, number>();
@@ -235,8 +274,10 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
             const bIndex = indexByRef.get(b) ?? -1;
             if (aIndex < 0 || bIndex < 0 || aIndex >= bIndex) continue;
 
-            const ax = a.x, ay = a.y;
-            const bx = b.x, by = b.y;
+            const apull = pullByCircle.get(a) ?? { x: 0, y: 0 };
+            const bpull = pullByCircle.get(b) ?? { x: 0, y: 0 };
+            const ax = a.x + apull.x, ay = a.y + apull.y;
+            const bx = b.x + bpull.x, by = b.y + bpull.y;
             const dx = bx - ax;
             const dy = by - ay;
             const dist = Math.sqrt(dx * dx + dy * dy);
