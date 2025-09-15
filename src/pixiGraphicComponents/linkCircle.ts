@@ -158,8 +158,8 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
         fillColor = 0xffffff,
         straightLinePercentage = 0.1,
         unlinkAnimateSeconds = 0.5,
-        pulledIntensity = 40,
-        pullDamping = 0.9,
+        pulledIntensity = 70,
+        pullDamping = 0.8,
     } = options || {};
 
     // Update linking state among all LinkCircles first
@@ -274,9 +274,11 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
                 // If an animation for this key already exists, skip
                 if (activeUnlinkAnimations.some(u => u.key === prevKey)) continue;
 
-                // Compute waist at unlink time (unmodified by straightLinePercentage)
-                const ax = a.x, ay = a.y;
-                const bx = b.x, by = b.y;
+                // Compute waist at unlink time based on VISUAL centers (include body offset)
+                const aoffx = (a.body?.position.x ?? 0), aoffy = (a.body?.position.y ?? 0);
+                const boffx = (b.body?.position.x ?? 0), boffy = (b.body?.position.y ?? 0);
+                const ax = a.x + aoffx, ay = a.y + aoffy;
+                const bx = b.x + boffx, by = b.y + boffy;
                 const dx = bx - ax;
                 const dy = by - ay;
                 const ra = a.radius;
@@ -307,10 +309,11 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
             const bIndex = indexByRef.get(b) ?? -1;
             if (aIndex < 0 || bIndex < 0 || aIndex >= bIndex) continue;
 
-            const apull = pullByCircle.get(a) ?? { x: 0, y: 0 };
-            const bpull = pullByCircle.get(b) ?? { x: 0, y: 0 };
-            const ax = a.x + apull.x, ay = a.y + apull.y;
-            const bx = b.x + bpull.x, by = b.y + bpull.y;
+            // Always use visual centers (base + body offset) for all geometry
+            const ax = a.x + (a.body?.position.x ?? 0);
+            const ay = a.y + (a.body?.position.y ?? 0);
+            const bx = b.x + (b.body?.position.x ?? 0);
+            const by = b.y + (b.body?.position.y ?? 0);
             const dx = bx - ax;
             const dy = by - ay;
             const dist = Math.sqrt(dx * dx + dy * dy);
@@ -437,8 +440,12 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
         const { a, b, waistAtUnlink, progress } = anim;
         const t = progress.t;
         // Interpolate waist towards each circle's center
-        const waistToA = { x: waistAtUnlink.x + (a.x - waistAtUnlink.x) * t, y: waistAtUnlink.y + (a.y - waistAtUnlink.y) * t };
-        const waistToB = { x: waistAtUnlink.x + (b.x - waistAtUnlink.x) * t, y: waistAtUnlink.y + (b.y - waistAtUnlink.y) * t };
+        const aVisX = a.x + (a.body?.position.x ?? 0);
+        const aVisY = a.y + (a.body?.position.y ?? 0);
+        const bVisX = b.x + (b.body?.position.x ?? 0);
+        const bVisY = b.y + (b.body?.position.y ?? 0);
+        const waistToA = { x: waistAtUnlink.x + (aVisX - waistAtUnlink.x) * t, y: waistAtUnlink.y + (aVisY - waistAtUnlink.y) * t };
+        const waistToB = { x: waistAtUnlink.x + (bVisX - waistAtUnlink.x) * t, y: waistAtUnlink.y + (bVisY - waistAtUnlink.y) * t };
 
         // Animate width from waistWidth back to radius of smaller circle
         const minWidth = Math.min(a.radius, b.radius);
@@ -447,7 +454,7 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
         // A side polygon
         try {
             const pointsA = getGlobalDecayPoints(
-                { x: a.x, y: a.y },
+                { x: aVisX, y: aVisY },
                 waistToA,
                 a.radius,
                 7,
@@ -462,7 +469,7 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
         // B side polygon
         try {
             const pointsB = getGlobalDecayPoints(
-                { x: b.x, y: b.y },
+                { x: bVisX, y: bVisY },
                 waistToB,
                 b.radius,
                 7,
