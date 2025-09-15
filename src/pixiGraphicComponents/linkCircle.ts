@@ -1,4 +1,5 @@
 import * as PIXI from 'pixi.js';
+import { gsap } from 'gsap';
 import { getGlobalDecayPoints, createDecayPolygon } from './decayCircle';
 
 /**
@@ -97,6 +98,36 @@ export function updateLinks(container: PIXI.Container): void {
     }
 }
 
+// Stable IDs for circles across frames
+const circleIdMap: WeakMap<LinkCircle, number> = new WeakMap();
+let nextCircleId = 1;
+function getCircleId(circle: LinkCircle): number {
+    let id = circleIdMap.get(circle);
+    if (!id) {
+        id = nextCircleId++;
+        circleIdMap.set(circle, id);
+    }
+    return id;
+}
+
+function makePairKey(a: LinkCircle, b: LinkCircle): string {
+    const idA = getCircleId(a);
+    const idB = getCircleId(b);
+    return idA < idB ? `${idA}|${idB}` : `${idB}|${idA}`;
+}
+
+type UnlinkAnim = {
+    key: string;
+    a: LinkCircle;
+    b: LinkCircle;
+    waistAtUnlink: { x: number; y: number };
+    progress: { t: number };
+    tween: gsap.core.Tween;
+};
+
+const previousLinkedPairKeys: Set<string> = new Set();
+const activeUnlinkAnimations: UnlinkAnim[] = [];
+
 /**
  * Draws decay polygons between all currently linked LinkCircles in the given container.
  * For each linked pair (a, b), draws two decay polygons: a -> waist and b -> waist.
@@ -110,12 +141,18 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
     waistWidth?: number;
     fillColor?: number;
     straightLinePercentage?: number;
+    unlinkAnimateSeconds?: number;
+    unlinkAnimateSecond?: number;
 }): void {
     const {
         waistWidth = 40,
         fillColor = 0xffffff,
         straightLinePercentage = 0.1,
+        unlinkAnimateSeconds: unlinkSecondsOpt,
+        unlinkAnimateSecond: unlinkSecondsOptAlias,
     } = options || {};
+
+    const unlinkSeconds = (unlinkSecondsOpt ?? unlinkSecondsOptAlias ?? 0.25);
 
     // Update linking state among all LinkCircles first
     updateLinks(container);
@@ -132,6 +169,69 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
     // To avoid duplicates, only draw for pairs where index < otherIndex
     const indexByRef = new Map<LinkCircle, number>();
     circles.forEach((c, i) => indexByRef.set(c, i));
+
+    // Build current linked pair keys
+    const currentLinkedPairKeys: Set<string> = new Set();
+    for (const a of circles) {
+        for (const b of a.linked) {
+            if ((indexByRef.get(a) ?? -1) < (indexByRef.get(b) ?? -1)) {
+                currentLinkedPairKeys.add(makePairKey(a, b));
+            }
+        }
+    }
+
+    // Cancel any running unlink animations for pairs that are linked again
+    for (let i = activeUnlinkAnimations.length - 1; i >= 0; i--) {
+        const anim = activeUnlinkAnimations[i];
+        if (currentLinkedPairKeys.has(anim.key)) {
+            anim.tween.kill();
+            activeUnlinkAnimations.splice(i, 1);
+        }
+    }
+
+    // Start unlink animations for pairs that were linked but are no longer linked
+    if (unlinkSeconds > 0) {
+        // Build quick lookup by id
+        const idToCircle = new Map<number, LinkCircle>();
+        for (const c of circles) idToCircle.set(getCircleId(c), c);
+
+        for (const prevKey of previousLinkedPairKeys) {
+            if (!currentLinkedPairKeys.has(prevKey)) {
+                // Parse ids from key
+                const [id1Str, id2Str] = prevKey.split('|');
+                const a = idToCircle.get(Number(id1Str));
+                const b = idToCircle.get(Number(id2Str));
+                if (!a || !b) continue;
+
+                // If an animation for this key already exists, skip
+                if (activeUnlinkAnimations.some(u => u.key === prevKey)) continue;
+
+                // Compute waist at unlink time (unmodified by straightLinePercentage)
+                const ax = a.x, ay = a.y;
+                const bx = b.x, by = b.y;
+                const dx = bx - ax;
+                const dy = by - ay;
+                const ra = a.radius;
+                const rb = b.radius;
+                const ratio = ra / (ra + rb);
+                const waistAtUnlink = { x: ax + dx * ratio, y: ay + dy * ratio };
+
+                const progress = { t: 0 };
+                const tween = gsap.to(progress, {
+                    t: 1,
+                    duration: unlinkSeconds,
+                    ease: 'power2.out',
+                    onComplete: () => {
+                        // Remove when done
+                        const idx = activeUnlinkAnimations.findIndex(u => u.key === prevKey);
+                        if (idx >= 0) activeUnlinkAnimations.splice(idx, 1);
+                    }
+                });
+
+                activeUnlinkAnimations.push({ key: prevKey, a, b, waistAtUnlink, progress, tween });
+            }
+        }
+    }
 
     for (const a of circles) {
         const aIndex = indexByRef.get(a) ?? -1;
@@ -261,6 +361,52 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
             }
         }
     }
+
+    // Render any active unlink animations (draw each side collapsing towards its circle center)
+    for (const anim of activeUnlinkAnimations) {
+        const { a, b, waistAtUnlink, progress } = anim;
+        const t = progress.t;
+        // Interpolate waist towards each circle's center
+        const waistToA = { x: waistAtUnlink.x + (a.x - waistAtUnlink.x) * t, y: waistAtUnlink.y + (a.y - waistAtUnlink.y) * t };
+        const waistToB = { x: waistAtUnlink.x + (b.x - waistAtUnlink.x) * t, y: waistAtUnlink.y + (b.y - waistAtUnlink.y) * t };
+
+        // Use a constant width during unlink animation for stability
+        const width = waistWidth;
+
+        // A side polygon
+        try {
+            const pointsA = getGlobalDecayPoints(
+                { x: a.x, y: a.y },
+                waistToA,
+                a.radius,
+                7,
+                width
+            );
+            const polyA = createDecayPolygon(pointsA, fillColor);
+            (polyA as any).name = 'main';
+            (polyA as any)._isDecayLinkPolygon = true;
+            container.addChild(polyA);
+        } catch {}
+
+        // B side polygon
+        try {
+            const pointsB = getGlobalDecayPoints(
+                { x: b.x, y: b.y },
+                waistToB,
+                b.radius,
+                7,
+                width
+            );
+            const polyB = createDecayPolygon(pointsB, fillColor);
+            (polyB as any).name = 'main';
+            (polyB as any)._isDecayLinkPolygon = true;
+            container.addChild(polyB);
+        } catch {}
+    }
+
+    // Save current linked pairs for next frame
+    previousLinkedPairKeys.clear();
+    for (const k of currentLinkedPairKeys) previousLinkedPairKeys.add(k);
 }
 
 
