@@ -9,7 +9,6 @@ import { getAssetUrl } from '../pipeline/assetUrl';
 import * as PIXI from 'pixi.js';
 import { initSliderControls } from '../dev/sliderControls';
 import { LinkCircle, updateLinks, lineLinkCircles } from '../pixiGraphicComponents/linkCircle';
-import { getGlobalDecayPoints, createDecayPolygon } from '../pixiGraphicComponents/decayCircle';
 
 declare const __DEV__: boolean;
 
@@ -23,18 +22,36 @@ function createLinkCircleDemoScene(app: PIXI.Application, inputManager: InputMan
     
     // ===== SCENE PARAMETERS =====
     
-    // Decay polygon parameters
-    const decayRadius = 200;
-    const decaySegments = 7;
-    const decayStartPoint = { x: centerX, y: centerY };
-    const decayEndPoint = { x: centerX + 500, y: centerY };
-    const width = 20;
+    // Decay demo parameters
+    const decayRadius = 200; // radius for circle A
+    const decayStartPoint = { x: centerX - 200, y: centerY };
+    const radiusB = Math.round(decayRadius * 0.7); // smaller circle for waist shift
+    const decayEndPoint = { x: decayStartPoint.x + decayRadius + radiusB - 10, y: centerY }; // ensure touching
+    const width = 20; // half-width; full waist width will be width * 2
 
     // ===== ANIMATION AND INTERACTION =====
     
-    // Update function for cursor circle and link updates
+    // Create two LinkCircles
+    const circleA = new LinkCircle(decayRadius, 0xffffff, 20, 'A');
+    circleA.x = decayStartPoint.x;
+    circleA.y = decayStartPoint.y;
+    const circleB = new LinkCircle(radiusB, 0xffffff, 20, 'B');
+    circleB.x = decayEndPoint.x;
+    circleB.y = decayEndPoint.y;
+    container.addChild(circleA);
+    container.addChild(circleB);
+
+    // Update function for link updates and decay polygons
     const updateFrame = () => {
-        const mouse = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
+        updateLinks(container);
+        lineLinkCircles(container, {
+            waistWidth: width * 2,
+            fillColor: 0xff6b6b,
+            fillAlpha: 0.7,
+            strokeColor: 0x2c3e50,
+            strokeWidth: 3,
+            strokeAlpha: 1,
+        });
     };
     
     // Store update functions on container for external access
@@ -48,43 +65,7 @@ function createLinkCircleDemoScene(app: PIXI.Application, inputManager: InputMan
     };
     
     // ===== INITIALIZATION =====
-    
-    // Create decay polygon
-    const decayPoints = getGlobalDecayPoints(
-        decayStartPoint,
-        decayEndPoint,
-        decayRadius,
-        decaySegments,
-        width * 2  // width is full vertical width, so multiply by 2
-    );
-    
-    const decayPolygon = createDecayPolygon(
-        decayPoints,
-        0xff6b6b,  // Red fill color
-        0.7,       // Fill alpha
-        0x2c3e50,  // Dark blue stroke color
-        3,         // Stroke width
-        1          // Stroke alpha
-    );
-    
-    // Name the polygon as "main"
-    (decayPolygon as any).name = 'main';
-    
-    // Create circle based on decay radius and start point
-    const decayCircle = new PIXI.Graphics();
-    decayCircle.beginFill(0x4ecdc4); // Teal color with transparency
-    decayCircle.lineStyle(2, 0x2c3e50); // Dark blue stroke
-    decayCircle.drawCircle(0, 0, decayRadius);
-    decayCircle.endFill();
-    decayCircle.x = decayStartPoint.x;
-    decayCircle.y = decayStartPoint.y;
-    (decayCircle as any).name = 'main';
-    
-    // Add decay polygon and circle to container
-    container.addChild(decayPolygon);
-    container.addChild(decayCircle);
-    
-    // Set up initial position
+    // Initial draw
     updateFrame();
     
     // Optional: Add any custom initialization logic here
