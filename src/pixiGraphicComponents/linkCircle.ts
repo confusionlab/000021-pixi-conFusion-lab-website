@@ -49,8 +49,14 @@ export class LinkCircle extends PIXI.Graphics {
     public updateLinkWith(other: LinkCircle): void {
         if (other === this) return;
 
-        const dx = other.x - this.x;
-        const dy = other.y - this.y;
+        // Use visual positions (base + body offset) for link calculations
+        const thisVisualX = this.x + (this.body?.position.x ?? 0);
+        const thisVisualY = this.y + (this.body?.position.y ?? 0);
+        const otherVisualX = other.x + (other.body?.position.x ?? 0);
+        const otherVisualY = other.y + (other.body?.position.y ?? 0);
+        
+        const dx = otherVisualX - thisVisualX;
+        const dy = otherVisualY - thisVisualY;
         const centerDistance = Math.sqrt(dx * dx + dy * dy);
         const sumRadii = this.radius + other.radius;
         const edgeDistance = centerDistance - sumRadii;
