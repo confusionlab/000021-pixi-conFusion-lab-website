@@ -111,6 +111,7 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
     strokeColor?: number;
     strokeWidth?: number;
     strokeAlpha?: number;
+    decayPercentage?: number;
 }): void {
     const {
         waistWidth = 40,
@@ -119,6 +120,7 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
         strokeColor = 0x000000,
         strokeWidth = 0,
         strokeAlpha = 1,
+        decayPercentage = 0.9,
     } = options || {};
 
     // Remove previously drawn decay polygons from prior calls
@@ -158,14 +160,14 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
                 y: ay + dy * ratio 
             };
 
-            // Calculate 90% waist positions for decay points
-            const waist90A = {
-                x: ax + (waist.x - ax) * 0.9,
-                y: ay + (waist.y - ay) * 0.9
+            // Calculate decay percentage waist positions for decay points
+            const waistDecayA = {
+                x: ax + (waist.x - ax) * decayPercentage,
+                y: ay + (waist.y - ay) * decayPercentage
             };
-            const waist90B = {
-                x: bx + (waist.x - bx) * 0.9,
-                y: by + (waist.y - by) * 0.9
+            const waistDecayB = {
+                x: bx + (waist.x - bx) * decayPercentage,
+                y: by + (waist.y - by) * decayPercentage
             };
 
             // Calculate dynamic waist width based on distance to unlink threshold
@@ -182,7 +184,7 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
             try {
                 const pointsA = getGlobalDecayPoints(
                     { x: ax, y: ay },
-                    waist90A,
+                    waistDecayA,
                     ra,
                     7,
                     dynamicWaistWidth
@@ -200,7 +202,7 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
             try {
                 const pointsB = getGlobalDecayPoints(
                     { x: bx, y: by },
-                    waist90B,
+                    waistDecayB,
                     rb,
                     7,
                     dynamicWaistWidth
@@ -214,31 +216,52 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
                 // console.warn('Skipping B->waist decay polygon due to infeasible parameters', e);
             }
 
-            // Fill the gap between 90% waist positions with straight lines
+            // Fill the gap between decay percentage waist positions with colored straight lines
             try {
                 // Calculate perpendicular direction for line width
                 const perpX = -dy / dist;
                 const perpY = dx / dist;
                 const halfWidth = dynamicWaistWidth * 0.5;
 
-                // Create straight line polygon to fill the gap
-                const linePoly = new PIXI.Graphics();
-                linePoly.beginFill(fillColor, fillAlpha);
+                // Create midpoint for splitting the line
+                const midX = (waistDecayA.x + waistDecayB.x) * 0.5;
+                const midY = (waistDecayA.y + waistDecayB.y) * 0.5;
+
+                // Blue line for side A (from waistDecayA to midpoint)
+                const linePolyA = new PIXI.Graphics();
+                linePolyA.beginFill(0x0000ff, fillAlpha); // Blue
                 if (strokeWidth > 0) {
-                    linePoly.lineStyle(strokeWidth, strokeColor, strokeAlpha);
+                    linePolyA.lineStyle(strokeWidth, 0x0000ff, strokeAlpha); // Blue stroke
                 }
                 
-                // Draw rectangle connecting the two 90% waist positions
-                linePoly.moveTo(waist90A.x + perpX * halfWidth, waist90A.y + perpY * halfWidth);
-                linePoly.lineTo(waist90A.x - perpX * halfWidth, waist90A.y - perpY * halfWidth);
-                linePoly.lineTo(waist90B.x - perpX * halfWidth, waist90B.y - perpY * halfWidth);
-                linePoly.lineTo(waist90B.x + perpX * halfWidth, waist90B.y + perpY * halfWidth);
-                linePoly.closePath();
-                linePoly.endFill();
+                linePolyA.moveTo(waistDecayA.x + perpX * halfWidth, waistDecayA.y + perpY * halfWidth);
+                linePolyA.lineTo(waistDecayA.x - perpX * halfWidth, waistDecayA.y - perpY * halfWidth);
+                linePolyA.lineTo(midX - perpX * halfWidth, midY - perpY * halfWidth);
+                linePolyA.lineTo(midX + perpX * halfWidth, midY + perpY * halfWidth);
+                linePolyA.closePath();
+                linePolyA.endFill();
 
-                (linePoly as any).name = 'main';
-                (linePoly as any)._isDecayLinkPolygon = true;
-                container.addChild(linePoly);
+                (linePolyA as any).name = 'main';
+                (linePolyA as any)._isDecayLinkPolygon = true;
+                container.addChild(linePolyA);
+
+                // Purple line for side B (from midpoint to waistDecayB)
+                const linePolyB = new PIXI.Graphics();
+                linePolyB.beginFill(0x800080, fillAlpha); // Purple
+                if (strokeWidth > 0) {
+                    linePolyB.lineStyle(strokeWidth, 0x800080, strokeAlpha); // Purple stroke
+                }
+                
+                linePolyB.moveTo(midX + perpX * halfWidth, midY + perpY * halfWidth);
+                linePolyB.lineTo(midX - perpX * halfWidth, midY - perpY * halfWidth);
+                linePolyB.lineTo(waistDecayB.x - perpX * halfWidth, waistDecayB.y - perpY * halfWidth);
+                linePolyB.lineTo(waistDecayB.x + perpX * halfWidth, waistDecayB.y + perpY * halfWidth);
+                linePolyB.closePath();
+                linePolyB.endFill();
+
+                (linePolyB as any).name = 'main';
+                (linePolyB as any)._isDecayLinkPolygon = true;
+                container.addChild(linePolyB);
             } catch (e) {
                 // Skip if parameters are infeasible
                 // console.warn('Skipping straight line due to infeasible parameters', e);
