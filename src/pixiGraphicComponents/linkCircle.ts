@@ -142,17 +142,13 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
     fillColor?: number;
     straightLinePercentage?: number;
     unlinkAnimateSeconds?: number;
-    unlinkAnimateSecond?: number;
 }): void {
     const {
         waistWidth = 40,
         fillColor = 0xffffff,
         straightLinePercentage = 0.1,
-        unlinkAnimateSeconds: unlinkSecondsOpt,
-        unlinkAnimateSecond: unlinkSecondsOptAlias,
+        unlinkAnimateSeconds = 0.5,
     } = options || {};
-
-    const unlinkSeconds = (unlinkSecondsOpt ?? unlinkSecondsOptAlias ?? 0.25);
 
     // Update linking state among all LinkCircles first
     updateLinks(container);
@@ -190,7 +186,7 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
     }
 
     // Start unlink animations for pairs that were linked but are no longer linked
-    if (unlinkSeconds > 0) {
+    if (unlinkAnimateSeconds > 0) {
         // Build quick lookup by id
         const idToCircle = new Map<number, LinkCircle>();
         for (const c of circles) idToCircle.set(getCircleId(c), c);
@@ -219,7 +215,7 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
                 const progress = { t: 0 };
                 const tween = gsap.to(progress, {
                     t: 1,
-                    duration: unlinkSeconds,
+                    duration: unlinkAnimateSeconds,
                     ease: 'power2.out',
                     onComplete: () => {
                         // Remove when done
@@ -370,8 +366,9 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
         const waistToA = { x: waistAtUnlink.x + (a.x - waistAtUnlink.x) * t, y: waistAtUnlink.y + (a.y - waistAtUnlink.y) * t };
         const waistToB = { x: waistAtUnlink.x + (b.x - waistAtUnlink.x) * t, y: waistAtUnlink.y + (b.y - waistAtUnlink.y) * t };
 
-        // Use a constant width during unlink animation for stability
-        const width = waistWidth;
+        // Animate width from waistWidth back to radius of smaller circle
+        const minWidth = Math.min(a.radius, b.radius);
+        const animatedWidth = waistWidth + (minWidth - waistWidth) * t;
 
         // A side polygon
         try {
@@ -380,7 +377,7 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
                 waistToA,
                 a.radius,
                 7,
-                width
+                animatedWidth
             );
             const polyA = createDecayPolygon(pointsA, fillColor);
             (polyA as any).name = 'main';
@@ -395,7 +392,7 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
                 waistToB,
                 b.radius,
                 7,
-                width
+                animatedWidth
             );
             const polyB = createDecayPolygon(pointsB, fillColor);
             (polyB as any).name = 'main';
