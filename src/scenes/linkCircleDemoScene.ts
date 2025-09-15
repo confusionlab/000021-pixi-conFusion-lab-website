@@ -25,7 +25,7 @@ function createLinkCircleDemoScene(app: PIXI.Application, inputManager: InputMan
     // Decay demo parameters
     const decayRadius = 100; // radius for circle A
     const decayStartPoint = { x: centerX, y: centerY };
-    const radiusB = 100; // smaller circle for waist shift
+    const radiusB = 50; // smaller circle for waist shift
     const decayEndPoint = { x: centerX + 500, y: centerY }; // ensure touching
     const width = 20; // half-width; full waist width will be width * 2
 

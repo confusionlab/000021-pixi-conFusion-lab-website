@@ -149,8 +149,14 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
 
             const ra = a.radius;
             const rb = b.radius;
-            // TEST: Use midpoint as waist for validation
-            const waist = { x: (ax + bx) * 0.5, y: (ay + by) * 0.5 };
+            // Calculate waist position based on radius ratio
+            // If ra = 100 and rb = 50, ratio is 2:1, so waist should be at 2/3 from A towards B
+            const totalRadius = ra + rb;
+            const ratio = ra / totalRadius; // This gives us the position from A towards B
+            const waist = { 
+                x: ax + dx * ratio, 
+                y: ay + dy * ratio 
+            };
 
             // A -> waist polygon
             try {

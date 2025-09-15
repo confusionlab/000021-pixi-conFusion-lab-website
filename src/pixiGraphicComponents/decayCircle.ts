@@ -136,8 +136,3 @@ export function createDecayPolygon(
   
   return graphics;
 }
-
-
-// Example
-const pts = getGlobalDecayPoints({ x: 100, y: 200 }, { x: 600, y: 500 }, 500, 5, 200);
-console.log(pts);
