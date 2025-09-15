@@ -52,7 +52,6 @@ function createLinkCircleDemoScene(app: PIXI.Application, inputManager: InputMan
         lineLinkCircles(container, {
             waistWidth: width,
             fillColor: 0xff6b6b,
-            pulledIntensity: 40,
         });
     };
     

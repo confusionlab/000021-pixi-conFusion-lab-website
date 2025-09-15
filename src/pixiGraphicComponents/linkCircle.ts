@@ -133,6 +133,9 @@ type UnlinkAnim = {
 const previousLinkedPairKeys: Set<string> = new Set();
 const activeUnlinkAnimations: UnlinkAnim[] = [];
 
+// Momentum tracking for pull effects
+const pullMomentum = new Map<LinkCircle, { vx: number; vy: number }>();
+
 /**
  * Draws decay polygons between all currently linked LinkCircles in the given container.
  * For each linked pair (a, b), draws two decay polygons: a -> waist and b -> waist.
@@ -148,15 +151,15 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
     straightLinePercentage?: number;
     unlinkAnimateSeconds?: number;
     pulledIntensity?: number;
-    pullSmoothing?: number;
+    pullDamping?: number;
 }): void {
     const {
         waistWidth = 40,
         fillColor = 0xffffff,
         straightLinePercentage = 0.1,
         unlinkAnimateSeconds = 0.5,
-        pulledIntensity = 0,
-        pullSmoothing = 0.18,
+        pulledIntensity = 40,
+        pullDamping = 0.9,
     } = options || {};
 
     // Update linking state among all LinkCircles first
@@ -203,12 +206,29 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
             targetY = ny * mag;
         }
 
-        // Smoothly approach target to avoid instant jumps
+        // Apply momentum-based physics for smooth, inertial movement
         const body = a.body as PIXI.Graphics | undefined;
         const curX = body ? body.position.x : 0;
         const curY = body ? body.position.y : 0;
-        const newX = curX + (targetX - curX) * pullSmoothing;
-        const newY = curY + (targetY - curY) * pullSmoothing;
+        
+        // Get or initialize momentum for this circle
+        let momentum = pullMomentum.get(a);
+        if (!momentum) {
+            momentum = { vx: 0, vy: 0 };
+            pullMomentum.set(a, momentum);
+        }
+        
+        // Apply force toward target (with damping)
+        const forceX = (targetX - curX) * 0.1; // Force strength
+        const forceY = (targetY - curY) * 0.1;
+        
+        // Update velocity with force and damping
+        momentum.vx = (momentum.vx + forceX) * pullDamping;
+        momentum.vy = (momentum.vy + forceY) * pullDamping;
+        
+        // Apply velocity to position
+        const newX = curX + momentum.vx;
+        const newY = curY + momentum.vy;
         if (body) body.position.set(newX, newY);
 
         pullByCircle.set(a, { x: newX, y: newY });
