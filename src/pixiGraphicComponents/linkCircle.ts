@@ -148,6 +148,7 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
     straightLinePercentage?: number;
     unlinkAnimateSeconds?: number;
     pulledIntensity?: number;
+    pullSmoothing?: number;
 }): void {
     const {
         waistWidth = 40,
@@ -155,6 +156,7 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
         straightLinePercentage = 0.1,
         unlinkAnimateSeconds = 0.5,
         pulledIntensity = 0,
+        pullSmoothing = 0.18,
     } = options || {};
 
     // Update linking state among all LinkCircles first
@@ -171,7 +173,6 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
 
     // Compute and apply accumulated pull offsets to circle bodies (visual-only)
     const pullByCircle = new Map<LinkCircle, { x: number; y: number }>();
-    const pullSmoothing = 0.18; // 0..1, higher = faster response
     for (const a of circles) {
         let sumX = 0;
         let sumY = 0;
