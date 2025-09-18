@@ -30,8 +30,10 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
 
     // Dynamic blur map parameters
     const blurCircleCount = 12;        // Number of blur circles
-    const blurCircleSpeed = 3;      // Speed of blur animation
-    const focusCircleSize = 80;       // Size of focus circle
+    const blurCircleSpeed = 7;         // Speed of blur animation
+    const focusCircleSize = 80;        // Size of focus circle
+    const blurCircleSize = 60;         // Size of blur circles (white)
+    const blurCircleWiggleRange = 150; // How far blur circles wiggle from original position
 
     // Calculate grid dimensions to fill the entire scene
     const totalCircleDiameter = CIRCLE_SIZE * 2;
@@ -90,13 +92,12 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         blurCircleCount,
         blurCircleSpeed,
         focusCircleSize,
+        blurCircleSize,
+        blurCircleWiggleRange,
         rendererWidth,
         rendererHeight
     });
     container.addChild(dynamicBlurMap.container);
-
-    console.log(`🎬 Created ${circles.length} link circles (including 1 movable)`);
-    console.log(`🎬 Created dynamic blur map with ${blurCircleCount} blur circles`);
 
     // ===== ANIMATION AND INTERACTION =====
 
@@ -108,11 +109,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         movableCircle.x = mouse.x;
         movableCircle.y = mouse.y;
 
-        // Update focus circle position to follow mouse
-        dynamicBlurMap.updateFocusPosition(mouse.x, mouse.y);
-
-        // Update blur circle wiggle animation
-        dynamicBlurMap.updateWiggle(performance.now() * 0.001);
+        // Update dynamic blur map (focus position + wiggle animation)
+        dynamicBlurMap.updateDynamicBlurMap(performance.now() * 0.001, mouse.x, mouse.y);
 
         // Update linking between all circles
         lineLinkCircles(container, {

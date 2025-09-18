@@ -36,6 +36,8 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
     const blurCircleCount = 12;              // Number of blur circles to create
     const blurCircleSpeed = 1;               // Speed of blur animation (lower = slower)
     const focusCircleSize = 100;             // Size of focus circle (black)
+    const blurCircleSize = 85;               // Size of blur circles (white)
+    const blurCircleWiggleRange = 200;       // How far blur circles wiggle from original position
 
     const returnSpring = 0.05;               // Spring force toward target (0..1)
     const returnDamping = 0.9;              // Velocity damping (0..1)
@@ -89,6 +91,8 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
         blurCircleCount,
         blurCircleSpeed,
         focusCircleSize,
+        blurCircleSize,
+        blurCircleWiggleRange,
         rendererWidth: app.renderer.width,
         rendererHeight: app.renderer.height
     });
@@ -291,11 +295,8 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
         mainCircle.x = mainPos.x;
         mainCircle.y = mainPos.y;
 
-        // Update focus circle to follow cursor directly
-        dynamicBlurMap.updateFocusPosition(mouse.x, mouse.y);
-
-        // Update blur circle wiggle animation
-        dynamicBlurMap.updateWiggle(performance.now() * 0.001);
+        // Update dynamic blur map (focus position + wiggle animation)
+        dynamicBlurMap.updateDynamicBlurMap(performance.now() * 0.001, mouse.x, mouse.y);
 
         // Scale cursor circle with distance from origin
         const distFromOrigin = Math.hypot(cursorPos.x - originX, cursorPos.y - originY);
