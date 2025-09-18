@@ -397,15 +397,22 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
             }
         }
 
-        // Determine target offset magnitude scaled by pulledIntensity
+        // Determine target offset magnitude scaled by pulledIntensity (in WORLD space),
+        // then convert to LOCAL space of the circle to apply to body.position
         const len = Math.sqrt(sumX * sumX + sumY * sumY);
         let targetX = 0, targetY = 0;
         if (pulledIntensity > 0 && len > 1e-6) {
             const nx = sumX / len;
             const ny = sumY / len;
             const mag = Math.min(1, len) * pulledIntensity; // clamp to [0, pulledIntensity]
-            targetX = nx * mag;
-            targetY = ny * mag;
+
+            const worldDX = nx * mag;
+            const worldDY = ny * mag;
+            const aBaseWorld = getGlobalBaseCenter(a);
+            const targetWorldPoint = new PIXI.Point(aBaseWorld.x + worldDX, aBaseWorld.y + worldDY);
+            const targetLocalPoint = a.toLocal(targetWorldPoint);
+            targetX = targetLocalPoint.x;
+            targetY = targetLocalPoint.y;
         }
 
         // Apply momentum-based physics for smooth, inertial movement
