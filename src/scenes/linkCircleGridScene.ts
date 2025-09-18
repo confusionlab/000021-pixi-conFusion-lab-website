@@ -22,8 +22,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
 
     // ===== SCENE PARAMETERS =====
     // Grid configuration - easily adjustable variables
-    const CIRCLE_SIZE = 20;           // Radius of each circle
-    const GAP_SIZE = 25;              // Gap between circles
+    const CIRCLE_SIZE = 15;           // Radius of each circle
+    const GAP_SIZE = 30;              // Gap between circles
     const CIRCLE_COLOR = 0xffffff;    // Color of the circles
     const UNLINK_THRESHOLD = 50;      // Distance threshold for unlinking
 

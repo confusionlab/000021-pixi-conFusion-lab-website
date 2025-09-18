@@ -210,6 +210,15 @@ export function updateLinks(container: PIXI.Container): void {
             }
         }
     }
+
+    // Additionally, ensure unlinking is evaluated for any pairs that are already linked,
+    // even if they moved out of spatial neighbor cells between frames
+    for (const a of circles) {
+        for (const b of a.linked) {
+            // Evaluate unlink condition explicitly
+            a.updateLinkWith(b);
+        }
+    }
 }
 
 // Stable IDs for circles across frames
