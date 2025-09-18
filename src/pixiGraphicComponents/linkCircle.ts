@@ -16,6 +16,8 @@ export class LinkCircle extends PIXI.Graphics {
     public linked: Set<LinkCircle>;
     /** Inner shape we can offset without changing the base position */
     public body: PIXI.Graphics;
+    /** Color of the circle */
+    public color: number;
     /**
      * Optional identifier for debugging.
      */
@@ -26,6 +28,7 @@ export class LinkCircle extends PIXI.Graphics {
         this.x = x;
         this.y = y;
         this.radius = radius;
+        this.color = color;
         this.unlinkThreshold = unlinkThreshold;
         this.linked = new Set<LinkCircle>();
         this.id = id;
@@ -34,12 +37,24 @@ export class LinkCircle extends PIXI.Graphics {
         this.body = new PIXI.Graphics();
         (this.body as any).name = 'main';
         this.addChild(this.body);
-        this.body.beginFill(color);
+        this.body.beginFill(this.color);
         this.body.drawCircle(0, 0, radius);
         this.body.endFill();
 
         // Tag to 'main' by default so it renders in primary pass
         (this as any).name = 'main';
+    }
+
+    /**
+     * Update the radius of the circle and redraw it.
+     */
+    public setRadius(newRadius: number): void {
+        this.radius = newRadius;
+        // Clear and redraw the circle with new radius
+        this.body.clear();
+        this.body.beginFill(this.color);
+        this.body.drawCircle(0, 0, newRadius);
+        this.body.endFill();
     }
 
     /**

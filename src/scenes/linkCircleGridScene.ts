@@ -23,10 +23,20 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
 
     // ===== SCENE PARAMETERS =====
     // Grid configuration - easily adjustable variables
-    const CIRCLE_SIZE = 20;           // Radius of each circle
-    const GAP_SIZE = 40;              // Gap between circles
+    const CIRCLE_SIZE = 17;           // Base radius of each circle
+    const GAP_SIZE = 50;              // Gap between circles
     const CIRCLE_COLOR = 0xffffff;    // Color of the circles
     const UNLINK_THRESHOLD = 50;      // Distance threshold for unlinking
+
+    // Mouse proximity modulation parameters
+    const PROXIMITY_INFLUENCE_RADIUS = 200;  // Distance within which circles are affected
+    const PROXIMITY_FALLOFF_STRENGTH = 0.8;  // How strong the falloff effect is (0-1)
+    const PROXIMITY_SIZE_MULTIPLIER = 2.0;   // How much larger circles get at max proximity
+
+    console.log('🎬 Mouse proximity modulation enabled:');
+    console.log(`🎬   Influence radius: ${PROXIMITY_INFLUENCE_RADIUS}px`);
+    console.log(`🎬   Falloff strength: ${PROXIMITY_FALLOFF_STRENGTH}`);
+    console.log(`🎬   Size multiplier: ${PROXIMITY_SIZE_MULTIPLIER}x`);
 
     // Dynamic blur map parameters
     const blurCircleCount = 12;        // Number of blur circles
@@ -101,6 +111,30 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
 
     // ===== ANIMATION AND INTERACTION =====
 
+    // Function to calculate proximity-based radius for a circle
+    const calculateProximityRadius = (circle: LinkCircle, mouseX: number, mouseY: number): number => {
+        const dx = circle.x - mouseX;
+        const dy = circle.y - mouseY;
+        const distance = Math.sqrt(dx * dx + dy * dy);
+
+        // If outside influence radius, return base size
+        if (distance >= PROXIMITY_INFLUENCE_RADIUS) {
+            return CIRCLE_SIZE;
+        }
+
+        // Calculate normalized distance (0 = at mouse, 1 = at edge of influence)
+        const normalizedDistance = distance / PROXIMITY_INFLUENCE_RADIUS;
+
+        // Apply smooth falloff using power function for more natural curve
+        const falloffFactor = Math.pow(normalizedDistance, PROXIMITY_FALLOFF_STRENGTH);
+
+        // Interpolate between base size and max size
+        const targetSize = CIRCLE_SIZE * PROXIMITY_SIZE_MULTIPLIER;
+        const interpolatedSize = CIRCLE_SIZE + (targetSize - CIRCLE_SIZE) * (1 - falloffFactor);
+
+        return interpolatedSize;
+    };
+
     // Update function for linking animation
     const updateFrame = () => {
         const mouse = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
@@ -111,6 +145,12 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
 
         // Update dynamic blur map (focus position + wiggle animation)
         dynamicBlurMap.updateDynamicBlurMap(mouse.x, mouse.y);
+
+        // Update circle sizes based on mouse proximity
+        circles.forEach(circle => {
+            const newRadius = calculateProximityRadius(circle, mouse.x, mouse.y);
+            circle.setRadius(newRadius);
+        });
 
         // Update linking between all circles
         lineLinkCircles(container, {
@@ -188,7 +228,7 @@ const SCENE_CONFIG: SceneConfig = {
     blobDownscale: DEFAULT_SCENE_CONFIG.blobDownscale,
 
     // Wobble Pass Configuration
-    wobbleStrengthPx: 1,
+    wobbleStrengthPx: 0.7,
     wobbleScale: 0.12,
     wobbleFPS: 4,
 
@@ -233,7 +273,7 @@ const SCENE_CONFIG: SceneConfig = {
     shadingCloudOffsetX: DEFAULT_SCENE_CONFIG.shadingCloudOffsetX,
     shadingCloudOffsetY: DEFAULT_SCENE_CONFIG.shadingCloudOffsetY,
     // BlurMap post processing params
-    blurMapBlurRadius: DEFAULT_SCENE_CONFIG.blurMapBlurRadius,
+    blurMapBlurRadius: 150,
     blurMapBlurQuality: DEFAULT_SCENE_CONFIG.blurMapBlurQuality,
 
     // Provide scene-level Pixi container factory
