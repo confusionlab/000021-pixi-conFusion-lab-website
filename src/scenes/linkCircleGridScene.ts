@@ -110,7 +110,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         movableCircle.y = mouse.y;
 
         // Update dynamic blur map (focus position + wiggle animation)
-        dynamicBlurMap.updateDynamicBlurMap(performance.now() * 0.001, mouse.x, mouse.y);
+        dynamicBlurMap.updateDynamicBlurMap(mouse.x, mouse.y);
 
         // Update linking between all circles
         lineLinkCircles(container, {

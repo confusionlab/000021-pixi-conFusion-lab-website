@@ -17,7 +17,7 @@ export interface DynamicBlurMapConfig {
 
 export interface DynamicBlurMapInstance {
     container: SceneContainer;
-    updateDynamicBlurMap: (time: number, focusX: number, focusY: number) => void;
+    updateDynamicBlurMap: (focusX: number, focusY: number) => void;
     destroy: () => void;
     params: {
         blurCircleCount: number;
@@ -115,12 +115,13 @@ export function createDynamicBlurMap(config: DynamicBlurMapConfig): DynamicBlurM
     container.addChild(focusCircle); // Add last to ensure it's on top
 
     // Combined update function for both wiggle animation and focus position
-    const updateDynamicBlurMap = (time: number, focusX: number, focusY: number): void => {
+    const updateDynamicBlurMap = (focusX: number, focusY: number): void => {
         // Update focus circle position
         focusCircle.x = focusX;
         focusCircle.y = focusY;
 
-        // Update blur circles with smooth math-based wiggle
+        // Update blur circles with smooth math-based wiggle using internal timing
+        const time = performance.now() * 0.001;
         const t = time * blurCircleSpeed * 0.1;
         blurCircles.forEach((circle, i) => {
             const basePos = blurBasePositions[i];
