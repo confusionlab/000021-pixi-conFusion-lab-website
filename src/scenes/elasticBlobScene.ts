@@ -9,6 +9,7 @@ import { getAssetUrl } from '../pipeline/assetUrl';
 import * as PIXI from 'pixi.js';
 import { initSliderControls } from '../dev/sliderControls';
 import { gsap } from 'gsap';
+import { createDynamicBlurMap, type DynamicBlurMapInstance } from '../pixiGraphicComponents/dynamicBlurMap';
 
 declare const __DEV__: boolean;
 
@@ -31,12 +32,10 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
     const cursorShadingColor = { h: 130, s: 15, v: 40 };
     const cursorShadingSizePercent = 2;    // Size as percentage of cursor circle
 
-    // Wiggly circles parameters
-    const numWigglyCircles = 12;              // Number of wiggly circles to create
-    const wigglyCircleRadius = 85;           // Radius of wiggly circles
-    const wigglyAnimationRange = 200;         // How far circles can wiggle from their base position
-    const wigglyAnimationSpeed = 1;        // Speed of wiggly animation (lower = slower)
-    const wigglyAnimationEase = "sine.inOut"; // Easing for smooth wiggly motion
+    // Dynamic blur map parameters
+    const blurCircleCount = 12;              // Number of blur circles to create
+    const blurCircleSpeed = 1;               // Speed of blur animation (lower = slower)
+    const focusCircleSize = 100;             // Size of focus circle (black)
 
     const returnSpring = 0.05;               // Spring force toward target (0..1)
     const returnDamping = 0.9;              // Velocity damping (0..1)
@@ -49,9 +48,9 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
 
     // State
     let hoveringWithMargin = false;
-    
+
     // Shader parameter animation state
-    const animatedShaderParams = { shadingBlurRadius: 8,  displacementRadius: 60};
+    const animatedShaderParams = { shadingBlurRadius: 8, displacementRadius: 60 };
 
     // Main circle (center blob)
     const mainCircle = createTaggedGraphics('main');
@@ -85,57 +84,15 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
     connectionLine.lineStyle(lineThickness, 0xffffff, 1);
     container.addChild(connectionLine);
 
-    // Create wiggly circles
-    const wigglyCircles: PIXI.Graphics[] = [];
-    const wigglyBasePositions: { x: number; y: number }[] = [];
-    
-    for (let i = 0; i < numWigglyCircles; i++) {
-        // Generate random position within screen bounds with margin
-        const margin = wigglyCircleRadius + 50;
-        const baseX = margin + Math.random() * (app.renderer.width - 2 * margin);
-        const baseY = margin + Math.random() * (app.renderer.height - 2 * margin);
-        
-        wigglyBasePositions.push({ x: baseX, y: baseY });
-        
-        // Create circle
-        const wigglyCircle = createTaggedGraphics('blurMap');
-        wigglyCircle.beginFill(0xffffff);
-        wigglyCircle.drawCircle(0, 0, wigglyCircleRadius);
-        wigglyCircle.endFill();
-        wigglyCircle.x = baseX;
-        wigglyCircle.y = baseY;
-        container.addChild(wigglyCircle);
-        wigglyCircles.push(wigglyCircle);
-        
-        // Create smooth wiggly animation for this circle
-        const animateWiggly = () => {
-            const basePos = wigglyBasePositions[i];
-            const randomOffsetX = (Math.random() - 0.5) * wigglyAnimationRange;
-            const randomOffsetY = (Math.random() - 0.5) * wigglyAnimationRange;
-            const targetX = basePos.x + randomOffsetX;
-            const targetY = basePos.y + randomOffsetY;
-            
-            gsap.to(wigglyCircle, {
-                x: targetX,
-                y: targetY,
-                duration: 2 + Math.random() * 3, // Random duration between 2-5 seconds
-                ease: wigglyAnimationEase,
-                onComplete: animateWiggly // Loop the animation
-            });
-        };
-        
-        // Start the wiggly animation with a random delay
-        gsap.delayedCall(Math.random() * 2, animateWiggly);
-    }
-
-    // Cursor-following unBlur circle (black, always on top)
-    const unBlurCircle = createTaggedGraphics('blurMap');
-    unBlurCircle.beginFill(0x000000);
-    unBlurCircle.drawCircle(0, 0, 100); // Smaller than wiggly circles
-    unBlurCircle.endFill();
-    unBlurCircle.x = originX;
-    unBlurCircle.y = originY;
-    container.addChild(unBlurCircle); // Add last to ensure it's on top
+    // Create dynamic blur map
+    const dynamicBlurMap: DynamicBlurMapInstance = createDynamicBlurMap({
+        blurCircleCount,
+        blurCircleSpeed,
+        focusCircleSize,
+        rendererWidth: app.renderer.width,
+        rendererHeight: app.renderer.height
+    });
+    container.addChild(dynamicBlurMap.container);
 
     // Physics state for damped snapping
     const cursorPos = { x: cursorCircle.x, y: cursorCircle.y };
@@ -163,14 +120,14 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
             if (dist <= mainCircleRadius) {
                 hoveringWithMargin = true;
                 // Animate main circle scale to 1.6x
-                gsap.to(mainCircle.scale , {
+                gsap.to(mainCircle.scale, {
                     x: 1.4,
                     y: 1.4,
                     duration: 2,
                     ease: "elastic.out(1, 0.4)",
                     overwrite: "auto",
                 });
-                gsap.to(cursorShading.scale , {
+                gsap.to(cursorShading.scale, {
                     x: 0.3,
                     y: 0.3,
                     duration: 2,
@@ -184,7 +141,7 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
                     duration: 0.8,
                     ease: "elastic.out(1, 0.4)",
                     overwrite: "auto",
-                    onUpdate: function() {
+                    onUpdate: function () {
                         // Update engine parameters
                         engine.updateShadingParams({
                             blurRadius: animatedShaderParams.shadingBlurRadius,
@@ -234,7 +191,7 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
                     duration: 0.8,
                     ease: "elastic.out(1, 0.4)",
                     overwrite: "auto",
-                    onUpdate: function() {
+                    onUpdate: function () {
                         // Update engine parameters
                         engine.updateShadingParams({
                             blurRadius: animatedShaderParams.shadingBlurRadius,
@@ -285,7 +242,7 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
         const softLen = mainShiftMaxOffset * (1 - Math.exp(-d / Math.max(1, mainShiftSoftness)));
         const targetX = originX + nx * softLen;
         const targetY = originY + ny * softLen;
-        
+
         // Apply spring physics to move toward target
         const mdx = targetX - mainPos.x;
         const mdy = targetY - mainPos.y;
@@ -333,10 +290,9 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
         cursorCircle.y = cursorPos.y;
         mainCircle.x = mainPos.x;
         mainCircle.y = mainPos.y;
-        
-        // Update unBlur circle to follow cursor directly
-        unBlurCircle.x = mouse.x;
-        unBlurCircle.y = mouse.y;
+
+        // Update focus circle to follow cursor directly
+        dynamicBlurMap.updateFocusPosition(mouse.x, mouse.y);
 
         // Scale cursor circle with distance from origin
         const distFromOrigin = Math.hypot(cursorPos.x - originX, cursorPos.y - originY);
@@ -360,14 +316,14 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
 
         // Update cloud offset with inverted mouse position every frame
         engine.updateShadingParams({
-            cloudOffsetX: mouse.x/2,
-            cloudOffsetY: mouse.y/2
+            cloudOffsetX: mouse.x / 2,
+            cloudOffsetY: mouse.y / 2
         });
     };
 
     // Expose update for engine tick
     container.updateBlurMapPosition = updateFrame;
-    container.updateAnimationStage = (_stage: number) => {};
+    container.updateAnimationStage = (_stage: number) => { };
 
     // Expose params for quick tweaking via console/slider panel
     container.params = {
@@ -386,12 +342,12 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
         mainShiftMaxOffset,
         mainShiftSoftness,
         lineThickness,
-        numWigglyCircles,
-        wigglyCircleRadius,
-        wigglyAnimationRange,
-        wigglyAnimationSpeed,
-        wigglyAnimationEase,
-        get hoveringWithMargin() { return hoveringWithMargin; }
+        blurCircleCount,
+        blurCircleSpeed,
+        focusCircleSize,
+        get hoveringWithMargin() { return hoveringWithMargin; },
+        // Expose dynamic blur map params
+        get blurMapParams() { return dynamicBlurMap.params; }
     };
 
     console.log('🎬 Elastic blob scene container created with', container.children.length, 'children');
@@ -401,16 +357,16 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
 const ELASTIC_BLOB_SCENE_CONFIG: SceneConfig = {
 
     riveFileUrl: getAssetUrl('rive/blank.riv'),
-	overlayImageUrl: getAssetUrl('Seamless_01_CompBW.jpeg'),
+    overlayImageUrl: getAssetUrl('Seamless_01_CompBW.jpeg'),
 
-   // Rendering scales for different passes
-	scaleRiveMain: DEFAULT_SCENE_CONFIG.scaleRiveMain,	
-	scaleRiveShading: DEFAULT_SCENE_CONFIG.scaleRiveShading,
-	scaleRiveBlurMap: DEFAULT_SCENE_CONFIG.scaleRiveBlurMap,
-	scaleRiveOverlay: DEFAULT_SCENE_CONFIG.scaleRiveOverlay,
-	scaleBlob: DEFAULT_SCENE_CONFIG.scaleBlob,
-	scaleBlurred: DEFAULT_SCENE_CONFIG.scaleBlurred,
-	scaleBlurMapPixi: DEFAULT_SCENE_CONFIG.scaleBlurMapPixi,
+    // Rendering scales for different passes
+    scaleRiveMain: DEFAULT_SCENE_CONFIG.scaleRiveMain,
+    scaleRiveShading: DEFAULT_SCENE_CONFIG.scaleRiveShading,
+    scaleRiveBlurMap: DEFAULT_SCENE_CONFIG.scaleRiveBlurMap,
+    scaleRiveOverlay: DEFAULT_SCENE_CONFIG.scaleRiveOverlay,
+    scaleBlob: DEFAULT_SCENE_CONFIG.scaleBlob,
+    scaleBlurred: DEFAULT_SCENE_CONFIG.scaleBlurred,
+    scaleBlurMapPixi: DEFAULT_SCENE_CONFIG.scaleBlurMapPixi,
 
     // Layer control
     useRive: false,
@@ -424,75 +380,75 @@ const ELASTIC_BLOB_SCENE_CONFIG: SceneConfig = {
     backgroundColor: DEFAULT_SCENE_CONFIG.backgroundColor,
     powerPreference: DEFAULT_SCENE_CONFIG.powerPreference,
 
-	// Blob pass params
-	blobBlurRadius: 70,
-	blobBlurQuality: 20,
-	blobMatteThreshold: 0.25,
-	blobMatteFeather: 0.001, //this value DO work
-	blobDownscale: 0.5,
+    // Blob pass params
+    blobBlurRadius: 70,
+    blobBlurQuality: 20,
+    blobMatteThreshold: 0.25,
+    blobMatteFeather: 0.001, //this value DO work
+    blobDownscale: 0.5,
 
     // Wobble pass params (mirror rtWobble defaults)
-	wobbleStrengthPx: DEFAULT_SCENE_CONFIG.wobbleStrengthPx,
-	wobbleScale: DEFAULT_SCENE_CONFIG.wobbleScale,
-	wobbleFPS: DEFAULT_SCENE_CONFIG.wobbleFPS,
+    wobbleStrengthPx: DEFAULT_SCENE_CONFIG.wobbleStrengthPx,
+    wobbleScale: DEFAULT_SCENE_CONFIG.wobbleScale,
+    wobbleFPS: DEFAULT_SCENE_CONFIG.wobbleFPS,
 
-	// Antialiasing pass params
-	antialiasingStrength: DEFAULT_SCENE_CONFIG.antialiasingStrength,
-	antialiasingQuality: DEFAULT_SCENE_CONFIG.antialiasingQuality,
-	antialiasingSharpenStrength: DEFAULT_SCENE_CONFIG.antialiasingSharpenStrength,
+    // Antialiasing pass params
+    antialiasingStrength: DEFAULT_SCENE_CONFIG.antialiasingStrength,
+    antialiasingQuality: DEFAULT_SCENE_CONFIG.antialiasingQuality,
+    antialiasingSharpenStrength: DEFAULT_SCENE_CONFIG.antialiasingSharpenStrength,
 
-	// Blurred pass params
-	blurredStrength: 40.0,
-	blurredQuality: 3,
-	blurredNoiseGrain: 0.4,
-	blurredGrainSize: 1,
-	blurredGrainFPS: 3,
-	blurredDownscale: 0.4,
+    // Blurred pass params
+    blurredStrength: 40.0,
+    blurredQuality: 3,
+    blurredNoiseGrain: 0.4,
+    blurredGrainSize: 1,
+    blurredGrainFPS: 3,
+    blurredDownscale: 0.4,
 
     // Composite pass params
     compositeTileSizePx: DEFAULT_SCENE_CONFIG.compositeTileSizePx,
-	compositeOverlayStrength: DEFAULT_SCENE_CONFIG.compositeOverlayStrength,
-	compositeBaseMidLift: DEFAULT_SCENE_CONFIG.compositeBaseMidLift,
-	compositeBackgroundColor: DEFAULT_SCENE_CONFIG.compositeBackgroundColor,
-	compositeDebugOverlayOnly: DEFAULT_SCENE_CONFIG.compositeDebugOverlayOnly,
-	compositeFps: DEFAULT_SCENE_CONFIG.compositeFps,
+    compositeOverlayStrength: DEFAULT_SCENE_CONFIG.compositeOverlayStrength,
+    compositeBaseMidLift: DEFAULT_SCENE_CONFIG.compositeBaseMidLift,
+    compositeBackgroundColor: DEFAULT_SCENE_CONFIG.compositeBackgroundColor,
+    compositeDebugOverlayOnly: DEFAULT_SCENE_CONFIG.compositeDebugOverlayOnly,
+    compositeFps: DEFAULT_SCENE_CONFIG.compositeFps,
 
-	// Shading post params
-	shadingBlurRadius: 30,
-	shadingBackgroundColor: 0xBBC2C5,
-	shadingBlurQuality: 8,
-	// Ink-bleed parameters
-	shadingDisplacementScale: 20,
-	shadingDisplacementRadius: 60,
-	shadingDisplacementFbmOctaves: 5,
-	shadingBlurBeforeWarp: true,
-	// Cloud gradient background parameters
-	shadingUseCloudBackground: DEFAULT_SCENE_CONFIG.shadingUseCloudBackground,
-	shadingCloudColors: DEFAULT_SCENE_CONFIG.shadingCloudColors,
-	shadingCloudScale: DEFAULT_SCENE_CONFIG.shadingCloudScale,
-	shadingCloudContrast: DEFAULT_SCENE_CONFIG.shadingCloudContrast,
-	shadingCloudWarpStrength: DEFAULT_SCENE_CONFIG.shadingCloudWarpStrength,
-	shadingCloudOctaves: DEFAULT_SCENE_CONFIG.shadingCloudOctaves,
-	shadingCloudSpeed: DEFAULT_SCENE_CONFIG.shadingCloudSpeed,
-	shadingCloudOffsetX: DEFAULT_SCENE_CONFIG.shadingCloudOffsetX,
-	shadingCloudOffsetY: DEFAULT_SCENE_CONFIG.shadingCloudOffsetY,
+    // Shading post params
+    shadingBlurRadius: 30,
+    shadingBackgroundColor: 0xBBC2C5,
+    shadingBlurQuality: 8,
+    // Ink-bleed parameters
+    shadingDisplacementScale: 20,
+    shadingDisplacementRadius: 60,
+    shadingDisplacementFbmOctaves: 5,
+    shadingBlurBeforeWarp: true,
+    // Cloud gradient background parameters
+    shadingUseCloudBackground: DEFAULT_SCENE_CONFIG.shadingUseCloudBackground,
+    shadingCloudColors: DEFAULT_SCENE_CONFIG.shadingCloudColors,
+    shadingCloudScale: DEFAULT_SCENE_CONFIG.shadingCloudScale,
+    shadingCloudContrast: DEFAULT_SCENE_CONFIG.shadingCloudContrast,
+    shadingCloudWarpStrength: DEFAULT_SCENE_CONFIG.shadingCloudWarpStrength,
+    shadingCloudOctaves: DEFAULT_SCENE_CONFIG.shadingCloudOctaves,
+    shadingCloudSpeed: DEFAULT_SCENE_CONFIG.shadingCloudSpeed,
+    shadingCloudOffsetX: DEFAULT_SCENE_CONFIG.shadingCloudOffsetX,
+    shadingCloudOffsetY: DEFAULT_SCENE_CONFIG.shadingCloudOffsetY,
     // BlurMap post params
     blurMapBlurRadius: DEFAULT_SCENE_CONFIG.blurMapBlurRadius,
-	blurMapBlurQuality: DEFAULT_SCENE_CONFIG.blurMapBlurQuality,
+    blurMapBlurQuality: DEFAULT_SCENE_CONFIG.blurMapBlurQuality,
 
     // Scene container factory
     createScenePixiContainer: createElasticBlobScene,
 };
 
 export function initPixiRiveScenes(): void {
-	console.log('🎬 initPixiRiveScenes called');
-	const nodes = document.querySelectorAll('[data-pixi-rive]');
-	console.log(`🎬 Found ${nodes.length} nodes with data-pixi-rive`);
-	nodes.forEach((node) => {
-		if (!(node instanceof HTMLElement)) return;
-		console.log('🎬 Mounting ElasticBlobScene to node:', node);
-		mountPixiRive(node, undefined, ELASTIC_BLOB_SCENE_CONFIG);
-	});
+    console.log('🎬 initPixiRiveScenes called');
+    const nodes = document.querySelectorAll('[data-pixi-rive]');
+    console.log(`🎬 Found ${nodes.length} nodes with data-pixi-rive`);
+    nodes.forEach((node) => {
+        if (!(node instanceof HTMLElement)) return;
+        console.log('🎬 Mounting ElasticBlobScene to node:', node);
+        mountPixiRive(node, undefined, ELASTIC_BLOB_SCENE_CONFIG);
+    });
 }
 
 if (typeof __DEV__ !== 'undefined' && __DEV__) {
