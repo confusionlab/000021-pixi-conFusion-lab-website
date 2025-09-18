@@ -27,6 +27,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const GAP_SIZE = 40;              // Gap between circles
     const CIRCLE_COLOR = 0xffffff;    // Color of the circles
     const UNLINK_THRESHOLD = 50;      // Distance threshold for unlinking
+    const GRID_MARGIN = 50;           // Margin from container edges on all sides
 
     // Blank area configuration (as percentages of container width/height in decimal)
     const blankXStart = 0.5;          // Start of blank area on X axis (30% from left)
@@ -51,17 +52,19 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const blurCircleSize = 60;         // Size of blur circles (white)
     const blurCircleWiggleRange = 150; // How far blur circles wiggle from original position
 
-    // Calculate grid dimensions to fill the entire scene
+    // Calculate grid dimensions with margin
     const totalCircleDiameter = CIRCLE_SIZE * 2;
     const spacing = totalCircleDiameter + GAP_SIZE;
-    const cols = Math.floor(rendererWidth / spacing) + 1;
-    const rows = Math.floor(rendererHeight / spacing) + 1;
+    const availableWidth = rendererWidth - (GRID_MARGIN * 2);
+    const availableHeight = rendererHeight - (GRID_MARGIN * 2);
+    const cols = Math.floor(availableWidth / spacing) + 1;
+    const rows = Math.floor(availableHeight / spacing) + 1;
 
-    // Center the grid
+    // Position grid with margin
     const gridWidth = (cols - 1) * spacing;
     const gridHeight = (rows - 1) * spacing;
-    const startX = (rendererWidth - gridWidth) / 2;
-    const startY = (rendererHeight - gridHeight) / 2;
+    const startX = GRID_MARGIN + (availableWidth - gridWidth) / 2;
+    const startY = GRID_MARGIN + (availableHeight - gridHeight) / 2;
 
     // Calculate blank area boundaries in pixels
     const blankXStartPx = rendererWidth * blankXStart;
@@ -71,7 +74,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
 
     const totalPossibleCircles = cols * rows;
     console.log(`🎬 Creating grid: ${cols}x${rows} circles (${totalPossibleCircles} total possible)`);
-    console.log(`🎬 Circle size: ${CIRCLE_SIZE}px, Gap: ${GAP_SIZE}px`);
+    console.log(`🎬 Circle size: ${CIRCLE_SIZE}px, Gap: ${GAP_SIZE}px, Margin: ${GRID_MARGIN}px`);
+    console.log(`🎬 Available space: ${availableWidth}x${availableHeight}px (with ${GRID_MARGIN}px margin)`);
     console.log(`🎬 Blank area: X(${blankXStartPx.toFixed(1)}-${blankXEndPx.toFixed(1)}px), Y(${blankYStartPx.toFixed(1)}-${blankYEndPx.toFixed(1)}px)`);
 
     // ===== CREATE GRID OF LINK CIRCLES =====
