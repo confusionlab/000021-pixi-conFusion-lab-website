@@ -24,9 +24,15 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // ===== SCENE PARAMETERS =====
     // Grid configuration - easily adjustable variables
     const CIRCLE_SIZE = 14;           // Base radius of each circle
-    const GAP_SIZE = 50;              // Gap between circles
+    const GAP_SIZE = 40;              // Gap between circles
     const CIRCLE_COLOR = 0xffffff;    // Color of the circles
     const UNLINK_THRESHOLD = 50;      // Distance threshold for unlinking
+
+    // Blank area configuration (as percentages of container width/height in decimal)
+    const blankXStart = 0.5;          // Start of blank area on X axis (30% from left)
+    const blankXEnd = 0.8;            // End of blank area on X axis (70% from left)
+    const blankYStart = 0.4;          // Start of blank area on Y axis (20% from top)
+    const blankYEnd = 0.8;            // End of blank area on Y axis (80% from top)
 
     // Mouse proximity modulation parameters
     const PROXIMITY_INFLUENCE_RADIUS = 200;  // Distance within which circles are affected
@@ -57,8 +63,16 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const startX = (rendererWidth - gridWidth) / 2;
     const startY = (rendererHeight - gridHeight) / 2;
 
-    console.log(`🎬 Creating grid: ${cols}x${rows} circles (${cols * rows} total)`);
+    // Calculate blank area boundaries in pixels
+    const blankXStartPx = rendererWidth * blankXStart;
+    const blankXEndPx = rendererWidth * blankXEnd;
+    const blankYStartPx = rendererHeight * blankYStart;
+    const blankYEndPx = rendererHeight * blankYEnd;
+
+    const totalPossibleCircles = cols * rows;
+    console.log(`🎬 Creating grid: ${cols}x${rows} circles (${totalPossibleCircles} total possible)`);
     console.log(`🎬 Circle size: ${CIRCLE_SIZE}px, Gap: ${GAP_SIZE}px`);
+    console.log(`🎬 Blank area: X(${blankXStartPx.toFixed(1)}-${blankXEndPx.toFixed(1)}px), Y(${blankYStartPx.toFixed(1)}-${blankYEndPx.toFixed(1)}px)`);
 
     // ===== CREATE GRID OF LINK CIRCLES =====
     const circles: LinkCircle[] = [];
@@ -67,6 +81,15 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         for (let col = 0; col < cols; col++) {
             const x = startX + col * spacing;
             const y = startY + row * spacing;
+
+            // Check if this circle position falls within the blank area
+            const isInBlankArea = x >= blankXStartPx && x <= blankXEndPx &&
+                y >= blankYStartPx && y <= blankYEndPx;
+
+            // Skip creating circle if it's in the blank area
+            if (isInBlankArea) {
+                continue;
+            }
 
             // Create circle with unique ID for debugging
             const circle = new LinkCircle(
@@ -82,6 +105,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             container.addChild(circle);
         }
     }
+
+    console.log(`🎬 Created ${circles.length} circles (${totalPossibleCircles - circles.length} skipped due to blank area)`);
 
     // ===== CREATE MOVABLE LINK CIRCLE =====
     // Create a special circle that follows the mouse pointer
