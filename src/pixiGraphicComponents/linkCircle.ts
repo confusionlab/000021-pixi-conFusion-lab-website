@@ -54,7 +54,7 @@ export class LinkCircle extends PIXI.Graphics {
         const thisVisualY = this.y + (this.body?.position.y ?? 0);
         const otherVisualX = other.x + (other.body?.position.x ?? 0);
         const otherVisualY = other.y + (other.body?.position.y ?? 0);
-        
+
         const dx = otherVisualX - thisVisualX;
         const dy = otherVisualY - thisVisualY;
         const centerDistance = Math.sqrt(dx * dx + dy * dy);
@@ -96,15 +96,118 @@ export function getLinkCirclesIn(container: PIXI.Container): LinkCircle[] {
 }
 
 /**
- * Updates linking state among all LinkCircles in a container.
- * Intended to be called each frame before drawing lines.
+ * Spatial hash for efficient neighbor finding
+ * Divides space into a grid to only check nearby circles
+ */
+class SpatialHash {
+    private grid: Map<string, LinkCircle[]> = new Map();
+    private cellSize: number;
+
+    constructor(cellSize: number = 100) {
+        this.cellSize = cellSize;
+    }
+
+    /**
+     * Clear the grid
+     */
+    clear(): void {
+        this.grid.clear();
+    }
+
+    /**
+     * Add a circle to the spatial hash
+     */
+    add(circle: LinkCircle): void {
+        const key = this.getCellKey(circle.x, circle.y);
+        if (!this.grid.has(key)) {
+            this.grid.set(key, []);
+        }
+        this.grid.get(key)!.push(circle);
+    }
+
+    /**
+     * Get all circles in nearby cells
+     */
+    getNearby(circle: LinkCircle, maxDistance: number = 200): LinkCircle[] {
+        const nearby: LinkCircle[] = [];
+        const maxRadius = circle.radius + maxDistance;
+
+        // Check cells in a 3x3 grid around the circle's cell
+        const cellX = Math.floor(circle.x / this.cellSize);
+        const cellY = Math.floor(circle.y / this.cellSize);
+
+        for (let dx = -1; dx <= 1; dx++) {
+            for (let dy = -1; dy <= 1; dy++) {
+                const key = `${cellX + dx},${cellY + dy}`;
+                const cells = this.grid.get(key);
+                if (cells) {
+                    for (const other of cells) {
+                        if (other !== circle) {
+                            // Quick distance check to avoid expensive calculations
+                            const dx_dist = other.x - circle.x;
+                            const dy_dist = other.y - circle.y;
+                            const distance = Math.sqrt(dx_dist * dx_dist + dy_dist * dy_dist);
+
+                            if (distance <= maxRadius) {
+                                nearby.push(other);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        return nearby;
+    }
+
+    /**
+     * Get cell key for coordinates
+     */
+    private getCellKey(x: number, y: number): string {
+        const cellX = Math.floor(x / this.cellSize);
+        const cellY = Math.floor(y / this.cellSize);
+        return `${cellX},${cellY}`;
+    }
+}
+
+/**
+ * Updates linking state among all LinkCircles in a container using spatial partitioning.
+ * Much more efficient than O(n²) brute force approach.
  */
 export function updateLinks(container: PIXI.Container): void {
     const circles = getLinkCirclesIn(container);
     const count = circles.length;
-    for (let i = 0; i < count; i++) {
-        for (let j = i + 1; j < count; j++) {
-            circles[i].updateLinkWith(circles[j]);
+
+    // For small numbers of circles, brute force is actually faster
+    if (count <= 10) {
+        // Use original O(n²) approach for small sets
+        for (let i = 0; i < count; i++) {
+            for (let j = i + 1; j < count; j++) {
+                circles[i].updateLinkWith(circles[j]);
+            }
+        }
+        return;
+    }
+
+    // Use spatial partitioning for larger sets
+    const spatialHash = new SpatialHash(100); // 100px cell size
+
+    // Add all circles to spatial hash
+    spatialHash.clear();
+    for (const circle of circles) {
+        spatialHash.add(circle);
+    }
+
+    // Check each circle against nearby circles only
+    const processed = new Set<LinkCircle>();
+    for (const circle of circles) {
+        processed.add(circle);
+        const nearby = spatialHash.getNearby(circle, 200); // 200px max distance
+
+        for (const other of nearby) {
+            if (!processed.has(other)) {
+                circle.updateLinkWith(other);
+            }
         }
     }
 }
@@ -216,22 +319,22 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
         const body = a.body as PIXI.Graphics | undefined;
         const curX = body ? body.position.x : 0;
         const curY = body ? body.position.y : 0;
-        
+
         // Get or initialize momentum for this circle
         let momentum = pullMomentum.get(a);
         if (!momentum) {
             momentum = { vx: 0, vy: 0 };
             pullMomentum.set(a, momentum);
         }
-        
+
         // Apply force toward target (with damping)
         const forceX = (targetX - curX) * 0.1; // Force strength
         const forceY = (targetY - curY) * 0.1;
-        
+
         // Update velocity with force and damping
         momentum.vx = (momentum.vx + forceX) * pullDamping;
         momentum.vy = (momentum.vy + forceY) * pullDamping;
-        
+
         // Apply velocity to position
         const newX = curX + momentum.vx;
         const newY = curY + momentum.vy;
@@ -331,9 +434,9 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
             // If ra = 100 and rb = 50, ratio is 2:1, so waist should be at 2/3 from A towards B
             const totalRadius = ra + rb;
             const ratio = ra / totalRadius; // This gives us the position from A towards B
-            const waist = { 
-                x: ax + dx * ratio, 
-                y: ay + dy * ratio 
+            const waist = {
+                x: ax + dx * ratio,
+                y: ay + dy * ratio
             };
 
             // Calculate decay percentage waist positions for decay points
@@ -355,8 +458,8 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
             const edgeDistance = baseDist - totalRadius; // Current edge-to-edge distance (base)
             const unlinkThreshold = Math.max(1e-6, Math.min(a.unlinkThreshold, b.unlinkThreshold));
             const minWidth = waistWidth; // Minimum width at threshold
-            const maxWidth = Math.min(ra, rb)*1.5; // Maximum width when touching (smaller circle radius)
-            
+            const maxWidth = Math.min(ra, rb) * 1.5; // Maximum width when touching (smaller circle radius)
+
             // Linear interpolation: 0 at touching (edgeDistance = 0), 1 at threshold
             const progress = Math.min(Math.max(edgeDistance / unlinkThreshold, 0), 1);
             const dynamicWaistWidth = maxWidth + (minWidth - maxWidth) * progress;
@@ -411,7 +514,7 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
                 // Blue line for side A (from waistDecayA to midpoint)
                 const linePolyA = new PIXI.Graphics();
                 linePolyA.beginFill(0x0000ff); // Blue
-                
+
                 linePolyA.moveTo(waistDecayA.x + perpX * halfWidth, waistDecayA.y + perpY * halfWidth);
                 linePolyA.lineTo(waistDecayA.x - perpX * halfWidth, waistDecayA.y - perpY * halfWidth);
                 linePolyA.lineTo(midX - perpX * halfWidth, midY - perpY * halfWidth);
@@ -426,7 +529,7 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
                 // Purple line for side B (from midpoint to waistDecayB)
                 const linePolyB = new PIXI.Graphics();
                 linePolyB.beginFill(0x800080); // Purple
-                
+
                 linePolyB.moveTo(midX + perpX * halfWidth, midY + perpY * halfWidth);
                 linePolyB.lineTo(midX - perpX * halfWidth, midY - perpY * halfWidth);
                 linePolyB.lineTo(waistDecayB.x - perpX * halfWidth, waistDecayB.y - perpY * halfWidth);
@@ -473,7 +576,7 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
             (polyA as any).name = 'main';
             (polyA as any)._isDecayLinkPolygon = true;
             container.addChild(polyA);
-        } catch {}
+        } catch { }
 
         // B side polygon
         try {
@@ -488,7 +591,7 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
             (polyB as any).name = 'main';
             (polyB as any)._isDecayLinkPolygon = true;
             container.addChild(polyB);
-        } catch {}
+        } catch { }
     }
 
     // Save current linked pairs for next frame

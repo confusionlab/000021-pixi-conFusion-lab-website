@@ -15,13 +15,13 @@ declare const __DEV__: boolean;
 function createLinkCircleDemo2Scene(app: PIXI.Application, inputManager: InputManagerContext, engine: Engine): SceneContainer {
     console.log('🎬 Creating linkCircleDemo scene with renderer size:', app.renderer.width, 'x', app.renderer.height);
     const container = createTaggedContainer('scene');
-    
+
     // Get renderer center for positioning
     const centerX = app.renderer.width / 2;
     const centerY = app.renderer.height / 2;
-    
+
     // ===== SCENE PARAMETERS =====
-    
+
     // Decay demo parameters
     const decayRadius = 50; // radius for circle A
     const decayStartPoint = { x: centerX, y: centerY };
@@ -31,12 +31,12 @@ function createLinkCircleDemo2Scene(app: PIXI.Application, inputManager: InputMa
     const unlinkThreshold = 600;
 
     // ===== ANIMATION AND INTERACTION =====
-    
+
     // Create hexagon pattern of LinkCircles
     const hexagonRadius = 300;
     const numCircles = 6;
     const hexagonCircles: LinkCircle[] = [];
-    
+
     for (let i = 0; i < numCircles; i++) {
         const angle = (i / numCircles) * Math.PI * 2;
         const x = centerX + Math.cos(angle) * hexagonRadius;
@@ -45,44 +45,44 @@ function createLinkCircleDemo2Scene(app: PIXI.Application, inputManager: InputMa
         hexagonCircles.push(circle);
         container.addChild(circle);
     }
-    
+
     // Add center circle
     const centerCircle = new LinkCircle(centerX, centerY, radiusB, 0x4ecdc4, unlinkThreshold, 'Center');
     container.addChild(centerCircle);
-    
+
 
     // Update function for link updates and decay polygons
     const updateFrame = () => {
         const mouse = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
-        
+
         // Make center circle follow mouse cursor
         if (mouse.x !== undefined && mouse.y !== undefined) {
             centerCircle.x = mouse.x;
             centerCircle.y = mouse.y;
         }
-        
+
         lineLinkCircles(container, {
             waistWidth: width,
             fillColor: 0xff6b6b,
         });
     };
-    
+
     // Store update functions on container for external access
     container.updateBlurMapPosition = updateFrame;
-    
+
     // Animation stage handler - responds to animationStage changes
     container.updateAnimationStage = (stage: number) => {
         console.log('🎬 Animation stage changed to:', stage);
         // Add your custom animation stage logic here
         // You can access stage values: 1, 2, 3, etc.
     };
-    
+
     // ===== INITIALIZATION =====
     // Initial draw
     updateFrame();
-    
+
     // Optional: Add any custom initialization logic here
-    
+
     console.log('🎬 LinkCircleDemo scene container created with', container.children.length, 'children');
     console.log('🎬 Container children:', container.children.map((child, i) => ({
         index: i,
@@ -101,7 +101,7 @@ const SCENE_CONFIG: SceneConfig = {
     // Rive and overlay URLs
     riveFileUrl: getAssetUrl('rive/blank.riv'),
     overlayImageUrl: getAssetUrl('Seamless_01_CompBW.jpeg'),
-    
+
     // Rendering scales for different passes
     scaleRiveMain: DEFAULT_SCENE_CONFIG.scaleRiveMain,
     scaleRiveShading: DEFAULT_SCENE_CONFIG.scaleRiveShading,
@@ -110,36 +110,36 @@ const SCENE_CONFIG: SceneConfig = {
     scaleBlob: DEFAULT_SCENE_CONFIG.scaleBlob,
     scaleBlurred: DEFAULT_SCENE_CONFIG.scaleBlurred,
     scaleBlurMapPixi: DEFAULT_SCENE_CONFIG.scaleBlurMapPixi,
-    
+
     // Layer control flags
     useRive: false,           // Set to true if you want Rive animations
     usePixi: true,           // Keep Pixi enabled for custom graphics
     riveOnTop: false,
-    
+
     // Animation stage control
     animationStage: DEFAULT_SCENE_CONFIG.animationStage,
-    
+
     // PIXI Application settings
     backgroundColor: DEFAULT_SCENE_CONFIG.backgroundColor,
     powerPreference: DEFAULT_SCENE_CONFIG.powerPreference,
-    
+
     // Blob pass params (affects blur effect)
     blobBlurRadius: DEFAULT_SCENE_CONFIG.blobBlurRadius,
     blobBlurQuality: DEFAULT_SCENE_CONFIG.blobBlurQuality,
     blobMatteThreshold: DEFAULT_SCENE_CONFIG.blobMatteThreshold,
     blobMatteFeather: DEFAULT_SCENE_CONFIG.blobMatteFeather,
     blobDownscale: DEFAULT_SCENE_CONFIG.blobDownscale,
-    
+
     // Wobble pass params (adds subtle movement)
     wobbleStrengthPx: DEFAULT_SCENE_CONFIG.wobbleStrengthPx,
     wobbleScale: DEFAULT_SCENE_CONFIG.wobbleScale,
     wobbleFPS: DEFAULT_SCENE_CONFIG.wobbleFPS,
-    
+
     // Antialiasing pass params
     antialiasingStrength: DEFAULT_SCENE_CONFIG.antialiasingStrength,
     antialiasingQuality: DEFAULT_SCENE_CONFIG.antialiasingQuality,
     antialiasingSharpenStrength: DEFAULT_SCENE_CONFIG.antialiasingSharpenStrength,
-    
+
     // Blurred pass params (adds film grain and blur)
     blurredStrength: DEFAULT_SCENE_CONFIG.blurredStrength,
     blurredQuality: DEFAULT_SCENE_CONFIG.blurredQuality,
@@ -147,7 +147,7 @@ const SCENE_CONFIG: SceneConfig = {
     blurredGrainSize: DEFAULT_SCENE_CONFIG.blurredGrainSize,
     blurredGrainFPS: DEFAULT_SCENE_CONFIG.blurredGrainFPS,
     blurredDownscale: DEFAULT_SCENE_CONFIG.blurredDownscale,
-    
+
     // Composite pass params (final composition)
     compositeTileSizePx: DEFAULT_SCENE_CONFIG.compositeTileSizePx,
     compositeOverlayStrength: DEFAULT_SCENE_CONFIG.compositeOverlayStrength,
@@ -155,7 +155,7 @@ const SCENE_CONFIG: SceneConfig = {
     compositeBackgroundColor: DEFAULT_SCENE_CONFIG.compositeBackgroundColor,
     compositeDebugOverlayOnly: DEFAULT_SCENE_CONFIG.compositeDebugOverlayOnly,
     compositeFps: DEFAULT_SCENE_CONFIG.compositeFps,
-    
+
     // Shading post params (ink-bleed effect)
     shadingBlurRadius: DEFAULT_SCENE_CONFIG.shadingBlurRadius,
     shadingBackgroundColor: DEFAULT_SCENE_CONFIG.shadingBackgroundColor,
@@ -178,7 +178,7 @@ const SCENE_CONFIG: SceneConfig = {
     // BlurMap post processing params
     blurMapBlurRadius: DEFAULT_SCENE_CONFIG.blurMapBlurRadius,
     blurMapBlurQuality: DEFAULT_SCENE_CONFIG.blurMapBlurQuality,
-    
+
     // Provide scene-level Pixi container factory
     createScenePixiContainer: createLinkCircleDemo2Scene,
 };
