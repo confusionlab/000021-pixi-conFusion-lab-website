@@ -8,6 +8,7 @@ import { getAssetUrl } from '../pipeline/assetUrl';
 import * as PIXI from 'pixi.js';
 import { initSliderControls } from '../dev/sliderControls';
 import { LinkCircle, lineLinkCircles } from '../pixiGraphicComponents/linkCircle';
+import { gsap } from 'gsap';
 
 declare const __DEV__: boolean;
 
@@ -19,6 +20,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
 
     const circles: LinkCircle[] = [];
     const velocity = new Map<LinkCircle, Velocity>();
+    // Physics radius can differ from visual radius during spawn animations
+    const physicsRadius = new Map<LinkCircle, number>();
 
     const addCircle = (x: number, y: number, radius: number, color: number = 0xffffff) => {
         console.log('🎬 Adding circle at:', x, y, 'radius:', radius);
@@ -27,39 +30,44 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         container.addChild(c);
         circles.push(c);
         velocity.set(c, { vx: 0, vy: 0 });
+        physicsRadius.set(c, radius);
         console.log('🎬 Circle added. Total circles:', circles.length);
         return c;
     };
 
     const duplicateCircle = (source: LinkCircle, clickX: number, clickY: number) => {
         console.log('🎬 Duplicating circle. Source at:', source.x, source.y, 'Click at:', clickX, clickY);
-        // Spawn near the source with a slight offset and opposing impulse
+        // Spawn nearly on top of the source with a tiny offset
         const angle = Math.atan2(clickY - source.y, clickX - source.x) || Math.random() * Math.PI * 2;
-        const offset = source.radius * 0.8;
+        const offset = 0.01; // very small offset in renderer pixels
         const nx = Math.cos(angle);
         const ny = Math.sin(angle);
         const x1 = source.x + nx * offset;
         const y1 = source.y + ny * offset;
-        const x2 = source.x - nx * offset;
-        const y2 = source.y - ny * offset;
 
-        console.log('🎬 New positions - Source:', x2, y2, 'Clone:', x1, y1);
+        console.log('🎬 New positions - Source:', source.x, source.y, 'Clone:', x1, y1);
 
-        // Move source slightly and give it an impulse
-        source.x = x2;
-        source.y = y2;
-        const vSrc = velocity.get(source) || { vx: 0, vy: 0 };
-        vSrc.vx -= nx * 2.0;
-        vSrc.vy -= ny * 2.0;
-        velocity.set(source, vSrc);
+        // Create clone with near-zero visible radius and physics radius 0
+        const targetRadius = source.radius;
+        const initialVisualRadius = 0.001;
+        const clone = addCircle(x1, y1, initialVisualRadius, source.color);
+        physicsRadius.set(clone, 0);
+        clone.setRadius(initialVisualRadius);
 
-        // New circle mirrors the source
-        const clone = addCircle(x1, y1, source.radius, source.color);
-        const vNew = velocity.get(clone) || { vx: 0, vy: 0 };
-        vNew.vx += nx * 2.0;
-        vNew.vy += ny * 2.0;
-        velocity.set(clone, vNew);
-        console.log('🎬 Duplication complete. Total circles:', circles.length);
+        // Animate both visual radius and physics radius up to target over 1s for smooth repulsion
+        const r = { value: initialVisualRadius };
+        gsap.to(r, {
+            value: targetRadius,
+            duration: 1,
+            ease: 'power2.out',
+            onUpdate: () => {
+                const current = r.value;
+                clone.setRadius(current);
+                physicsRadius.set(clone, current);
+            },
+        });
+
+        console.log('🎬 Duplication started (grow radius over 1s). Total circles:', circles.length);
     };
 
     // Manual click detection function
@@ -147,6 +155,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const MAX_SPEED = 600; // px/s cap
     const BOUNDS_PADDING = 6; // keep inside
 
+    const getPhysicsRadius = (c: LinkCircle): number => physicsRadius.get(c) ?? c.radius;
+
     const updatePhysics = () => {
         // Pairwise separation to resolve overlaps
         for (let i = 0; i < circles.length; i++) {
@@ -156,7 +166,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 const dx = b.x - a.x;
                 const dy = b.y - a.y;
                 const dist = Math.sqrt(dx * dx + dy * dy) || 0.0001;
-                const minDist = a.radius + b.radius;
+                const minDist = getPhysicsRadius(a) + getPhysicsRadius(b);
                 if (dist < minDist) {
                     const overlap = minDist - dist;
                     const nx = dx / dist;
@@ -195,18 +205,19 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             v.vy *= DAMPING;
 
             // Bounds with bounce
-            if (c.x - c.radius < BOUNDS_PADDING) {
-                c.x = c.radius + BOUNDS_PADDING;
+            const pr = getPhysicsRadius(c);
+            if (c.x - pr < BOUNDS_PADDING) {
+                c.x = pr + BOUNDS_PADDING;
                 v.vx = Math.abs(v.vx);
-            } else if (c.x + c.radius > width - BOUNDS_PADDING) {
-                c.x = width - BOUNDS_PADDING - c.radius;
+            } else if (c.x + pr > width - BOUNDS_PADDING) {
+                c.x = width - BOUNDS_PADDING - pr;
                 v.vx = -Math.abs(v.vx);
             }
-            if (c.y - c.radius < BOUNDS_PADDING) {
-                c.y = c.radius + BOUNDS_PADDING;
+            if (c.y - pr < BOUNDS_PADDING) {
+                c.y = pr + BOUNDS_PADDING;
                 v.vy = Math.abs(v.vy);
-            } else if (c.y + c.radius > height - BOUNDS_PADDING) {
-                c.y = height - BOUNDS_PADDING - c.radius;
+            } else if (c.y + pr > height - BOUNDS_PADDING) {
+                c.y = height - BOUNDS_PADDING - pr;
                 v.vy = -Math.abs(v.vy);
             }
         }
