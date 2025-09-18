@@ -31,17 +31,17 @@ export class RiveCanvas {
         this.renderScale = Math.max(0.1, Math.min(renderScale, 1));
         this.maxRenderDimension = maxRenderDimension;
         this.riveFileUrl = riveFileUrl;
-        
+
         // Create canvas element
         this.canvas = document.createElement('canvas');
         this.canvas.id = id;
-        
+
         // Set canvas size with consistent dimensions
         this.setCanvasSize();
         this.lastMouseCssX = window.innerWidth / 2;
         this.lastMouseCssY = window.innerHeight / 2;
         this.lastNormalize = true;
-        
+
         // Set CSS size to fill parent container while keeping internal resolution capped for performance
         this.canvas.style.width = '100%';
         this.canvas.style.height = '100%';
@@ -49,8 +49,8 @@ export class RiveCanvas {
         this.canvas.style.position = 'absolute';
         this.canvas.style.top = '0';
         this.canvas.style.left = '0';
-        // Set pointer events based on canvas type - main canvas gets auto, others get none
-        this.canvas.style.pointerEvents = id === 'rive-canvas-main' ? 'auto' : 'none';
+        // Set pointer events to none for all Rive canvases
+        this.canvas.style.pointerEvents = 'none';
         // this.canvas.style.visibility = 'hidden';
         this.canvas.style.opacity = '0';
 
@@ -59,13 +59,13 @@ export class RiveCanvas {
         if (container) {
             container.appendChild(this.canvas);
         }
-        
+
         // Load and display Rive content
         this.loadRive();
-        
+
         // Set up first-click audio activation
         this.setupFirstClickAudioActivation();
-        
+
         // Handle resize events (debounced)
         window.addEventListener('resize', () => this.onResize());
     }
@@ -88,22 +88,22 @@ export class RiveCanvas {
                         if (this.rive && typeof (this.rive as any).setDevicePixelRatio === 'function') {
                             (this.rive as any).setDevicePixelRatio(1);
                         }
-                    } catch {}
+                    } catch { }
                     // Ensure Rive drawing surface matches current canvas dimensions
                     this.resizeRiveToCanvas();
-                    
+
                     // Subscribe to Rive events
                     this.setupRiveEventListeners();
-                    
+
                     // Enable audio if it's already been activated
                     if (this.audioEnabled) {
                         this.enableAudio();
                     }
                 }
             });
-            
 
-            
+
+
         } catch (error) {
             console.error('Failed to load Rive file:', error);
         }
@@ -121,19 +121,19 @@ export class RiveCanvas {
 
     private handleResize(): void {
         this.setCanvasSize();
-        
+
         // Update CSS size to fill parent container
         this.canvas.style.width = '100%';
         this.canvas.style.height = '100%';
         // Inform Rive runtime that the canvas size changed
         this.resizeRiveToCanvas();
-        
+
         // Avoid resizing drawing surface to CSS DPR; keep DPR at 1 if supported
         try {
             if (this.rive && typeof (this.rive as any).setDevicePixelRatio === 'function') {
                 (this.rive as any).setDevicePixelRatio(1);
             }
-        } catch {}
+        } catch { }
         // Re-apply last mouse position so normalization recomputes against new size
         requestAnimationFrame(() => {
             this.updateMousePosition(this.lastMouseCssX, this.lastMouseCssY, this.lastNormalize);
@@ -148,7 +148,7 @@ export class RiveCanvas {
             } else if (this.rive && typeof (this.rive as any).stop === 'function') {
                 (this.rive as any).stop();
             }
-        } catch {}
+        } catch { }
     }
 
     public resume(): void {
@@ -157,7 +157,7 @@ export class RiveCanvas {
             if (this.rive && typeof (this.rive as any).play === 'function') {
                 (this.rive as any).play();
             }
-        } catch {}
+        } catch { }
     }
 
     private setCanvasSize(): void {
@@ -165,7 +165,7 @@ export class RiveCanvas {
         const capped = getCappedSize(window.innerWidth, window.innerHeight, this.maxRenderDimension);
         this.canvas.width = Math.max(1, Math.round(capped.width * this.renderScale));
         this.canvas.height = Math.max(1, Math.round(capped.height * this.renderScale));
-        
+
         // CSS size stays 100% to upscale in layout
         // No need to update CSS size here since it's relative
     }
@@ -176,7 +176,7 @@ export class RiveCanvas {
 
     public setPasses(value: number): void {
         this.passesValue = value;
-        
+
         // Set the value immediately if data binding property is available
         if (this.passProperty) {
             this.passProperty.value = value;
@@ -189,7 +189,7 @@ export class RiveCanvas {
 
     public setAnimationStage(value: number): void {
         this.animationStageValue = value;
-        
+
         // Set the value immediately if data binding property is available
         if (this.animationStageProperty) {
             this.animationStageProperty.value = value;
@@ -258,7 +258,7 @@ export class RiveCanvas {
         try {
             // Get the auto-bound view model instance
             const vmi = (this.rive as any).viewModelInstance;
-            
+
             if (vmi) {
                 // Try to get existing mouseX and mouseY properties, or create them if they don't exist
                 try {
@@ -266,26 +266,26 @@ export class RiveCanvas {
                 } catch (e) {
                     // mouseX property not found, will need to be created in Rive editor
                 }
-                
+
                 try {
                     this.mouseYProperty = vmi.number("mouseY");
                 } catch (e) {
                     // mouseY property not found, will need to be created in Rive editor
                 }
-                
+
                 // Try to get existing pass and animationStage properties
                 try {
                     this.passProperty = vmi.number("pass");
                 } catch (e) {
                     // pass property not found, will need to be created in Rive editor
                 }
-                
+
                 try {
                     this.animationStageProperty = vmi.number("animationStage");
                 } catch (e) {
                     // animationStage property not found, will need to be created in Rive editor
                 }
-                
+
                 // Set initial values for pass and animationStage
                 if (this.passProperty) {
                     this.passProperty.value = this.passesValue;
@@ -293,9 +293,9 @@ export class RiveCanvas {
                 if (this.animationStageProperty) {
                     this.animationStageProperty.value = this.animationStageValue;
                 }
-                
+
             }
-            
+
         } catch (error) {
             // Could not setup data binding
         }
@@ -307,7 +307,7 @@ export class RiveCanvas {
         // Subscribe to Rive events
         this.rive.on(EventType.RiveEvent, (riveEvent: any) => {
             const eventData = riveEvent.data;
-            
+
             if (eventData.type === RiveEventType.General) {
                 // Handle general events
                 if (eventData.name === 'IncrementAnimationStage') {
@@ -340,10 +340,10 @@ export class RiveCanvas {
         // Set up one-time audio activation on first user interaction
         const activateAudio = () => {
             if (this.audioEnabled) return;
-            
+
             this.audioEnabled = true;
             (window as any).__riveAudioActivated = true;
-            
+
             // Re-enable audio for this Rive instance if it's already loaded
             if (this.rive) {
                 try {
@@ -354,7 +354,7 @@ export class RiveCanvas {
                     // Failed to enable audio on existing Rive instance
                 }
             }
-            
+
             // Remove event listeners after activation
             document.removeEventListener('click', activateAudio);
             document.removeEventListener('touchstart', activateAudio);
@@ -370,12 +370,12 @@ export class RiveCanvas {
     private incrementAnimationStage(): void {
         // Increment the animation stage by 1
         this.animationStageValue += 1;
-        
+
         // Update the data binding property if available
         if (this.animationStageProperty) {
             this.animationStageProperty.value = this.animationStageValue;
         }
-        
+
         // Notify the callback if set (e.g., to sync with other canvases)
         if (this.onAnimationStageChange) {
             this.onAnimationStageChange(this.animationStageValue);
@@ -461,21 +461,21 @@ export class RiveCanvas {
             if (typeof anyRive.resizeToCanvas === 'function') {
                 anyRive.resizeToCanvas();
             }
-        } catch {}
+        } catch { }
     }
 
     private convertToCanvasCoordinates(cssX: number, cssY: number): { x: number, y: number } {
         // Get the canvas bounding rect to account for any CSS transforms or positioning
         const rect = this.canvas.getBoundingClientRect();
-        
+
         // Calculate the scale factor between CSS and canvas coordinates
         const scaleX = this.canvas.width / rect.width;
         const scaleY = this.canvas.height / rect.height;
-        
+
         // Convert CSS coordinates to canvas coordinates
         const canvasX = (cssX - rect.left) * scaleX;
         const canvasY = (cssY - rect.top) * scaleY;
-        
+
         return { x: canvasX, y: canvasY };
     }
 }
@@ -532,7 +532,7 @@ export function createRiveCanvasManager(
         canvasBlurMapRive.setAnimationStage(newStage);
         canvasOverlayRive.setAnimationStage(newStage);
     };
-    
+
     canvasMainRive.setOnAnimationStageChange(syncAnimationStages);
     canvasShadingRive.setOnAnimationStageChange(syncAnimationStages);
     canvasBlurMapRive.setOnAnimationStageChange(syncAnimationStages);
@@ -678,11 +678,11 @@ export function setRiveAnimationStageAll(ctx: RiveCanvasManagerContext, animatio
 /**
  * Gets current animationStage values from all Rive canvases.
  */
-export function getRiveAnimationStages(ctx: RiveCanvasManagerContext): { 
-    animationStageMain: number; 
-    animationStageShading: number; 
-    animationStageBlurMap: number; 
-    animationStageOverlay: number 
+export function getRiveAnimationStages(ctx: RiveCanvasManagerContext): {
+    animationStageMain: number;
+    animationStageShading: number;
+    animationStageBlurMap: number;
+    animationStageOverlay: number
 } {
     return {
         animationStageMain: ctx.canvasMainRive.getAnimationStage(),
@@ -705,11 +705,11 @@ export function enableRiveAudio(ctx: RiveCanvasManagerContext): void {
 /**
  * Gets audio status for all Rive canvases.
  */
-export function getRiveAudioStatus(ctx: RiveCanvasManagerContext): { 
-    main: boolean; 
-    shading: boolean; 
-    blurMap: boolean; 
-    overlay: boolean 
+export function getRiveAudioStatus(ctx: RiveCanvasManagerContext): {
+    main: boolean;
+    shading: boolean;
+    blurMap: boolean;
+    overlay: boolean
 } {
     return {
         main: ctx.canvasMainRive.isAudioEnabled(),
