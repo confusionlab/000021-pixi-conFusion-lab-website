@@ -31,10 +31,13 @@ function createLinkCircleDemo2Scene(app: PIXI.Application, inputManager: InputMa
     const circleFormationCircles: LinkCircle[] = [];
     const circleFormationMainParent = new PIXI.Container();
 
+    const movingCircle = new LinkCircle(0, 0, circleRadius, 0xff6b6b, unlinkThreshold, 'Moving Circle');
+    container.addChild(movingCircle);
+
     for (let i = 0; i < numCircles; i++) {
         const angle = (i / numCircles) * Math.PI * 2;
         const x = 0;
-        const y = 200 + i * 10;
+        const y = 200 + i * 80;
         const circle = new LinkCircle(x, y, circleRadius, 0xff6b6b, unlinkThreshold, `C${i}`);
         const circleFormationIndividualParent = new PIXI.Container();
         circleFormationIndividualParent.rotation = angle;
@@ -59,6 +62,9 @@ function createLinkCircleDemo2Scene(app: PIXI.Application, inputManager: InputMa
     // Update function for link updates and decay polygons
     const updateFrame = () => {
         const mouse = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
+
+        movingCircle.x = mouse.x;
+        movingCircle.y = mouse.y;
 
         circleFormationMainParent.rotation += 0.01;
 

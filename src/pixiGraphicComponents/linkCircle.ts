@@ -106,16 +106,17 @@ export class LinkCircle extends PIXI.Graphics {
     public updateLinkWith(other: LinkCircle): void {
         if (other === this) return;
 
-        // Use visual positions (base + body offset) for link calculations
-        const thisVisualX = this.x + (this.body?.position.x ?? 0);
-        const thisVisualY = this.y + (this.body?.position.y ?? 0);
-        const otherVisualX = other.x + (other.body?.position.x ?? 0);
-        const otherVisualY = other.y + (other.body?.position.y ?? 0);
+        // Use GLOBAL visual centers and GLOBAL-scaled radii for link calculations
+        const thisGlobal = getGlobalVisualCenter(this);
+        const otherGlobal = getGlobalVisualCenter(other);
 
-        const dx = otherVisualX - thisVisualX;
-        const dy = otherVisualY - thisVisualY;
+        const dx = otherGlobal.x - thisGlobal.x;
+        const dy = otherGlobal.y - thisGlobal.y;
         const centerDistance = Math.sqrt(dx * dx + dy * dy);
-        const sumRadii = this.radius + other.radius;
+
+        const thisRadiusGlobal = getAverageGlobalScale(this) * this.radius;
+        const otherRadiusGlobal = getAverageGlobalScale(other) * other.radius;
+        const sumRadii = thisRadiusGlobal + otherRadiusGlobal;
         const edgeDistance = centerDistance - sumRadii;
 
         const areLinked = this.linked.has(other);
@@ -129,8 +130,9 @@ export class LinkCircle extends PIXI.Graphics {
             return;
         }
 
-        // Already linked: unlink if edges are separated beyond threshold
-        if (edgeDistance >= this.unlinkThreshold) {
+        // Already linked: unlink if edges are separated beyond threshold (scaled to global)
+        const unlinkThresholdGlobal = getAverageGlobalScale(this) * this.unlinkThreshold;
+        if (edgeDistance >= unlinkThresholdGlobal) {
             this.linked.delete(other);
             other.linked.delete(this);
         }
@@ -175,7 +177,8 @@ class SpatialHash {
      * Add a circle to the spatial hash
      */
     add(circle: LinkCircle): void {
-        const key = this.getCellKey(circle.x, circle.y);
+        const pos = getGlobalVisualCenter(circle);
+        const key = this.getCellKey(pos.x, pos.y);
         if (!this.grid.has(key)) {
             this.grid.set(key, []);
         }
@@ -187,11 +190,12 @@ class SpatialHash {
      */
     getNearby(circle: LinkCircle, maxDistance: number = 200): LinkCircle[] {
         const nearby: LinkCircle[] = [];
-        const maxRadius = circle.radius + maxDistance;
+        const maxRadius = (getAverageGlobalScale(circle) * circle.radius) + maxDistance;
 
         // Check cells in a 3x3 grid around the circle's cell
-        const cellX = Math.floor(circle.x / this.cellSize);
-        const cellY = Math.floor(circle.y / this.cellSize);
+        const gp = getGlobalVisualCenter(circle);
+        const cellX = Math.floor(gp.x / this.cellSize);
+        const cellY = Math.floor(gp.y / this.cellSize);
 
         for (let dx = -1; dx <= 1; dx++) {
             for (let dy = -1; dy <= 1; dy++) {
@@ -201,8 +205,9 @@ class SpatialHash {
                     for (const other of cells) {
                         if (other !== circle) {
                             // Quick distance check to avoid expensive calculations
-                            const dx_dist = other.x - circle.x;
-                            const dy_dist = other.y - circle.y;
+                            const og = getGlobalVisualCenter(other);
+                            const dx_dist = og.x - gp.x;
+                            const dy_dist = og.y - gp.y;
                             const distance = Math.sqrt(dx_dist * dx_dist + dy_dist * dy_dist);
 
                             if (distance <= maxRadius) {
@@ -370,14 +375,21 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
         let sumX = 0;
         let sumY = 0;
         for (const b of a.linked) {
-            const dx = b.x - a.x;
-            const dy = b.y - a.y;
+            const aBase = getGlobalBaseCenter(a);
+            const bBase = getGlobalBaseCenter(b);
+            const dx = bBase.x - aBase.x;
+            const dy = bBase.y - aBase.y;
             const dist = Math.sqrt(dx * dx + dy * dy);
             if (dist > 1e-6) {
                 // Modulate pull by normalized edge distance: 0 at touching, 1 at unlink threshold
-                const totalRadius = a.radius + b.radius;
+                const raG = getAverageGlobalScale(a) * a.radius;
+                const rbG = getAverageGlobalScale(b) * b.radius;
+                const totalRadius = raG + rbG;
                 const edgeDistance = Math.max(0, dist - totalRadius);
-                const threshold = Math.max(1e-6, Math.min(a.unlinkThreshold, b.unlinkThreshold));
+                const threshold = Math.max(1e-6, Math.min(
+                    getAverageGlobalScale(a) * a.unlinkThreshold,
+                    getAverageGlobalScale(b) * b.unlinkThreshold
+                ));
                 const modulation = Math.min(1, edgeDistance / threshold);
 
                 sumX += (dx / dist) * modulation;
@@ -464,15 +476,15 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
                 // If an animation for this key already exists, skip
                 if (activeUnlinkAnimations.some(u => u.key === prevKey)) continue;
 
-                // Compute waist at unlink time based on VISUAL centers (include body offset)
-                const aoffx = (a.body?.position.x ?? 0), aoffy = (a.body?.position.y ?? 0);
-                const boffx = (b.body?.position.x ?? 0), boffy = (b.body?.position.y ?? 0);
-                const ax = a.x + aoffx, ay = a.y + aoffy;
-                const bx = b.x + boffx, by = b.y + boffy;
+                // Compute waist at unlink time based on GLOBAL visual centers and GLOBAL-scaled radii
+                const aVis = getGlobalVisualCenter(a);
+                const bVis = getGlobalVisualCenter(b);
+                const ax = aVis.x, ay = aVis.y;
+                const bx = bVis.x, by = bVis.y;
                 const dx = bx - ax;
                 const dy = by - ay;
-                const ra = a.radius;
-                const rb = b.radius;
+                const ra = getAverageGlobalScale(a) * a.radius;
+                const rb = getAverageGlobalScale(b) * b.radius;
                 const ratio = ra / (ra + rb);
                 const waistAtUnlink = { x: ax + dx * ratio, y: ay + dy * ratio };
 
@@ -499,18 +511,20 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
             const bIndex = indexByRef.get(b) ?? -1;
             if (aIndex < 0 || bIndex < 0 || aIndex >= bIndex) continue;
 
-            // Always use visual centers (base + body offset) for all geometry
-            const ax = a.x + (a.body?.position.x ?? 0);
-            const ay = a.y + (a.body?.position.y ?? 0);
-            const bx = b.x + (b.body?.position.x ?? 0);
-            const by = b.y + (b.body?.position.y ?? 0);
+            // Always use GLOBAL visual centers for all geometry
+            const aVis = getGlobalVisualCenter(a);
+            const bVis = getGlobalVisualCenter(b);
+            const ax = aVis.x;
+            const ay = aVis.y;
+            const bx = bVis.x;
+            const by = bVis.y;
             const dx = bx - ax;
             const dy = by - ay;
             const dist = Math.sqrt(dx * dx + dy * dy);
             if (dist < 1e-6) continue;
 
-            const ra = a.radius;
-            const rb = b.radius;
+            const ra = getAverageGlobalScale(a) * a.radius;
+            const rb = getAverageGlobalScale(b) * b.radius;
             // Calculate waist position based on radius ratio
             // If ra = 100 and rb = 50, ratio is 2:1, so waist should be at 2/3 from A towards B
             const totalRadius = ra + rb;
@@ -532,29 +546,43 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
                 y: by + (waist.y - by) * decayPercentage
             };
 
-            // Calculate dynamic waist width based on BASE distance to unlink threshold (ignore visual offsets)
-            const baseDx = b.x - a.x;
-            const baseDy = b.y - a.y;
+            // Calculate dynamic waist width based on BASE GLOBAL distance to unlink threshold (ignore visual offsets)
+            const aBase = getGlobalBaseCenter(a);
+            const bBase = getGlobalBaseCenter(b);
+            const baseDx = bBase.x - aBase.x;
+            const baseDy = bBase.y - aBase.y;
             const baseDist = Math.sqrt(baseDx * baseDx + baseDy * baseDy);
             const edgeDistance = baseDist - totalRadius; // Current edge-to-edge distance (base)
-            const unlinkThreshold = Math.max(1e-6, Math.min(a.unlinkThreshold, b.unlinkThreshold));
-            const minWidth = waistWidth; // Minimum width at threshold
+            const unlinkThreshold = Math.max(1e-6, Math.min(
+                getAverageGlobalScale(a) * a.unlinkThreshold,
+                getAverageGlobalScale(b) * b.unlinkThreshold
+            ));
+            const minWidth = waistWidth; // Minimum width at threshold (already in world px)
             const maxWidth = Math.min(ra, rb) * 1.5; // Maximum width when touching (smaller circle radius)
 
             // Linear interpolation: 0 at touching (edgeDistance = 0), 1 at threshold
             const progress = Math.min(Math.max(edgeDistance / unlinkThreshold, 0), 1);
             const dynamicWaistWidth = maxWidth + (minWidth - maxWidth) * progress;
 
-            // A -> waist polygon
+            // Helper: convert global points to container-local before drawing
+            function mapPointsToLocal(points: { x: number; y: number }[]): { x: number; y: number }[] {
+                return points.map(p => {
+                    const lp = container.toLocal(new PIXI.Point(p.x, p.y));
+                    return { x: lp.x, y: lp.y };
+                });
+            }
+
+            // A -> waist polygon (compute in GLOBAL, convert to LOCAL for drawing)
             try {
-                const pointsA = getGlobalDecayPoints(
+                const pointsAWorld = getGlobalDecayPoints(
                     { x: ax, y: ay },
                     waistDecayA,
                     ra,
                     7,
                     dynamicWaistWidth
                 );
-                const polyA = createDecayPolygon(pointsA, fillColor);
+                const pointsALocal = mapPointsToLocal(pointsAWorld);
+                const polyA = createDecayPolygon(pointsALocal, fillColor);
                 (polyA as any).name = 'main';
                 (polyA as any)._isDecayLinkPolygon = true;
                 container.addChild(polyA);
@@ -563,16 +591,17 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
                 // console.warn('Skipping A->waist decay polygon due to infeasible parameters', e);
             }
 
-            // B -> waist polygon
+            // B -> waist polygon (compute in GLOBAL, convert to LOCAL for drawing)
             try {
-                const pointsB = getGlobalDecayPoints(
+                const pointsBWorld = getGlobalDecayPoints(
                     { x: bx, y: by },
                     waistDecayB,
                     rb,
                     7,
                     dynamicWaistWidth
                 );
-                const polyB = createDecayPolygon(pointsB, fillColor);
+                const pointsBLocal = mapPointsToLocal(pointsBWorld);
+                const polyB = createDecayPolygon(pointsBLocal, fillColor);
                 (polyB as any).name = 'main';
                 (polyB as any)._isDecayLinkPolygon = true;
                 container.addChild(polyB);
@@ -592,14 +621,20 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
                 const midX = (waistDecayA.x + waistDecayB.x) * 0.5;
                 const midY = (waistDecayA.y + waistDecayB.y) * 0.5;
 
-                // Blue line for side A (from waistDecayA to midpoint)
+                // Blue line for side A (from waistDecayA to midpoint) — compute GLOBAL corners then convert to LOCAL
                 const linePolyA = new PIXI.Graphics();
                 linePolyA.beginFill(0x0000ff); // Blue
 
-                linePolyA.moveTo(waistDecayA.x + perpX * halfWidth, waistDecayA.y + perpY * halfWidth);
-                linePolyA.lineTo(waistDecayA.x - perpX * halfWidth, waistDecayA.y - perpY * halfWidth);
-                linePolyA.lineTo(midX - perpX * halfWidth, midY - perpY * halfWidth);
-                linePolyA.lineTo(midX + perpX * halfWidth, midY + perpY * halfWidth);
+                const a1W = { x: waistDecayA.x + perpX * halfWidth, y: waistDecayA.y + perpY * halfWidth };
+                const a2W = { x: waistDecayA.x - perpX * halfWidth, y: waistDecayA.y - perpY * halfWidth };
+                const a3W = { x: midX - perpX * halfWidth, y: midY - perpY * halfWidth };
+                const a4W = { x: midX + perpX * halfWidth, y: midY + perpY * halfWidth };
+                const [a1, a2, a3, a4] = mapPointsToLocal([a1W, a2W, a3W, a4W]);
+
+                linePolyA.moveTo(a1.x, a1.y);
+                linePolyA.lineTo(a2.x, a2.y);
+                linePolyA.lineTo(a3.x, a3.y);
+                linePolyA.lineTo(a4.x, a4.y);
                 linePolyA.closePath();
                 linePolyA.endFill();
 
@@ -611,10 +646,16 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
                 const linePolyB = new PIXI.Graphics();
                 linePolyB.beginFill(0x800080); // Purple
 
-                linePolyB.moveTo(midX + perpX * halfWidth, midY + perpY * halfWidth);
-                linePolyB.lineTo(midX - perpX * halfWidth, midY - perpY * halfWidth);
-                linePolyB.lineTo(waistDecayB.x - perpX * halfWidth, waistDecayB.y - perpY * halfWidth);
-                linePolyB.lineTo(waistDecayB.x + perpX * halfWidth, waistDecayB.y + perpY * halfWidth);
+                const b1W = { x: midX + perpX * halfWidth, y: midY + perpY * halfWidth };
+                const b2W = { x: midX - perpX * halfWidth, y: midY - perpY * halfWidth };
+                const b3W = { x: waistDecayB.x - perpX * halfWidth, y: waistDecayB.y - perpY * halfWidth };
+                const b4W = { x: waistDecayB.x + perpX * halfWidth, y: waistDecayB.y + perpY * halfWidth };
+                const [b1, b2, b3, b4] = mapPointsToLocal([b1W, b2W, b3W, b4W]);
+
+                linePolyB.moveTo(b1.x, b1.y);
+                linePolyB.lineTo(b2.x, b2.y);
+                linePolyB.lineTo(b3.x, b3.y);
+                linePolyB.lineTo(b4.x, b4.y);
                 linePolyB.closePath();
                 linePolyB.endFill();
 
@@ -633,27 +674,35 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
         const { a, b, waistAtUnlink, progress } = anim;
         const t = progress.t;
         // Interpolate waist towards each circle's center
-        const aVisX = a.x + (a.body?.position.x ?? 0);
-        const aVisY = a.y + (a.body?.position.y ?? 0);
-        const bVisX = b.x + (b.body?.position.x ?? 0);
-        const bVisY = b.y + (b.body?.position.y ?? 0);
+        const aVis = getGlobalVisualCenter(a);
+        const bVis = getGlobalVisualCenter(b);
+        const aVisX = aVis.x;
+        const aVisY = aVis.y;
+        const bVisX = bVis.x;
+        const bVisY = bVis.y;
         const waistToA = { x: waistAtUnlink.x + (aVisX - waistAtUnlink.x) * t, y: waistAtUnlink.y + (aVisY - waistAtUnlink.y) * t };
         const waistToB = { x: waistAtUnlink.x + (bVisX - waistAtUnlink.x) * t, y: waistAtUnlink.y + (bVisY - waistAtUnlink.y) * t };
 
         // Animate width from waistWidth back to radius of smaller circle
-        const minWidth = Math.min(a.radius, b.radius);
+        const minWidth = Math.min(getAverageGlobalScale(a) * a.radius, getAverageGlobalScale(b) * b.radius);
         const animatedWidth = waistWidth + (minWidth - waistWidth) * t;
 
         // A side polygon
         try {
-            const pointsA = getGlobalDecayPoints(
+            const pointsAWorld = getGlobalDecayPoints(
                 { x: aVisX, y: aVisY },
                 waistToA,
-                a.radius,
+                getAverageGlobalScale(a) * a.radius,
                 7,
                 animatedWidth
             );
-            const polyA = createDecayPolygon(pointsA, fillColor);
+            const pointsALocal = (function (points) {
+                return points.map(p => {
+                    const lp = container.toLocal(new PIXI.Point(p.x, p.y));
+                    return { x: lp.x, y: lp.y };
+                });
+            })(pointsAWorld);
+            const polyA = createDecayPolygon(pointsALocal, fillColor);
             (polyA as any).name = 'main';
             (polyA as any)._isDecayLinkPolygon = true;
             container.addChild(polyA);
@@ -661,14 +710,20 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
 
         // B side polygon
         try {
-            const pointsB = getGlobalDecayPoints(
+            const pointsBWorld = getGlobalDecayPoints(
                 { x: bVisX, y: bVisY },
                 waistToB,
-                b.radius,
+                getAverageGlobalScale(b) * b.radius,
                 7,
                 animatedWidth
             );
-            const polyB = createDecayPolygon(pointsB, fillColor);
+            const pointsBLocal = (function (points) {
+                return points.map(p => {
+                    const lp = container.toLocal(new PIXI.Point(p.x, p.y));
+                    return { x: lp.x, y: lp.y };
+                });
+            })(pointsBWorld);
+            const polyB = createDecayPolygon(pointsBLocal, fillColor);
             (polyB as any).name = 'main';
             (polyB as any)._isDecayLinkPolygon = true;
             container.addChild(polyB);
@@ -678,6 +733,25 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
     // Save current linked pairs for next frame
     previousLinkedPairKeys.clear();
     for (const k of currentLinkedPairKeys) previousLinkedPairKeys.add(k);
+}
+
+// Helpers: compute global visual/base centers and global scale factors
+function getGlobalVisualCenter(circle: LinkCircle): { x: number; y: number } {
+    const target: PIXI.DisplayObject = (circle.body ?? circle) as PIXI.DisplayObject;
+    const gp = (target as any).getGlobalPosition ? (target as any).getGlobalPosition() : new PIXI.Point();
+    return { x: gp.x, y: gp.y };
+}
+
+function getGlobalBaseCenter(circle: LinkCircle): { x: number; y: number } {
+    const gp = circle.getGlobalPosition();
+    return { x: gp.x, y: gp.y };
+}
+
+function getAverageGlobalScale(circle: LinkCircle): number {
+    const wt = circle.worldTransform;
+    const scaleX = Math.sqrt(wt.a * wt.a + wt.b * wt.b);
+    const scaleY = Math.sqrt(wt.c * wt.c + wt.d * wt.d);
+    return (Math.abs(scaleX) + Math.abs(scaleY)) * 0.5;
 }
 
 
