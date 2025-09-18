@@ -186,19 +186,27 @@ class SpatialHash {
 }
 
 /**
- * Updates linking state among all LinkCircles in a container using spatial partitioning.
+ * Updates linking state among LinkCircles using spatial partitioning.
  * Much more efficient than O(n²) brute force approach.
+ * 
+ * @param container - The container to search for LinkCircles
+ * @param onlyLinkCircles - Optional array of LinkCircles that can be linked TO.
+ *                         If undefined, all circles can link to all other circles.
+ *                         If provided, circles can only link to circles in this array.
  */
-export function updateLinks(container: PIXI.Container): void {
-    const circles = getLinkCirclesIn(container);
-    const count = circles.length;
+export function updateLinks(container: PIXI.Container, onlyLinkCircles?: LinkCircle[]): void {
+    const allCircles = getLinkCirclesIn(container);
+    const linkTargets = onlyLinkCircles || allCircles;
+    const count = allCircles.length;
 
     // For small numbers of circles, brute force is actually faster
     if (count <= 10) {
         // Use original O(n²) approach for small sets
         for (let i = 0; i < count; i++) {
-            for (let j = i + 1; j < count; j++) {
-                circles[i].updateLinkWith(circles[j]);
+            for (let j = 0; j < linkTargets.length; j++) {
+                if (allCircles[i] !== linkTargets[j]) {
+                    allCircles[i].updateLinkWith(linkTargets[j]);
+                }
             }
         }
         return;
@@ -209,18 +217,17 @@ export function updateLinks(container: PIXI.Container): void {
 
     // Add all circles to spatial hash
     spatialHash.clear();
-    for (const circle of circles) {
+    for (const circle of allCircles) {
         spatialHash.add(circle);
     }
 
     // Check each circle against nearby circles only
-    const processed = new Set<LinkCircle>();
-    for (const circle of circles) {
-        processed.add(circle);
+    for (const circle of allCircles) {
         const nearby = spatialHash.getNearby(circle, 200); // 200px max distance
 
         for (const other of nearby) {
-            if (!processed.has(other)) {
+            // Only check linking if the other circle is in our link targets
+            if (linkTargets.includes(other) && circle !== other) {
                 circle.updateLinkWith(other);
             }
         }
@@ -228,7 +235,7 @@ export function updateLinks(container: PIXI.Container): void {
 
     // Additionally, ensure unlinking is evaluated for any pairs that are already linked,
     // even if they moved out of spatial neighbor cells between frames
-    for (const a of circles) {
+    for (const a of allCircles) {
         for (const b of a.linked) {
             // Evaluate unlink condition explicitly
             a.updateLinkWith(b);
@@ -270,13 +277,19 @@ const activeUnlinkAnimations: UnlinkAnim[] = [];
 const pullMomentum = new Map<LinkCircle, { vx: number; vy: number }>();
 
 /**
- * Draws decay polygons between all currently linked LinkCircles in the given container.
+ * Draws decay polygons between currently linked LinkCircles.
  * For each linked pair (a, b), draws two decay polygons: a -> waist and b -> waist.
  * - Waist lies along the line AB at t = ra / (ra + rb) from A towards B.
  * - Polygon width is provided as waistWidth (full vertical width).
  * - Subdivisions are fixed at 7.
  * - Polygons are tagged as 'main' and drawn above (appended as children).
  * - Previous decay polygons created by this function are removed on each call.
+ * 
+ * @param container - The container to draw polygons in and search for LinkCircles
+ * @param options - Configuration options for the linking visualization
+ * @param options.onlyLinkCircles - Optional array of LinkCircles that can be linked TO.
+ *                                 If undefined, all circles can link to all other circles.
+ *                                 If provided, circles can only link to circles in this array.
  */
 export function lineLinkCircles(container: PIXI.Container, options?: {
     waistWidth?: number;
@@ -285,6 +298,7 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
     unlinkAnimateSeconds?: number;
     pulledIntensity?: number;
     pullDamping?: number;
+    onlyLinkCircles?: LinkCircle[];
 }): void {
     const {
         waistWidth = 40,
@@ -293,10 +307,11 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
         unlinkAnimateSeconds = 0.5,
         pulledIntensity = 70,
         pullDamping = 0.8,
+        onlyLinkCircles,
     } = options || {};
 
-    // Update linking state among all LinkCircles first
-    updateLinks(container);
+    // Update linking state among LinkCircles first
+    updateLinks(container, onlyLinkCircles);
 
     // Remove previously drawn decay polygons from prior calls
     const toRemove: PIXI.DisplayObject[] = [];

@@ -23,7 +23,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
 
     // ===== SCENE PARAMETERS =====
     // Grid configuration - easily adjustable variables
-    const CIRCLE_SIZE = 17;           // Base radius of each circle
+    const CIRCLE_SIZE = 14;           // Base radius of each circle
     const GAP_SIZE = 50;              // Gap between circles
     const CIRCLE_COLOR = 0xffffff;    // Color of the circles
     const UNLINK_THRESHOLD = 50;      // Distance threshold for unlinking
@@ -94,7 +94,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         'movable_circle'
     );
 
-    circles.push(movableCircle);
+    // circles.push(movableCircle);
     container.addChild(movableCircle);
 
     // ===== CREATE DYNAMIC BLUR MAP =====
@@ -158,8 +158,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             fillColor: 0xffffff,
             straightLinePercentage: 0.2,
             unlinkAnimateSeconds: 0.3,
-            pulledIntensity: 20,
-            pullDamping: 0.9
+            pulledIntensity: 35,
+            pullDamping: 0.9,
+            onlyLinkCircles: [movableCircle]
         });
     };
 
