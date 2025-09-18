@@ -30,10 +30,10 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const GRID_MARGIN = 50;           // Margin from container edges on all sides
 
     // Blank area configuration (as percentages of container width/height in decimal)
-    const blankXStart = 0.5;          // Start of blank area on X axis (30% from left)
-    const blankXEnd = 0.8;            // End of blank area on X axis (70% from left)
-    const blankYStart = 0.4;          // Start of blank area on Y axis (20% from top)
-    const blankYEnd = 0.8;            // End of blank area on Y axis (80% from top)
+    const blankXStart = 0.5;
+    const blankXEnd = 0.8;
+    const blankYStart = 0.4;
+    const blankYEnd = 0.8;
 
     // Mouse proximity modulation parameters
     const PROXIMITY_INFLUENCE_RADIUS = 200;  // Distance within which circles are affected
@@ -86,14 +86,15 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             const x = startX + col * spacing;
             const y = startY + row * spacing;
 
-            // Check if this circle position falls within the blank area
-            const isInBlankArea = x >= blankXStartPx && x <= blankXEndPx &&
-                y >= blankYStartPx && y <= blankYEndPx;
-
-            // Skip creating circle if it's in the blank area
-            if (isInBlankArea) {
-                continue;
-            }
+            // Skip circle if any part of it overlaps the blank area rectangle.
+            // Compute closest point on the blank rect to the circle center
+            const closestX = Math.max(blankXStartPx, Math.min(x, blankXEndPx));
+            const closestY = Math.max(blankYStartPx, Math.min(y, blankYEndPx));
+            const dxRect = x - closestX;
+            const dyRect = y - closestY;
+            const distSq = dxRect * dxRect + dyRect * dyRect;
+            const overlapsBlank = distSq <= (CIRCLE_SIZE * CIRCLE_SIZE);
+            if (overlapsBlank) continue;
 
             // Create circle with unique ID for debugging
             const circle = new LinkCircle(
