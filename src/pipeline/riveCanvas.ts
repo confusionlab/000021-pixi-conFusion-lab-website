@@ -210,10 +210,9 @@ export class RiveCanvas {
             try {
                 if (typeof (this.rive as any).enableAudio === 'function') {
                     (this.rive as any).enableAudio();
-                    console.log('🔊 Audio enabled for Rive canvas:', this.canvas.id);
                 }
             } catch (error) {
-                console.warn('Failed to enable audio:', error);
+                // Audio enable failed
             }
         }
     }
@@ -240,8 +239,6 @@ export class RiveCanvas {
             if (this.animationStageProperty) {
                 this.animationStageProperty.value = this.animationStageValue;
             }
-        } else {
-            console.warn(`Rive not loaded yet`);
         }
     }
 
@@ -297,12 +294,10 @@ export class RiveCanvas {
                     this.animationStageProperty.value = this.animationStageValue;
                 }
                 
-            } else {
-                console.warn(`No view model instance available for ${this.canvas.id}`);
             }
             
         } catch (error) {
-            console.warn(`Could not setup data binding for ${this.canvas.id}:`, error);
+            // Could not setup data binding
         }
     }
 
@@ -320,7 +315,6 @@ export class RiveCanvas {
                 }
             } else if (eventData.type === RiveEventType.OpenUrl) {
                 // Handle URL events (if any)
-                console.log('Rive URL event:', eventData.name, eventData.url);
             }
         });
 
@@ -330,11 +324,9 @@ export class RiveCanvas {
             if (typeof (this.rive as any).on === 'function') {
                 // Audio events are handled automatically by Rive when audio is enabled
                 // We can listen for them through the general event system
-                console.log('🔊 Audio support enabled for Rive canvas:', this.canvas.id);
             }
         } catch (error) {
             // Audio events might not be available in all versions
-            console.log('Audio events not available in this Rive version');
         }
     }
 
@@ -352,19 +344,14 @@ export class RiveCanvas {
             this.audioEnabled = true;
             (window as any).__riveAudioActivated = true;
             
-            console.log('🔊 Audio activated on first user interaction for canvas:', this.canvas.id);
-            
             // Re-enable audio for this Rive instance if it's already loaded
             if (this.rive) {
                 try {
                     if (typeof (this.rive as any).enableAudio === 'function') {
                         (this.rive as any).enableAudio();
-                        console.log('🔊 Audio enabled for Rive instance:', this.canvas.id);
-                    } else {
-                        console.log('🔊 Audio enable method not available for Rive instance:', this.canvas.id);
                     }
                 } catch (error) {
-                    console.warn('Failed to enable audio on existing Rive instance:', error);
+                    // Failed to enable audio on existing Rive instance
                 }
             }
             
@@ -393,8 +380,6 @@ export class RiveCanvas {
         if (this.onAnimationStageChange) {
             this.onAnimationStageChange(this.animationStageValue);
         }
-        
-        console.log(`Animation stage incremented to: ${this.animationStageValue} for canvas: ${this.canvas.id}`);
     }
 
     public updateMousePosition(x: number, y: number, normalize: boolean = false): void {
@@ -634,7 +619,6 @@ export function updateRiveMousePositions(
  */
 export function toggleRive(ctx: RiveCanvasManagerContext): boolean {
     ctx.useRive = !ctx.useRive;
-    console.log(`Rive ${ctx.useRive ? 'enabled' : 'disabled'}`);
     return ctx.useRive;
 }
 
@@ -643,7 +627,6 @@ export function toggleRive(ctx: RiveCanvasManagerContext): boolean {
  */
 export function toggleRiveLayerOrder(ctx: RiveCanvasManagerContext): boolean {
     ctx.riveOnTop = !ctx.riveOnTop;
-    console.log(`Rive is now ${ctx.riveOnTop ? 'on top' : 'on bottom'}`);
     return ctx.riveOnTop;
 }
 
@@ -717,7 +700,6 @@ export function enableRiveAudio(ctx: RiveCanvasManagerContext): void {
     ctx.canvasShadingRive.enableAudio();
     ctx.canvasBlurMapRive.enableAudio();
     ctx.canvasOverlayRive.enableAudio();
-    console.log('🔊 Audio enabled for all Rive canvases');
 }
 
 /**
