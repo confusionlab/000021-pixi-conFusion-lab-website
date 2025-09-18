@@ -1,6 +1,6 @@
 import * as PIXI from 'pixi.js';
 import { createTaggedGraphics, createTaggedContainer, type SceneContainer } from '../rt/rtPixiGraphic';
-import { gsap } from 'gsap';
+
 
 export interface DynamicBlurMapConfig {
     blurCircleCount: number;
@@ -16,6 +16,7 @@ export interface DynamicBlurMapConfig {
 export interface DynamicBlurMapInstance {
     container: SceneContainer;
     updateFocusPosition: (x: number, y: number) => void;
+    updateWiggle: (time: number) => void;
     destroy: () => void;
     params: {
         blurCircleCount: number;
@@ -27,13 +28,22 @@ export interface DynamicBlurMapInstance {
     };
 }
 
+// Continuous, smooth multi-octave noise (no discontinuities)
+function smoothNoise(seed: number, t: number): number {
+    const n1 = Math.sin((t * 0.7) + seed * 1.3);
+    const n2 = Math.sin((t * 1.3) + seed * 2.1 + 1.234);
+    const n3 = Math.sin((t * 2.7) + seed * 0.7 + 2.468);
+    // Weighted sum, roughly normalized to [-1, 1]
+    return (n1 + 0.5 * n2 + 0.25 * n3) / 1.75;
+}
+
 export function createDynamicBlurMap(config: DynamicBlurMapConfig): DynamicBlurMapInstance {
     const {
         blurCircleCount,
         blurCircleSpeed,
         focusCircleSize,
         blurCircleRadius = 85,
-        blurAnimationRange = 200,
+        blurAnimationRange = 800,
         blurAnimationEase = "sine.inOut",
         rendererWidth,
         rendererHeight
@@ -47,6 +57,7 @@ export function createDynamicBlurMap(config: DynamicBlurMapConfig): DynamicBlurM
     // Create blur circles (white - causes blurring)
     const blurCircles: PIXI.Graphics[] = [];
     const blurBasePositions: { x: number; y: number }[] = [];
+    const blurNoiseSeeds: { x: number; y: number }[] = [];
 
     for (let i = 0; i < blurCircleCount; i++) {
         // Generate evenly distributed positions across the entire screen
@@ -72,6 +83,11 @@ export function createDynamicBlurMap(config: DynamicBlurMapConfig): DynamicBlurM
         const baseY = Math.max(margin, Math.min(rendererHeight - margin, gridY + randomOffsetY));
 
         blurBasePositions.push({ x: baseX, y: baseY });
+        // Create unique noise seeds for each circle
+        blurNoiseSeeds.push({
+            x: baseX * 0.013 + Math.random() * 10,
+            y: baseY * 0.017 + Math.random() * 10
+        });
 
         // Create blur circle (white)
         const blurCircle = createTaggedGraphics('blurMap');
@@ -82,26 +98,6 @@ export function createDynamicBlurMap(config: DynamicBlurMapConfig): DynamicBlurM
         blurCircle.y = baseY;
         container.addChild(blurCircle);
         blurCircles.push(blurCircle);
-
-        // Create smooth wiggly animation for this circle
-        const animateBlur = () => {
-            const basePos = blurBasePositions[i];
-            const randomOffsetX = (Math.random() - 0.5) * blurAnimationRange;
-            const randomOffsetY = (Math.random() - 0.5) * blurAnimationRange;
-            const targetX = basePos.x + randomOffsetX;
-            const targetY = basePos.y + randomOffsetY;
-
-            gsap.to(blurCircle, {
-                x: targetX,
-                y: targetY,
-                duration: (2 + Math.random() * 3) / blurCircleSpeed, // Speed affects duration
-                ease: blurAnimationEase,
-                onComplete: animateBlur // Loop the animation
-            });
-        };
-
-        // Start the blur animation with a random delay
-        gsap.delayedCall(Math.random() * 2, animateBlur);
     }
 
     // Create focus circle (black - causes focus/unblur)
@@ -119,14 +115,24 @@ export function createDynamicBlurMap(config: DynamicBlurMapConfig): DynamicBlurM
         focusCircle.y = y;
     };
 
+    // Update function for smooth math-based wiggle
+    const updateWiggle = (time: number): void => {
+        // Much faster time scale for visible movement
+        const t = time * blurCircleSpeed * 0.1;
+        blurCircles.forEach((circle, i) => {
+            const basePos = blurBasePositions[i];
+            const seed = blurNoiseSeeds[i];
+            const nX = smoothNoise(seed.x, t);
+            const nY = smoothNoise(seed.y, t + 10.0);
+            const offsetX = nX * blurAnimationRange;
+            const offsetY = nY * blurAnimationRange;
+            circle.x = basePos.x + offsetX;
+            circle.y = basePos.y + offsetY;
+        });
+    };
+
     // Destroy function to clean up animations
     const destroy = (): void => {
-        // Kill all GSAP animations
-        blurCircles.forEach(circle => {
-            gsap.killTweensOf(circle);
-        });
-        gsap.killTweensOf(focusCircle);
-
         // Remove from container
         container.removeChildren();
     };
@@ -146,6 +152,7 @@ export function createDynamicBlurMap(config: DynamicBlurMapConfig): DynamicBlurM
     return {
         container,
         updateFocusPosition,
+        updateWiggle,
         destroy,
         params
     };

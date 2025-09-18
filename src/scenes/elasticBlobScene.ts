@@ -294,6 +294,9 @@ function createElasticBlobScene(app: PIXI.Application, inputManager: InputManage
         // Update focus circle to follow cursor directly
         dynamicBlurMap.updateFocusPosition(mouse.x, mouse.y);
 
+        // Update blur circle wiggle animation
+        dynamicBlurMap.updateWiggle(performance.now() * 0.001);
+
         // Scale cursor circle with distance from origin
         const distFromOrigin = Math.hypot(cursorPos.x - originX, cursorPos.y - originY);
         const maxDistForScale = Math.max(1, mainCircleRadius + hoverMargin);

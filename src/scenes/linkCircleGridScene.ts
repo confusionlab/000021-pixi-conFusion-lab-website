@@ -29,7 +29,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const UNLINK_THRESHOLD = 50;      // Distance threshold for unlinking
 
     // Dynamic blur map parameters
-    const blurCircleCount = 8;        // Number of blur circles
+    const blurCircleCount = 12;        // Number of blur circles
     const blurCircleSpeed = 3;      // Speed of blur animation
     const focusCircleSize = 80;       // Size of focus circle
 
@@ -110,6 +110,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
 
         // Update focus circle position to follow mouse
         dynamicBlurMap.updateFocusPosition(mouse.x, mouse.y);
+
+        // Update blur circle wiggle animation
+        dynamicBlurMap.updateWiggle(performance.now() * 0.001);
 
         // Update linking between all circles
         lineLinkCircles(container, {
