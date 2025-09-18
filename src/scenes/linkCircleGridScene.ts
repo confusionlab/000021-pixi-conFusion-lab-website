@@ -1,0 +1,249 @@
+import { mountPixiRive } from '../pipeline/engine';
+import type { Engine } from '../pipeline/engine';
+import type { SceneConfig } from '../pipeline/sceneConfig';
+import { DEFAULT_SCENE_CONFIG } from '../pipeline/sceneConfig';
+import { createTaggedGraphics, createTaggedContainer, type SceneContainer } from '../rt/rtPixiGraphic';
+import type { InputManagerContext } from '../pipeline/inputManager';
+import { cssToRenderer } from '../pipeline/inputManager';
+import { getAssetUrl } from '../pipeline/assetUrl';
+import * as PIXI from 'pixi.js';
+import { initSliderControls } from '../dev/sliderControls';
+import { LinkCircle, lineLinkCircles } from '../pixiGraphicComponents/linkCircle';
+
+declare const __DEV__: boolean;
+
+function createScene(app: PIXI.Application, inputManager: InputManagerContext, engine: Engine): SceneContainer {
+    console.log('🎬 Creating link circle grid scene with renderer size:', app.renderer.width, 'x', app.renderer.height);
+    const container = createTaggedContainer('scene');
+
+    // Get renderer dimensions for grid layout
+    const rendererWidth = app.renderer.width;
+    const rendererHeight = app.renderer.height;
+
+    // ===== SCENE PARAMETERS =====
+    // Grid configuration - easily adjustable variables
+    const CIRCLE_SIZE = 20;           // Radius of each circle
+    const GAP_SIZE = 25;              // Gap between circles
+    const CIRCLE_COLOR = 0xffffff;    // Color of the circles
+    const UNLINK_THRESHOLD = 50;      // Distance threshold for unlinking
+
+    // Calculate grid dimensions to fill the entire scene
+    const totalCircleDiameter = CIRCLE_SIZE * 2;
+    const spacing = totalCircleDiameter + GAP_SIZE;
+    const cols = Math.floor(rendererWidth / spacing) + 1;
+    const rows = Math.floor(rendererHeight / spacing) + 1;
+
+    // Center the grid
+    const gridWidth = (cols - 1) * spacing;
+    const gridHeight = (rows - 1) * spacing;
+    const startX = (rendererWidth - gridWidth) / 2;
+    const startY = (rendererHeight - gridHeight) / 2;
+
+    console.log(`🎬 Creating grid: ${cols}x${rows} circles (${cols * rows} total)`);
+    console.log(`🎬 Circle size: ${CIRCLE_SIZE}px, Gap: ${GAP_SIZE}px`);
+
+    // ===== CREATE GRID OF LINK CIRCLES =====
+    const circles: LinkCircle[] = [];
+
+    for (let row = 0; row < rows; row++) {
+        for (let col = 0; col < cols; col++) {
+            const x = startX + col * spacing;
+            const y = startY + row * spacing;
+
+            // Create circle with unique ID for debugging
+            const circle = new LinkCircle(
+                x,
+                y,
+                CIRCLE_SIZE,
+                CIRCLE_COLOR,
+                UNLINK_THRESHOLD,
+                `circle_${row}_${col}`
+            );
+
+            circles.push(circle);
+            container.addChild(circle);
+        }
+    }
+
+    // ===== CREATE MOVABLE LINK CIRCLE =====
+    // Create a special circle that follows the mouse pointer
+    const movableCircle = new LinkCircle(
+        rendererWidth / 2,  // Start at center
+        rendererHeight / 2,
+        CIRCLE_SIZE * 1.2,  // Slightly larger than grid circles
+        0xff6b6b,           // Red color to distinguish it
+        UNLINK_THRESHOLD,
+        'movable_circle'
+    );
+
+    circles.push(movableCircle);
+    container.addChild(movableCircle);
+
+    console.log(`🎬 Created ${circles.length} link circles (including 1 movable)`);
+
+    // ===== ANIMATION AND INTERACTION =====
+
+    // Update function for linking animation
+    const updateFrame = () => {
+        const mouse = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
+
+        // Update movable circle position to follow mouse
+        movableCircle.x = mouse.x;
+        movableCircle.y = mouse.y;
+
+        // Update linking between all circles
+        lineLinkCircles(container, {
+            waistWidth: 15,
+            fillColor: 0xffffff,
+            straightLinePercentage: 0.2,
+            unlinkAnimateSeconds: 0.3,
+            pulledIntensity: 20,
+            pullDamping: 0.9
+        });
+    };
+
+    // Store update functions on container for external access
+    container.updateBlurMapPosition = updateFrame;
+
+    // Animation stage handler - responds to animationStage changes
+    container.updateAnimationStage = (stage: number) => {
+        console.log('🎬 Animation stage changed to:', stage);
+
+        // You can add different behaviors based on stage
+        switch (stage) {
+            case 1:
+                // Stage 1: Normal grid
+                break;
+            case 2:
+                // Stage 2: Maybe increase pull intensity
+                break;
+            case 3:
+                // Stage 3: Maybe change colors or add effects
+                break;
+        }
+    };
+
+    // ===== INITIALIZATION =====
+
+    // Set up initial position
+    updateFrame();
+
+    console.log('🎬 Link circle grid scene created with', container.children.length, 'children');
+    return container;
+}
+
+// ===== SCENE CONFIGURATION =====
+const SCENE_CONFIG: SceneConfig = {
+    // Rive and overlay URLs
+    riveFileUrl: getAssetUrl('rive/blank.riv'),
+    overlayImageUrl: getAssetUrl('Seamless_01_CompBW.jpeg'),
+
+    // Rendering scales for different passes
+    scaleRiveMain: DEFAULT_SCENE_CONFIG.scaleRiveMain,
+    scaleRiveShading: DEFAULT_SCENE_CONFIG.scaleRiveShading,
+    scaleRiveBlurMap: DEFAULT_SCENE_CONFIG.scaleRiveBlurMap,
+    scaleRiveOverlay: DEFAULT_SCENE_CONFIG.scaleRiveOverlay,
+    scaleBlob: DEFAULT_SCENE_CONFIG.scaleBlob,
+    scaleBlurred: DEFAULT_SCENE_CONFIG.scaleBlurred,
+    scaleBlurMapPixi: DEFAULT_SCENE_CONFIG.scaleBlurMapPixi,
+
+    // Layer control flags
+    useRive: false,           // No Rive animations for this scene
+    usePixi: true,           // Enable Pixi for link circles
+    riveOnTop: false,
+
+    // Animation stage control
+    animationStage: DEFAULT_SCENE_CONFIG.animationStage,
+
+    // PIXI Application settings
+    backgroundColor: 0x1a1a1a,  // Dark background to make white circles visible
+    powerPreference: DEFAULT_SCENE_CONFIG.powerPreference,
+
+    // Blob pass params (affects blur effect)
+    blobBlurRadius: DEFAULT_SCENE_CONFIG.blobBlurRadius,
+    blobBlurQuality: DEFAULT_SCENE_CONFIG.blobBlurQuality,
+    blobMatteThreshold: DEFAULT_SCENE_CONFIG.blobMatteThreshold,
+    blobMatteFeather: DEFAULT_SCENE_CONFIG.blobMatteFeather,
+    blobDownscale: DEFAULT_SCENE_CONFIG.blobDownscale,
+
+    // Wobble pass params (adds subtle movement)
+    wobbleStrengthPx: DEFAULT_SCENE_CONFIG.wobbleStrengthPx,
+    wobbleScale: DEFAULT_SCENE_CONFIG.wobbleScale,
+    wobbleFPS: DEFAULT_SCENE_CONFIG.wobbleFPS,
+
+    // Antialiasing pass params
+    antialiasingStrength: DEFAULT_SCENE_CONFIG.antialiasingStrength,
+    antialiasingQuality: DEFAULT_SCENE_CONFIG.antialiasingQuality,
+    antialiasingSharpenStrength: DEFAULT_SCENE_CONFIG.antialiasingSharpenStrength,
+
+    // Blurred pass params (adds film grain and blur)
+    blurredStrength: DEFAULT_SCENE_CONFIG.blurredStrength,
+    blurredQuality: DEFAULT_SCENE_CONFIG.blurredQuality,
+    blurredNoiseGrain: DEFAULT_SCENE_CONFIG.blurredNoiseGrain,
+    blurredGrainSize: DEFAULT_SCENE_CONFIG.blurredGrainSize,
+    blurredGrainFPS: DEFAULT_SCENE_CONFIG.blurredGrainFPS,
+    blurredDownscale: DEFAULT_SCENE_CONFIG.blurredDownscale,
+
+    // Composite pass params (final composition)
+    compositeTileSizePx: DEFAULT_SCENE_CONFIG.compositeTileSizePx,
+    compositeOverlayStrength: DEFAULT_SCENE_CONFIG.compositeOverlayStrength,
+    compositeBaseMidLift: DEFAULT_SCENE_CONFIG.compositeBaseMidLift,
+    compositeBackgroundColor: DEFAULT_SCENE_CONFIG.compositeBackgroundColor,
+    compositeDebugOverlayOnly: DEFAULT_SCENE_CONFIG.compositeDebugOverlayOnly,
+    compositeFps: DEFAULT_SCENE_CONFIG.compositeFps,
+
+    // Shading post params (ink-bleed effect)
+    shadingBlurRadius: DEFAULT_SCENE_CONFIG.shadingBlurRadius,
+    shadingBackgroundColor: DEFAULT_SCENE_CONFIG.shadingBackgroundColor,
+    shadingBlurQuality: DEFAULT_SCENE_CONFIG.shadingBlurQuality,
+    // Ink-bleed parameters
+    shadingDisplacementScale: DEFAULT_SCENE_CONFIG.shadingDisplacementScale,
+    shadingDisplacementRadius: DEFAULT_SCENE_CONFIG.shadingDisplacementRadius,
+    shadingDisplacementFbmOctaves: DEFAULT_SCENE_CONFIG.shadingDisplacementFbmOctaves,
+    shadingBlurBeforeWarp: DEFAULT_SCENE_CONFIG.shadingBlurBeforeWarp,
+    // Cloud gradient background parameters
+    shadingUseCloudBackground: DEFAULT_SCENE_CONFIG.shadingUseCloudBackground,
+    shadingCloudColors: DEFAULT_SCENE_CONFIG.shadingCloudColors,
+    shadingCloudScale: DEFAULT_SCENE_CONFIG.shadingCloudScale,
+    shadingCloudContrast: DEFAULT_SCENE_CONFIG.shadingCloudContrast,
+    shadingCloudWarpStrength: DEFAULT_SCENE_CONFIG.shadingCloudWarpStrength,
+    shadingCloudOctaves: DEFAULT_SCENE_CONFIG.shadingCloudOctaves,
+    shadingCloudSpeed: DEFAULT_SCENE_CONFIG.shadingCloudSpeed,
+    shadingCloudOffsetX: DEFAULT_SCENE_CONFIG.shadingCloudOffsetX,
+    shadingCloudOffsetY: DEFAULT_SCENE_CONFIG.shadingCloudOffsetY,
+    // BlurMap post processing params
+    blurMapBlurRadius: DEFAULT_SCENE_CONFIG.blurMapBlurRadius,
+    blurMapBlurQuality: DEFAULT_SCENE_CONFIG.blurMapBlurQuality,
+
+    // Provide scene-level Pixi container factory
+    createScenePixiContainer: createScene,
+};
+
+// ===== EXPORT FUNCTION =====
+export function initPixiRiveScenes(): void {
+    console.log('🎬 initPixiRiveScenes called for link circle grid');
+    const nodes = document.querySelectorAll('[data-pixi-rive]');
+    console.log(`🎬 Found ${nodes.length} nodes with data-pixi-rive`);
+    nodes.forEach((node) => {
+        if (!(node instanceof HTMLElement)) return;
+        console.log('🎬 Mounting link circle grid scene to node:', node);
+        mountPixiRive(node, undefined, SCENE_CONFIG);
+    });
+}
+
+// ===== DEV AUTO-INITIALIZATION =====
+// In dev, auto-initialize for convenience on the demo index.html (guarded)
+if (typeof __DEV__ !== 'undefined' && __DEV__) {
+    let __sceneInitialized = false;
+    const bootstrap = () => {
+        if (__sceneInitialized) return;
+        __sceneInitialized = true;
+        initPixiRiveScenes();
+        initSliderControls();
+    };
+    if (document.readyState === 'complete') {
+        bootstrap();
+    } else {
+        window.addEventListener('load', bootstrap, { once: true });
+    }
+}
