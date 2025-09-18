@@ -9,6 +9,7 @@ import { getAssetUrl } from '../pipeline/assetUrl';
 import * as PIXI from 'pixi.js';
 import { initSliderControls } from '../dev/sliderControls';
 import { LinkCircle, lineLinkCircles } from '../pixiGraphicComponents/linkCircle';
+import { createDynamicBlurMap, type DynamicBlurMapInstance } from '../pixiGraphicComponents/dynamicBlurMap';
 
 declare const __DEV__: boolean;
 
@@ -26,6 +27,11 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const GAP_SIZE = 40;              // Gap between circles
     const CIRCLE_COLOR = 0xffffff;    // Color of the circles
     const UNLINK_THRESHOLD = 50;      // Distance threshold for unlinking
+
+    // Dynamic blur map parameters
+    const blurCircleCount = 8;        // Number of blur circles
+    const blurCircleSpeed = 3;      // Speed of blur animation
+    const focusCircleSize = 80;       // Size of focus circle
 
     // Calculate grid dimensions to fill the entire scene
     const totalCircleDiameter = CIRCLE_SIZE * 2;
@@ -79,7 +85,18 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     circles.push(movableCircle);
     container.addChild(movableCircle);
 
+    // ===== CREATE DYNAMIC BLUR MAP =====
+    const dynamicBlurMap: DynamicBlurMapInstance = createDynamicBlurMap({
+        blurCircleCount,
+        blurCircleSpeed,
+        focusCircleSize,
+        rendererWidth,
+        rendererHeight
+    });
+    container.addChild(dynamicBlurMap.container);
+
     console.log(`🎬 Created ${circles.length} link circles (including 1 movable)`);
+    console.log(`🎬 Created dynamic blur map with ${blurCircleCount} blur circles`);
 
     // ===== ANIMATION AND INTERACTION =====
 
@@ -90,6 +107,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         // Update movable circle position to follow mouse
         movableCircle.x = mouse.x;
         movableCircle.y = mouse.y;
+
+        // Update focus circle position to follow mouse
+        dynamicBlurMap.updateFocusPosition(mouse.x, mouse.y);
 
         // Update linking between all circles
         lineLinkCircles(container, {

@@ -49,10 +49,27 @@ export function createDynamicBlurMap(config: DynamicBlurMapConfig): DynamicBlurM
     const blurBasePositions: { x: number; y: number }[] = [];
 
     for (let i = 0; i < blurCircleCount; i++) {
-        // Generate random position within screen bounds with margin
-        const margin = blurCircleRadius + 50;
-        const baseX = margin + Math.random() * (rendererWidth - 2 * margin);
-        const baseY = margin + Math.random() * (rendererHeight - 2 * margin);
+        // Generate evenly distributed positions across the entire screen
+        const margin = blurCircleRadius;
+        const availableWidth = rendererWidth - 2 * margin;
+        const availableHeight = rendererHeight - 2 * margin;
+
+        // Use grid-like distribution with some randomness
+        const cols = Math.ceil(Math.sqrt(blurCircleCount));
+        const rows = Math.ceil(blurCircleCount / cols);
+        const col = i % cols;
+        const row = Math.floor(i / cols);
+
+        // Calculate base position in grid
+        const gridX = margin + (col / Math.max(1, cols - 1)) * availableWidth;
+        const gridY = margin + (row / Math.max(1, rows - 1)) * availableHeight;
+
+        // Add some randomness to avoid perfect grid alignment
+        const randomOffsetX = (Math.random() - 0.5) * (availableWidth / cols * 0.3);
+        const randomOffsetY = (Math.random() - 0.5) * (availableHeight / rows * 0.3);
+
+        const baseX = Math.max(margin, Math.min(rendererWidth - margin, gridX + randomOffsetX));
+        const baseY = Math.max(margin, Math.min(rendererHeight - margin, gridY + randomOffsetY));
 
         blurBasePositions.push({ x: baseX, y: baseY });
 
