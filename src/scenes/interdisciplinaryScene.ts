@@ -13,7 +13,6 @@ import { LinkCircle, updateLinks, lineLinkCircles } from '../pixiGraphicComponen
 declare const __DEV__: boolean;
 
 function createLinkCircleDemo2Scene(app: PIXI.Application, inputManager: InputManagerContext, engine: Engine): SceneContainer {
-    console.log('🎬 Creating linkCircleDemo scene with renderer size:', app.renderer.width, 'x', app.renderer.height);
     const container = createTaggedContainer('scene');
 
     // Get renderer center for positioning
@@ -23,55 +22,45 @@ function createLinkCircleDemo2Scene(app: PIXI.Application, inputManager: InputMa
     // ===== SCENE PARAMETERS =====
 
     // Decay demo parameters
-    const decayRadius = 40; // radius for circle A
-    const decayStartPoint = { x: centerX, y: centerY };
-    const radiusB = 20; // smaller circle for waist shift
-    const decayEndPoint = { x: centerX + 500, y: centerY }; // ensure touching
     const width = 8; // waist width
     const unlinkThreshold = 600;
 
-    // ===== ANIMATION AND INTERACTION =====
-
-    // Create hexagon pattern of LinkCircles
-    const hexagonRadius = 300;
-    const numCircles = 6;
-    const hexagonCircles: LinkCircle[] = [];
-    const rotationSpeed = 0.01; // radians per frame (adjust for desired speed)
-    let rotationAngle = 0;
+    const circleRadius = 40;
+    const numCircles = 12;
+    const circleFormationRadius = 300;
+    const circleFormationCircles: LinkCircle[] = [];
+    const circleFormationMainParent = new PIXI.Container();
 
     for (let i = 0; i < numCircles; i++) {
         const angle = (i / numCircles) * Math.PI * 2;
-        const x = centerX + Math.cos(angle) * hexagonRadius;
-        const y = centerY + Math.sin(angle) * hexagonRadius;
-        const circle = new LinkCircle(x, y, decayRadius, 0xff6b6b, unlinkThreshold, `H${i}`);
-        hexagonCircles.push(circle);
-        container.addChild(circle);
+        const x = 0;
+        const y = 200 + i * 10;
+        const circle = new LinkCircle(x, y, circleRadius, 0xff6b6b, unlinkThreshold, `C${i}`);
+        const circleFormationIndividualParent = new PIXI.Container();
+        circleFormationIndividualParent.rotation = angle;
+        circleFormationIndividualParent.addChild(circle);
+        circleFormationCircles.push(circle);
+        circleFormationMainParent.addChild(circleFormationIndividualParent);
     }
 
-    // Add center circle
-    const centerCircle = new LinkCircle(centerX, centerY, radiusB, 0x4ecdc4, unlinkThreshold, 'Center');
-    container.addChild(centerCircle);
+    circleFormationMainParent.x = centerX;
+    circleFormationMainParent.y = centerY;
+    container.addChild(circleFormationMainParent);
 
+    // ===== ANIMATION AND INTERACTION =====
+
+    // gsap.to(circleFormationCircles[0], {
+    //     x: circleFormationCircles[0].x + 100,
+    //     y: circleFormationCircles[0].y + 100,
+    //     duration: 1,
+    //     ease: 'power2.inOut',
+    // });
 
     // Update function for link updates and decay polygons
     const updateFrame = () => {
         const mouse = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
 
-        // Make center circle follow mouse cursor
-        if (mouse.x !== undefined && mouse.y !== undefined) {
-            centerCircle.x = mouse.x;
-            centerCircle.y = mouse.y;
-        }
-
-        // Rotate hexagon circles
-        rotationAngle += rotationSpeed;
-        for (let i = 0; i < hexagonCircles.length; i++) {
-            const angle = (i / numCircles) * Math.PI * 2 + rotationAngle;
-            const x = centerX + Math.cos(angle) * hexagonRadius;
-            const y = centerY + Math.sin(angle) * hexagonRadius;
-            hexagonCircles[i].x = x;
-            hexagonCircles[i].y = y;
-        }
+        circleFormationMainParent.rotation += 0.01;
 
         lineLinkCircles(container, {
             waistWidth: width,
