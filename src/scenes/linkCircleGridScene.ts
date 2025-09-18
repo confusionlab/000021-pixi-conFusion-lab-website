@@ -22,8 +22,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
 
     // ===== SCENE PARAMETERS =====
     // Grid configuration - easily adjustable variables
-    const CIRCLE_SIZE = 15;           // Radius of each circle
-    const GAP_SIZE = 30;              // Gap between circles
+    const CIRCLE_SIZE = 20;           // Radius of each circle
+    const GAP_SIZE = 40;              // Gap between circles
     const CIRCLE_COLOR = 0xffffff;    // Color of the circles
     const UNLINK_THRESHOLD = 50;      // Distance threshold for unlinking
 
@@ -166,10 +166,10 @@ const SCENE_CONFIG: SceneConfig = {
     blobMatteFeather: DEFAULT_SCENE_CONFIG.blobMatteFeather,
     blobDownscale: DEFAULT_SCENE_CONFIG.blobDownscale,
 
-    // Wobble pass params (adds subtle movement)
-    wobbleStrengthPx: DEFAULT_SCENE_CONFIG.wobbleStrengthPx,
-    wobbleScale: DEFAULT_SCENE_CONFIG.wobbleScale,
-    wobbleFPS: DEFAULT_SCENE_CONFIG.wobbleFPS,
+    // Wobble Pass Configuration
+    wobbleStrengthPx: 1,
+    wobbleScale: 0.12,
+    wobbleFPS: 4,
 
     // Antialiasing pass params
     antialiasingStrength: DEFAULT_SCENE_CONFIG.antialiasingStrength,
