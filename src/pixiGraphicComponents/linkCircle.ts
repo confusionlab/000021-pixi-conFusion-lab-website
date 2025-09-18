@@ -22,6 +22,10 @@ export class LinkCircle extends PIXI.Graphics {
      * Optional identifier for debugging.
      */
     public id?: string;
+    /**
+     * Whether this circle is interactive and can receive pointer events.
+     */
+    public interactive: boolean = false;
 
     constructor(x: number, y: number, radius: number, color: number = 0xffffff, unlinkThreshold: number = 20, id?: string) {
         super();
@@ -32,6 +36,7 @@ export class LinkCircle extends PIXI.Graphics {
         this.unlinkThreshold = unlinkThreshold;
         this.linked = new Set<LinkCircle>();
         this.id = id;
+        this.interactive = false;
 
         // Draw initial circle into inner body so we can offset visuals without changing base x/y
         this.body = new PIXI.Graphics();
@@ -43,6 +48,10 @@ export class LinkCircle extends PIXI.Graphics {
 
         // Tag to 'main' by default so it renders in primary pass
         (this as any).name = 'main';
+
+        // Set up interactive properties
+        this.interactiveChildren = false;
+        this.cursor = 'pointer';
     }
 
     /**
@@ -55,6 +64,39 @@ export class LinkCircle extends PIXI.Graphics {
         this.body.beginFill(this.color);
         this.body.drawCircle(0, 0, newRadius);
         this.body.endFill();
+
+        // Update hit area if interactive
+        if (this.interactive) {
+            this.updateHitArea();
+        }
+    }
+
+    /**
+     * Enable interactive mode for this LinkCircle.
+     * This allows the circle to receive pointer events.
+     */
+    public enableInteractive(): void {
+        this.interactive = true;
+        this.updateHitArea();
+    }
+
+    /**
+     * Disable interactive mode for this LinkCircle.
+     * This prevents the circle from receiving pointer events.
+     */
+    public disableInteractive(): void {
+        this.interactive = false;
+        this.hitArea = null;
+    }
+
+    /**
+     * Update the hit area to match the current circle radius.
+     * This is called automatically when radius changes or interactive mode is enabled.
+     */
+    private updateHitArea(): void {
+        if (this.interactive) {
+            this.hitArea = new PIXI.Circle(0, 0, this.radius);
+        }
     }
 
     /**
