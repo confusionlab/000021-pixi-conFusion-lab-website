@@ -27,8 +27,8 @@ function createLinkCircleDemo2Scene(app: PIXI.Application, inputManager: InputMa
     const unlinkThreshold = 600;
 
     const circleRadius = 40;
-    const numCircles = 4;
-    const circleFormationRadius = 300;
+    const numCircles = 6;
+    const circleFormationRadius = 350;
     const circleFormationCircles: LinkCircle[] = [];
     const circleFormationMainParent = new PIXI.Container();
 
@@ -48,7 +48,7 @@ function createLinkCircleDemo2Scene(app: PIXI.Application, inputManager: InputMa
     for (let i = 0; i < numCircles; i++) {
         const angle = (i / numCircles) * Math.PI * 2;
         const x = 0;
-        const y = 200;
+        const y = circleFormationRadius;
         const circle = new LinkCircle(x, y, circleRadius, 0xff6b6b, unlinkThreshold, `C${i}`);
         const circleFormationIndividualParent = new PIXI.Container();
         circleFormationIndividualParent.rotation = angle;
@@ -62,17 +62,29 @@ function createLinkCircleDemo2Scene(app: PIXI.Application, inputManager: InputMa
     container.addChild(circleFormationMainParent);
 
     // ===== ANIMATION AND INTERACTION =====
-    function startAnimation() {
+
+    function dropAnimation(circle: LinkCircle) {
         const tl = gsap.timeline();
-        tl.to(circleFormationCircles[0], {
+        tl.to(circle, {
             y: 0,
             duration: 1,
             ease: 'power4.in',
-        }).to(circleFormationCircles[0], {
-            y: 200,
+        }).to(circle, {
+            y: circleFormationRadius,
             duration: 1,
             ease: 'power4.out',
         });
+        return tl;
+    }
+
+    const masterTimeline = gsap.timeline();
+    circleFormationCircles.forEach((circle, i) => {
+        masterTimeline.add(dropAnimation(circle), i * 0.5);
+    });
+    masterTimeline.pause();
+
+    function startAnimation() {
+        masterTimeline.play();
     }
 
     // Update function for link updates and decay polygons
