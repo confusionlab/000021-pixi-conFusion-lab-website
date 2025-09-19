@@ -23,12 +23,12 @@ function createLinkCircleDemo2Scene(app: PIXI.Application, inputManager: InputMa
     // ===== SCENE PARAMETERS =====
 
     // Decay demo parameters
-    const width = 3; // waist width
+    const width = 8; // waist width
     const unlinkThreshold = 600;
 
-    const circleRadius = 40;
+    const circleRadius = 30;
     const numCircles = 6;
-    const circleFormationRadius = 350;
+    const circleFormationRadius = Math.min(app.renderer.width, app.renderer.height) / 2 - circleRadius * 2;
     const circleFormationCircles: LinkCircle[] = [];
     const circleFormationMainParent = new PIXI.Container();
 
@@ -110,6 +110,7 @@ function createLinkCircleDemo2Scene(app: PIXI.Application, inputManager: InputMa
             waistWidth: width,
             fillColor: 0xff6b6b,
             onlyLinkCircles: [centerCircle],
+            minWidthReachThreshold: 100,
         });
     };
 

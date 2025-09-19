@@ -337,6 +337,9 @@ const pullMomentum = new Map<LinkCircle, { vx: number; vy: number }>();
  * @param options.onlyLinkCircles - Optional array of LinkCircles that can be linked TO.
  *                                 If undefined, all circles can link to all other circles.
  *                                 If provided, circles can only link to circles in this array.
+ * @param options.minWidthReachThreshold - Optional threshold for when the link reaches minimum width.
+ *                                        If provided, overrides the default behavior where min width
+ *                                        is reached at 100% of the unlink threshold.
  */
 export function lineLinkCircles(container: PIXI.Container, options?: {
     waistWidth?: number;
@@ -346,6 +349,7 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
     pulledIntensity?: number;
     pullDamping?: number;
     onlyLinkCircles?: LinkCircle[];
+    minWidthReachThreshold?: number;
 }): void {
     const {
         waistWidth = 40,
@@ -355,6 +359,7 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
         pulledIntensity = 70,
         pullDamping = 0.8,
         onlyLinkCircles,
+        minWidthReachThreshold,
     } = options || {};
 
     // Update linking state among LinkCircles first
@@ -567,8 +572,13 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
             const minWidth = waistWidth; // Minimum width at threshold (already in world px)
             const maxWidth = Math.min(ra, rb) * 1.5; // Maximum width when touching (smaller circle radius)
 
+            // Use minWidthReachThreshold if provided, otherwise use unlinkThreshold
+            const widthInterpolationThreshold = minWidthReachThreshold !== undefined
+                ? Math.max(1e-6, minWidthReachThreshold)
+                : unlinkThreshold;
+
             // Linear interpolation: 0 at touching (edgeDistance = 0), 1 at threshold
-            const progress = Math.min(Math.max(edgeDistance / unlinkThreshold, 0), 1);
+            const progress = Math.min(Math.max(edgeDistance / widthInterpolationThreshold, 0), 1);
             const dynamicWaistWidth = maxWidth + (minWidth - maxWidth) * progress;
 
             // Helper: convert global points to container-local before drawing
