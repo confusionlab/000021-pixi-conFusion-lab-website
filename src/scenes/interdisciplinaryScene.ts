@@ -33,7 +33,8 @@ function interdisciplinaryScene(app: PIXI.Application, inputManager: InputManage
     const hypotenuse = Math.sqrt(Math.pow(app.renderer.width, 2) + Math.pow(app.renderer.height, 2));
     const circleFormationCircles: LinkCircle[] = [];
     const circleFormationMainParent = new PIXI.Container();
-
+    circleFormationMainParent.x = app.renderer.width - circleFormationRadius - circleFormationMarginFromEdge;
+    circleFormationMainParent.y = centerY;
 
     const centerCircle = new LinkCircle(0, 0, circleRadius, 0xff6b6b, unlinkThreshold, 'Moving Circle');
     container.addChild(centerCircle);
