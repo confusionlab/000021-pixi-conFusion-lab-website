@@ -33,7 +33,7 @@ function createLinkCircleDemo2Scene(app: PIXI.Application, inputManager: InputMa
     const circleFormationMainParent = new PIXI.Container();
 
     const centerCircle = new LinkCircle(0, 0, circleRadius, 0xff6b6b, unlinkThreshold, 'Moving Circle');
-    circleFormationMainParent.addChild(centerCircle);
+    container.addChild(centerCircle);
     centerCircle.enableInteractive();
     centerCircle.eventMode = 'dynamic';
     centerCircle.interactive = true;
@@ -66,10 +66,12 @@ function createLinkCircleDemo2Scene(app: PIXI.Application, inputManager: InputMa
     function dropAnimation(circle: LinkCircle) {
         const tl = gsap.timeline();
         tl.to(circle, {
-            y: 0,
+            x: centerCircle.x,
+            y: centerCircle.y,
             duration: 1,
             ease: 'power4.in',
         }).to(circle, {
+            x: 0,
             y: circleFormationRadius,
             duration: 1,
             ease: 'power4.out',
@@ -91,8 +93,9 @@ function createLinkCircleDemo2Scene(app: PIXI.Application, inputManager: InputMa
     const updateFrame = () => {
         const mouse = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
 
-
         // circleFormationMainParent.rotation += 0.01;
+        centerCircle.x = mouse.x;
+        centerCircle.y = mouse.y;
 
         lineLinkCircles(container, {
             waistWidth: width,
