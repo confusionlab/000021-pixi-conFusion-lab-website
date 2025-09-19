@@ -145,7 +145,7 @@ export class Engine {
         canvas.style.position = 'absolute';
         canvas.style.top = '0';
         canvas.style.left = '0';
-        canvas.style.zIndex = '-1';
+        canvas.style.zIndex = '1000'; // Above Rive canvases for debugging
 
         // Initialize Pixi graphic context for managing tagged scene content
         this.pixiGraphic = createPixiGraphicContext(this.app);

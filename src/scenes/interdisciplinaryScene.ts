@@ -39,6 +39,9 @@ function createLinkCircleDemo2Scene(app: PIXI.Application, inputManager: InputMa
     centerCircle.on('pointerdown', () => {
         console.log('Center circle clicked');
     });
+    centerCircle.on('pointermove', () => {
+        console.log('Center circle moved');
+    });
 
     for (let i = 0; i < numCircles; i++) {
         const angle = (i / numCircles) * Math.PI * 2;
