@@ -13,7 +13,7 @@ import gsap from 'gsap';
 
 declare const __DEV__: boolean;
 
-function createLinkCircleDemo2Scene(app: PIXI.Application, inputManager: InputManagerContext, engine: Engine): SceneContainer {
+function interdisciplinaryScene(app: PIXI.Application, inputManager: InputManagerContext, engine: Engine): SceneContainer {
     const container = createTaggedContainer('scene');
 
     // Get renderer center for positioning
@@ -232,7 +232,7 @@ const SCENE_CONFIG: SceneConfig = {
     blurMapBlurQuality: DEFAULT_SCENE_CONFIG.blurMapBlurQuality,
 
     // Provide scene-level Pixi container factory
-    createScenePixiContainer: createLinkCircleDemo2Scene,
+    createScenePixiContainer: interdisciplinaryScene,
 };
 
 // ===== EXPORT FUNCTION =====
