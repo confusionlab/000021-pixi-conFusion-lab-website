@@ -78,7 +78,7 @@ export class LinkCircle extends PIXI.Graphics {
         this.body.drawCircle(0, 0, newRadius);
         this.body.endFill();
 
-        // Update shading circle if it exists
+        // Update shading circle if it exists (it's now part of the body)
         this.updateShadingCircle();
 
         // Update hit area if interactive
@@ -127,7 +127,7 @@ export class LinkCircle extends PIXI.Graphics {
 
         // Remove existing shading circle if it exists
         if (this.shadingCircle) {
-            this.removeChild(this.shadingCircle);
+            this.body.removeChild(this.shadingCircle);
         }
 
         // Create new shading circle
@@ -138,7 +138,8 @@ export class LinkCircle extends PIXI.Graphics {
         this.shadingCircle.drawCircle(0, 0, shadingRadius);
         this.shadingCircle.endFill();
 
-        this.addChild(this.shadingCircle);
+        // Add to body instead of main container
+        this.body.addChild(this.shadingCircle);
     }
 
     /**
