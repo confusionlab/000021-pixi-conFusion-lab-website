@@ -23,7 +23,7 @@ function createLinkCircleDemo2Scene(app: PIXI.Application, inputManager: InputMa
     // ===== SCENE PARAMETERS =====
 
     // Decay demo parameters
-    const width = 8; // waist width
+    const width = 3; // waist width
     const unlinkThreshold = 600;
 
     const circleRadius = 40;
@@ -48,7 +48,7 @@ function createLinkCircleDemo2Scene(app: PIXI.Application, inputManager: InputMa
     for (let i = 0; i < numCircles; i++) {
         const angle = (i / numCircles) * Math.PI * 2;
         const x = 0;
-        const y = circleFormationRadius;
+        const y = Math.sqrt(Math.pow(app.renderer.width, 2) + Math.pow(app.renderer.height, 2)) / 2 + circleRadius;
         const circle = new LinkCircle(x, y, circleRadius, 0xff6b6b, unlinkThreshold, `C${i}`);
         const circleFormationIndividualParent = new PIXI.Container();
         circleFormationIndividualParent.rotation = angle;
@@ -69,7 +69,7 @@ function createLinkCircleDemo2Scene(app: PIXI.Application, inputManager: InputMa
         const startX = circle.x;
         const startY = circle.y;
         tl.to({}, {
-            duration: 1,
+            duration: 2,
             ease: 'power4.in',
             onUpdate: function (this: gsap.core.Tween) {
                 const parent = circle.parent as PIXI.Container;
@@ -82,7 +82,7 @@ function createLinkCircleDemo2Scene(app: PIXI.Application, inputManager: InputMa
         }).to(circle, {
             x: 0,
             y: circleFormationRadius,
-            duration: 1,
+            duration: 2,
             ease: 'power4.out',
         });
         return tl;
@@ -90,7 +90,7 @@ function createLinkCircleDemo2Scene(app: PIXI.Application, inputManager: InputMa
 
     const masterTimeline = gsap.timeline();
     circleFormationCircles.forEach((circle, i) => {
-        masterTimeline.add(dropAnimation(circle), i * 0.5);
+        masterTimeline.add(dropAnimation(circle), i * 1);
     });
     masterTimeline.pause();
 
@@ -102,7 +102,7 @@ function createLinkCircleDemo2Scene(app: PIXI.Application, inputManager: InputMa
     const updateFrame = () => {
         const mouse = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
 
-        // circleFormationMainParent.rotation += 0.01;
+        circleFormationMainParent.rotation += 0.02;
         centerCircle.x = mouse.x;
         centerCircle.y = mouse.y;
 
