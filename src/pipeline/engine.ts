@@ -45,7 +45,7 @@ export class Engine {
     private pipeline?: RenderPipeline;
     private debugSystem: DebugSystemContext;
     private usePixi: boolean; // Flag to enable/disable Pixi main container
-    
+
     // Combine contexts for merging Pixi and Rive content
     private mainCombine: CombineContext;
     private shadingCombine: CombineContext;
@@ -69,13 +69,13 @@ export class Engine {
     constructor(mountContainer?: HTMLElement, maxRenderDimension: number = DEFAULT_MAX_RENDER_DIMENSION, sceneConfig?: Partial<SceneConfig>) {
         console.log('🚀 Engine constructor called', { mountContainer, maxRenderDimension, __DEV__ });
         this.maxRenderDimension = maxRenderDimension;
-        
+
         // Apply scene configuration with centralized defaults
         const config: SceneConfig = { ...DEFAULT_SCENE_CONFIG, ...sceneConfig } as SceneConfig;
-        
+
         // Store the config for reference
         this.sceneConfig = config;
-        
+
         // Set instance variables from config
         this.usePixi = config.usePixi;
         this.currentAnimationStage = config.animationStage;
@@ -124,7 +124,7 @@ export class Engine {
         this.mainCombine = createCombinePass(this.app, undefined, this.riveCanvasManager.rtMainRive.getTexture());
         this.shadingCombine = createCombinePass(this.app, undefined, this.riveCanvasManager.rtShadingRive.getTexture());
         this.blurMapCombine = createCombinePass(this.app, undefined, this.riveCanvasManager.rtBlurMapRive.getTexture());
-        
+
         // Label render textures for debugging
         labelRenderTexture(this.mainCombine.rtCombined, 'CombinedMain');
         labelRenderTexture(this.shadingCombine.rtCombined, 'CombinedShading');
@@ -167,7 +167,7 @@ export class Engine {
 
         // Setup Rive canvas layering and event delegation
         setupRiveCanvasLayering(this.riveCanvasManager);
-        
+
         // Create unified scene-level Pixi container (per-scene)
         try {
             const createScene = (config.createScenePixiContainer as any);
@@ -177,29 +177,40 @@ export class Engine {
                 console.log('🎬 Calling createScene function...');
                 const sceneContainer = createScene(this.app, this.inputManager, this);
                 setSceneContainer(this.pixiGraphic, sceneContainer);
+
+                // Attach scene container to app stage at bottom z-index
+                this.app.stage.addChild(sceneContainer);
+                sceneContainer.zIndex = -1000; // Bottom layer
+                console.log('🎬 Scene container attached to app stage at z-index:', sceneContainer.zIndex);
             } else {
                 console.log('🎬 No createScenePixiContainer provided - using empty container');
-                setSceneContainer(this.pixiGraphic, new PIXI.Container());
+                const emptyContainer = new PIXI.Container();
+                setSceneContainer(this.pixiGraphic, emptyContainer);
+                this.app.stage.addChild(emptyContainer);
+                emptyContainer.zIndex = -1000; // Bottom layer
             }
         } catch (error) {
             console.error('🎬 Error creating scene container:', error);
-            setSceneContainer(this.pixiGraphic, new PIXI.Container());
+            const fallbackContainer = new PIXI.Container();
+            setSceneContainer(this.pixiGraphic, fallbackContainer);
+            this.app.stage.addChild(fallbackContainer);
+            fallbackContainer.zIndex = -1000; // Bottom layer
         }
 
         // Build modular pipeline matching the original ordering
         this.pipeline = new RenderPipeline(this.app);
-        
+
         // Pipeline reference will be set in initializePerformanceMonitor after async loading
-        
+
         // Do initial render of scene container to populate Pixi render textures
         console.log('🎬 About to render scene to textures...');
         renderSceneToTextures(this.app, this.pixiGraphic);
         console.log('🎬 Scene rendered to textures');
-        
+
         // Initialize the combined content and register with pipeline
         this.updateCombinedContent();
         this.pipeline.registerResource('rtMainCombined', this.mainCombine.rtCombined);
-        
+
         // Register combined textures for shading and blurmap (following same pattern as rtMain)
         this.updateShadingCombinedContent();
         this.updateBlurMapCombinedContent();
@@ -207,7 +218,7 @@ export class Engine {
         this.pipeline.registerResource('rtBlurMapCombined', this.blurMapCombine.rtCombined);
         // Register Pixi blurmap source texture produced by the scene
         this.pipeline.registerResource('rtBlurMapPixi', this.pixiGraphic.rtBlurMapPixi);
-        
+
         // Note: Individual Rive render textures are no longer registered for debugging
         // Only the combined versions (Pixi + Rive) are used for cleaner debugging
 
@@ -234,14 +245,14 @@ export class Engine {
             cloudOffsetY: config.shadingCloudOffsetY,
         } as any);
         this.pipeline.addPass(shadingPost);
-        
+
         // Blur map post processing (in-place on rtBlurMapCombined)
         const blurMapPost = createBlurMapPostAdapter('blurMapPost', 'rtBlurMapCombined', {
             blurRadius: config.blurMapBlurRadius,
             blurQuality: config.blurMapBlurQuality,
         });
         this.pipeline.addPass(blurMapPost);
-        
+
         // Blob from rtMain -> rtBlob
         const blobPass = createBlobAdapter('blob', 'rtMainCombined', 'rtBlob', SCALE_BLOB, {
             blurRadius: config.blobBlurRadius,
@@ -257,10 +268,10 @@ export class Engine {
             fps: config.wobbleFPS,
         });
         this.pipeline.addPass(wobblePass);
-        
+
         // Check if antialiasing is enabled (any parameter > 0)
         const isAntialiasingEnabled = config.antialiasingStrength > 0 || config.antialiasingQuality > 0 || config.antialiasingSharpenStrength > 0;
-        
+
         // Antialiasing from rtWobble -> rtAntialiasing (only if enabled)
         if (isAntialiasingEnabled) {
             const antialiasingPass = createAntialiasingAdapter('antialiasing', 'rtWobble', 'rtAntialiasing', {
@@ -270,7 +281,7 @@ export class Engine {
             });
             this.pipeline.addPass(antialiasingPass);
         }
-        
+
         // Progressive blur: use rtAntialiasing if enabled, otherwise rtWobble
         const blurredInputKey = isAntialiasingEnabled ? 'rtAntialiasing' : 'rtWobble';
         const blurredPass = createBlurredAdapter('blurred', blurredInputKey, 'rtBlurMapCombined', 'rtBlurred', SCALE_BLURRED, {
@@ -359,6 +370,7 @@ export class Engine {
             this.finalOutputSprite = new PIXI.Sprite();
             this.finalOutputSprite.x = 0;
             this.finalOutputSprite.y = 0;
+            this.finalOutputSprite.interactive = false; // Disable interactivity for RT sprite
             this.app.stage.addChild(this.finalOutputSprite);
             console.log('🎭 Production output sprite created');
         }
@@ -384,7 +396,7 @@ export class Engine {
             console.log(`🖥️ Viewport: ${window.innerWidth}x${window.innerHeight}`);
             console.log(`🎨 WebGL: ${(this.app.renderer as any).gl?.getParameter?.((this.app.renderer as any).gl.VERSION) || 'Unknown'}`);
             console.log(`🔧 Browser: ${navigator.userAgent.split(' ').slice(-2).join(' ')}`);
-            
+
             // Log render texture status
             console.log('🎭 Render Textures Initialized:');
             console.log(`  - Combined Main: ${this.mainCombine.rtCombined.width}x${this.mainCombine.rtCombined.height}`);
@@ -396,7 +408,7 @@ export class Engine {
 
         // Start unified animation loop for scene + pipeline
         this.startAnimationLoop();
-        
+
         // Expose engine globally for development tools only
         if (__DEV__) {
             (window as any).pixiRiveEngine = this;
@@ -410,7 +422,7 @@ export class Engine {
                 this.animationFrameId = requestAnimationFrame(tick);
                 return;
             }
-            
+
             // Render scene-provided layers
             renderSceneToTextures(this.app, this.pixiGraphic);
             // Update scene mouse tracking
@@ -466,19 +478,19 @@ export class Engine {
         cleanupCombinePass(this.blurMapCombine);
         // Clean up Pixi graphic context
         cleanupPixiGraphicContext(this.pixiGraphic);
-        
+
         // Clean up debug system
         cleanupDebugSystem(this.debugSystem);
-        
+
         // Clean up performance monitoring system
         cleanupPerformanceManager(this.performanceManager);
-        
+
         // Clean up input management system
         cleanupInputManager(this.inputManager);
-        
+
         // Clean up resize management system
         cleanupResizeManager(this.resizeManager);
-        
+
         // Clean up Rive canvas manager
         cleanupRiveCanvases(this.riveCanvasManager);
     }
@@ -629,10 +641,10 @@ export class Engine {
     public setAnimationStage(stage: number): void {
         // Update all Rive canvases
         setRiveAnimationStageAll(this.riveCanvasManager, stage);
-        
+
         // Store the current animation stage for Pixi containers to access
         this.currentAnimationStage = stage;
-        
+
         // Notify Pixi containers if they have animation stage handlers
         this.notifyAnimationStageChange(stage);
     }
@@ -681,7 +693,7 @@ export class Engine {
             // Use stored config values for static properties
             riveFileUrl: this.sceneConfig.riveFileUrl,
             overlayImageUrl: this.sceneConfig.overlayImageUrl,
-            
+
             // Rendering scales
             scaleRiveMain: this.sceneConfig.scaleRiveMain,
             scaleRiveShading: this.sceneConfig.scaleRiveShading,
@@ -689,19 +701,19 @@ export class Engine {
             scaleBlob: this.sceneConfig.scaleBlob,
             scaleBlurred: this.sceneConfig.scaleBlurred,
             scaleBlurMapPixi: this.sceneConfig.scaleBlurMapPixi,
-            
+
             // Layer control flags
             useRive: getRiveState(this.riveCanvasManager).useRive,
             usePixi: this.usePixi,
             riveOnTop: getRiveState(this.riveCanvasManager).riveOnTop,
-            
+
             // Animation stage
             animationStage: this.currentAnimationStage,
-            
+
             // PIXI Application settings
             backgroundColor: this.app.renderer.background?.color || this.sceneConfig.backgroundColor,
             powerPreference: this.sceneConfig.powerPreference,
-            
+
             // Get current parameter values from the pipeline passes
             // These will reflect any runtime updates made via slider controls
             ...this.getCurrentPipelineParams(),
@@ -714,7 +726,7 @@ export class Engine {
      */
     private getCurrentPipelineParams(): Partial<SceneConfig> {
         const params: Partial<SceneConfig> = {};
-        
+
         if (!this.pipeline) return params;
 
         // Get blob pass parameters

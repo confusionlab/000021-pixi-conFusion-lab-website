@@ -155,6 +155,7 @@ void main(void) {
     });
 
     const inputSprite = new PIXI.Sprite(sourceTexture);
+    inputSprite.interactive = false;
     inputSprite.filters = [progressiveBlurFilter];
     // Scale down input sprite so the full-resolution source fits the smaller RT
     inputSprite.scale.set(downscale);
@@ -165,6 +166,7 @@ void main(void) {
     });
 
     const outputSprite = new PIXI.Sprite(rtBlurred);
+    outputSprite.interactive = false;
     outputSprite.x = 0;
     outputSprite.y = 0;
     // Upscale back to screen size when displaying/debugging the blurred texture

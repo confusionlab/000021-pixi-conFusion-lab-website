@@ -13,17 +13,17 @@ export interface PixiGraphicContext {
  */
 export function createPixiGraphicContext(app: PIXI.Application): PixiGraphicContext {
     // Create per-layer Pixi render textures (main, shading, blurMapPixi)
-    const rtMainPixi = PIXI.RenderTexture.create({ 
-        width: app.renderer.width, 
-        height: app.renderer.height 
+    const rtMainPixi = PIXI.RenderTexture.create({
+        width: app.renderer.width,
+        height: app.renderer.height
     });
-    const rtShadingPixi = PIXI.RenderTexture.create({ 
-        width: app.renderer.width, 
-        height: app.renderer.height 
+    const rtShadingPixi = PIXI.RenderTexture.create({
+        width: app.renderer.width,
+        height: app.renderer.height
     });
-    const rtBlurMapPixi = PIXI.RenderTexture.create({ 
-        width: app.renderer.width, 
-        height: app.renderer.height 
+    const rtBlurMapPixi = PIXI.RenderTexture.create({
+        width: app.renderer.width,
+        height: app.renderer.height
     });
 
     return {
@@ -41,7 +41,7 @@ export function createPixiGraphicContext(app: PIXI.Application): PixiGraphicCont
 export function setSceneContainer(ctx: PixiGraphicContext, sceneContainer: SceneContainer): void {
     ctx.sceneContainer = sceneContainer;
     console.log('🎨 Scene container set with', sceneContainer.children.length, 'children');
-    
+
     // Log tagged children for debugging
     sceneContainer.children.forEach((child, i) => {
         const name = (child as any).name || '';
@@ -68,7 +68,7 @@ export function renderSceneToTextures(app: PIXI.Application, ctx: PixiGraphicCon
         // Scene container check removed - only event-based logging remains
         return;
     }
-    
+
     const renderSceneLayer = (tag: string, target: PIXI.RenderTexture) => {
         if (!ctx.sceneContainer) {
             // Scene container check removed - only event-based logging remains
@@ -88,7 +88,7 @@ export function renderSceneToTextures(app: PIXI.Application, ctx: PixiGraphicCon
         // Suppress rendering of non-matching nodes' OWN draw while preserving hierarchy traversal
         const originalInternalRender = new Map<any, any>(); // _render overrides
         const originalPublicRender = new Map<any, any>();   // render overrides (fallback)
-        const noop = function() {} as any;
+        const noop = function () { } as any;
 
         const patchNode = (node: PIXI.DisplayObject): void => {
             const anyNode = node as any;
@@ -138,7 +138,7 @@ export function renderSceneToTextures(app: PIXI.Application, ctx: PixiGraphicCon
         app.renderer.render(root, { renderTexture: target, clear: true });
         restoreAll();
     };
-    
+
     // Render scene-provided layers
     renderSceneLayer('main', ctx.rtMainPixi);
     renderSceneLayer('shading', ctx.rtShadingPixi);
@@ -151,21 +151,21 @@ export function renderSceneToTextures(app: PIXI.Application, ctx: PixiGraphicCon
 export function resizePixiGraphicContext(app: PIXI.Application, ctx: PixiGraphicContext): void {
     // Resize unified scene render targets
     ctx.rtMainPixi.destroy(true);
-    ctx.rtMainPixi = PIXI.RenderTexture.create({ 
-        width: app.renderer.width, 
-        height: app.renderer.height 
+    ctx.rtMainPixi = PIXI.RenderTexture.create({
+        width: app.renderer.width,
+        height: app.renderer.height
     });
-    
+
     ctx.rtShadingPixi.destroy(true);
-    ctx.rtShadingPixi = PIXI.RenderTexture.create({ 
-        width: app.renderer.width, 
-        height: app.renderer.height 
+    ctx.rtShadingPixi = PIXI.RenderTexture.create({
+        width: app.renderer.width,
+        height: app.renderer.height
     });
-    
+
     ctx.rtBlurMapPixi.destroy(true);
-    ctx.rtBlurMapPixi = PIXI.RenderTexture.create({ 
-        width: app.renderer.width, 
-        height: app.renderer.height 
+    ctx.rtBlurMapPixi = PIXI.RenderTexture.create({
+        width: app.renderer.width,
+        height: app.renderer.height
     });
 }
 
@@ -191,16 +191,16 @@ interface NamedPIXIObject {
 export interface SceneContainer extends PIXI.Container {
     /** Called by engine to update blur map positioning (optional) */
     updateBlurMapPosition?: () => void;
-    
+
     /** Called by engine to update cursor position (optional) */
     updateCursorPosition?: () => void;
-    
+
     /** Called by engine to update physics (optional) */
     updatePhysics?: () => void;
-    
+
     /** Called by engine when animation stage changes (optional) */
     updateAnimationStage?: (stage: number) => void;
-    
+
     /** Optional parameters object for debugging/tweaking */
     params?: Record<string, any>;
 }

@@ -109,6 +109,7 @@ export function createAntialiasingPass(app: PIXI.Application, sourceTexture: PIX
     });
 
     const inputSprite = new PIXI.Sprite(sourceTexture);
+    inputSprite.interactive = false;
     inputSprite.filters = [antialiasingFilter];
 
     const rtAntialiasing = PIXI.RenderTexture.create({
@@ -117,6 +118,7 @@ export function createAntialiasingPass(app: PIXI.Application, sourceTexture: PIX
     });
 
     const outputSprite = new PIXI.Sprite(rtAntialiasing);
+    outputSprite.interactive = false;
     outputSprite.x = 0;
     outputSprite.y = 0;
 
@@ -135,7 +137,7 @@ export function renderAntialiasingPass(app: PIXI.Application, ctx: AntialiasingP
     if (ctx.inputSprite.texture !== sourceTexture) {
         ctx.inputSprite.texture = sourceTexture;
     }
-    
+
     (ctx.antialiasingFilter.uniforms as any).uStrength = ctx.strength;
     (ctx.antialiasingFilter.uniforms as any).uQuality = ctx.quality;
     (ctx.antialiasingFilter.uniforms as any).uSharpenStrength = ctx.sharpenStrength;

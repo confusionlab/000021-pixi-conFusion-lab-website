@@ -132,6 +132,7 @@ export function createCompositePass(app: PIXI.Application, shadingTexture: PIXI.
     });
 
     const inputSprite = new PIXI.Sprite(shadingTexture);
+    inputSprite.interactive = false;
     inputSprite.filters = [compositeFilter];
 
     const rtComposite = PIXI.RenderTexture.create({
@@ -140,6 +141,7 @@ export function createCompositePass(app: PIXI.Application, shadingTexture: PIXI.
     });
 
     const outputSprite = new PIXI.Sprite(rtComposite);
+    outputSprite.interactive = false;
     outputSprite.x = 0;
     outputSprite.y = 0;
 

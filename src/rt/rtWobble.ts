@@ -57,6 +57,7 @@ export function createWobblePass(app: PIXI.Application, sourceTexture: PIXI.Rend
     });
 
     const inputSprite = new PIXI.Sprite(sourceTexture);
+    inputSprite.interactive = false;
     inputSprite.filters = [wobbleFilter];
 
     const rtWobble = PIXI.RenderTexture.create({
@@ -65,6 +66,7 @@ export function createWobblePass(app: PIXI.Application, sourceTexture: PIXI.Rend
     });
 
     const outputSprite = new PIXI.Sprite(rtWobble);
+    outputSprite.interactive = false;
     outputSprite.x = 0;
     outputSprite.y = 0;
 
@@ -86,18 +88,18 @@ export function renderWobblePass(app: PIXI.Application, ctx: WobblePassContext, 
     if (ctx.inputSprite.texture !== sourceTexture) {
         ctx.inputSprite.texture = sourceTexture;
     }
-    
+
     ctx.frameCount++;
-    
+
     // Calculate frames per phase shift (assuming 60 FPS)
     const framesPerPhaseShift = Math.max(1, Math.round(60 / ctx.fps));
-    
+
     // Update phase shift every n frames
     if (ctx.frameCount - ctx.lastPhaseUpdateFrame >= framesPerPhaseShift) {
         ctx.phaseShift = Math.random() * Math.PI * 2; // Random phase shift 0-2π
         ctx.lastPhaseUpdateFrame = ctx.frameCount;
     }
-    
+
     (ctx.wobbleFilter.uniforms as any).uPhaseShift = ctx.phaseShift;
     (ctx.wobbleFilter.uniforms as any).uStrengthPx = ctx.strengthPx;
     (ctx.wobbleFilter.uniforms as any).uScale = ctx.scale;

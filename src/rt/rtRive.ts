@@ -11,24 +11,25 @@ export class RtRive {
     constructor(app: PIXI.Application, riveCanvas: RiveCanvas) {
         this.app = app;
         this.riveCanvas = riveCanvas;
-        
+
         // Get the Rive canvas element
         const riveCanvasElement = this.riveCanvas.getCanvas();
-        
+
         // Create a texture from the Rive canvas
         this.riveTexture = PIXI.Texture.from(riveCanvasElement);
-        
+
         // Create a render texture with consistent dimensions from PIXI app
         this.riveRenderTexture = PIXI.RenderTexture.create({
             width: app.renderer.width,
             height: app.renderer.height
         });
-        
+
         // Create persistent sprite once to avoid per-frame object creation/destruction
         this.persistentSprite = new PIXI.Sprite(this.riveTexture);
+        this.persistentSprite.interactive = false;
         this.persistentSprite.width = app.renderer.width;
         this.persistentSprite.height = app.renderer.height;
-        
+
         // Texture will be manually updated by the owner before use
     }
 
@@ -37,7 +38,7 @@ export class RtRive {
     public updateTexture(): void {
         try {
             this.riveTexture.update();
-        } catch {}
+        } catch { }
     }
 
     private handleResize(): void {
@@ -47,7 +48,7 @@ export class RtRive {
             width: this.app.renderer.width,
             height: this.app.renderer.height
         });
-        
+
         // Update persistent sprite dimensions to match new render texture size
         this.persistentSprite.width = this.app.renderer.width;
         this.persistentSprite.height = this.app.renderer.height;
@@ -67,7 +68,7 @@ export class RtRive {
             const base = this.riveTexture.baseTexture;
             if (!base || !base.valid || base.width === 0 || base.height === 0) return;
             this.app.renderer.render(this.persistentSprite, { renderTexture: this.riveRenderTexture });
-        } catch {}
+        } catch { }
     }
 
     public cleanup(): void {

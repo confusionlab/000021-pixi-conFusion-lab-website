@@ -23,7 +23,7 @@ export function createDebugSystem(): DebugSystemContext {
  * Initializes the debug system with a PIXI application and optional pipeline.
  */
 export function initializeDebugSystem(
-    app: PIXI.Application, 
+    app: PIXI.Application,
     ctx: DebugSystemContext,
     pipeline?: any,
     renderTextureMonitor?: any,
@@ -61,10 +61,10 @@ export function initializeDebugSystem(
             additionalControls.onDecrementAnimationStage();
             return;
         }
-        
+
         // Debug texture cycling (only works when debug textures are available)
         if (ctx.debugTextures.length === 0) return;
-        
+
         if (e.key === 'ArrowRight') {
             ctx.debugIndex = (ctx.debugIndex + 1) % ctx.debugTextures.length;
             updateDebugDisplay(app, ctx);
@@ -109,7 +109,7 @@ function updateDebugDisplay(app: PIXI.Application, ctx: DebugSystemContext): voi
 
     const selected = ctx.debugTextures[ctx.debugIndex];
     const base = selected && selected.texture ? selected.texture.baseTexture : null;
-    
+
     if (selected && selected.texture && base && base.valid && base.width > 0 && base.height > 0) {
         ctx.debugSprite.texture = selected.texture;
         ctx.debugSprite.width = app.renderer.width;
@@ -136,14 +136,14 @@ export function refreshDebugTextures(
     pipeline?: any
 ): void {
     if (!__DEV__) return;
-    
+
     ctx.debugTextures = [];
-    
+
     // Add combined textures (Pixi + Rive) for main, shading, and blurmap
     ctx.debugTextures.push({ name: 'rtMain (Combined)', texture: mainCombine.rtCombined });
     ctx.debugTextures.push({ name: 'rtShading (Combined)', texture: shadingCombine.rtCombined });
     ctx.debugTextures.push({ name: 'rtBlurMap (Combined)', texture: blurMapCombine.rtCombined });
-    
+
     // Add individual post-processing render textures
     if (pipeline) {
         const fromPipeline = pipeline.getDebugTextures();
@@ -154,10 +154,10 @@ export function refreshDebugTextures(
             if (found) ctx.debugTextures.push(found);
         });
     }
-    
+
     if (!ctx.debugSprite) return;
     if (ctx.debugTextures.length === 0) return;
-    
+
     ctx.debugIndex = ctx.debugTextures.length - 1;
     updateDebugDisplay(app, ctx);
 }
@@ -180,7 +180,7 @@ export function handleDebugResize(
     // Refresh debug textures after resize
     const currentDebugIndex = ctx.debugIndex;
     // Note: refreshDebugTextures will be called by the engine after textures are resized
-    
+
     // Restore the user's debug selection after refresh
     ctx.debugIndex = Math.min(currentDebugIndex, ctx.debugTextures.length - 1);
     if (ctx.debugTextures.length > 0) {
@@ -222,7 +222,7 @@ export function cleanupDebugSystem(ctx: DebugSystemContext): void {
     if (ctx.keydownHandler) {
         document.removeEventListener('keydown', ctx.keydownHandler);
     }
-    
+
     if (__DEV__ && ctx.debugSprite) {
         ctx.debugSprite.destroy();
     }

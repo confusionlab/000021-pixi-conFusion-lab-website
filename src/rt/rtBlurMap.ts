@@ -41,8 +41,10 @@ export function createBlurMapPass(app: PIXI.Application, sourceTexture: PIXI.Ren
 
     // Sprites used for the two-pass process
     const sourceSprite = new PIXI.Sprite(sourceTexture);
+    sourceSprite.interactive = false;
     sourceSprite.filters = [blurFilter];
     const copySprite = new PIXI.Sprite(tempRT);
+    copySprite.interactive = false;
 
     return {
         rtBlurMapCombined: sourceTexture,
@@ -78,7 +80,7 @@ export function renderBlurMapPass(app: PIXI.Application, ctx: BlurMapPassContext
     // Update blur filter with current parameters
     ctx.blurFilter.blur = ctx.blurRadius;
     ctx.blurFilter.quality = ctx.blurQuality;
-    
+
     // Recompute padding in case blur strength/quality changed
     const computePadding = (radius: number, quality: number) => Math.max(2, Math.ceil(radius * Math.max(1, quality)) * 2 + 2);
     ctx.blurFilter.padding = computePadding(ctx.blurRadius, ctx.blurQuality);

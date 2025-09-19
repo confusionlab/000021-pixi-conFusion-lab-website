@@ -62,6 +62,7 @@ export function createBlobPass(app: PIXI.Application, sourceTexture: PIXI.Render
 
     // Create processing sprite and scale down to match low-res RT
     const processingSprite = new PIXI.Sprite(sourceTexture);
+    processingSprite.interactive = false;
     processingSprite.filters = [blurFilter, matteFilter];
     processingSprite.x = 0;
     processingSprite.y = 0;
@@ -81,6 +82,7 @@ export function createBlobPass(app: PIXI.Application, sourceTexture: PIXI.Render
 
     // Sprite to upscale low-res result back to full size
     const outputSprite = new PIXI.Sprite(rtBlobLow);
+    outputSprite.interactive = false;
     outputSprite.x = 0;
     outputSprite.y = 0;
     outputSprite.scale.set(1 / downscale);
@@ -89,13 +91,13 @@ export function createBlobPass(app: PIXI.Application, sourceTexture: PIXI.Render
         outputSprite.texture.baseTexture.scaleMode = PIXI.SCALE_MODES.LINEAR;
     }
 
-    return { 
-        rtBlob, 
-        rtBlobLow, 
-        processingSprite, 
-        outputSprite, 
-        blurFilter, 
-        matteFilter, 
+    return {
+        rtBlob,
+        rtBlobLow,
+        processingSprite,
+        outputSprite,
+        blurFilter,
+        matteFilter,
         downscale,
         blurRadius: effectiveBlurRadius,
         blurQuality: effectiveBlurQuality,
@@ -110,15 +112,15 @@ export function renderBlobPass(app: PIXI.Application, ctx: BlobPassContext, sour
         // RenderTexture extends Texture, so we can assign it directly
         ctx.processingSprite.texture = sourceTexture;
     }
-    
+
     // Update blur filter with current parameters
     ctx.blurFilter.blur = ctx.blurRadius * ctx.downscale;
     ctx.blurFilter.quality = ctx.blurQuality;
-    
+
     // Update matte filter with current parameters
     (ctx.matteFilter.uniforms as any).uThreshold = ctx.matteThreshold;
     (ctx.matteFilter.uniforms as any).uFeather = ctx.matteFeather;
-    
+
     // 1) Render blur+matte at low resolution
     app.renderer.render(ctx.processingSprite, { renderTexture: ctx.rtBlobLow, clear: true });
     // 2) Upscale the low-res result into the full-resolution output RT
