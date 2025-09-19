@@ -28,9 +28,12 @@ function createLinkCircleDemo2Scene(app: PIXI.Application, inputManager: InputMa
 
     const circleRadius = 30;
     const numCircles = 6;
-    const circleFormationRadius = Math.min(app.renderer.width, app.renderer.height) / 2 - circleRadius * 2;
+    const circleFormationMarginFromEdge = 50;
+    const circleFormationRadius = Math.min(app.renderer.width, app.renderer.height) / 2 - circleFormationMarginFromEdge;
+    const hypotenuse = Math.sqrt(Math.pow(app.renderer.width, 2) + Math.pow(app.renderer.height, 2));
     const circleFormationCircles: LinkCircle[] = [];
     const circleFormationMainParent = new PIXI.Container();
+
 
     const centerCircle = new LinkCircle(0, 0, circleRadius, 0xff6b6b, unlinkThreshold, 'Moving Circle');
     container.addChild(centerCircle);
@@ -48,8 +51,8 @@ function createLinkCircleDemo2Scene(app: PIXI.Application, inputManager: InputMa
     for (let i = 0; i < numCircles; i++) {
         const angle = (i / numCircles) * Math.PI * 2;
         const x = 0;
-        const y = Math.sqrt(Math.pow(app.renderer.width, 2) + Math.pow(app.renderer.height, 2)) / 2 + circleRadius;
-        const circle = new LinkCircle(x, y, circleRadius, 0xff6b6b, unlinkThreshold, `C${i}`);
+        const y = hypotenuse / 2 + circleRadius + circleFormationMarginFromEdge;
+        const circle = new LinkCircle(x, y, 0, 0xff6b6b, unlinkThreshold, `C${i}`);
         const circleFormationIndividualParent = new PIXI.Container();
         circleFormationIndividualParent.rotation = angle;
         circleFormationIndividualParent.addChild(circle);
@@ -57,7 +60,7 @@ function createLinkCircleDemo2Scene(app: PIXI.Application, inputManager: InputMa
         circleFormationMainParent.addChild(circleFormationIndividualParent);
     }
 
-    circleFormationMainParent.x = centerX;
+    circleFormationMainParent.x = app.renderer.width - circleFormationRadius - circleFormationMarginFromEdge;
     circleFormationMainParent.y = centerY;
     container.addChild(circleFormationMainParent);
 
@@ -68,10 +71,12 @@ function createLinkCircleDemo2Scene(app: PIXI.Application, inputManager: InputMa
         // Phase 1: Dynamically track centerCircle's global position every frame
         const startX = circle.x;
         const startY = circle.y;
-        tl.to({}, {
+        tl.to(circle, {
+            radius: circleRadius,
             duration: 2,
             ease: 'power4.in',
             onUpdate: function (this: gsap.core.Tween) {
+                circle.setRadius(circle.radius);
                 const parent = circle.parent as PIXI.Container;
                 const global = centerCircle.body.getGlobalPosition();
                 const local = parent.toLocal(global);
