@@ -1,6 +1,7 @@
 import * as PIXI from 'pixi.js';
 import { gsap } from 'gsap';
 import { getGlobalDecayPoints, createDecayPolygon } from './decayCircle';
+import { createTaggedGraphics } from '../rt/rtPixiGraphic';
 
 /**
  * LinkCircle: a circle that links to other LinkCircles on contact and unlinks beyond a threshold.
@@ -26,6 +27,18 @@ export class LinkCircle extends PIXI.Graphics {
      * Whether this circle is interactive and can receive pointer events.
      */
     public interactive: boolean = false;
+    /**
+     * Shading circle radius percentage (0.0-1.0) of the main circle's radius.
+     */
+    public shadingCircleRadiusPercentage: number = 0;
+    /**
+     * Color of the shading circle.
+     */
+    public shadingColor: number = 0x000000;
+    /**
+     * Reference to the shading circle graphics object.
+     */
+    public shadingCircle?: PIXI.Graphics;
 
     constructor(x: number, y: number, radius: number, color: number = 0xffffff, unlinkThreshold: number = 20, id?: string) {
         super();
@@ -65,6 +78,9 @@ export class LinkCircle extends PIXI.Graphics {
         this.body.drawCircle(0, 0, newRadius);
         this.body.endFill();
 
+        // Update shading circle if it exists
+        this.updateShadingCircle();
+
         // Update hit area if interactive
         if (this.interactive) {
             this.updateHitArea();
@@ -97,6 +113,61 @@ export class LinkCircle extends PIXI.Graphics {
         if (this.interactive) {
             this.hitArea = new PIXI.Circle(0, 0, this.radius);
         }
+    }
+
+    /**
+     * Add a shading circle to this LinkCircle.
+     * @param shadingCircleRadiusPercentage - The radius of the shading circle as a decimal percentage (0.0-1.0) of the main circle's radius
+     * @param color - The color of the shading circle
+     */
+    public addShading(shadingCircleRadiusPercentage: number, color: number): void {
+        // Store parameters as public properties
+        this.shadingCircleRadiusPercentage = shadingCircleRadiusPercentage;
+        this.shadingColor = color;
+
+        // Remove existing shading circle if it exists
+        if (this.shadingCircle) {
+            this.removeChild(this.shadingCircle);
+        }
+
+        // Create new shading circle
+        this.shadingCircle = createTaggedGraphics('shading');
+        const shadingRadius = this.radius * shadingCircleRadiusPercentage;
+
+        this.shadingCircle.beginFill(color);
+        this.shadingCircle.drawCircle(0, 0, shadingRadius);
+        this.shadingCircle.endFill();
+
+        this.addChild(this.shadingCircle);
+    }
+
+    /**
+     * Update the shading circle parameters and redraw it.
+     * @param shadingCircleRadiusPercentage - The new radius percentage as decimal (0.0-1.0) (optional)
+     * @param color - The new color (optional)
+     */
+    public updateShadingParameters(shadingCircleRadiusPercentage?: number, color?: number): void {
+        if (shadingCircleRadiusPercentage !== undefined) {
+            this.shadingCircleRadiusPercentage = shadingCircleRadiusPercentage;
+        }
+        if (color !== undefined) {
+            this.shadingColor = color;
+        }
+        this.updateShadingCircle();
+    }
+
+    /**
+     * Update the shading circle to match current parameters and radius.
+     */
+    private updateShadingCircle(): void {
+        if (!this.shadingCircle) return;
+
+        const shadingRadius = this.radius * this.shadingCircleRadiusPercentage;
+
+        this.shadingCircle.clear();
+        this.shadingCircle.beginFill(this.shadingColor);
+        this.shadingCircle.drawCircle(0, 0, shadingRadius);
+        this.shadingCircle.endFill();
     }
 
     /**
