@@ -36,24 +36,63 @@ function interdisciplinary2Scene(app: PIXI.Application, inputManager: InputManag
 
 
     const centerCircle = new LinkCircle(0, 0, circleRadius, 0xff6b6b, unlinkThreshold, 'Moving Circle');
-    centerCircle.addShading(1, 0x00ff1a);
     circleFormationMainParent.addChild(centerCircle);
     centerCircle.enableInteractive();
-    centerCircle.eventMode = 'dynamic';
-    centerCircle.interactive = true;
     centerCircle.on('pointerdown', () => {
-        console.log('Center circle clicked');
         startAnimation();
     });
-    centerCircle.on('pointermove', () => {
-        console.log('Center circle moved');
+    centerCircle.on('pointerover', () => {
+        console.log('Center circle over');
+        gsap.to(centerCircle, {
+            radius: circleRadius * 1.5,
+            duration: 0.3,
+            ease: 'power2.inOut',
+            onUpdate: function () {
+                centerCircle.setRadius(centerCircle.radius);
+            }
+        });
     });
+    centerCircle.on('pointerout', () => {
+        console.log('Center circle out');
+        gsap.to(centerCircle, {
+            radius: circleRadius,
+            duration: 0.3,
+            ease: 'power2.inOut',
+            onUpdate: function () {
+                centerCircle.setRadius(centerCircle.radius);
+            }
+        });
+    });
+
 
     for (let i = 0; i < numCircles; i++) {
         const angle = (i / numCircles) * Math.PI * 2;
         const x = 0;
         const y = hypotenuse / 2 + circleRadius + circleFormationMarginFromEdge;
         const circle = new LinkCircle(x, y, 0, 0xff6b6b, unlinkThreshold, `C${i}`);
+        circle.addShading(3, new PIXI.Color('rgb(74,94,85)').toNumber());
+        circle.enableInteractive();
+        circle.on('pointerover', () => {
+            gsap.to(circle, {
+                radius: circleRadius * 1.5,
+                duration: 0.5,
+                ease: 'power4.inOut',
+                onUpdate: function () {
+                    circle.setRadius(circle.radius);
+                }
+            });
+        });
+        circle.on('pointerout', () => {
+            gsap.to(circle, {
+                radius: circleRadius,
+                duration: 0.5,
+                ease: 'power4.inOut',
+                onUpdate: function () {
+                    circle.setRadius(circle.radius);
+                }
+            });
+        });
+
         const circleFormationIndividualParent = new PIXI.Container();
         circleFormationIndividualParent.rotation = angle;
         circleFormationIndividualParent.addChild(circle);
@@ -108,7 +147,7 @@ function interdisciplinary2Scene(app: PIXI.Application, inputManager: InputManag
     const updateFrame = () => {
         const mouse = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
 
-        circleFormationMainParent.rotation += 0.02;
+        circleFormationMainParent.rotation += 0.01;
 
         lineLinkCircles(container, {
             waistWidth: width,
@@ -218,7 +257,10 @@ const SCENE_CONFIG: SceneConfig = {
     shadingBlurBeforeWarp: DEFAULT_SCENE_CONFIG.shadingBlurBeforeWarp,
     // Cloud gradient background parameters
     shadingUseCloudBackground: DEFAULT_SCENE_CONFIG.shadingUseCloudBackground,
-    shadingCloudColors: DEFAULT_SCENE_CONFIG.shadingCloudColors,
+    shadingCloudColors: [
+        new PIXI.Color('rgb(74,94,85)').toNumber(),
+        new PIXI.Color('rgb(212,221,223)').toNumber()
+    ],
     shadingCloudScale: DEFAULT_SCENE_CONFIG.shadingCloudScale,
     shadingCloudContrast: DEFAULT_SCENE_CONFIG.shadingCloudContrast,
     shadingCloudWarpStrength: DEFAULT_SCENE_CONFIG.shadingCloudWarpStrength,

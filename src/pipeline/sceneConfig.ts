@@ -1,5 +1,5 @@
 // Generalized scene configuration that can be used by any scene
-import type * as PIXI from 'pixi.js';
+import * as PIXI from 'pixi.js';
 import type { InputManagerContext } from './inputManager';
 import type { Engine } from './engine';
 
@@ -7,7 +7,7 @@ export interface SceneConfig {
 	// Rive and overlay URLs
 	riveFileUrl: string;
 	overlayImageUrl: string;
-	
+
 	// Rendering scales for different passes
 	scaleRiveMain: number;
 	scaleRiveShading: number;
@@ -16,15 +16,15 @@ export interface SceneConfig {
 	scaleBlob: number;
 	scaleBlurred: number;
 	scaleBlurMapPixi: number;
-	
+
 	// Layer control flags
 	useRive: boolean;
 	usePixi: boolean;
 	riveOnTop: boolean;
-	
+
 	// Animation stage control (affects both Rive and Pixi)
 	animationStage: number;
-	
+
 	// PIXI Application settings
 	backgroundColor: number;
 	powerPreference: 'high-performance' | 'low-power' | 'default';
@@ -92,67 +92,67 @@ export interface SceneConfig {
 
 // Central default configuration for all scenes and passes
 export const DEFAULT_SCENE_CONFIG: SceneConfig = {
-    // Rive and overlay URLs
-    riveFileUrl: 'https://confusion-lab-graphics.vercel.app/rive/confusion_lab_landing_page.riv',
-    overlayImageUrl: 'https://confusion-lab-graphics.vercel.app/Seamless_01_CompBW.webp',
+	// Rive and overlay URLs
+	riveFileUrl: 'https://confusion-lab-graphics.vercel.app/rive/confusion_lab_landing_page.riv',
+	overlayImageUrl: 'https://confusion-lab-graphics.vercel.app/Seamless_01_CompBW.webp',
 
-    // Rendering scales
-    scaleRiveMain: 0.5,
-    scaleRiveShading: 0.25,
-    scaleRiveBlurMap: 0.25,
-    scaleRiveOverlay: 0.5,
-    scaleBlob: 1,
-    scaleBlurred: 1,
-    scaleBlurMapPixi: 0.25,
+	// Rendering scales
+	scaleRiveMain: 0.5,
+	scaleRiveShading: 0.25,
+	scaleRiveBlurMap: 0.25,
+	scaleRiveOverlay: 0.5,
+	scaleBlob: 1,
+	scaleBlurred: 1,
+	scaleBlurMapPixi: 0.25,
 
-    // Layer control
-    useRive: true,
-    usePixi: true,
-    riveOnTop: false,
-    
-    // Animation stage control
-    animationStage: 1,
+	// Layer control
+	useRive: true,
+	usePixi: true,
+	riveOnTop: false,
 
-    // PIXI Application settings
-    backgroundColor: 0x00ff44,
-    powerPreference: 'high-performance',
+	// Animation stage control
+	animationStage: 1,
 
-    // Blob pass params (match HOME_SCENE_CONFIG from landingPageScene.ts)
-    blobBlurRadius: 20,
-    blobBlurQuality: 12,
-    blobMatteThreshold: 0.25,
-    blobMatteFeather: 0.01,
-    blobDownscale: 0.5,
+	// PIXI Application settings
+	backgroundColor: 0x00ff44,
+	powerPreference: 'high-performance',
 
-    // Wobble pass params (match HOME_SCENE_CONFIG from landingPageScene.ts)
-    wobbleStrengthPx: 2.5,
-    wobbleScale: 0.03,
-    wobbleFPS: 3,
+	// Blob pass params (match HOME_SCENE_CONFIG from landingPageScene.ts)
+	blobBlurRadius: 20,
+	blobBlurQuality: 12,
+	blobMatteThreshold: 0.25,
+	blobMatteFeather: 0.01,
+	blobDownscale: 0.5,
 
-    // Antialiasing pass params (match HOME_SCENE_CONFIG from landingPageScene.ts)
-    antialiasingStrength: 0,
-    antialiasingQuality: 0,
-    antialiasingSharpenStrength: 0,
+	// Wobble pass params (match HOME_SCENE_CONFIG from landingPageScene.ts)
+	wobbleStrengthPx: 2.5,
+	wobbleScale: 0.03,
+	wobbleFPS: 3,
 
-    // Blurred pass params (match HOME_SCENE_CONFIG from landingPageScene.ts)
-    blurredStrength: 45.0,
-    blurredQuality: 3,
-    blurredNoiseGrain: 0.4,
-    blurredGrainSize: 1,
-    blurredGrainFPS: 3,
-    blurredDownscale: 0.4,
+	// Antialiasing pass params (match HOME_SCENE_CONFIG from landingPageScene.ts)
+	antialiasingStrength: 0,
+	antialiasingQuality: 0,
+	antialiasingSharpenStrength: 0,
 
-    // Composite pass params (match HOME_SCENE_CONFIG from landingPageScene.ts)
-    compositeTileSizePx: 320.0,
-    compositeOverlayStrength: 1,
-    compositeBaseMidLift: 0.35,
-    compositeBackgroundColor: 0xffffff,
-    compositeDebugOverlayOnly: false,
-    compositeFps: 3.0,
+	// Blurred pass params (match HOME_SCENE_CONFIG from landingPageScene.ts)
+	blurredStrength: 45.0,
+	blurredQuality: 3,
+	blurredNoiseGrain: 0.4,
+	blurredGrainSize: 1,
+	blurredGrainFPS: 3,
+	blurredDownscale: 0.4,
+
+	// Composite pass params (match HOME_SCENE_CONFIG from landingPageScene.ts)
+	compositeTileSizePx: 320.0,
+	compositeOverlayStrength: 1,
+	compositeBaseMidLift: 0.35,
+	compositeBackgroundColor: 0xffffff,
+	compositeDebugOverlayOnly: false,
+	compositeFps: 3.0,
 
 	// Shading post params (match HOME_SCENE_CONFIG from landingPageScene.ts)
 	shadingBlurRadius: 45,
-	shadingBackgroundColor: 0xBBC2C5,
+	shadingBackgroundColor: new PIXI.Color('rgb(74,94,85)').toNumber(),
 	shadingBlurQuality: 5,
 	// Ink-bleed parameters
 	shadingDisplacementScale: 20,
@@ -162,10 +162,10 @@ export const DEFAULT_SCENE_CONFIG: SceneConfig = {
 	// Cloud gradient background parameters
 	shadingUseCloudBackground: true,
 	shadingCloudColors: [
-		0x4A5E55, // brunswick-green (#364a3dff)
-		0x2b3e30, // brunswick-green-2 (#2b3e30ff)
-		0xa1a8aa, // cadet-gray (#a1a8aaff)
-		0xD4DDDF  // battleship-gray (#798c8aff)
+		new PIXI.Color('rgb(74,94,85)').toNumber(),
+		new PIXI.Color('rgb(43,62,48)').toNumber(),
+		new PIXI.Color('rgb(161,168,170)').toNumber(),
+		new PIXI.Color('rgb(212,221,223)').toNumber()
 	],
 	shadingCloudScale: 400,
 	shadingCloudContrast: 1.0,
@@ -175,7 +175,7 @@ export const DEFAULT_SCENE_CONFIG: SceneConfig = {
 	shadingCloudOffsetX: 0,
 	shadingCloudOffsetY: 0,
 
-    // BlurMap post processing params (match HOME_SCENE_CONFIG from landingPageScene.ts)
-    blurMapBlurRadius: 90,
-    blurMapBlurQuality: 8,
+	// BlurMap post processing params (match HOME_SCENE_CONFIG from landingPageScene.ts)
+	blurMapBlurRadius: 90,
+	blurMapBlurQuality: 8,
 };
