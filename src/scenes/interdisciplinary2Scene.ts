@@ -36,7 +36,7 @@ function interdisciplinary2Scene(app: PIXI.Application, inputManager: InputManag
 
 
     const centerCircle = new LinkCircle(0, 0, circleRadius, 0xff6b6b, unlinkThreshold, 'Moving Circle');
-    container.addChild(centerCircle);
+    circleFormationMainParent.addChild(centerCircle);
     centerCircle.enableInteractive();
     centerCircle.eventMode = 'dynamic';
     centerCircle.interactive = true;
@@ -108,8 +108,6 @@ function interdisciplinary2Scene(app: PIXI.Application, inputManager: InputManag
         const mouse = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
 
         circleFormationMainParent.rotation += 0.02;
-        centerCircle.x = mouse.x;
-        centerCircle.y = mouse.y;
 
         lineLinkCircles(container, {
             waistWidth: width,
