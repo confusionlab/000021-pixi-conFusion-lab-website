@@ -65,21 +65,20 @@ function createLinkCircleDemo2Scene(app: PIXI.Application, inputManager: InputMa
 
     function dropAnimation(circle: LinkCircle) {
         const tl = gsap.timeline();
-        tl.to(circle, {
-            x: () => {
-                const global = centerCircle.getGlobalPosition();
-                const parent = circle.parent as PIXI.Container;
-                const local = parent.toLocal(global);
-                return local.x;
-            },
-            y: () => {
-                const global = centerCircle.getGlobalPosition();
-                const parent = circle.parent as PIXI.Container;
-                const local = parent.toLocal(global);
-                return local.y;
-            },
+        // Phase 1: Dynamically track centerCircle's global position every frame
+        const startX = circle.x;
+        const startY = circle.y;
+        tl.to({}, {
             duration: 1,
             ease: 'power4.in',
+            onUpdate: function (this: gsap.core.Tween) {
+                const parent = circle.parent as PIXI.Container;
+                const global = centerCircle.body.getGlobalPosition();
+                const local = parent.toLocal(global);
+                const eased = (this as any).ratio !== undefined ? (this as any).ratio : this.progress();
+                circle.x = startX + (local.x - startX) * eased;
+                circle.y = startY + (local.y - startY) * eased;
+            },
         }).to(circle, {
             x: 0,
             y: circleFormationRadius,
