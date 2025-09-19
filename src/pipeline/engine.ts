@@ -181,6 +181,8 @@ export class Engine {
                 // Attach scene container to app stage at bottom z-index
                 this.app.stage.addChild(sceneContainer);
                 sceneContainer.zIndex = -1000; // Bottom layer
+                sceneContainer.x = 0;
+                sceneContainer.y = 0;
                 console.log('🎬 Scene container attached to app stage at z-index:', sceneContainer.zIndex);
             } else {
                 console.log('🎬 No createScenePixiContainer provided - using empty container');
@@ -188,6 +190,8 @@ export class Engine {
                 setSceneContainer(this.pixiGraphic, emptyContainer);
                 this.app.stage.addChild(emptyContainer);
                 emptyContainer.zIndex = -1000; // Bottom layer
+                emptyContainer.x = 0;
+                emptyContainer.y = 0;
             }
         } catch (error) {
             console.error('🎬 Error creating scene container:', error);
@@ -195,6 +199,8 @@ export class Engine {
             setSceneContainer(this.pixiGraphic, fallbackContainer);
             this.app.stage.addChild(fallbackContainer);
             fallbackContainer.zIndex = -1000; // Bottom layer
+            fallbackContainer.x = 0;
+            fallbackContainer.y = 0;
         }
 
         // Build modular pipeline matching the original ordering

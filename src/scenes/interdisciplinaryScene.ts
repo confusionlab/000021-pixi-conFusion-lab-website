@@ -31,8 +31,14 @@ function createLinkCircleDemo2Scene(app: PIXI.Application, inputManager: InputMa
     const circleFormationCircles: LinkCircle[] = [];
     const circleFormationMainParent = new PIXI.Container();
 
-    const movingCircle = new LinkCircle(0, 0, circleRadius, 0xff6b6b, unlinkThreshold, 'Moving Circle');
-    container.addChild(movingCircle);
+    const centerCircle = new LinkCircle(0, 0, circleRadius, 0xff6b6b, unlinkThreshold, 'Moving Circle');
+    circleFormationMainParent.addChild(centerCircle);
+    centerCircle.enableInteractive();
+    centerCircle.eventMode = 'dynamic';
+    centerCircle.interactive = true;
+    centerCircle.on('pointerdown', () => {
+        console.log('Center circle clicked');
+    });
 
     for (let i = 0; i < numCircles; i++) {
         const angle = (i / numCircles) * Math.PI * 2;
@@ -63,15 +69,13 @@ function createLinkCircleDemo2Scene(app: PIXI.Application, inputManager: InputMa
     const updateFrame = () => {
         const mouse = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
 
-        movingCircle.x = mouse.x;
-        movingCircle.y = mouse.y;
 
         // circleFormationMainParent.rotation += 0.01;
 
         lineLinkCircles(container, {
             waistWidth: width,
             fillColor: 0xff6b6b,
-            onlyLinkCircles: [movingCircle],
+            onlyLinkCircles: [centerCircle],
         });
     };
 
