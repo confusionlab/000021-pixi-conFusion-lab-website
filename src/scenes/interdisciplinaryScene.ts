@@ -9,6 +9,7 @@ import { getAssetUrl } from '../pipeline/assetUrl';
 import * as PIXI from 'pixi.js';
 import { initSliderControls } from '../dev/sliderControls';
 import { LinkCircle, updateLinks, lineLinkCircles } from '../pixiGraphicComponents/linkCircle';
+import gsap from 'gsap';
 
 declare const __DEV__: boolean;
 
@@ -38,6 +39,7 @@ function createLinkCircleDemo2Scene(app: PIXI.Application, inputManager: InputMa
     centerCircle.interactive = true;
     centerCircle.on('pointerdown', () => {
         console.log('Center circle clicked');
+        startAnimation();
     });
     centerCircle.on('pointermove', () => {
         console.log('Center circle moved');
@@ -60,13 +62,18 @@ function createLinkCircleDemo2Scene(app: PIXI.Application, inputManager: InputMa
     container.addChild(circleFormationMainParent);
 
     // ===== ANIMATION AND INTERACTION =====
-
-    // gsap.to(circleFormationCircles[0], {
-    //     x: circleFormationCircles[0].x + 100,
-    //     y: circleFormationCircles[0].y + 100,
-    //     duration: 1,
-    //     ease: 'power2.inOut',
-    // });
+    function startAnimation() {
+        const tl = gsap.timeline();
+        tl.to(circleFormationCircles[0], {
+            y: 0,
+            duration: 1,
+            ease: 'power4.in',
+        }).to(circleFormationCircles[0], {
+            y: 200,
+            duration: 1,
+            ease: 'power4.out',
+        });
+    }
 
     // Update function for link updates and decay polygons
     const updateFrame = () => {
