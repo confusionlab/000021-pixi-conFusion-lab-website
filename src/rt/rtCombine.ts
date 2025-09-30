@@ -1,5 +1,7 @@
 import * as PIXI from 'pixi.js';
 
+declare const __DEV__: boolean;
+
 /**
  * Helper function to initialize or update the background graphics
  */
@@ -97,6 +99,16 @@ export function updateCombinedContent(
             ctx.spritePixi.height = ctx.rtCombined.height;
             ctx.spritePixi.visible = true;
         } else {
+            // Log warning for debugging when texture is invalid
+            if (__DEV__ && usePixi && ctx.rtPixi) {
+                console.warn('Pixi texture invalid in combine pass:', {
+                    hasTexture: !!tex,
+                    hasBaseTexture: !!base,
+                    isValid: base?.valid,
+                    width: base?.width,
+                    height: base?.height
+                });
+            }
             ctx.spritePixi.texture = PIXI.Texture.EMPTY;
             ctx.spritePixi.visible = false;
         }
@@ -115,6 +127,16 @@ export function updateCombinedContent(
             ctx.spriteRive.height = ctx.rtCombined.height;
             ctx.spriteRive.visible = true;
         } else {
+            // Log warning for debugging when texture is invalid
+            if (__DEV__ && useRive && ctx.rtRive) {
+                console.warn('Rive texture invalid in combine pass:', {
+                    hasTexture: !!tex,
+                    hasBaseTexture: !!base,
+                    isValid: base?.valid,
+                    width: base?.width,
+                    height: base?.height
+                });
+            }
             ctx.spriteRive.texture = PIXI.Texture.EMPTY;
             ctx.spriteRive.visible = false;
         }

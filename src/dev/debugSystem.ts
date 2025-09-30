@@ -140,9 +140,10 @@ export function refreshDebugTextures(
     ctx.debugTextures = [];
 
     // Add combined textures (Pixi + Rive) for main, shading, and blurmap
-    ctx.debugTextures.push({ name: 'rtMain (Combined)', texture: mainCombine.rtCombined });
-    ctx.debugTextures.push({ name: 'rtShading (Combined)', texture: shadingCombine.rtCombined });
-    ctx.debugTextures.push({ name: 'rtBlurMap (Combined)', texture: blurMapCombine.rtCombined });
+    // These names reflect that they show the actual combined content from both sources
+    ctx.debugTextures.push({ name: 'rtMain (Pixi+Rive)', texture: mainCombine.rtCombined });
+    ctx.debugTextures.push({ name: 'rtShading (Pixi+Rive)', texture: shadingCombine.rtCombined });
+    ctx.debugTextures.push({ name: 'rtBlurMap (Pixi+Rive)', texture: blurMapCombine.rtCombined });
 
     // Add individual post-processing render textures
     if (pipeline) {

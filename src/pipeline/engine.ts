@@ -536,8 +536,8 @@ export class Engine {
     private updateBlurMapCombinedContent(): void {
         // Ensure Rive canvas-based texture is up-to-date before composing
         this.riveCanvasManager.rtBlurMapRive.updateTexture();
-        // Get the Pixi blurmap texture from the pipeline
-        const pixiBlurMapTexture = this.pipeline?.getResource('rtBlurMapPixi') as PIXI.RenderTexture;
+        // Get the Pixi blurmap texture from the Pixi graphic context (not pipeline)
+        const pixiBlurMapTexture = this.pixiGraphic.rtBlurMapPixi;
         // Update the combine context with current textures
         this.blurMapCombine.rtPixi = pixiBlurMapTexture;
         this.blurMapCombine.rtRive = this.riveCanvasManager.rtBlurMapRive.getTexture();
