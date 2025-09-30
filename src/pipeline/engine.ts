@@ -118,7 +118,7 @@ export class Engine {
 
         // Ensure overlay canvas is visible and on top of Pixi
         this.riveCanvasManager.canvasOverlayRive.setVisible(true);
-        this.riveCanvasManager.canvasOverlayRive.setZIndex(100);
+        this.riveCanvasManager.canvasOverlayRive.setZIndex(10000);
 
         // Initialize combine passes for merging Pixi and Rive content
         this.mainCombine = createCombinePass(this.app, undefined, this.riveCanvasManager.rtMainRive.getTexture());
