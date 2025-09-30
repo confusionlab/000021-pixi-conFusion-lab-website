@@ -36,7 +36,7 @@ function interdisciplinaryScene(app: PIXI.Application, inputManager: InputManage
     circleFormationMainParent.x = app.renderer.width - circleFormationRadius - circleFormationMarginFromEdge;
     circleFormationMainParent.y = centerY;
 
-    const centerCircle = new LinkCircle(0, 0, circleRadius, 0xff6b6b, unlinkThreshold, 'Moving Circle');
+    const centerCircle = new LinkCircle(0, 0, circleRadius, 0xffffff, unlinkThreshold, 'Moving Circle');
     container.addChild(centerCircle);
     centerCircle.enableInteractive();
     centerCircle.eventMode = 'dynamic';
@@ -53,7 +53,7 @@ function interdisciplinaryScene(app: PIXI.Application, inputManager: InputManage
         const angle = (i / numCircles) * Math.PI * 2;
         const x = 0;
         const y = hypotenuse / 2 + circleRadius + circleFormationMarginFromEdge;
-        const circle = new LinkCircle(x, y, 0, 0xff6b6b, unlinkThreshold, `C${i}`);
+        const circle = new LinkCircle(x, y, 0, 0xffffff, unlinkThreshold, `C${i}`);
         const circleFormationIndividualParent = new PIXI.Container();
         circleFormationIndividualParent.rotation = angle;
         circleFormationIndividualParent.addChild(circle);
@@ -114,7 +114,7 @@ function interdisciplinaryScene(app: PIXI.Application, inputManager: InputManage
 
         lineLinkCircles(container, {
             waistWidth: width,
-            fillColor: 0xff6b6b,
+            fillColor: 0xffffff,
             onlyLinkCircles: [centerCircle],
             minWidthReachThreshold: 100,
         });

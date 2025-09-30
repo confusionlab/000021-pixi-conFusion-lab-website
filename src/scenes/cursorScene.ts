@@ -33,7 +33,7 @@ function createCursorScene(app: PIXI.Application, inputManager: InputManagerCont
     
     // Create cursor-following circle (instant)
     const cursorCircle = createTaggedGraphics('main');
-    cursorCircle.beginFill(0xff0000); // Red color
+    cursorCircle.beginFill(0xffffff); // White color
     cursorCircle.drawCircle(0, 0, cursorCircleRadius);
     cursorCircle.endFill();
     container.addChild(cursorCircle);
@@ -47,7 +47,7 @@ function createCursorScene(app: PIXI.Application, inputManager: InputManagerCont
     
     // Create physics circle (with momentum/inertia)
     const physicsCircle = createTaggedGraphics('main');
-    physicsCircle.beginFill(0x0000ff); // Blue color
+    physicsCircle.beginFill(0xffffff); // White color
     physicsCircle.drawCircle(0, 0, physicsCircleRadius);
     physicsCircle.endFill();
     container.addChild(physicsCircle);
@@ -67,7 +67,7 @@ function createCursorScene(app: PIXI.Application, inputManager: InputManagerCont
     
     // Create line graphics to connect the circles
     const connectionLine = createTaggedGraphics('main');
-    connectionLine.lineStyle(lineThickness, 0x00ff00, 1); // Green line with configurable thickness
+    connectionLine.lineStyle(lineThickness, 0xffffff, 1); // White line with configurable thickness
     container.addChild(connectionLine);
     
     // Update function for cursor circle (instant following)
@@ -93,7 +93,7 @@ function createCursorScene(app: PIXI.Application, inputManager: InputManagerCont
         if (distance < 1e-6) {
             // Still update the connection line for first frame correctness
             connectionLine.clear();
-            connectionLine.lineStyle(lineThickness, 0x00ff00, 1);
+            connectionLine.lineStyle(lineThickness, 0xffffff, 1);
             connectionLine.moveTo(cursorCircle.x, cursorCircle.y);
             connectionLine.lineTo(physicsPosition.x, physicsPosition.y);
             // Maintain current physics position/velocity
@@ -126,7 +126,7 @@ function createCursorScene(app: PIXI.Application, inputManager: InputManagerCont
         
         // Update connection line
         connectionLine.clear();
-        connectionLine.lineStyle(lineThickness, 0x00ff00, 1);
+        connectionLine.lineStyle(lineThickness, 0xffffff, 1);
         connectionLine.moveTo(cursorCircle.x, cursorCircle.y);
         connectionLine.lineTo(physicsCircle.x, physicsCircle.y);
     };

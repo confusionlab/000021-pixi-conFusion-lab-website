@@ -710,9 +710,9 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
                 const midX = (waistDecayA.x + waistDecayB.x) * 0.5;
                 const midY = (waistDecayA.y + waistDecayB.y) * 0.5;
 
-                // Blue line for side A (from waistDecayA to midpoint) — compute GLOBAL corners then convert to LOCAL
+                // White line for side A (from waistDecayA to midpoint) — compute GLOBAL corners then convert to LOCAL
                 const linePolyA = new PIXI.Graphics();
-                linePolyA.beginFill(0x0000ff); // Blue
+                linePolyA.beginFill(0xffffff); // White
 
                 const a1W = { x: waistDecayA.x + perpX * halfWidth, y: waistDecayA.y + perpY * halfWidth };
                 const a2W = { x: waistDecayA.x - perpX * halfWidth, y: waistDecayA.y - perpY * halfWidth };
@@ -731,9 +731,9 @@ export function lineLinkCircles(container: PIXI.Container, options?: {
                 (linePolyA as any)._isDecayLinkPolygon = true;
                 container.addChild(linePolyA);
 
-                // Purple line for side B (from midpoint to waistDecayB)
+                // White line for side B (from midpoint to waistDecayB)
                 const linePolyB = new PIXI.Graphics();
-                linePolyB.beginFill(0x800080); // Purple
+                linePolyB.beginFill(0xffffff); // White
 
                 const b1W = { x: midX + perpX * halfWidth, y: midY + perpY * halfWidth };
                 const b2W = { x: midX - perpX * halfWidth, y: midY - perpY * halfWidth };

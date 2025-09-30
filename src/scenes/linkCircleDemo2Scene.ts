@@ -41,13 +41,13 @@ function createLinkCircleDemo2Scene(app: PIXI.Application, inputManager: InputMa
         const angle = (i / numCircles) * Math.PI * 2;
         const x = centerX + Math.cos(angle) * hexagonRadius;
         const y = centerY + Math.sin(angle) * hexagonRadius;
-        const circle = new LinkCircle(x, y, decayRadius, 0xff6b6b, unlinkThreshold, `H${i}`);
+        const circle = new LinkCircle(x, y, decayRadius, 0xffffff, unlinkThreshold, `H${i}`);
         hexagonCircles.push(circle);
         container.addChild(circle);
     }
 
     // Add center circle
-    const centerCircle = new LinkCircle(centerX, centerY, radiusB, 0x4ecdc4, unlinkThreshold, 'Center');
+    const centerCircle = new LinkCircle(centerX, centerY, radiusB, 0xffffff, unlinkThreshold, 'Center');
     container.addChild(centerCircle);
 
 
@@ -63,7 +63,7 @@ function createLinkCircleDemo2Scene(app: PIXI.Application, inputManager: InputMa
 
         lineLinkCircles(container, {
             waistWidth: width,
-            fillColor: 0xff6b6b,
+            fillColor: 0xffffff,
         });
     };
 

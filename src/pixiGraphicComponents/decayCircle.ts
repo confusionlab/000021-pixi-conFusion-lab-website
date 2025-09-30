@@ -104,7 +104,7 @@ export function getGlobalDecayPoints(p1: Point, p2: Point, r: number, s: number,
  */
 export function createDecayPolygon(
   points: Point[],
-  fillColor: number = 0x00ff00
+  fillColor: number = 0xffffff
 ): PIXI.Graphics {
   const graphics = new PIXI.Graphics();
   

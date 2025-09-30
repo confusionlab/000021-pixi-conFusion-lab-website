@@ -17,9 +17,9 @@ function createSimpleTaggedScene(app: PIXI.Application, inputManager: InputManag
     const centerX = app.renderer.width / 2;
     const centerY = app.renderer.height / 2;
 
-    // Black circle for main
+    // White circle for main
     const mainCircle = createTaggedGraphics('main');
-    mainCircle.beginFill(0x000000);
+    mainCircle.beginFill(0xffffff);
     mainCircle.drawCircle(0, 0, 20);
     mainCircle.endFill();
     mainCircle.x = centerX - 200;

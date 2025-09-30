@@ -33,8 +33,8 @@ function createLinkCircleDemoScene(app: PIXI.Application, inputManager: InputMan
     // ===== ANIMATION AND INTERACTION =====
     
     // Create two LinkCircles
-    const circleA = new LinkCircle(decayStartPoint.x, decayStartPoint.y, decayRadius, 0xff6b6b, unlinkThreshold, 'A');
-    const circleB = new LinkCircle(decayEndPoint.x, decayEndPoint.y, radiusB, 0x4ecdc4, unlinkThreshold, 'B');
+    const circleA = new LinkCircle(decayStartPoint.x, decayStartPoint.y, decayRadius, 0xffffff, unlinkThreshold, 'A');
+    const circleB = new LinkCircle(decayEndPoint.x, decayEndPoint.y, radiusB, 0xffffff, unlinkThreshold, 'B');
     container.addChild(circleB);
     container.addChild(circleA);
     
@@ -51,7 +51,7 @@ function createLinkCircleDemoScene(app: PIXI.Application, inputManager: InputMan
         
         lineLinkCircles(container, {
             waistWidth: width,
-            fillColor: 0xff6b6b,
+            fillColor: 0xffffff,
         });
     };
     

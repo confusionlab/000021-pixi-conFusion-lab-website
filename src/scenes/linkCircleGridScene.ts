@@ -119,7 +119,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         rendererWidth / 2,  // Start at center
         rendererHeight / 2,
         CIRCLE_SIZE * 1.2,  // Slightly larger than grid circles
-        0xff6b6b,           // Red color to distinguish it
+        0xffffff,           // White color to match other circles
         UNLINK_THRESHOLD,
         'movable_circle'
     );
