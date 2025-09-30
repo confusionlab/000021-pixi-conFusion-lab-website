@@ -38,7 +38,7 @@ export function createBlobPass(app: PIXI.Application, sourceTexture: PIXI.Render
     blurFilter.autoFit = false;
     blurFilter.padding = 0;
 
-    // Matte choker filter (threshold alpha after blur)
+    // Matte choker filter (threshold red channel after blur)
     const matteChokerFragment = `
         precision mediump float;
         varying vec2 vTextureCoord;
@@ -47,10 +47,12 @@ export function createBlobPass(app: PIXI.Application, sourceTexture: PIXI.Render
         uniform float uFeather;      // 0..0.2
         void main(void) {
             vec4 color = texture2D(uSampler, vTextureCoord);
+            // Use red channel directly (most performant)
+            float redChannel = color.r;
             // Soft step instead of hard cutoff
             float alpha = smoothstep(uThreshold - uFeather,
                                    uThreshold + uFeather,
-                                   color.a);
+                                   redChannel);
             // Make RGB black, keep alpha
             gl_FragColor = vec4(0.0, 0.0, 0.0, alpha);
         }
