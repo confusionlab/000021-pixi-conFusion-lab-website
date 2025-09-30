@@ -176,17 +176,17 @@ const SCENE_CONFIG: SceneConfig = {
     backgroundColor: DEFAULT_SCENE_CONFIG.backgroundColor,
     powerPreference: DEFAULT_SCENE_CONFIG.powerPreference,
 
-    // Blob pass params (affects blur effect)
-    blobBlurRadius: DEFAULT_SCENE_CONFIG.blobBlurRadius,
-    blobBlurQuality: DEFAULT_SCENE_CONFIG.blobBlurQuality,
-    blobMatteThreshold: DEFAULT_SCENE_CONFIG.blobMatteThreshold,
-    blobMatteFeather: DEFAULT_SCENE_CONFIG.blobMatteFeather,
+    // Blob Pass Configuration
+    blobBlurRadius: 0,
+    blobBlurQuality: 1,
+    blobMatteThreshold: 0.25,
+    blobMatteFeather: 0,
     blobDownscale: DEFAULT_SCENE_CONFIG.blobDownscale,
 
-    // Wobble pass params (adds subtle movement)
-    wobbleStrengthPx: DEFAULT_SCENE_CONFIG.wobbleStrengthPx,
-    wobbleScale: DEFAULT_SCENE_CONFIG.wobbleScale,
-    wobbleFPS: DEFAULT_SCENE_CONFIG.wobbleFPS,
+    // Wobble Pass Configuration
+    wobbleStrengthPx: 0,
+    wobbleScale: 0.01,
+    wobbleFPS: 0,
 
     // Antialiasing pass params
     antialiasingStrength: DEFAULT_SCENE_CONFIG.antialiasingStrength,

@@ -8,6 +8,7 @@ import { cssToRenderer } from '../pipeline/inputManager';
 import { getAssetUrl } from '../pipeline/assetUrl';
 import * as PIXI from 'pixi.js';
 import { initSliderControls } from '../dev/sliderControls';
+import { createDynamicBlurMap, type DynamicBlurMapInstance } from '../pixiGraphicComponents/dynamicBlurMap';
 
 declare const __DEV__: boolean;
 
@@ -22,6 +23,23 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // ===== SCENE PARAMETERS =====
     // Customize these values to create your fluid scene
     
+    // ===== CREATE DYNAMIC BLUR MAP =====
+    const dynamicBlurMap: DynamicBlurMapInstance = createDynamicBlurMap({
+        blurCircleCount: 12,
+        blurCircleSpeed: 1.0,
+        focusCircleSize: 100,
+        blurCircleSize: 120,
+        blurCircleWiggleRange: 60,
+        blurCircleRadius: 85,
+        blurAnimationRange: 800,
+        blurAnimationEase: "sine.inOut",
+        rendererWidth: app.renderer.width,
+        rendererHeight: app.renderer.height
+    });
+    
+    // Add the dynamic blur map container to the scene
+    container.addChild(dynamicBlurMap.container);
+    
     // ===== CREATE GRAPHICS =====
     // Add your fluid graphics here
     
@@ -30,6 +48,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Example update function
     const updateFrame = () => {
         const mouse = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
+        
+        // Update dynamic blur map with mouse position
+        dynamicBlurMap.updateDynamicBlurMap(mouse.x, mouse.y);
         
         // Add your fluid update logic here
     };
@@ -83,17 +104,17 @@ const SCENE_CONFIG: SceneConfig = {
     backgroundColor: DEFAULT_SCENE_CONFIG.backgroundColor,
     powerPreference: DEFAULT_SCENE_CONFIG.powerPreference,
     
-    // Blob pass params (affects blur effect)
-    blobBlurRadius: DEFAULT_SCENE_CONFIG.blobBlurRadius,
-    blobBlurQuality: DEFAULT_SCENE_CONFIG.blobBlurQuality,
-    blobMatteThreshold: DEFAULT_SCENE_CONFIG.blobMatteThreshold,
-    blobMatteFeather: DEFAULT_SCENE_CONFIG.blobMatteFeather,
+    // Blob Pass Configuration
+    blobBlurRadius: 0,
+    blobBlurQuality: 1,
+    blobMatteThreshold: 0.25,
+    blobMatteFeather: 0,
     blobDownscale: DEFAULT_SCENE_CONFIG.blobDownscale,
     
-    // Wobble pass params (adds subtle movement)
-    wobbleStrengthPx: DEFAULT_SCENE_CONFIG.wobbleStrengthPx,
-    wobbleScale: DEFAULT_SCENE_CONFIG.wobbleScale,
-    wobbleFPS: DEFAULT_SCENE_CONFIG.wobbleFPS,
+   // Wobble Pass Configuration
+   wobbleStrengthPx: 0,
+   wobbleScale: 0.01,
+   wobbleFPS: 0,
     
     // Antialiasing pass params
     antialiasingStrength: DEFAULT_SCENE_CONFIG.antialiasingStrength,
