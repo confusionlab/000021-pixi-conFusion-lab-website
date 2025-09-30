@@ -4,6 +4,7 @@ export interface DebugSystemContext {
     debugTextures: { name: string; texture: PIXI.Texture }[];
     debugIndex: number;
     debugSprite?: PIXI.Sprite;
+    debugBackground?: PIXI.Graphics;
     keydownHandler?: (e: KeyboardEvent) => void;
 }
 
@@ -15,6 +16,7 @@ export function createDebugSystem(): DebugSystemContext {
         debugTextures: [],
         debugIndex: 0,
         debugSprite: undefined,
+        debugBackground: undefined,
         keydownHandler: undefined,
     };
 }
@@ -45,10 +47,21 @@ export function initializeDebugSystem(
 ): void {
     if (!__DEV__) return;
 
+    // Create debug background (opaque background to hide scene container)
+    ctx.debugBackground = new PIXI.Graphics();
+    ctx.debugBackground.beginFill(0x224f53);
+    ctx.debugBackground.drawRect(0, 0, app.renderer.width, app.renderer.height);
+    ctx.debugBackground.endFill();
+    ctx.debugBackground.x = 0;
+    ctx.debugBackground.y = 0;
+    ctx.debugBackground.zIndex = -500; // Between scene container (-1000) and debug sprite (0)
+    app.stage.addChild(ctx.debugBackground);
+
     // Create debug sprite
     ctx.debugSprite = new PIXI.Sprite();
     ctx.debugSprite.x = 0;
     ctx.debugSprite.y = 0;
+    ctx.debugSprite.zIndex = 0; // Above debug background
     app.stage.addChild(ctx.debugSprite);
 
     // Setup keyboard event handler
@@ -172,6 +185,14 @@ export function handleDebugResize(
     shouldRestoreVisibility: boolean
 ): void {
     if (!__DEV__) return;
+
+    // Resize debug background to match new renderer dimensions
+    if (ctx.debugBackground) {
+        ctx.debugBackground.clear();
+        ctx.debugBackground.beginFill(0x000000);
+        ctx.debugBackground.drawRect(0, 0, app.renderer.width, app.renderer.height);
+        ctx.debugBackground.endFill();
+    }
 
     // Temporarily hide debug sprite to avoid rendering a destroyed texture during resize
     if (ctx.debugSprite) {
