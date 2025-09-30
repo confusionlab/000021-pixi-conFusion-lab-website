@@ -8,7 +8,7 @@ export interface DynamicBlurMapConfig {
     focusCircleSize: number;
     blurCircleSize: number;
     blurCircleWiggleRange: number;
-    blurCircleRadius?: number;
+    blurCircleDistributionMarginFromScreen?: number;
     blurAnimationRange?: number;
     blurAnimationEase?: string;
     rendererWidth: number;
@@ -25,7 +25,7 @@ export interface DynamicBlurMapInstance {
         focusCircleSize: number;
         blurCircleSize: number;
         blurCircleWiggleRange: number;
-        blurCircleRadius: number;
+        blurCircleDistributionMarginFromScreen: number;
         blurAnimationRange: number;
         blurAnimationEase: string;
     };
@@ -47,7 +47,7 @@ export function createDynamicBlurMap(config: DynamicBlurMapConfig): DynamicBlurM
         focusCircleSize,
         blurCircleSize,
         blurCircleWiggleRange,
-        blurCircleRadius = 85,
+        blurCircleDistributionMarginFromScreen = 85,
         blurAnimationRange = 800,
         blurAnimationEase = "sine.inOut",
         rendererWidth,
@@ -66,7 +66,7 @@ export function createDynamicBlurMap(config: DynamicBlurMapConfig): DynamicBlurM
 
     for (let i = 0; i < blurCircleCount; i++) {
         // Generate evenly distributed positions across the entire screen
-        const margin = blurCircleRadius;
+        const margin = blurCircleDistributionMarginFromScreen;
         const availableWidth = rendererWidth - 2 * margin;
         const availableHeight = rendererHeight - 2 * margin;
 
@@ -148,7 +148,7 @@ export function createDynamicBlurMap(config: DynamicBlurMapConfig): DynamicBlurM
         focusCircleSize,
         blurCircleSize,
         blurCircleWiggleRange,
-        blurCircleRadius,
+        blurCircleDistributionMarginFromScreen,
         blurAnimationRange,
         blurAnimationEase
     };

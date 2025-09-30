@@ -30,7 +30,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         focusCircleSize: 100,
         blurCircleSize: 120,
         blurCircleWiggleRange: 60,
-        blurCircleRadius: 85,
+        blurCircleDistributionMarginFromScreen: 85,
         blurAnimationRange: 800,
         blurAnimationEase: "sine.inOut",
         rendererWidth: app.renderer.width,
