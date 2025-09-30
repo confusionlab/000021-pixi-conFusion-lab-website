@@ -122,7 +122,7 @@ const SCENE_CONFIG: SceneConfig = {
     antialiasingSharpenStrength: DEFAULT_SCENE_CONFIG.antialiasingSharpenStrength,
     
     // Blurred pass params (adds film grain and blur)
-    blurredStrength: 40,
+    blurredStrength: DEFAULT_SCENE_CONFIG.blurredStrength,
     blurredQuality: DEFAULT_SCENE_CONFIG.blurredQuality,
     blurredNoiseGrain: DEFAULT_SCENE_CONFIG.blurredNoiseGrain,
     blurredGrainSize: DEFAULT_SCENE_CONFIG.blurredGrainSize,
