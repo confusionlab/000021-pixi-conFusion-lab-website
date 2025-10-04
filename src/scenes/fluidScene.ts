@@ -9,6 +9,7 @@ import { getAssetUrl } from '../pipeline/assetUrl';
 import * as PIXI from 'pixi.js';
 import { initSliderControls } from '../dev/sliderControls';
 import { createDynamicBlurMap, type DynamicBlurMapInstance } from '../pixiGraphicComponents/dynamicBlurMap';
+import { LinkCircle, updateLinks, lineLinkCircles } from '../pixiGraphicComponents/linkCircle';
 
 declare const __DEV__: boolean;
 
@@ -32,6 +33,14 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // ===== SCENE PARAMETERS =====
     // Customize these values to create your fluid scene
     
+    // LinkCircle demo parameters (from linkCircleDemoScene)
+    const decayRadius = 100; // radius for circle A
+    const decayStartPoint = { x: centerX, y: centerY };
+    const radiusB = 25; // smaller circle for waist shift
+    const decayEndPoint = { x: centerX + 500, y: centerY }; // ensure touching
+    const width = 8; // waist width
+    const unlinkThreshold = 300;
+    
     // ===== CREATE DYNAMIC BLUR MAP =====
     const dynamicBlurMap: DynamicBlurMapInstance = createDynamicBlurMap({
         blurCircleCount: 12,
@@ -49,6 +58,13 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Add the dynamic blur map container to the scene
     container.addChild(dynamicBlurMap.container);
     
+    // ===== CREATE LINK CIRCLES =====
+    // Create two LinkCircles (from linkCircleDemoScene)
+    const circleA = new LinkCircle(decayStartPoint.x, decayStartPoint.y, decayRadius, 0xffffff, unlinkThreshold, 'A');
+    const circleB = new LinkCircle(decayEndPoint.x, decayEndPoint.y, radiusB, 0xffffff, unlinkThreshold, 'B');
+    container.addChild(circleB);
+    container.addChild(circleA);
+    
     // ===== CREATE GRAPHICS =====
     // Add your fluid graphics here
     
@@ -60,6 +76,18 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         
         // Update dynamic blur map with mouse position
         dynamicBlurMap.updateDynamicBlurMap(mouse.x, mouse.y);
+        
+        // Make circleB follow mouse cursor (from linkCircleDemoScene)
+        if (mouse.x !== undefined && mouse.y !== undefined) {
+            circleB.x = mouse.x;
+            circleB.y = mouse.y;
+        }
+        
+        // Update link circles
+        lineLinkCircles(container, {
+            waistWidth: width,
+            fillColor: 0xffffff,
+        });
         
         // Add your fluid update logic here
     };
