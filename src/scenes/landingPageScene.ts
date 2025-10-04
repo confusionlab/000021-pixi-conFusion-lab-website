@@ -17,6 +17,15 @@ function createSimpleTaggedScene(app: PIXI.Application, inputManager: InputManag
     const centerX = app.renderer.width / 2;
     const centerY = app.renderer.height / 2;
 
+    // Enable interactive mode to receive pointer events
+    container.interactive = true;
+
+    // Add click event listener to advance animation stage
+    container.on('pointerdown', (event: PIXI.FederatedPointerEvent) => {
+        console.log('🎬 Container clicked - advancing animation stage');
+        engine.setAnimationStage(engine.getAnimationStage() + 1);
+    });
+
     // White circle for main
     const mainCircle = createTaggedGraphics('main');
     mainCircle.beginFill(0xffffff);

@@ -16,6 +16,15 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     console.log('🎬 Creating fluid scene with renderer size:', app.renderer.width, 'x', app.renderer.height);
     const container = createTaggedContainer('fluid-scene');
     
+    // Enable interactive mode to receive pointer events
+    container.interactive = true;
+
+    // Add click event listener to advance animation stage
+    container.on('pointerdown', (event: PIXI.FederatedPointerEvent) => {
+        console.log('🎬 Fluid scene clicked - advancing animation stage');
+        engine.setAnimationStage(engine.getAnimationStage() + 1);
+    });
+    
     // Get renderer center for positioning
     const centerX = app.renderer.width / 2;
     const centerY = app.renderer.height / 2;
@@ -80,7 +89,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
 // Customize this configuration for your fluid scene's needs
 const SCENE_CONFIG: SceneConfig = {
     // Rive and overlay URLs
-    riveFileUrl: getAssetUrl('rive/Fluid.riv'),
+    riveFileUrl: getAssetUrl('rive/new_landing.riv'),
     overlayImageUrl: getAssetUrl('Seamless_01_CompBW.jpeg'),
     
     // Rendering scales for different passes
