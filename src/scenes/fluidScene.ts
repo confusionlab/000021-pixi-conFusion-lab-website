@@ -10,6 +10,7 @@ import * as PIXI from 'pixi.js';
 import { initSliderControls } from '../dev/sliderControls';
 import { createDynamicBlurMap, type DynamicBlurMapInstance } from '../pixiGraphicComponents/dynamicBlurMap';
 import { LinkCircle, updateLinks, lineLinkCircles } from '../pixiGraphicComponents/linkCircle';
+import { gsap } from 'gsap';
 
 declare const __DEV__: boolean;
 
@@ -34,7 +35,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Customize these values to create your fluid scene
     
     // LinkCircle demo parameters (from linkCircleDemoScene)
-    const decayRadius = 100; // radius for circle A
+    const decayRadius = 120; // radius for circle A
     const decayStartPoint = { x: centerX, y: centerY };
     const radiusB = 25; // smaller circle for waist shift
     const decayEndPoint = { x: centerX + 500, y: centerY }; // ensure touching
@@ -98,8 +99,26 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Animation stage handler - responds to animationStage changes
     container.updateAnimationStage = (stage: number) => {
         console.log('🎬 Fluid animation stage changed to:', stage);
-        // Add your custom fluid animation stage logic here
-        // You can access stage values: 1, 2, 3, etc.
+        
+        // When animation stage reaches 2, animate both circles to scale 0
+        if (stage === 2) {
+            console.log('🎬 Animating circles to scale 0 with GSAP');
+            
+            // Animate both circles to scale 0 using GSAP
+            gsap.to(circleA.scale, {
+                x: 0,
+                y: 0,
+                duration: 1.0,
+                ease: "power2.inOut"
+            });
+            
+            gsap.to(circleB.scale, {
+                x: 0,
+                y: 0,
+                duration: 1.0,
+                ease: "power2.inOut"
+            });
+        }
     };
     
     // ===== INITIALIZATION =====
