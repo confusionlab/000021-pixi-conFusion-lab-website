@@ -100,7 +100,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     container.updateAnimationStage = (stage: number) => {
         console.log('🎬 Fluid animation stage changed to:', stage);
         
-        // When animation stage reaches 2, animate both circles to scale 0
+        // When animation stage reaches 2, animate both circles to scale 0 and trigger Webflow interaction
         if (stage === 2) {
             console.log('🎬 Animating circles to scale 0 with GSAP');
             
@@ -118,6 +118,15 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 duration: 1.0,
                 ease: "power2.inOut"
             });
+            
+            // Trigger Webflow interaction
+            const wfIx = (window as any).Webflow?.require("ix3");
+            if (wfIx) {
+                console.log('🎬 Triggering Webflow interaction: show-landing-text');
+                wfIx.emit("show-landing-text");
+            } else {
+                console.warn('🎬 Webflow ix3 not available');
+            }
         }
     };
     
