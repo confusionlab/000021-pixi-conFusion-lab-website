@@ -1,4 +1,5 @@
 import * as PIXI from 'pixi.js';
+import { initDevtools } from '@pixi/devtools';
 import { RenderPipeline, createBlobAdapter, createBlurredAdapter, createShadingPostAdapter, createCompositeAdapter, createWobbleAdapter, createAntialiasingAdapter, createBlurMapPostAdapter } from './renderAdapters';
 import type { ShadingPassContext } from '../rt/rtShading';
 import type { CombineContext } from '../rt/rtCombine';
@@ -90,6 +91,65 @@ export class Engine {
             autoDensity: false, // Disable auto density to maintain consistent sizing
             powerPreference: config.powerPreference,
         });
+
+        // Initialize PixiJS devtools in development mode
+        // Delay initialization to ensure renderer is fully ready
+        if (__DEV__) {
+            // Initialize devtools after the first render to ensure everything is ready
+            const initializeDevtools = () => {
+                try {
+                    // Additional safety checks for the renderer
+                    const renderer = this.app.renderer as any;
+                    if (renderer && 
+                        renderer.gl && 
+                        renderer.batch && 
+                        this.app.stage) {
+                        
+                        console.log('🛠️ Initializing PixiJS devtools...');
+                        
+                        // Try with stage and renderer properties first
+                        initDevtools({ 
+                            stage: this.app.stage, 
+                            renderer: this.app.renderer 
+                        });
+                        
+                        console.log('🛠️ PixiJS devtools initialized successfully');
+                        return true;
+                    } else {
+                        console.warn('⚠️ PixiJS devtools: Renderer components not ready:', {
+                            renderer: !!renderer,
+                            gl: !!(renderer && renderer.gl),
+                            batch: !!(renderer && renderer.batch),
+                            stage: !!this.app.stage
+                        });
+                        return false;
+                    }
+                } catch (error) {
+                    console.warn('⚠️ Failed to initialize PixiJS devtools:', error);
+                    return false;
+                }
+            };
+
+            // Try initialization after a delay, and retry if needed
+            let attempts = 0;
+            const maxAttempts = 5;
+            const tryInit = () => {
+                attempts++;
+                if (initializeDevtools()) {
+                    return; // Success
+                }
+                
+                if (attempts < maxAttempts) {
+                    console.log(`🛠️ PixiJS devtools: Retry attempt ${attempts}/${maxAttempts}`);
+                    setTimeout(tryInit, 200 * attempts); // Increasing delay
+                } else {
+                    console.warn('⚠️ PixiJS devtools: Max attempts reached, giving up');
+                }
+            };
+
+            // Start trying after a short delay
+            setTimeout(tryInit, 100);
+        }
 
         // Use scale values from scene configuration
         const SCALE_RIVE_MAIN = config.scaleRiveMain;
