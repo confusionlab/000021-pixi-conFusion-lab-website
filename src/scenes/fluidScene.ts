@@ -81,22 +81,41 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // ===== CREATE OVERLAY TEST =====
     // Test the new overlay functionality with a circle
     
-    // Create a test overlay circle with dashed outline
+    // Create a test overlay circle with dashed outline (will be redrawn each frame)
     const overlayCircle = createTaggedGraphics('overlay');
-    
-    // Create dashed line instance
-    const dashLine = new DashLine(overlayCircle, {
-        dash: [10, 20], // 20px dash, 10px gap
-        width: 1.5,
-        color: 0x000000,
-        useTexture: true
-    });
-    
-    // Draw dashed circle at origin, radius 200
-    dashLine.drawCircle(0, 0, 200);
-    
-    // Add the overlay circle to the overlay container
     circleA.body.addChild(overlayCircle);
+    
+    // GSAP-animated dash pattern state
+    const dashState = {
+        dashLength: 0,  // Start with no dash (invisible)
+        gapLength: 20   // Fixed gap length
+    };
+    
+    // Track whether we're inside the radius to avoid retriggering animation
+    let wasInsideRadius = false;
+    
+    // Function to redraw the dashed circle with current dash pattern
+    const redrawDashedCircle = () => {
+        // Clear previous drawing
+        overlayCircle.clear();
+        
+        // Create new DashLine instance with current animated pattern
+        // PERFORMANCE NOTE: useTexture:false is faster for animated dashes since
+        // texture caching doesn't work with changing dash values
+        const dashLine = new DashLine(overlayCircle, {
+            dash: [dashState.dashLength, dashState.gapLength],
+            width: 1.5,
+            color: 0x000000,
+            useTexture: false // Faster for animated patterns
+        });
+        
+        // Draw dashed circle with fewer points for better performance
+        // 40 points instead of default 80 (still looks smooth for a circle)
+        dashLine.drawCircle(0, 0, 200, 40);
+    };
+    
+    // Initial draw
+    redrawDashedCircle();
     
     // ===== CREATE OVERLAY TEXT =====
     // // Create "confusion lab" text for the overlay
@@ -154,6 +173,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const updateFrame = () => {
         const mouse = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
         
+        // Note: Dashed circle is redrawn by GSAP's onUpdate callback during animation
+        // No need to redraw every frame - saves performance!
+        
         // Update dynamic blur map with mouse position
         dynamicBlurMap.updateDynamicBlurMap(mouse.x, mouse.y);
         
@@ -188,6 +210,27 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         const dy = circleB.y - circleA.y;
         const distance = Math.sqrt(dx * dx + dy * dy);
         const isWithinRadius = distance < decayRadius;
+        
+        // Animate dash pattern when entering/exiting the radius
+        if (isWithinRadius && !wasInsideRadius) {
+            // Just entered the radius - animate dash from [0,20] to [10,20]
+            gsap.to(dashState, {
+                dashLength: 10,
+                duration: 0.6,
+                ease: "power2.out",
+                onUpdate: redrawDashedCircle
+            });
+            wasInsideRadius = true;
+        } else if (!isWithinRadius && wasInsideRadius) {
+            // Just exited the radius - animate dash from [10,20] to [0,20]
+            gsap.to(dashState, {
+                dashLength: 0,
+                duration: 0.6,
+                ease: "power2.in",
+                onUpdate: redrawDashedCircle
+            });
+            wasInsideRadius = false;
+        }
         
         // Toggle label visibility based on proximity
         if (isWithinRadius && isLabelVisible) {
