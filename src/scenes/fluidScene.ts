@@ -13,6 +13,7 @@ import { LinkCircle, updateLinks, lineLinkCircles } from '../pixiGraphicComponen
 import { createText, type TextUtilityInstance } from '../pixiGraphicComponents/textUtility';
 import { createLinedLabel, type LinedLabelInstance } from '../pixiGraphicComponents/linedLabel';
 import { gsap } from 'gsap';
+import { DashLine } from 'pixi-dashed-line';
 
 declare const __DEV__: boolean;
 
@@ -80,14 +81,22 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // ===== CREATE OVERLAY TEST =====
     // Test the new overlay functionality with a circle
     
-    // // Create a test overlay circle with no fill and black outline
-    // const overlayCircle = createTaggedGraphics('overlay');
-    // overlayCircle.lineStyle(2, 0x000000, 1.0); // 5px BLACK outline, fully opaque
-    // overlayCircle.drawCircle(0, 0, 200); // Circle at origin, radius 200 (will be positioned by container)
-    // overlayCircle.endFill(); // No fill
+    // Create a test overlay circle with dashed outline
+    const overlayCircle = createTaggedGraphics('overlay');
     
-    // // Add the overlay circle to the overlay container
-    // overlayContainer.addChild(overlayCircle);
+    // Create dashed line instance
+    const dashLine = new DashLine(overlayCircle, {
+        dash: [10, 20], // 20px dash, 10px gap
+        width: 1.5,
+        color: 0x000000,
+        useTexture: true
+    });
+    
+    // Draw dashed circle at origin, radius 200
+    dashLine.drawCircle(0, 0, 200);
+    
+    // Add the overlay circle to the overlay container
+    circleA.body.addChild(overlayCircle);
     
     // ===== CREATE OVERLAY TEXT =====
     // // Create "confusion lab" text for the overlay
