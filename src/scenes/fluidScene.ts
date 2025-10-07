@@ -177,6 +177,26 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             isLabelVisible = false;
         } else if (!isWithinRadius && !isLabelVisible) {
             // Circle B is outside circle A's radius - turn on label
+            
+            // Determine which quadrant circle B is in relative to circle A
+            const isRight = circleB.x > circleA.x;
+            const isUp = circleB.y < circleA.y;
+            
+            // Set label direction based on quadrant to point away from center
+            // Upper right quadrant: point right and up
+            // Upper left quadrant: point left and up  
+            // Lower left quadrant: point left and down
+            // Lower right quadrant: point right and down
+            const targetDirectionX = isRight ? 'right' : 'left';
+            const targetDirectionY = isUp ? 'up' : 'down';
+            
+            // Try to set the direction (respects autoDirection constraints)
+            linedLabel.toggleDirection({
+                directionX: targetDirectionX,
+                directionY: targetDirectionY
+            });
+            
+            // Turn on label visibility
             linedLabel.toggleVisibility(true);
             isLabelVisible = true;
         }

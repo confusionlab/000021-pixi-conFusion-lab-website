@@ -32,6 +32,11 @@ export interface LinedLabelToggleOptions {
     stagger?: number;
 }
 
+export interface LinedLabelDirectionOptions {
+    directionX?: 'left' | 'right';
+    directionY?: 'up' | 'down';
+}
+
 export interface LinedLabelInstance {
     container: SceneContainer;
     textUtility: TextUtilityInstance;
@@ -39,6 +44,7 @@ export interface LinedLabelInstance {
     updateText: (newText: string) => void;
     updateAutoDirection: (labelGlobalX: number, labelGlobalY: number) => void;
     toggleVisibility: (visible: boolean, options?: LinedLabelToggleOptions) => void;
+    toggleDirection: (options?: LinedLabelDirectionOptions) => boolean;
     destroy: () => void;
 }
 
@@ -388,6 +394,86 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
         }
     };
 
+    const toggleDirection = (options: LinedLabelDirectionOptions = {}): boolean => {
+        const { directionX: newDirectionX, directionY: newDirectionY } = options;
+        
+        // Determine what the target directions would be
+        const targetDirectionX = newDirectionX ?? directionX;
+        const targetDirectionY = newDirectionY ?? directionY;
+        
+        // If no change, return true (success, no blocking)
+        if (targetDirectionX === directionX && targetDirectionY === directionY) {
+            return true;
+        }
+        
+        // If autoDirection is enabled, check if the new direction would be valid
+        if (autoDirection && rendererWidth !== undefined && rendererHeight !== undefined) {
+            const globalX = container.x;
+            const globalY = container.y;
+            
+            const measuredTextWidth = Math.max(textUtility.textObject.width, text.length * 8);
+            const measuredTextHeight = Math.max(textUtility.textObject.height, textUtility.textObject.height > 0 ? textUtility.textObject.height : 20);
+            const horizontalPadding = Math.max(12, textOffsetX * 0.5);
+            const verticalPadding = 16;
+            
+            const computeGeometry = (dirX: 'left' | 'right', dirY: 'up' | 'down') => {
+                const signX = dirX === 'left' ? -1 : 1;
+                const signY = dirY === 'up' ? -1 : 1;
+                
+                const line1LocalX = offset1X * signX;
+                const line1LocalY = offset1Y * signY;
+                const line2LocalX = line1LocalX + (offset2X * signX);
+                const line2LocalY = line1LocalY + (offset2Y * signY);
+                const textLocalX = line2LocalX + (textOffsetX * signX);
+                const textLocalY = line2LocalY;
+                
+                const line1GlobalX = globalX + line1LocalX;
+                const line1GlobalY = globalY + line1LocalY;
+                const textCenterGlobalX = globalX + textLocalX;
+                const textCenterGlobalY = globalY + textLocalY;
+                
+                const anchorXValue = dirX === 'left' ? 1.0 : 0.0;
+                const textLeftGlobal = anchorXValue === 1 ? (textCenterGlobalX - measuredTextWidth) : textCenterGlobalX;
+                const textRightGlobal = anchorXValue === 1 ? textCenterGlobalX : (textCenterGlobalX + measuredTextWidth);
+                const halfTextHeight = measuredTextHeight * 0.5;
+                const textTopGlobal = textCenterGlobalY - halfTextHeight;
+                const textBottomGlobal = textCenterGlobalY + halfTextHeight;
+                
+                const topMost = Math.min(globalY, line1GlobalY, textTopGlobal);
+                const bottomMost = Math.max(globalY, line1GlobalY, textBottomGlobal);
+                
+                return {
+                    leftMargin: textLeftGlobal - horizontalPadding,
+                    rightMargin: rendererWidth - (textRightGlobal + horizontalPadding),
+                    topMargin: topMost - verticalPadding,
+                    bottomMargin: rendererHeight - (bottomMost + verticalPadding),
+                };
+            };
+            
+            // Check if new direction would be valid (not go off-screen)
+            const newGeometry = computeGeometry(targetDirectionX, targetDirectionY);
+            
+            // Check if the new direction would cause it to go off-screen
+            const wouldGoOffScreen = 
+                newGeometry.leftMargin < 0 || 
+                newGeometry.rightMargin < 0 || 
+                newGeometry.topMargin < 0 || 
+                newGeometry.bottomMargin < 0;
+            
+            if (wouldGoOffScreen) {
+                // New direction would go off-screen, block the change
+                return false;
+            }
+        }
+        
+        // Apply the direction change
+        directionX = targetDirectionX;
+        directionY = targetDirectionY;
+        updateLineGeometry(targetDirectionX, targetDirectionY);
+        
+        return true;
+    };
+
     const destroy = () => {
         animationTimeline?.kill();
         textUtility.destroy();
@@ -402,6 +488,7 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
         updateText,
         updateAutoDirection,
         toggleVisibility,
+        toggleDirection,
         destroy
     };
 }
