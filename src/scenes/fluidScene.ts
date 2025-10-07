@@ -101,7 +101,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         const fallbackTextUtility = createTextUtility({
             text: 'ConFusion Lab',
             fontSize: 64,
-            fontFamily: 'Arial, sans-serif',
+            fontFamily: 'IBMPlexMono-Regular-smallsubset, monospace',
             fill: 0xffffff,
             x: centerX,
             y: 100,
@@ -131,11 +131,10 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Create "confusion lab" text for the overlay using utility
     const overlayTextUtility = createTextUtility({
         text: 'confusion lab',
-        fontFamily: 'Arial, sans-serif',
+        fontFamily: 'IBMPlexMono-Regular-smallsubset, monospace',
         fontSize: 48,
         fill: 0x000000, // Black text
-        stroke: 0xffffff, // White stroke for contrast
-        strokeThickness: 2,
+        
         fontWeight: 'bold',
         x: centerX,
         y: centerY,

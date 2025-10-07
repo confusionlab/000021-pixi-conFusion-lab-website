@@ -76,26 +76,32 @@ export function createTextUtility(config: TextUtilityConfig): TextUtilityInstanc
             });
         } else {
             console.warn(`🔤 Bitmap font "${fontName}" not available, falling back to regular text`);
-            textObject = new PIXI.Text(text, {
+            // Filter out undefined values for regular text
+            const textStyle: Partial<PIXI.ITextStyle> = {
                 fontFamily,
                 fontSize,
                 fill,
-                stroke,
-                strokeThickness,
                 fontWeight,
                 align,
-            });
+            };
+            if (stroke !== undefined) textStyle.stroke = stroke;
+            if (strokeThickness !== undefined) textStyle.strokeThickness = strokeThickness;
+            
+            textObject = new PIXI.Text(text, textStyle);
         }
     } else {
-        textObject = new PIXI.Text(text, {
+        // Filter out undefined values for regular text
+        const textStyle: Partial<PIXI.ITextStyle> = {
             fontFamily,
             fontSize,
             fill,
-            stroke,
-            strokeThickness,
             fontWeight,
             align,
-        });
+        };
+        if (stroke !== undefined) textStyle.stroke = stroke;
+        if (strokeThickness !== undefined) textStyle.strokeThickness = strokeThickness;
+        
+        textObject = new PIXI.Text(text, textStyle);
     }
 
     // Set properties
@@ -103,7 +109,17 @@ export function createTextUtility(config: TextUtilityConfig): TextUtilityInstanc
     textObject.y = y;
     textObject.alpha = alpha;
     textObject.visible = visible;
-    textObject.tint = tint;
+    
+    // Set tint - only for BitmapText or if tint is defined
+    if (tint !== undefined) {
+        if (textObject instanceof PIXI.BitmapText) {
+            textObject.tint = tint;
+        } else if (textObject instanceof PIXI.Text) {
+            // For regular Text, we can set tint but it might not work as expected
+            (textObject as any).tint = tint;
+        }
+    }
+    
     (textObject as any).name = name;
 
     // Set anchor for regular Text objects
