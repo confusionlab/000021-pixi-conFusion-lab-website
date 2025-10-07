@@ -346,20 +346,20 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
             animationTimeline.to(lineProgress, {
                 duration: lineDuration,
                 first: 1,
-                ease: 'power2.out',
+                ease: 'power1.in',
                 onUpdate: renderLines,
             });
             animationTimeline.to(lineProgress, {
                 duration: lineDuration,
                 second: 1,
-                ease: 'power2.out',
+                ease: 'power1.out',
                 onUpdate: renderLines,
-            }, `-=${Math.max(0, lineDuration - stagger)}`);
+            }, '>');
             animationTimeline.to(textUtility.textObject, {
                 duration: textDuration,
                 alpha: 1,
-                ease: 'power1.out',
-            }, `-=${Math.max(0, textDuration + lineDuration - stagger)}`);
+                ease: 'power1.inOut',
+            }, '-=0.1');
         } else {
             animationTimeline = gsap.timeline({
                 onComplete: () => {
@@ -371,25 +371,20 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
             animationTimeline.to(textUtility.textObject, {
                 duration: textDuration,
                 alpha: 0,
-                ease: 'power1.in',
+                ease: 'power1.inOut',
             });
             animationTimeline.to(lineProgress, {
                 duration: lineDuration,
                 second: 0,
-                ease: 'power2.in',
+                ease: 'power1.in',
                 onUpdate: renderLines,
-            }, `-=${Math.max(0, textDuration - stagger)}`);
+            }, '-=0.1');
             animationTimeline.to(lineProgress, {
-                duration: lineDuration * 0.8,
+                duration: lineDuration,
                 first: 0,
-                ease: 'power2.in',
+                ease: 'power1.out',
                 onUpdate: renderLines,
             }, '>');
-            animationTimeline.to(lineGraphics, {
-                duration: 0.05,
-                alpha: 0,
-                ease: 'power1.in',
-            }, '<');
         }
     };
 
