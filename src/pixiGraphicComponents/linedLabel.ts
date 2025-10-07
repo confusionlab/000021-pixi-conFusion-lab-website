@@ -85,7 +85,9 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
     container.addChild(lineGraphics);
 
     // Determine text alignment based on horizontal direction
+    // Text on left → right aligned (1.0), text on right → left aligned (0.0)
     const textAnchorX = directionX === 'left' ? 1.0 : 0.0;
+    const textAlign = directionX === 'left' ? 'right' : 'left';
     
     // Calculate text position with offset applied
     const textX = line2EndX + (textOffsetX * signX);
@@ -93,14 +95,16 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
     // Create text at the end of the line with offset
     const textUtility = createText({
         text,
+        fontSize: 16,
+        fontFamily: 'IBMPlexMono-Regular-smallsubset, monospace',
+        fill: lineColor,
+        ...textConfig,
+        // These values should not be overridden
         x: textX,
         y: line2EndY,
         anchorX: textAnchorX, // Align based on direction (left=1.0, right=0.0)
         anchorY: 0.5, // Center vertically
-        fill: lineColor,
-        fontSize: 16,
-        fontFamily: 'IBMPlexMono-Regular-smallsubset, monospace',
-        ...textConfig,
+        align: textAlign, // Text alignment within box
         name: 'overlay' // Ensure it's tagged for overlay
     });
 

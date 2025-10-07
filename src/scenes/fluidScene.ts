@@ -112,7 +112,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const linedLabel = createLinedLabel({
         x: 0,  // Position to the right of center
         y: 0,    // At vertical center
-        text: 'hover here',
+        text: 'hover here\nfor the landing page',
+        directionX: 'right',
+        directionY: 'down',
         lineColor: 0x000000,
         lineWidth: 2,
         lineAlpha: 1.0,
