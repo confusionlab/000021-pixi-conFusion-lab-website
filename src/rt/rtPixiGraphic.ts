@@ -156,9 +156,9 @@ export function renderSceneToTextures(app: PIXI.Application, ctx: PixiGraphicCon
     // Debug: Log overlay rendering
     if (__DEV__) {
         const overlayChildren = ctx.sceneContainer?.children.filter(child => (child as any).name === 'overlay') || [];
-        if (overlayChildren.length > 0) {
-            console.log('🎨 Rendering overlay layer with', overlayChildren.length, 'overlay children');
-        }
+        // if (overlayChildren.length > 0) {
+        //     console.log('🎨 Rendering overlay layer with', overlayChildren.length, 'overlay children');
+        // }
     }
 }
 

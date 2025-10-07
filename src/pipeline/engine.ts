@@ -110,7 +110,7 @@ export class Engine {
                         // Try with stage and renderer properties first
                         initDevtools({ 
                             stage: this.app.stage, 
-                            renderer: this.app.renderer 
+                            renderer: this.app.renderer as any
                         });
                         
                         console.log('🛠️ PixiJS devtools initialized successfully');
