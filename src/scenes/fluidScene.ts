@@ -71,78 +71,58 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // ===== LOAD IBM FONT =====
     console.log('🔤 Loading IBM font...');
-    
-    // Load both the font XML and texture PNG
-    Promise.all([
-        PIXI.Assets.load('fonts/ibm/IBMPlexMono-Regular-Subset.xml'),
-        PIXI.Assets.load('fonts/ibm/IBMPlexMono-Regular-Subset.png')
-    ]).then(([fontData, texture]) => {
-        console.log('🔤 IBM font data loaded:', fontData);
-        console.log('🔤 IBM font texture loaded:', texture);
-        
-        try {
-            // Create BitmapFont from the loaded data
-            const bitmapFont = PIXI.BitmapFont.from('IBMPlexMono-Regular-Subset', fontData);
-            
-            console.log('🔤 Font registered successfully:', bitmapFont);
-            console.log('🔤 Available fonts after registration:', Object.keys(PIXI.BitmapFont.available));
-            
+
+    const bitmapFontId = 'IBMPlexMono-Regular-Subset';
+
+    const ensureBitmapFontLoaded = async (): Promise<PIXI.BitmapFont | undefined> => {
+        if (PIXI.BitmapFont.available[bitmapFontId]) {
+            console.log('🔤 IBM font already available:', Object.keys(PIXI.BitmapFont.available));
+            return PIXI.BitmapFont.available[bitmapFontId];
+        }
+
+        console.log('🔤 IBM font not yet available. Loading via Assets...');
+        await PIXI.Assets.load('fonts/ibm/IBMPlexMono-Regular-Subset.xml');
+        return PIXI.BitmapFont.available[bitmapFontId];
+    };
+
+    ensureBitmapFontLoaded()
+        .then((bitmapFont) => {
+            if (!bitmapFont) {
+                console.warn('🔤 IBM bitmap font failed to register. Available fonts:', Object.keys(PIXI.BitmapFont.available));
+                return;
+            }
+
             // ===== CREATE TEXT WITH IBM FONT =====
             const text = new PIXI.BitmapText('ConFusion Lab', {
-                fontName: 'IBMPlexMono-Regular-Subset',
+                fontName: bitmapFontId,
                 fontSize: 64,
                 tint: 0xffffff, // White text
             });
-            
+
             // Position text at the top center of the screen
             text.x = centerX - text.width / 2;
             text.y = 100;
-            
+
             // Add text to the scene
             container.addChild(text);
             console.log('🔤 IBM font text created and added to scene at position:', text.x, text.y);
             console.log('🔤 Text dimensions:', text.width, 'x', text.height);
-            
-        } catch (fontError) {
-            console.error('🔤 Failed to create BitmapFont:', fontError);
-            
-            // Fallback: try alternative approach
-            try {
-                console.log('🔤 Trying alternative font registration...');
-                const altFont = new PIXI.BitmapFont(fontData, [texture]);
-                
-                const text = new PIXI.BitmapText('ConFusion Lab', {
-                    fontName: 'IBMPlexMono-Regular-Subset',
-                    fontSize: 64,
-                    tint: 0xffffff,
-                });
-                
-                text.x = centerX - text.width / 2;
-                text.y = 100;
-                container.addChild(text);
-                console.log('🔤 IBM font text created with alternative method');
-                
-            } catch (altError) {
-                console.error('🔤 Alternative font registration also failed:', altError);
-                
-                // Last resort: try with default PIXI font
-                console.log('🔤 Using default PIXI font as fallback...');
-                const fallbackText = new PIXI.Text('ConFusion Lab', {
-                    fontFamily: 'Arial, sans-serif',
-                    fontSize: 64,
-                    fill: 0xffffff,
-                });
-                
-                fallbackText.x = centerX - fallbackText.width / 2;
-                fallbackText.y = 100;
-                container.addChild(fallbackText);
-                console.log('🔤 Fallback text created with default font');
-            }
-        }
-        
-    }).catch((error) => {
-        console.error('🔤 Failed to load IBM font assets:', error);
-    });
+        })
+        .catch((error) => {
+            console.error('🔤 Failed to load IBM font assets:', error);
+
+            console.log('🔤 Falling back to default PIXI Text for "ConFusion Lab"');
+            const fallbackText = new PIXI.Text('ConFusion Lab', {
+                fontFamily: 'Arial, sans-serif',
+                fontSize: 64,
+                fill: 0xffffff,
+            });
+
+            fallbackText.x = centerX - fallbackText.width / 2;
+            fallbackText.y = 100;
+            container.addChild(fallbackText);
+            console.log('🔤 Fallback text created with default font');
+        });
     
     // ===== CREATE OVERLAY TEST =====
     // Test the new overlay functionality with a circle
