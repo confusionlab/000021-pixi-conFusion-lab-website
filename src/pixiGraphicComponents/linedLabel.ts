@@ -339,6 +339,10 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
             textDuration = 0.25,
             stagger = 0.1,
         } = options;
+        
+        // Much shorter durations for hide animation
+        const hideLineDuration = lineDuration * 0.35; // 65% shorter (very fast)
+        const hideTextDuration = textDuration * 0.35;
 
         animationTimeline?.kill();
 
@@ -413,33 +417,33 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
 
             const currentTextAlpha = textUtility.textObject.alpha;
             
-            // Fade out text if visible
+            // Fade out text if visible (shorter duration, linear)
             if (currentTextAlpha > 0) {
                 animationTimeline.to(textUtility.textObject, {
-                    duration: textDuration * currentTextAlpha,
+                    duration: hideTextDuration * currentTextAlpha,
                     alpha: 0,
-                    ease: 'power1.inOut',
+                    ease: 'none', // Linear fade out
                 });
             }
             
-            // Retract second line (proportional to current progress)
-            const secondLineDuration = lineDuration * lineProgress.second;
+            // Retract second line (proportional to current progress, shorter, linear)
+            const secondLineDuration = hideLineDuration * lineProgress.second;
             if (lineProgress.second > 0) {
                 animationTimeline.to(lineProgress, {
                     duration: secondLineDuration,
                     second: 0,
-                    ease: 'power1.in',
+                    ease: 'none', // Linear retraction (constant speed)
                     onUpdate: renderLines,
-                }, currentTextAlpha > 0 ? '-=0.1' : '<');
+                }, currentTextAlpha > 0 ? '-=0.05' : '<'); // Reduced overlap
             }
             
-            // Retract first line (proportional to current progress)
-            const firstLineDuration = lineDuration * lineProgress.first;
+            // Retract first line (proportional to current progress, shorter, linear)
+            const firstLineDuration = hideLineDuration * lineProgress.first;
             if (lineProgress.first > 0) {
                 animationTimeline.to(lineProgress, {
                     duration: firstLineDuration,
                     first: 0,
-                    ease: 'power1.out',
+                    ease: 'none', // Linear retraction (constant speed)
                     onUpdate: renderLines,
                 }, '>');
             }
