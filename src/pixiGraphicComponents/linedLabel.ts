@@ -30,7 +30,7 @@ export interface LinedLabelInstance {
     textUtility: TextUtilityInstance;
     updatePosition: (x: number, y: number) => void;
     updateText: (newText: string) => void;
-    updateAutoDirection: (parentGlobalX: number, parentGlobalY: number) => void;
+    updateAutoDirection: (labelGlobalX: number, labelGlobalY: number) => void;
     destroy: () => void;
 }
 
@@ -137,16 +137,16 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
         textUtility.updateText(newText);
     };
 
-    const updateAutoDirection = (parentGlobalX: number, parentGlobalY: number) => {
+    const updateAutoDirection = (labelGlobalX: number, labelGlobalY: number) => {
         if (!autoDirection || rendererWidth === undefined || rendererHeight === undefined) {
             // Just update position if auto-direction is disabled
             updatePosition(container.x, container.y);
             return;
         }
 
-        // Calculate global position: parent's global position + label's local position
-        const globalX = parentGlobalX + container.x;
-        const globalY = parentGlobalY + container.y;
+        // Use the provided global position directly (no need to add container.x/y since caller provides actual global position)
+        const globalX = labelGlobalX;
+        const globalY = labelGlobalY;
 
         // Recalculate directions based on global position
         let newDirectionX = initialDirectionX;
