@@ -72,17 +72,24 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // ===== LOAD IBM FONT =====
     console.log('🔤 Loading IBM font...');
     
-    // Load font asynchronously and create text when ready
-    PIXI.Assets.load('fonts/ibm/IBMPlexMono-Regular-smallsubset-msdf.json').then((fontAsset) => {
-        console.log('🔤 IBM font loaded successfully:', fontAsset);
+    // Load both the font XML and texture PNG
+    Promise.all([
+        PIXI.Assets.load('fonts/ibm/IBMPlexMono-Regular-Subset.xml'),
+        PIXI.Assets.load('fonts/ibm/IBMPlexMono-Regular-Subset.png')
+    ]).then(([fontData, texture]) => {
+        console.log('🔤 IBM font data loaded:', fontData);
+        console.log('🔤 IBM font texture loaded:', texture);
         
-        // Check if the font is registered
-        if (PIXI.BitmapFont.available['IBMPlexMono-Regular-smallsubset']) {
-            console.log('🔤 Font is registered, creating text...');
+        try {
+            // Create BitmapFont from the loaded data
+            const bitmapFont = PIXI.BitmapFont.from('IBMPlexMono-Regular-Subset', fontData);
+            
+            console.log('🔤 Font registered successfully:', bitmapFont);
+            console.log('🔤 Available fonts after registration:', Object.keys(PIXI.BitmapFont.available));
             
             // ===== CREATE TEXT WITH IBM FONT =====
             const text = new PIXI.BitmapText('ConFusion Lab', {
-                fontName: 'IBMPlexMono-Regular-smallsubset',
+                fontName: 'IBMPlexMono-Regular-Subset',
                 fontSize: 64,
                 tint: 0xffffff, // White text
             });
@@ -90,37 +97,51 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             // Position text at the top center of the screen
             text.x = centerX - text.width / 2;
             text.y = 100;
-            text.anchor.set(0.5, 0);
             
             // Add text to the scene
             container.addChild(text);
-            console.log('🔤 IBM font text created and added to scene');
-        } else {
-            console.warn('🔤 Font loaded but not registered. Available fonts:', Object.keys(PIXI.BitmapFont.available));
+            console.log('🔤 IBM font text created and added to scene at position:', text.x, text.y);
+            console.log('🔤 Text dimensions:', text.width, 'x', text.height);
             
-            // Try to register the font manually
+        } catch (fontError) {
+            console.error('🔤 Failed to create BitmapFont:', fontError);
+            
+            // Fallback: try alternative approach
             try {
-                const fontData = fontAsset;
-                PIXI.BitmapFont.from('IBMPlexMono-Regular-smallsubset', fontData);
-                console.log('🔤 Font registered manually, creating text...');
+                console.log('🔤 Trying alternative font registration...');
+                const altFont = new PIXI.BitmapFont(fontData, [texture]);
                 
                 const text = new PIXI.BitmapText('ConFusion Lab', {
-                    fontName: 'IBMPlexMono-Regular-smallsubset',
+                    fontName: 'IBMPlexMono-Regular-Subset',
                     fontSize: 64,
                     tint: 0xffffff,
                 });
                 
                 text.x = centerX - text.width / 2;
                 text.y = 100;
-                text.anchor.set(0.5, 0);
                 container.addChild(text);
-                console.log('🔤 IBM font text created and added to scene (manual registration)');
-            } catch (regError) {
-                console.error('🔤 Failed to register font manually:', regError);
+                console.log('🔤 IBM font text created with alternative method');
+                
+            } catch (altError) {
+                console.error('🔤 Alternative font registration also failed:', altError);
+                
+                // Last resort: try with default PIXI font
+                console.log('🔤 Using default PIXI font as fallback...');
+                const fallbackText = new PIXI.Text('ConFusion Lab', {
+                    fontFamily: 'Arial, sans-serif',
+                    fontSize: 64,
+                    fill: 0xffffff,
+                });
+                
+                fallbackText.x = centerX - fallbackText.width / 2;
+                fallbackText.y = 100;
+                container.addChild(fallbackText);
+                console.log('🔤 Fallback text created with default font');
             }
         }
+        
     }).catch((error) => {
-        console.error('🔤 Failed to load IBM font:', error);
+        console.error('🔤 Failed to load IBM font assets:', error);
     });
     
     // ===== CREATE OVERLAY TEST =====
@@ -137,10 +158,30 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Add the overlay circle to the overlay container
     overlayContainer.addChild(overlayCircle);
     
+    // ===== CREATE OVERLAY TEXT =====
+    // Create "confusion lab" text for the overlay
+    const overlayText = new PIXI.Text('confusion lab', {
+        fontFamily: 'Arial, sans-serif',
+        fontSize: 48,
+        fill: 0x000000, // Black text
+        stroke: 0xffffff, // White stroke for contrast
+        strokeThickness: 2,
+        fontWeight: 'bold',
+    });
+    
+    // Position text in the middle of the screen
+    overlayText.x = centerX - overlayText.width / 2;
+    overlayText.y = centerY - overlayText.height / 2;
+    overlayText.anchor.set(0.5, 0.5);
+    
+    // Add the overlay text to the overlay container
+    overlayContainer.addChild(overlayText);
+    
     // Add the overlay container to the main scene
     container.addChild(overlayContainer);
     
     console.log('🎨 Overlay container created with', overlayContainer.children.length, 'children');
+    console.log('🎨 Overlay text positioned at:', overlayText.x, overlayText.y);
     console.log('🎨 Main container now has', container.children.length, 'children');
     
     // ===== ANIMATION AND INTERACTION =====
@@ -158,7 +199,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             circleB.y = mouse.y;
         }
         
-        // Make overlay circle follow mouse cursor
+        // Make overlay circle and text follow mouse cursor
         if (mouse.x !== undefined && mouse.y !== undefined) {
             overlayContainer.x = mouse.x;
             overlayContainer.y = mouse.y;
