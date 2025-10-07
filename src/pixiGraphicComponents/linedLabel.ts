@@ -1,4 +1,4 @@
-import * as PIXI from 'pixi.js';
+import { gsap } from 'gsap';
 import { createTaggedContainer, createTaggedGraphics, type SceneContainer } from '../rt/rtPixiGraphic';
 import { createText, type TextUtilityInstance, type TextUtilityConfig } from './textUtility';
 
@@ -25,12 +25,20 @@ export interface LinedLabelConfig {
     textConfig?: Partial<Omit<TextUtilityConfig, 'text' | 'x' | 'y' | 'name'>>;
 }
 
+export interface LinedLabelToggleOptions {
+    immediate?: boolean;
+    lineDuration?: number;
+    textDuration?: number;
+    stagger?: number;
+}
+
 export interface LinedLabelInstance {
     container: SceneContainer;
     textUtility: TextUtilityInstance;
     updatePosition: (x: number, y: number) => void;
     updateText: (newText: string) => void;
     updateAutoDirection: (labelGlobalX: number, labelGlobalY: number) => void;
+    toggleVisibility: (visible: boolean, options?: LinedLabelToggleOptions) => void;
     destroy: () => void;
 }
 
@@ -84,18 +92,51 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
     const lineGraphics = createTaggedGraphics('overlay');
     
     // Calculate line endpoints with direction applied
-    const line1EndX = offset1X * signX;
-    const line1EndY = offset1Y * signY;
-    const line2EndX = line1EndX + (offset2X * signX);
-    const line2EndY = line1EndY + (offset2Y * signY);  // offset2Y is always 0
-    
-    // Draw first line: from origin to first offset
-    lineGraphics.lineStyle(lineWidth, lineColor, lineAlpha);
-    lineGraphics.moveTo(0, 0);
-    lineGraphics.lineTo(line1EndX, line1EndY);
-    
-    // Draw second line: from first endpoint to second offset
-    lineGraphics.lineTo(line2EndX, line2EndY);
+    let line1EndX = offset1X * signX;
+    let line1EndY = offset1Y * signY;
+    let line2EndX = line1EndX + (offset2X * signX);
+    let line2EndY = line1EndY + (offset2Y * signY);  // offset2Y is always 0
+
+    const lineProgress = {
+        first: 1,
+        second: 1,
+    };
+
+    let animationTimeline: gsap.core.Timeline | null = null;
+    let isCurrentlyVisible = true;
+
+    const renderLines = () => {
+        lineGraphics.clear();
+
+        if (lineProgress.first <= 0 && lineProgress.second <= 0) {
+            if (isCurrentlyVisible) {
+                // Draw a point at origin to keep graphics valid when visible but no length
+                lineGraphics.lineStyle(lineWidth, lineColor, lineAlpha);
+                lineGraphics.moveTo(0, 0);
+                lineGraphics.lineTo(0, 0);
+            }
+            return;
+        }
+
+        lineGraphics.lineStyle(lineWidth, lineColor, lineAlpha);
+        lineGraphics.moveTo(0, 0);
+
+        if (lineProgress.first > 0) {
+            const clampedFirst = Math.min(Math.max(lineProgress.first, 0), 1);
+            const firstX = line1EndX * clampedFirst;
+            const firstY = line1EndY * clampedFirst;
+            lineGraphics.lineTo(firstX, firstY);
+
+            if (lineProgress.second > 0) {
+                const clampedSecond = Math.min(Math.max(lineProgress.second, 0), 1);
+                const secondX = line1EndX + (line2EndX - line1EndX) * clampedSecond;
+                const secondY = line1EndY + (line2EndY - line1EndY) * clampedSecond;
+                lineGraphics.lineTo(secondX, secondY);
+            }
+        } else {
+            lineGraphics.lineTo(0, 0);
+        }
+    };
     
     // Add line graphics to container
     container.addChild(lineGraphics);
@@ -140,6 +181,31 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
     const updateText = (newText: string) => {
         textUtility.updateText(newText);
     };
+
+    const updateLineGeometry = (overrideDirectionX?: 'left' | 'right', overrideDirectionY?: 'up' | 'down') => {
+        const dirX = overrideDirectionX ?? directionX;
+        const dirY = overrideDirectionY ?? directionY;
+
+        const signX = dirX === 'left' ? -1 : 1;
+        const signY = dirY === 'up' ? -1 : 1;
+
+        line1EndX = offset1X * signX;
+        line1EndY = offset1Y * signY;
+        line2EndX = line1EndX + (offset2X * signX);
+        line2EndY = line1EndY + (offset2Y * signY);
+
+
+        renderLines();
+
+        const textX = line2EndX + (textOffsetX * signX);
+        textUtility.updatePosition(textX, line2EndY);
+        textUtility.updateStyle({
+            anchorX: dirX === 'left' ? 1.0 : 0.0,
+            align: dirX === 'left' ? 'right' : 'left'
+        });
+    };
+
+    updateLineGeometry();
 
     const updateAutoDirection = (labelGlobalX: number, labelGlobalY: number) => {
         if (!autoDirection || rendererWidth === undefined || rendererHeight === undefined) {
@@ -235,21 +301,100 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
             directionX = desiredDirectionX;
             directionY = desiredDirectionY;
 
-            lineGraphics.clear();
-            lineGraphics.lineStyle(lineWidth, lineColor, lineAlpha);
-            lineGraphics.moveTo(0, 0);
-            lineGraphics.lineTo(currentGeometry.line1LocalX, currentGeometry.line1LocalY);
-            lineGraphics.lineTo(currentGeometry.line2LocalX, currentGeometry.line2LocalY);
+            updateLineGeometry(desiredDirectionX, desiredDirectionY);
+        }
+    };
 
-            textUtility.updatePosition(currentGeometry.textLocalX, currentGeometry.textLocalY);
-            textUtility.updateStyle({
-                anchorX: currentGeometry.anchorXValue,
-                align: (currentGeometry.anchorXValue === 1 ? 'right' : 'left')
+    const toggleVisibility = (visible: boolean, options: LinedLabelToggleOptions = {}) => {
+        const {
+            immediate = false,
+            lineDuration = 0.35,
+            textDuration = 0.25,
+            stagger = 0.1,
+        } = options;
+
+        animationTimeline?.kill();
+
+        if (immediate) {
+            isCurrentlyVisible = visible;
+            lineProgress.first = visible ? 1 : 0;
+            lineProgress.second = visible ? 1 : 0;
+            textUtility.textObject.alpha = visible ? 1 : 0;
+            lineGraphics.alpha = visible ? 1 : 0;
+            lineGraphics.visible = visible;
+            textUtility.textObject.visible = visible;
+            renderLines();
+            return;
+        }
+
+        if (visible === isCurrentlyVisible) {
+            return;
+        }
+
+        isCurrentlyVisible = visible;
+
+        if (visible) {
+            lineGraphics.visible = true;
+            textUtility.textObject.visible = true;
+            lineGraphics.alpha = 1;
+            textUtility.textObject.alpha = 0;
+            lineProgress.first = 0;
+            lineProgress.second = 0;
+            renderLines();
+
+            animationTimeline = gsap.timeline();
+            animationTimeline.to(lineProgress, {
+                duration: lineDuration,
+                first: 1,
+                ease: 'power2.out',
+                onUpdate: renderLines,
             });
+            animationTimeline.to(lineProgress, {
+                duration: lineDuration,
+                second: 1,
+                ease: 'power2.out',
+                onUpdate: renderLines,
+            }, `-=${Math.max(0, lineDuration - stagger)}`);
+            animationTimeline.to(textUtility.textObject, {
+                duration: textDuration,
+                alpha: 1,
+                ease: 'power1.out',
+            }, `-=${Math.max(0, textDuration + lineDuration - stagger)}`);
+        } else {
+            animationTimeline = gsap.timeline({
+                onComplete: () => {
+                    lineGraphics.visible = false;
+                    textUtility.textObject.visible = false;
+                },
+            });
+
+            animationTimeline.to(textUtility.textObject, {
+                duration: textDuration,
+                alpha: 0,
+                ease: 'power1.in',
+            });
+            animationTimeline.to(lineProgress, {
+                duration: lineDuration,
+                second: 0,
+                ease: 'power2.in',
+                onUpdate: renderLines,
+            }, `-=${Math.max(0, textDuration - stagger)}`);
+            animationTimeline.to(lineProgress, {
+                duration: lineDuration * 0.8,
+                first: 0,
+                ease: 'power2.in',
+                onUpdate: renderLines,
+            }, '>');
+            animationTimeline.to(lineGraphics, {
+                duration: 0.05,
+                alpha: 0,
+                ease: 'power1.in',
+            }, '<');
         }
     };
 
     const destroy = () => {
+        animationTimeline?.kill();
         textUtility.destroy();
         lineGraphics.destroy();
         container.destroy();
@@ -261,6 +406,7 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
         updatePosition,
         updateText,
         updateAutoDirection,
+        toggleVisibility,
         destroy
     };
 }

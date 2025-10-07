@@ -137,6 +137,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // ===== ANIMATION AND INTERACTION =====
     
+    // Track label visibility state to avoid unnecessary toggles
+    let isLabelVisible = true;
+    
     // Example update function
     const updateFrame = () => {
         const mouse = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
@@ -160,6 +163,23 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         }
 
         linedLabel.updatePosition(circleB.x+circleB.body.x, circleB.y+circleB.body.y);
+        
+        // Check proximity between circleA and circleB for label visibility toggle
+        const dx = circleB.x - circleA.x;
+        const dy = circleB.y - circleA.y;
+        const distance = Math.sqrt(dx * dx + dy * dy);
+        const isWithinRadius = distance < decayRadius;
+        
+        // Toggle label visibility based on proximity
+        if (isWithinRadius && isLabelVisible) {
+            // Circle B is within circle A's radius - turn off label
+            linedLabel.toggleVisibility(false);
+            isLabelVisible = false;
+        } else if (!isWithinRadius && !isLabelVisible) {
+            // Circle B is outside circle A's radius - turn on label
+            linedLabel.toggleVisibility(true);
+            isLabelVisible = true;
+        }
         
         // Update link circles
         lineLinkCircles(container, {
