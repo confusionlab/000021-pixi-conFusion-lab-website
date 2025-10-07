@@ -144,81 +144,105 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
             return;
         }
 
-        // Use the provided global position directly (no need to add container.x/y since caller provides actual global position)
         const globalX = labelGlobalX;
         const globalY = labelGlobalY;
 
-        // Recalculate directions based on global position
-        let newDirectionX = initialDirectionX;
-        let newDirectionY = initialDirectionY;
+        const measuredTextWidth = Math.max(textUtility.textObject.width, text.length * 8);
+        const measuredTextHeight = Math.max(textUtility.textObject.height, textUtility.textObject.height > 0 ? textUtility.textObject.height : 20);
+        const horizontalPadding = Math.max(12, textOffsetX * 0.5);
+        const verticalPadding = 16;
 
-        const prelimSignX = newDirectionX === 'left' ? -1 : 1;
-        const prelimSignY = newDirectionY === 'up' ? -1 : 1;
-        // Calculate global positions of line ends and text
-        const prelimLine2EndX = globalX + (offset1X * prelimSignX) + (offset2X * prelimSignX);
-        const prelimLine2EndY = globalY + (offset1Y * prelimSignY);
-        const prelimTextX = prelimLine2EndX + (textOffsetX * prelimSignX);
-        
-        const estimatedTextWidth = text.length * 10;
-        
-        // Check horizontal bounds using global coordinates
-        if (newDirectionX === 'left') {
-            const leftBound = prelimTextX - estimatedTextWidth;
-            if (leftBound < 0) {
-                newDirectionX = 'right';
-            }
-        } else {
-            const rightBound = prelimTextX + estimatedTextWidth;
-            if (rightBound > rendererWidth) {
-                newDirectionX = 'left';
+        const computeGeometry = (dirX: 'left' | 'right', dirY: 'up' | 'down') => {
+            const signX = dirX === 'left' ? -1 : 1;
+            const signY = dirY === 'up' ? -1 : 1;
+
+            const line1LocalX = offset1X * signX;
+            const line1LocalY = offset1Y * signY;
+            const line2LocalX = line1LocalX + (offset2X * signX);
+            const line2LocalY = line1LocalY + (offset2Y * signY);
+            const textLocalX = line2LocalX + (textOffsetX * signX);
+            const textLocalY = line2LocalY;
+
+            const line1GlobalX = globalX + line1LocalX;
+            const line1GlobalY = globalY + line1LocalY;
+            const textCenterGlobalX = globalX + textLocalX;
+            const textCenterGlobalY = globalY + textLocalY;
+
+            const anchorXValue = dirX === 'left' ? 1.0 : 0.0;
+            const textLeftGlobal = anchorXValue === 1 ? (textCenterGlobalX - measuredTextWidth) : textCenterGlobalX;
+            const textRightGlobal = anchorXValue === 1 ? textCenterGlobalX : (textCenterGlobalX + measuredTextWidth);
+            const halfTextHeight = measuredTextHeight * 0.5;
+            const textTopGlobal = textCenterGlobalY - halfTextHeight;
+            const textBottomGlobal = textCenterGlobalY + halfTextHeight;
+
+            const topMost = Math.min(globalY, line1GlobalY, textTopGlobal);
+            const bottomMost = Math.max(globalY, line1GlobalY, textBottomGlobal);
+
+            return {
+                signX,
+                signY,
+                line1LocalX,
+                line1LocalY,
+                line2LocalX,
+                line2LocalY,
+                textLocalX,
+                textLocalY,
+                anchorXValue,
+                leftMargin: textLeftGlobal - horizontalPadding,
+                rightMargin: rendererWidth - (textRightGlobal + horizontalPadding),
+                topMargin: topMost - verticalPadding,
+                bottomMargin: rendererHeight - (bottomMost + verticalPadding),
+            };
+        };
+
+        const evaluateHorizontal = (geometry: ReturnType<typeof computeGeometry>) => Math.min(geometry.leftMargin, geometry.rightMargin);
+        const evaluateVertical = (geometry: ReturnType<typeof computeGeometry>) => Math.min(geometry.topMargin, geometry.bottomMargin);
+
+        let desiredDirectionX = directionX;
+        let desiredDirectionY = directionY;
+
+        let currentGeometry = computeGeometry(desiredDirectionX, desiredDirectionY);
+
+        const oppositeDirectionX = desiredDirectionX === 'left' ? 'right' : 'left';
+        const oppositeXGeometry = computeGeometry(oppositeDirectionX, desiredDirectionY);
+
+        if (currentGeometry.leftMargin < 0 || currentGeometry.rightMargin < 0) {
+            const currentScore = evaluateHorizontal(currentGeometry);
+            const oppositeScore = evaluateHorizontal(oppositeXGeometry);
+            if (oppositeScore > currentScore) {
+                desiredDirectionX = oppositeDirectionX;
+                currentGeometry = oppositeXGeometry;
             }
         }
-        
-        // Check vertical bounds using global coordinates
-        if (newDirectionY === 'up') {
-            if (prelimLine2EndY < 0) {
-                newDirectionY = 'down';
-            }
-        } else {
-            if (prelimLine2EndY > rendererHeight) {
-                newDirectionY = 'up';
+
+        const oppositeDirectionY = desiredDirectionY === 'up' ? 'down' : 'up';
+        const geometryWithOppositeY = computeGeometry(desiredDirectionX, oppositeDirectionY);
+
+        if (currentGeometry.topMargin < 0 || currentGeometry.bottomMargin < 0) {
+            const currentScore = evaluateVertical(currentGeometry);
+            const oppositeScore = evaluateVertical(geometryWithOppositeY);
+            if (oppositeScore > currentScore) {
+                desiredDirectionY = oppositeDirectionY;
+                currentGeometry = geometryWithOppositeY;
             }
         }
 
-        // Only rebuild if direction changed
-        if (newDirectionX !== directionX || newDirectionY !== directionY) {
-            // Update the directions
-            directionX = newDirectionX;
-            directionY = newDirectionY;
+        if (desiredDirectionX !== directionX || desiredDirectionY !== directionY) {
+            directionX = desiredDirectionX;
+            directionY = desiredDirectionY;
 
-            // Recalculate with new directions
-            const newSignX = directionX === 'left' ? -1 : 1;
-            const newSignY = directionY === 'up' ? -1 : 1;
-            const newLine1EndX = offset1X * newSignX;
-            const newLine1EndY = offset1Y * newSignY;
-            const newLine2EndX = newLine1EndX + (offset2X * newSignX);
-            const newLine2EndY = newLine1EndY + (offset2Y * newSignY);
-            const newTextX = newLine2EndX + (textOffsetX * newSignX);
-            const newTextAnchorX = directionX === 'left' ? 1.0 : 0.0;
-            const newTextAlign = directionX === 'left' ? 'right' : 'left';
-
-            // Rebuild the line graphics
             lineGraphics.clear();
             lineGraphics.lineStyle(lineWidth, lineColor, lineAlpha);
             lineGraphics.moveTo(0, 0);
-            lineGraphics.lineTo(newLine1EndX, newLine1EndY);
-            lineGraphics.lineTo(newLine2EndX, newLine2EndY);
+            lineGraphics.lineTo(currentGeometry.line1LocalX, currentGeometry.line1LocalY);
+            lineGraphics.lineTo(currentGeometry.line2LocalX, currentGeometry.line2LocalY);
 
-            // Update text position and alignment
-            textUtility.updatePosition(newTextX, newLine2EndY);
+            textUtility.updatePosition(currentGeometry.textLocalX, currentGeometry.textLocalY);
             textUtility.updateStyle({
-                anchorX: newTextAnchorX,
-                align: newTextAlign as 'left' | 'center' | 'right'
+                anchorX: currentGeometry.anchorXValue,
+                align: (currentGeometry.anchorXValue === 1 ? 'right' : 'left')
             });
         }
-        
-        // Note: We don't update container.x/y here because the label's local position 
-        // within its parent doesn't change - only the parent's global position changes
     };
 
     const destroy = () => {
