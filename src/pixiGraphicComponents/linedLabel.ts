@@ -226,10 +226,28 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
         const globalX = labelGlobalX;
         const globalY = labelGlobalY;
 
-        const measuredTextWidth = Math.max(textUtility.textObject.width, text.length * 8);
-        const measuredTextHeight = Math.max(textUtility.textObject.height, textUtility.textObject.height > 0 ? textUtility.textObject.height : 20);
+        // Force text bounds calculation if not yet available
+        if (textUtility.textObject.width === 0 || textUtility.textObject.height === 0) {
+            textUtility.textObject.updateText(false); // Force bounds recalculation
+        }
+
+        // Use actual text bounding box, with fallback only if width is 0 (not yet rendered)
+        const measuredTextWidth = textUtility.textObject.width > 0 
+            ? textUtility.textObject.width 
+            : text.length * 8; // Fallback for unrendered text
+        const measuredTextHeight = textUtility.textObject.height > 0 
+            ? textUtility.textObject.height 
+            : 20; // Fallback for unrendered text
         const horizontalPadding = Math.max(12, textOffsetX * 0.5);
         const verticalPadding = 16;
+        
+        console.log('📊 Text measurements:', {
+            actualWidth: textUtility.textObject.width,
+            actualHeight: textUtility.textObject.height,
+            measuredTextWidth,
+            measuredTextHeight,
+            textLength: text.length
+        });
 
         const computeGeometry = (dirX: 'left' | 'right', dirY: 'up' | 'down') => {
             const signX = dirX === 'left' ? -1 : 1;
@@ -473,14 +491,26 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
             const globalX = providedGlobalX ?? container.x;
             const globalY = providedGlobalY ?? container.y;
             
-            const measuredTextWidth = Math.max(textUtility.textObject.width, text.length * 8);
-            const measuredTextHeight = Math.max(textUtility.textObject.height, textUtility.textObject.height > 0 ? textUtility.textObject.height : 20);
+            // Force text bounds calculation if not yet available
+            if (textUtility.textObject.width === 0 || textUtility.textObject.height === 0) {
+                textUtility.textObject.updateText(false); // Force bounds recalculation
+            }
+            
+            // Use actual text bounding box, with fallback only if width is 0 (not yet rendered)
+            const measuredTextWidth = textUtility.textObject.width > 0 
+                ? textUtility.textObject.width 
+                : text.length * 8; // Fallback for unrendered text
+            const measuredTextHeight = textUtility.textObject.height > 0 
+                ? textUtility.textObject.height 
+                : 20; // Fallback for unrendered text
             const horizontalPadding = Math.max(12, textOffsetX * 0.5);
             const verticalPadding = 16;
             
             console.log('📍 Container position and constraints:', {
                 globalX,
                 globalY,
+                actualTextWidth: textUtility.textObject.width,
+                actualTextHeight: textUtility.textObject.height,
                 measuredTextWidth,
                 measuredTextHeight,
                 rendererWidth,
