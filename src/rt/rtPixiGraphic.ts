@@ -30,7 +30,8 @@ export function createPixiGraphicContext(app: PIXI.Application): PixiGraphicCont
     });
     const rtOverlayPixi = PIXI.RenderTexture.create({
         width: app.renderer.width,
-        height: app.renderer.height
+        height: app.renderer.height,
+        resolution: window.devicePixelRatio || 1
     });
 
     return {
@@ -188,7 +189,8 @@ export function resizePixiGraphicContext(app: PIXI.Application, ctx: PixiGraphic
     ctx.rtOverlayPixi.destroy(true);
     ctx.rtOverlayPixi = PIXI.RenderTexture.create({
         width: app.renderer.width,
-        height: app.renderer.height
+        height: app.renderer.height,
+        resolution: window.devicePixelRatio || 1
     });
 }
 

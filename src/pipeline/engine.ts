@@ -462,6 +462,8 @@ export class Engine {
         this.overlaySprite = new OverlaySprite();
         this.overlaySprite.x = 0;
         this.overlaySprite.y = 0;
+        this.overlaySprite.width = this.app.renderer.width;
+        this.overlaySprite.height = this.app.renderer.height;
         this.overlaySprite.interactive = false; // Disable interactivity for RT sprite
         this.overlaySprite.zIndex = 10; // Higher z-index to appear on top
         this.app.stage.addChild(this.overlaySprite);
@@ -580,6 +582,12 @@ export class Engine {
             () => this.updateShadingCombinedContent(),
             () => this.updateBlurMapCombinedContent()
         );
+        
+        // Update overlay sprite dimensions to match new renderer size
+        if (this.overlaySprite) {
+            this.overlaySprite.width = this.app.renderer.width;
+            this.overlaySprite.height = this.app.renderer.height;
+        }
     }
 
     private cleanup(): void {
