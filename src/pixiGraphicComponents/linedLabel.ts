@@ -35,6 +35,9 @@ export interface LinedLabelToggleOptions {
 export interface LinedLabelDirectionOptions {
     directionX?: 'left' | 'right';
     directionY?: 'up' | 'down';
+    globalX?: number;  // Optional global X position for geometry calculation
+    globalY?: number;  // Optional global Y position for geometry calculation
+    force?: boolean;   // Force direction change even if it would go off-screen
 }
 
 export interface LinedLabelInstance {
@@ -124,8 +127,8 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
             return;
         }
 
-        lineGraphics.lineStyle(lineWidth, lineColor, lineAlpha);
-        lineGraphics.moveTo(0, 0);
+    lineGraphics.lineStyle(lineWidth, lineColor, lineAlpha);
+    lineGraphics.moveTo(0, 0);
 
         if (lineProgress.first > 0) {
             const clampedFirst = Math.min(Math.max(lineProgress.first, 0), 1);
@@ -395,26 +398,63 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
     };
 
     const toggleDirection = (options: LinedLabelDirectionOptions = {}): boolean => {
-        const { directionX: newDirectionX, directionY: newDirectionY } = options;
+        const { 
+            directionX: newDirectionX, 
+            directionY: newDirectionY,
+            globalX: providedGlobalX,
+            globalY: providedGlobalY,
+            force = false
+        } = options;
+        
+        console.log('📍 toggleDirection called:', {
+            options,
+            currentDirectionX: directionX,
+            currentDirectionY: directionY,
+            force
+        });
         
         // Determine what the target directions would be
         const targetDirectionX = newDirectionX ?? directionX;
         const targetDirectionY = newDirectionY ?? directionY;
         
+        console.log('📍 Target directions:', {
+            targetDirectionX,
+            targetDirectionY,
+            currentDirectionX: directionX,
+            currentDirectionY: directionY
+        });
+        
         // If no change, return true (success, no blocking)
         if (targetDirectionX === directionX && targetDirectionY === directionY) {
+            console.log('📍 No change needed, returning true');
             return true;
         }
         
-        // If autoDirection is enabled, check if the new direction would be valid
-        if (autoDirection && rendererWidth !== undefined && rendererHeight !== undefined) {
-            const globalX = container.x;
-            const globalY = container.y;
+        // If forced, skip autoDirection checks
+        if (force) {
+            console.log('📍 Force flag set - skipping autoDirection constraints');
+        }
+        
+        // If autoDirection is enabled and not forced, check if the new direction would be valid
+        if (!force && autoDirection && rendererWidth !== undefined && rendererHeight !== undefined) {
+            console.log('📍 Checking autoDirection constraints');
+            // Use provided global position or fall back to container position
+            const globalX = providedGlobalX ?? container.x;
+            const globalY = providedGlobalY ?? container.y;
             
             const measuredTextWidth = Math.max(textUtility.textObject.width, text.length * 8);
             const measuredTextHeight = Math.max(textUtility.textObject.height, textUtility.textObject.height > 0 ? textUtility.textObject.height : 20);
             const horizontalPadding = Math.max(12, textOffsetX * 0.5);
             const verticalPadding = 16;
+            
+            console.log('📍 Container position and constraints:', {
+                globalX,
+                globalY,
+                measuredTextWidth,
+                measuredTextHeight,
+                rendererWidth,
+                rendererHeight
+            });
             
             const computeGeometry = (dirX: 'left' | 'right', dirY: 'up' | 'down') => {
                 const signX = dirX === 'left' ? -1 : 1;
@@ -453,6 +493,8 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
             // Check if new direction would be valid (not go off-screen)
             const newGeometry = computeGeometry(targetDirectionX, targetDirectionY);
             
+            console.log('📍 New geometry margins:', newGeometry);
+            
             // Check if the new direction would cause it to go off-screen
             const wouldGoOffScreen = 
                 newGeometry.leftMargin < 0 || 
@@ -460,17 +502,25 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
                 newGeometry.topMargin < 0 || 
                 newGeometry.bottomMargin < 0;
             
+            console.log('📍 Would go off-screen?', wouldGoOffScreen);
+            
             if (wouldGoOffScreen) {
                 // New direction would go off-screen, block the change
+                console.log('📍 BLOCKED - would go off-screen');
                 return false;
             }
         }
         
         // Apply the direction change
+        console.log('📍 Applying direction change:', {
+            from: { directionX, directionY },
+            to: { targetDirectionX, targetDirectionY }
+        });
         directionX = targetDirectionX;
         directionY = targetDirectionY;
         updateLineGeometry(targetDirectionX, targetDirectionY);
         
+        console.log('📍 Direction change applied successfully');
         return true;
     };
 

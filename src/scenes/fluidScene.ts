@@ -139,6 +139,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // Track label visibility state to avoid unnecessary toggles
     let isLabelVisible = true;
+    let skipAutoDirectionFrames = 0; // Skip autoDirection for N frames after manual direction change
     
     // Example update function
     const updateFrame = () => {
@@ -153,16 +154,25 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             circleB.y = mouse.y;
         }
         
-        // Make overlay circle and text follow mouse cursor
-        if (mouse.x !== undefined && mouse.y !== undefined) {
-            
+        // Update label position
+        linedLabel.updatePosition(circleB.x+circleB.body.x, circleB.y+circleB.body.y);
+        
+        // Decrement skip counter
+        if (skipAutoDirectionFrames > 0) {
+            skipAutoDirectionFrames--;
+            if (skipAutoDirectionFrames === 0) {
+                console.log('🎯 Re-enabling autoDirection');
+            }
+        }
+        
+        // Only update auto-direction when label is visible and skip counter is 0
+        // (Don't override manual direction changes immediately after they're set)
+        if (isLabelVisible && skipAutoDirectionFrames <= 0 && mouse.x !== undefined && mouse.y !== undefined) {
             // Update label auto-direction based on new position
             // Since linedLabel is at (0,0) relative to overlayContainer, 
             // its screen position is the same as overlayContainer's position
             linedLabel.updateAutoDirection(mouse.x, mouse.y);
         }
-
-        linedLabel.updatePosition(circleB.x+circleB.body.x, circleB.y+circleB.body.y);
         
         // Check proximity between circleA and circleB for label visibility toggle
         const dx = circleB.x - circleA.x;
@@ -190,11 +200,34 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             const targetDirectionX = isRight ? 'right' : 'left';
             const targetDirectionY = isUp ? 'up' : 'down';
             
-            // Try to set the direction (respects autoDirection constraints)
-            linedLabel.toggleDirection({
-                directionX: targetDirectionX,
-                directionY: targetDirectionY
+            // Calculate the actual label position (where it currently is)
+            const labelGlobalX = circleB.x + circleB.body.x;
+            const labelGlobalY = circleB.y + circleB.body.y;
+            
+            console.log('🎯 Label toggle ON - Quadrant detection:', {
+                circleBPos: { x: circleB.x, y: circleB.y },
+                circleAPos: { x: circleA.x, y: circleA.y },
+                labelPos: { x: labelGlobalX, y: labelGlobalY },
+                isRight,
+                isUp,
+                targetDirectionX,
+                targetDirectionY
             });
+            
+            // Force set the direction based on quadrant (ignore autoDirection constraints)
+            const success = linedLabel.toggleDirection({
+                directionX: targetDirectionX,
+                directionY: targetDirectionY,
+                globalX: labelGlobalX,
+                globalY: labelGlobalY,
+                force: true  // Force the direction even if it would go off-screen
+            });
+            
+            console.log('🎯 toggleDirection result:', success ? 'SUCCESS' : 'BLOCKED');
+            
+            // Prevent autoDirection from overriding this manual change for a while
+            // (60 frames at 60fps = 1 second)
+            skipAutoDirectionFrames = 60;
             
             // Turn on label visibility
             linedLabel.toggleVisibility(true);
