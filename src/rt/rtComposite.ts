@@ -15,7 +15,6 @@ export interface CompositePassContext {
     // Inputs
     shadingTexture?: PIXI.RenderTexture;
     alphaMapTexture?: PIXI.RenderTexture;
-    pixiOverlayTexture?: PIXI.RenderTexture;
     tileSizePx: number;
     overlayStrength: number;
     baseMidLift: number;
@@ -42,7 +41,7 @@ export interface CompositePassOptions {
  * Create a composite pass that applies a soft-light overlay of a tiled
  * grayscale watercolor texture over the grayscale input.
  */
-export function createCompositePass(app: PIXI.Application, shadingTexture: PIXI.RenderTexture, alphaMapTexture: PIXI.RenderTexture, overlayImageUrl?: string, pixiOverlayTexture?: PIXI.RenderTexture, opts?: CompositePassOptions): CompositePassContext {
+export function createCompositePass(app: PIXI.Application, shadingTexture: PIXI.RenderTexture, alphaMapTexture: PIXI.RenderTexture, overlayImageUrl?: string, opts?: CompositePassOptions): CompositePassContext {
     // Use provided URL or fallback to default JPEG
     const overlayPath = overlayImageUrl || OVERLAY_IMAGE_PATH_WEBP;
     const overlayTexture: PIXI.Texture = PIXI.Texture.from(overlayPath);
@@ -56,7 +55,6 @@ export function createCompositePass(app: PIXI.Application, shadingTexture: PIXI.
         uniform sampler2D uShading;            // color shading circles
         uniform sampler2D uAlphaMap;           // alpha map (rtBlurred), use ALPHA channel
         uniform sampler2D uOverlay;            // grayscale watercolor
-        uniform sampler2D uPixiOverlay;        // pixi overlay texture (optional)
         // Params
         uniform float uTileSizePx;             // tiling size in pixels
         uniform float uOverlayStrength;        // 0..1
@@ -107,17 +105,6 @@ export function createCompositePass(app: PIXI.Application, shadingTexture: PIXI.
             // Mask the watercolor effect by the alpha map
             vec3 outRgb = mix(shaded, softLight, clamp(uOverlayStrength * a, 0.0, 1.0));
             
-            // Apply Pixi overlay if available (normal alpha blending)
-            vec4 pixiOverlay = texture2D(uPixiOverlay, vTextureCoord);
-            if (pixiOverlay.a > 0.0) {
-                // Normal alpha blending: overlay.rgb * overlay.a + base.rgb * (1 - overlay.a)
-                outRgb = pixiOverlay.rgb * pixiOverlay.a + outRgb * (1.0 - pixiOverlay.a);
-            }
-            
-            // Debug: Show overlay areas in red (temporarily enabled for debugging)
-            if (pixiOverlay.a > 0.0) {
-                outRgb = vec3(1.0, 0.0, 0.0); // Red for overlay areas
-            }
             
             gl_FragColor = vec4(outRgb, 1.0);
         }
@@ -133,7 +120,6 @@ export function createCompositePass(app: PIXI.Application, shadingTexture: PIXI.
         uShading: shadingTexture,
         uAlphaMap: alphaMapTexture,
         uOverlay: overlayTexture,
-        uPixiOverlay: pixiOverlayTexture || PIXI.Texture.EMPTY,
         uTileSizePx: tileSizePx,
         uOverlayStrength: overlayStrength,
         uBaseMidLift: baseMidLift,
@@ -187,7 +173,6 @@ export function createCompositePass(app: PIXI.Application, shadingTexture: PIXI.
         overlayTexture,
         shadingTexture,
         alphaMapTexture,
-        pixiOverlayTexture,
         tileSizePx: tileSizePx,
         overlayStrength: overlayStrength,
         baseMidLift: baseMidLift,
@@ -201,7 +186,7 @@ export function createCompositePass(app: PIXI.Application, shadingTexture: PIXI.
     };
 }
 
-export function renderCompositePass(app: PIXI.Application, ctx: CompositePassContext, shadingTexture: PIXI.RenderTexture, alphaMapTexture: PIXI.RenderTexture, pixiOverlayTexture?: PIXI.RenderTexture): void {
+export function renderCompositePass(app: PIXI.Application, ctx: CompositePassContext, shadingTexture: PIXI.RenderTexture, alphaMapTexture: PIXI.RenderTexture): void {
     // Keep sprite texture synced for proper inputSize/filter frame
     if (ctx.inputSprite.texture !== shadingTexture) {
         ctx.inputSprite.texture = shadingTexture;
@@ -220,7 +205,6 @@ export function renderCompositePass(app: PIXI.Application, ctx: CompositePassCon
     (ctx.compositeFilter.uniforms as any).uShading = shadingTexture;
     (ctx.compositeFilter.uniforms as any).uAlphaMap = alphaMapTexture;
     (ctx.compositeFilter.uniforms as any).uOverlay = ctx.overlayTexture;
-    (ctx.compositeFilter.uniforms as any).uPixiOverlay = pixiOverlayTexture || PIXI.Texture.EMPTY;
     (ctx.compositeFilter.uniforms as any).uTileSizePx = ctx.tileSizePx;
     (ctx.compositeFilter.uniforms as any).uOverlayStrength = ctx.overlayStrength;
     (ctx.compositeFilter.uniforms as any).uBaseMidLift = ctx.baseMidLift;

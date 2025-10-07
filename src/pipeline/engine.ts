@@ -60,6 +60,7 @@ export class Engine {
     // Resize management system
     private resizeManager: ResizeManagerContext;
     private finalOutputSprite?: PIXI.Sprite; // Production sprite to display final composite
+    private overlaySprite?: PIXI.Sprite; // Separate sprite for overlay content
     private maxRenderDimension: number;
     // Animation stage control
     private currentAnimationStage: number;
@@ -300,8 +301,8 @@ export class Engine {
             grainFPS: config.blurredGrainFPS,
         });
         this.pipeline.addPass(blurredPass);
-        // Composite: rtShading x rtBlurred -> rtComposite (with optional Pixi overlay)
-        const compositePass = createCompositeAdapter('composite', 'rtShadingCombined', 'rtBlurred', 'rtComposite', config.overlayImageUrl, 'rtOverlayPixi', {
+        // Composite: rtShading x rtBlurred -> rtComposite (without Pixi overlay)
+        const compositePass = createCompositeAdapter('composite', 'rtShadingCombined', 'rtBlurred', 'rtComposite', config.overlayImageUrl, {
             tileSizePx: config.compositeTileSizePx,
             overlayStrength: config.compositeOverlayStrength,
             baseMidLift: config.compositeBaseMidLift,
@@ -380,7 +381,14 @@ export class Engine {
             this.finalOutputSprite.y = 0;
             this.finalOutputSprite.interactive = false; // Disable interactivity for RT sprite
             this.app.stage.addChild(this.finalOutputSprite);
-            console.log('🎭 Production output sprite created');
+            
+            // Create separate overlay sprite for Pixi overlay content
+            this.overlaySprite = new PIXI.Sprite();
+            this.overlaySprite.x = 0;
+            this.overlaySprite.y = 0;
+            this.overlaySprite.interactive = false; // Disable interactivity for RT sprite
+            this.app.stage.addChild(this.overlaySprite);
+            console.log('🎭 Production output sprite and overlay sprite created');
         }
 
         // Handle page unload for cleanup
@@ -450,6 +458,11 @@ export class Engine {
                     this.finalOutputSprite.texture = compositeTexture;
                 }
             }
+            
+            // Update overlay sprite with Pixi overlay content
+            if (!__DEV__ && this.overlaySprite) {
+                this.overlaySprite.texture = this.pixiGraphic.rtOverlayPixi;
+            }
             this.animationFrameId = requestAnimationFrame(tick);
         };
         this.animationFrameId = requestAnimationFrame(tick);
@@ -501,6 +514,11 @@ export class Engine {
 
         // Clean up Rive canvas manager
         cleanupRiveCanvases(this.riveCanvasManager);
+        
+        // Clean up overlay sprite
+        if (this.overlaySprite) {
+            this.overlaySprite.destroy();
+        }
     }
 
 

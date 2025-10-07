@@ -380,19 +380,18 @@ export function createShadingPostAdapter(name: string, shadingKey: string, opts?
     return handle;
 }
 
-export function createCompositeAdapter(name: string, shadingKey: string, alphaKey: string, outputKey: string, overlayImageUrl?: string, pixiOverlayKey?: string, opts?: { tileSizePx?: number; overlayStrength?: number; baseMidLift?: number; backgroundColor?: number; debugOverlayOnly?: boolean; FPS?: number; }): PassHandle<CompositePassContext> & { setParams: (p: { tileSizePx?: number; overlayStrength?: number; baseMidLift?: number; backgroundColor?: number; debugOverlayOnly?: boolean; FPS?: number; }) => void; getParams: () => { tileSizePx?: number; overlayStrength?: number; baseMidLift?: number; backgroundColor?: number; debugOverlayOnly?: boolean; FPS?: number; } } {
+export function createCompositeAdapter(name: string, shadingKey: string, alphaKey: string, outputKey: string, overlayImageUrl?: string, opts?: { tileSizePx?: number; overlayStrength?: number; baseMidLift?: number; backgroundColor?: number; debugOverlayOnly?: boolean; FPS?: number; }): PassHandle<CompositePassContext> & { setParams: (p: { tileSizePx?: number; overlayStrength?: number; baseMidLift?: number; backgroundColor?: number; debugOverlayOnly?: boolean; FPS?: number; }) => void; getParams: () => { tileSizePx?: number; overlayStrength?: number; baseMidLift?: number; backgroundColor?: number; debugOverlayOnly?: boolean; FPS?: number; } } {
     let ctxRef: CompositePassContext | undefined;
     const handle: PassHandle<CompositePassContext> & { setParams: (p: { tileSizePx?: number; overlayStrength?: number; baseMidLift?: number; backgroundColor?: number; debugOverlayOnly?: boolean; FPS?: number; }) => void; getParams: () => { tileSizePx?: number; overlayStrength?: number; baseMidLift?: number; backgroundColor?: number; debugOverlayOnly?: boolean; FPS?: number; } } = {
         name,
         ctx: undefined as any,
-        inputs: pixiOverlayKey ? [shadingKey, alphaKey, pixiOverlayKey] : [shadingKey, alphaKey],
+        inputs: [shadingKey, alphaKey],
         outputs: [outputKey],
         create: (app, resources) => {
             const shade = resources.get(shadingKey);
             const alpha = resources.get(alphaKey);
             if (!shade || !alpha) throw new Error(`CompositeAdapter: missing resource(s)`);
-            const pixiOverlay = pixiOverlayKey ? resources.get(pixiOverlayKey) : undefined;
-            const ctx = createCompositePass(app, shade, alpha, overlayImageUrl, pixiOverlay, opts);
+            const ctx = createCompositePass(app, shade, alpha, overlayImageUrl, opts);
             ctxRef = ctx;
             handle.ctx = ctx;
             resources.set(outputKey, ctx.rtComposite);
@@ -402,8 +401,7 @@ export function createCompositeAdapter(name: string, shadingKey: string, alphaKe
             const shade = resources.get(shadingKey);
             const alpha = resources.get(alphaKey);
             if (!shade || !alpha) return;
-            const pixiOverlay = pixiOverlayKey ? resources.get(pixiOverlayKey) : undefined;
-            renderCompositePass(app, ctxRef, shade, alpha, pixiOverlay);
+            renderCompositePass(app, ctxRef, shade, alpha);
         },
         resize: (app, resources) => {
             if (!ctxRef) return;

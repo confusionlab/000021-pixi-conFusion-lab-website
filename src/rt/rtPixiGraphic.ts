@@ -1,5 +1,7 @@
 import * as PIXI from 'pixi.js';
 
+declare const __DEV__: boolean;
+
 export interface PixiGraphicContext {
     rtMainPixi: PIXI.RenderTexture;
     rtShadingPixi: PIXI.RenderTexture;

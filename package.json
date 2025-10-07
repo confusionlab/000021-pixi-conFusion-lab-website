@@ -24,6 +24,7 @@
     "webpack-dev-server": "^5.2.2"
   },
   "dependencies": {
+    "@pixi/devtools": "^2.0.1",
     "@rive-app/canvas": "latest",
     "gsap": "^3.13.0",
     "pixi.js": "^7.0.0"
