@@ -9,6 +9,15 @@ export interface LinedLabelConfig {
     lineColor?: number;
     lineWidth?: number;
     lineAlpha?: number;
+    // Line offset controls (always positive values)
+    offset1X?: number;  // First line X offset magnitude from origin
+    offset1Y?: number;  // First line Y offset magnitude from origin
+    offset2X?: number;  // Second line X offset magnitude (horizontal only)
+    // Text offset control
+    textOffsetX?: number;  // Additional spacing between line end and text
+    // Direction controls
+    directionX?: 'left' | 'right';  // Horizontal direction for both lines
+    directionY?: 'up' | 'down';     // Vertical direction for first line
     textConfig?: Partial<Omit<TextUtilityConfig, 'text' | 'x' | 'y' | 'name'>>;
 }
 
@@ -22,7 +31,9 @@ export interface LinedLabelInstance {
 
 /**
  * Creates a lined label component with two connected lines and text
- * Lines go from point -> offset(-50,-50) -> offset(-50,0)
+ * Line 1: from origin to (offset1X, offset1Y) in specified directions
+ * Line 2: from line1 end, horizontal only (offset2X, 0) in directionX
+ * Offsets are always positive values; directions control the sign
  * @param config - Configuration for the lined label
  * @returns LinedLabelInstance with container and control methods
  */
@@ -34,32 +45,57 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
         lineColor = 0x000000,
         lineWidth = 2,
         lineAlpha = 1.0,
+        offset1X = 100,
+        offset1Y = 100,
+        offset2X = 50,
+        textOffsetX = 10,
+        directionX = 'left',
+        directionY = 'up',
         textConfig = {}
     } = config;
+
+    // offset2Y is always 0 (horizontal line only)
+    const offset2Y = 0;
 
     // Create overlay container for the entire component
     const container = createTaggedContainer('overlay');
 
+    // Convert directions to signed multipliers
+    const signX = directionX === 'left' ? -1 : 1;
+    const signY = directionY === 'up' ? -1 : 1;
+
     // Create graphics for the lines
     const lineGraphics = createTaggedGraphics('overlay');
     
-    // Draw first line: from origin to (-50, -50)
+    // Calculate line endpoints with direction applied
+    const line1EndX = offset1X * signX;
+    const line1EndY = offset1Y * signY;
+    const line2EndX = line1EndX + (offset2X * signX);
+    const line2EndY = line1EndY + (offset2Y * signY);  // offset2Y is always 0
+    
+    // Draw first line: from origin to first offset
     lineGraphics.lineStyle(lineWidth, lineColor, lineAlpha);
     lineGraphics.moveTo(0, 0);
-    lineGraphics.lineTo(-50, -50);
+    lineGraphics.lineTo(line1EndX, line1EndY);
     
-    // Draw second line: from (-50, -50) to (-100, -50)
-    lineGraphics.lineTo(-100, -50);
+    // Draw second line: from first endpoint to second offset
+    lineGraphics.lineTo(line2EndX, line2EndY);
     
     // Add line graphics to container
     container.addChild(lineGraphics);
 
-    // Create text at the end of the line
+    // Determine text alignment based on horizontal direction
+    const textAnchorX = directionX === 'left' ? 1.0 : 0.0;
+    
+    // Calculate text position with offset applied
+    const textX = line2EndX + (textOffsetX * signX);
+    
+    // Create text at the end of the line with offset
     const textUtility = createText({
         text,
-        x: -100,
-        y: -50,
-        anchorX: 1.0, // Right align to the end of the line
+        x: textX,
+        y: line2EndY,
+        anchorX: textAnchorX, // Align based on direction (left=1.0, right=0.0)
         anchorY: 0.5, // Center vertically
         fill: lineColor,
         fontSize: 16,
