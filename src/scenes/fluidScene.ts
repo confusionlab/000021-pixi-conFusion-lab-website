@@ -10,6 +10,7 @@ import * as PIXI from 'pixi.js';
 import { initSliderControls } from '../dev/sliderControls';
 import { createDynamicBlurMap, type DynamicBlurMapInstance } from '../pixiGraphicComponents/dynamicBlurMap';
 import { LinkCircle, updateLinks, lineLinkCircles } from '../pixiGraphicComponents/linkCircle';
+import { createTextUtility, createTextUtilityWithFont, type TextUtilityInstance } from '../pixiGraphicComponents/textUtility';
 import { gsap } from 'gsap';
 
 declare const __DEV__: boolean;
@@ -69,60 +70,44 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // ===== CREATE GRAPHICS =====
     // Add your fluid graphics here
     
-    // ===== LOAD IBM FONT =====
-    console.log('🔤 Loading IBM font...');
-
-    const bitmapFontId = 'IBMPlexMono-Regular-Subset';
-
-    const ensureBitmapFontLoaded = async (): Promise<PIXI.BitmapFont | undefined> => {
-        if (PIXI.BitmapFont.available[bitmapFontId]) {
-            console.log('🔤 IBM font already available:', Object.keys(PIXI.BitmapFont.available));
-            return PIXI.BitmapFont.available[bitmapFontId];
-        }
-
-        console.log('🔤 IBM font not yet available. Loading via Assets...');
-        await PIXI.Assets.load('fonts/ibm/IBMPlexMono-Regular-Subset.xml');
-        return PIXI.BitmapFont.available[bitmapFontId];
-    };
-
-    ensureBitmapFontLoaded()
-        .then((bitmapFont) => {
-            if (!bitmapFont) {
-                console.warn('🔤 IBM bitmap font failed to register. Available fonts:', Object.keys(PIXI.BitmapFont.available));
-                return;
-            }
-
-            // ===== CREATE TEXT WITH IBM FONT =====
-            const text = new PIXI.BitmapText('ConFusion Lab', {
-                fontName: bitmapFontId,
-                fontSize: 64,
-                tint: 0xffffff, // White text
-            });
-
-            // Position text at the top center of the screen
-            text.x = centerX - text.width / 2;
-            text.y = 100;
-
-            // Add text to the scene
-            container.addChild(text);
-            console.log('🔤 IBM font text created and added to scene at position:', text.x, text.y);
-            console.log('🔤 Text dimensions:', text.width, 'x', text.height);
-        })
-        .catch((error) => {
-            console.error('🔤 Failed to load IBM font assets:', error);
-
-            console.log('🔤 Falling back to default PIXI Text for "ConFusion Lab"');
-            const fallbackText = new PIXI.Text('ConFusion Lab', {
-                fontFamily: 'Arial, sans-serif',
-                fontSize: 64,
-                fill: 0xffffff,
-            });
-
-            fallbackText.x = centerX - fallbackText.width / 2;
-            fallbackText.y = 100;
-            container.addChild(fallbackText);
-            console.log('🔤 Fallback text created with default font');
+    // ===== CREATE IBM FONT TEXT USING UTILITY =====
+    console.log('🔤 Creating IBM font text using utility...');
+    
+    createTextUtilityWithFont({
+        text: 'ConFusion Lab',
+        fontSize: 64,
+        tint: 0xffffff,
+        useBitmapFont: true,
+        fontName: 'IBMPlexMono-Regular-Subset',
+        x: centerX,
+        y: 100,
+        anchorX: 0.5,
+        anchorY: 0,
+    }, 'fonts/ibm/IBMPlexMono-Regular-Subset.xml')
+    .then((textUtility: TextUtilityInstance) => {
+        container.addChild(textUtility.container);
+        console.log('🔤 IBM font text created and added to scene using utility');
+        console.log('🔤 Text positioned at:', textUtility.textObject.x, textUtility.textObject.y);
+        console.log('🔤 Text dimensions:', textUtility.textObject.width, 'x', textUtility.textObject.height);
+    })
+    .catch((error) => {
+        console.error('🔤 Failed to create IBM font text with utility:', error);
+        
+        // Fallback: create regular text using utility
+        const fallbackTextUtility = createTextUtility({
+            text: 'ConFusion Lab',
+            fontSize: 64,
+            fontFamily: 'Arial, sans-serif',
+            fill: 0xffffff,
+            x: centerX,
+            y: 100,
+            anchorX: 0.5,
+            anchorY: 0,
         });
+        
+        container.addChild(fallbackTextUtility.container);
+        console.log('🔤 Fallback text created using utility');
+    });
     
     // ===== CREATE OVERLAY TEST =====
     // Test the new overlay functionality with a circle
@@ -138,30 +123,30 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Add the overlay circle to the overlay container
     overlayContainer.addChild(overlayCircle);
     
-    // ===== CREATE OVERLAY TEXT =====
-    // Create "confusion lab" text for the overlay
-    const overlayText = new PIXI.Text('confusion lab', {
+    // ===== CREATE OVERLAY TEXT USING UTILITY =====
+    // Create "confusion lab" text for the overlay using utility
+    const overlayTextUtility = createTextUtility({
+        text: 'confusion lab',
         fontFamily: 'Arial, sans-serif',
         fontSize: 48,
         fill: 0x000000, // Black text
         stroke: 0xffffff, // White stroke for contrast
         strokeThickness: 2,
         fontWeight: 'bold',
+        x: centerX,
+        y: centerY,
+        anchorX: 0.5,
+        anchorY: 0.5,
     });
     
-    // Position text in the middle of the screen
-    overlayText.x = centerX - overlayText.width / 2;
-    overlayText.y = centerY - overlayText.height / 2;
-    overlayText.anchor.set(0.5, 0.5);
-    
-    // Add the overlay text to the overlay container
-    overlayContainer.addChild(overlayText);
+    // Add the overlay text utility container to the overlay container
+    overlayContainer.addChild(overlayTextUtility.container);
     
     // Add the overlay container to the main scene
     container.addChild(overlayContainer);
     
     console.log('🎨 Overlay container created with', overlayContainer.children.length, 'children');
-    console.log('🎨 Overlay text positioned at:', overlayText.x, overlayText.y);
+    console.log('🎨 Overlay text positioned at:', overlayTextUtility.textObject.x, overlayTextUtility.textObject.y);
     console.log('🎨 Main container now has', container.children.length, 'children');
     
     // ===== ANIMATION AND INTERACTION =====
