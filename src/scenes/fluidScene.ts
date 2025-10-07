@@ -69,6 +69,33 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // ===== CREATE GRAPHICS =====
     // Add your fluid graphics here
     
+    // ===== CREATE OVERLAY TEST =====
+    // Test the new overlay functionality with a circle
+    console.log('🎨 Creating overlay test with center:', centerX, centerY);
+    const overlayContainer = createTaggedContainer('overlay');
+    
+    // Create a test overlay circle with no fill and black outline
+    const overlayCircle = createTaggedGraphics('overlay');
+    overlayCircle.lineStyle(5, 0xff0000, 1.0); // 5px RED outline, fully opaque (more visible)
+    overlayCircle.drawCircle(centerX, centerY, 200); // Circle at center, radius 200 (larger)
+    overlayCircle.endFill(); // No fill
+    
+    // Add a second overlay element for testing - a filled rectangle
+    const overlayRect = createTaggedGraphics('overlay');
+    overlayRect.beginFill(0x00ff00, 0.8); // Green with 80% opacity
+    overlayRect.drawRect(centerX - 50, centerY - 50, 100, 100); // 100x100 rectangle
+    overlayRect.endFill();
+    
+    // Add the overlay elements to the overlay container
+    overlayContainer.addChild(overlayCircle);
+    overlayContainer.addChild(overlayRect);
+    
+    // Add the overlay container to the main scene
+    container.addChild(overlayContainer);
+    
+    console.log('🎨 Overlay container created with', overlayContainer.children.length, 'children');
+    console.log('🎨 Main container now has', container.children.length, 'children');
+    
     // ===== ANIMATION AND INTERACTION =====
     
     // Example update function

@@ -224,6 +224,8 @@ export class Engine {
         this.pipeline.registerResource('rtBlurMapCombined', this.blurMapCombine.rtCombined);
         // Register Pixi blurmap source texture produced by the scene
         this.pipeline.registerResource('rtBlurMapPixi', this.pixiGraphic.rtBlurMapPixi);
+        // Register Pixi overlay source texture produced by the scene
+        this.pipeline.registerResource('rtOverlayPixi', this.pixiGraphic.rtOverlayPixi);
 
         // Note: Individual Rive render textures are no longer registered for debugging
         // Only the combined versions (Pixi + Rive) are used for cleaner debugging
@@ -298,8 +300,8 @@ export class Engine {
             grainFPS: config.blurredGrainFPS,
         });
         this.pipeline.addPass(blurredPass);
-        // Composite: rtShading x rtBlurred -> rtComposite
-        const compositePass = createCompositeAdapter('composite', 'rtShadingCombined', 'rtBlurred', 'rtComposite', config.overlayImageUrl, {
+        // Composite: rtShading x rtBlurred -> rtComposite (with optional Pixi overlay)
+        const compositePass = createCompositeAdapter('composite', 'rtShadingCombined', 'rtBlurred', 'rtComposite', config.overlayImageUrl, 'rtOverlayPixi', {
             tileSizePx: config.compositeTileSizePx,
             overlayStrength: config.compositeOverlayStrength,
             baseMidLift: config.compositeBaseMidLift,

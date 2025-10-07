@@ -4,6 +4,7 @@ export interface PixiGraphicContext {
     rtMainPixi: PIXI.RenderTexture;
     rtShadingPixi: PIXI.RenderTexture;
     rtBlurMapPixi: PIXI.RenderTexture;
+    rtOverlayPixi: PIXI.RenderTexture;
     sceneContainer?: SceneContainer;
 }
 
@@ -12,7 +13,7 @@ export interface PixiGraphicContext {
  * This handles parsing tagged containers and rendering them to appropriate render textures.
  */
 export function createPixiGraphicContext(app: PIXI.Application): PixiGraphicContext {
-    // Create per-layer Pixi render textures (main, shading, blurMapPixi)
+    // Create per-layer Pixi render textures (main, shading, blurMapPixi, overlay)
     const rtMainPixi = PIXI.RenderTexture.create({
         width: app.renderer.width,
         height: app.renderer.height
@@ -25,11 +26,16 @@ export function createPixiGraphicContext(app: PIXI.Application): PixiGraphicCont
         width: app.renderer.width,
         height: app.renderer.height
     });
+    const rtOverlayPixi = PIXI.RenderTexture.create({
+        width: app.renderer.width,
+        height: app.renderer.height
+    });
 
     return {
         rtMainPixi,
         rtShadingPixi,
         rtBlurMapPixi,
+        rtOverlayPixi,
         sceneContainer: undefined,
     };
 }
@@ -143,6 +149,15 @@ export function renderSceneToTextures(app: PIXI.Application, ctx: PixiGraphicCon
     renderSceneLayer('main', ctx.rtMainPixi);
     renderSceneLayer('shading', ctx.rtShadingPixi);
     renderSceneLayer('blurMap', ctx.rtBlurMapPixi);
+    renderSceneLayer('overlay', ctx.rtOverlayPixi);
+    
+    // Debug: Log overlay rendering
+    if (__DEV__) {
+        const overlayChildren = ctx.sceneContainer?.children.filter(child => (child as any).name === 'overlay') || [];
+        if (overlayChildren.length > 0) {
+            console.log('🎨 Rendering overlay layer with', overlayChildren.length, 'overlay children');
+        }
+    }
 }
 
 /**
@@ -167,6 +182,12 @@ export function resizePixiGraphicContext(app: PIXI.Application, ctx: PixiGraphic
         width: app.renderer.width,
         height: app.renderer.height
     });
+
+    ctx.rtOverlayPixi.destroy(true);
+    ctx.rtOverlayPixi = PIXI.RenderTexture.create({
+        width: app.renderer.width,
+        height: app.renderer.height
+    });
 }
 
 /**
@@ -176,6 +197,7 @@ export function cleanupPixiGraphicContext(ctx: PixiGraphicContext): void {
     ctx.rtMainPixi.destroy(true);
     ctx.rtShadingPixi.destroy(true);
     ctx.rtBlurMapPixi.destroy(true);
+    ctx.rtOverlayPixi.destroy(true);
     ctx.sceneContainer?.destroy({ children: true });
 }
 
