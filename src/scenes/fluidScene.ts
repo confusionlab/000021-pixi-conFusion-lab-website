@@ -113,16 +113,17 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         x: 0,  // Position to the right of center
         y: 0,    // At vertical center
         text: 'hover here\nfor the landing page',
-        directionX: 'right',
-        directionY: 'down',
+        // directionX and directionY are optional starting directions (will auto-flip with autoDirection)
+        directionX: 'left',
+        directionY: 'up',
         autoDirection: true,  // Automatically flip direction if label goes off-screen
         rendererWidth: app.renderer.width,
         rendererHeight: app.renderer.height,
         lineColor: 0x000000,
-        lineWidth: 2,
+        lineWidth: 1,
         lineAlpha: 1.0,
         textConfig: {
-            fontSize: 14,
+            fontSize: 12,
             fontFamily: 'IBMPlexMono-Regular-smallsubset, monospace',
             fill: 0x000000
         }

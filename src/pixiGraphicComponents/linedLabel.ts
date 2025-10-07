@@ -15,9 +15,9 @@ export interface LinedLabelConfig {
     offset2X?: number;  // Second line X offset magnitude (horizontal only)
     // Text offset control
     textOffsetX?: number;  // Additional spacing between line end and text
-    // Direction controls
-    directionX?: 'left' | 'right';  // Horizontal direction for both lines
-    directionY?: 'up' | 'down';     // Vertical direction for first line
+    // Direction controls (optional starting directions when autoDirection is enabled)
+    directionX?: 'left' | 'right';  // Horizontal direction for both lines (default: 'left')
+    directionY?: 'up' | 'down';     // Vertical direction for first line (default: 'up')
     // Auto-direction mode
     autoDirection?: boolean;  // Automatically flip direction if label goes off-screen
     rendererWidth?: number;   // Renderer width for bounds checking (required if autoDirection)
@@ -39,6 +39,10 @@ export interface LinedLabelInstance {
  * Line 1: from origin to (offset1X, offset1Y) in specified directions
  * Line 2: from line1 end, horizontal only (offset2X, 0) in directionX
  * Offsets are always positive values; directions control the sign
+ * 
+ * When autoDirection is enabled, directionX/directionY serve as starting directions
+ * and will automatically flip if the label would go off-screen
+ * 
  * @param config - Configuration for the lined label
  * @returns LinedLabelInstance with container and control methods
  */
