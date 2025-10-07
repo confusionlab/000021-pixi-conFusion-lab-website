@@ -14,19 +14,15 @@ export interface TextUtilityConfig {
     anchorY?: number;
     x?: number;
     y?: number;
-    tint?: number;
     alpha?: number;
     visible?: boolean;
-    // For bitmap fonts
-    fontName?: string;
-    useBitmapFont?: boolean;
     // Name for rendering passes (used by the tagging system)
     name?: 'main' | 'shading' | 'blurMap' | 'overlay';
 }
 
 export interface TextUtilityInstance {
     container: SceneContainer;
-    textObject: PIXI.Text | PIXI.BitmapText;
+    textObject: PIXI.Text;
     updateText: (newText: string) => void;
     updatePosition: (x: number, y: number) => void;
     updateStyle: (style: Partial<TextUtilityConfig>) => void;
@@ -34,11 +30,11 @@ export interface TextUtilityInstance {
 }
 
 /**
- * Creates a reusable text utility component
+ * Creates a reusable text component
  * @param config - Configuration for the text
  * @returns TextUtilityInstance with container and control methods
  */
-export function createTextUtility(config: TextUtilityConfig): TextUtilityInstance {
+export function createText(config: TextUtilityConfig): TextUtilityInstance {
     const name = config.name || 'overlay'; // Default to 'overlay' name
     const container = createTaggedContainer(name);
     
@@ -55,79 +51,33 @@ export function createTextUtility(config: TextUtilityConfig): TextUtilityInstanc
         anchorY = 0.5,
         x = 0,
         y = 0,
-        tint = 0xffffff,
         alpha = 1,
         visible = true,
-        fontName,
-        useBitmapFont = false,
         name: _name // Exclude from destructuring since we already used it
     } = config;
 
-    let textObject: PIXI.Text | PIXI.BitmapText;
-
-    // Create text object based on type
-    if (useBitmapFont && fontName) {
-        // Check if bitmap font is available
-        if (PIXI.BitmapFont.available[fontName]) {
-            textObject = new PIXI.BitmapText(text, {
-                fontName,
-                fontSize,
-                tint,
-            });
-        } else {
-            console.warn(`🔤 Bitmap font "${fontName}" not available, falling back to regular text`);
-            // Filter out undefined values for regular text
-            const textStyle: Partial<PIXI.ITextStyle> = {
-                fontFamily,
-                fontSize,
-                fill,
-                fontWeight,
-                align,
-            };
-            if (stroke !== undefined) textStyle.stroke = stroke;
-            if (strokeThickness !== undefined) textStyle.strokeThickness = strokeThickness;
-            
-            textObject = new PIXI.Text(text, textStyle);
-        }
-    } else {
-        // Filter out undefined values for regular text
-        const textStyle: Partial<PIXI.ITextStyle> = {
-            fontFamily,
-            fontSize,
-            fill,
-            fontWeight,
-            align,
-        };
-        if (stroke !== undefined) textStyle.stroke = stroke;
-        if (strokeThickness !== undefined) textStyle.strokeThickness = strokeThickness;
-        
-        textObject = new PIXI.Text(text, textStyle);
-    }
+    // Create regular PIXI.Text object
+    const textStyle: Partial<PIXI.ITextStyle> = {
+        fontFamily,
+        fontSize,
+        fill,
+        fontWeight,
+        align,
+    };
+    if (stroke !== undefined) textStyle.stroke = stroke;
+    if (strokeThickness !== undefined) textStyle.strokeThickness = strokeThickness;
+    
+    const textObject = new PIXI.Text(text, textStyle);
 
     // Set properties
     textObject.x = x;
     textObject.y = y;
     textObject.alpha = alpha;
     textObject.visible = visible;
-    
-    // Set tint - only for BitmapText or if tint is defined
-    if (tint !== undefined) {
-        if (textObject instanceof PIXI.BitmapText) {
-            textObject.tint = tint;
-        } else if (textObject instanceof PIXI.Text) {
-            // For regular Text, we can set tint but it might not work as expected
-            (textObject as any).tint = tint;
-        }
-    }
-    
     (textObject as any).name = name;
 
-    // Set anchor for regular Text objects
-    if (textObject instanceof PIXI.Text) {
-        textObject.anchor.set(anchorX, anchorY);
-    } else if (textObject instanceof PIXI.BitmapText && textObject.anchor) {
-        textObject.anchor.set(anchorX, anchorY);
-    }
+    // Set anchor
+    textObject.anchor.set(anchorX, anchorY);
 
     // Add to container
     container.addChild(textObject);
@@ -144,39 +94,31 @@ export function createTextUtility(config: TextUtilityConfig): TextUtilityInstanc
 
     const updateStyle = (style: Partial<TextUtilityConfig>) => {
         if (style.fontSize !== undefined) {
-            if (textObject instanceof PIXI.BitmapText) {
-                (textObject as PIXI.BitmapText).fontSize = style.fontSize;
-            } else {
-                (textObject as PIXI.Text).style.fontSize = style.fontSize;
-            }
+            textObject.style.fontSize = style.fontSize;
         }
         
-        if (style.fontFamily !== undefined && textObject instanceof PIXI.Text) {
-            (textObject as PIXI.Text).style.fontFamily = style.fontFamily;
+        if (style.fontFamily !== undefined) {
+            textObject.style.fontFamily = style.fontFamily;
         }
         
-        if (style.fill !== undefined && textObject instanceof PIXI.Text) {
-            (textObject as PIXI.Text).style.fill = style.fill as any;
+        if (style.fill !== undefined) {
+            textObject.style.fill = style.fill as any;
         }
         
-        if (style.stroke !== undefined && textObject instanceof PIXI.Text) {
-            (textObject as PIXI.Text).style.stroke = style.stroke as any;
+        if (style.stroke !== undefined) {
+            textObject.style.stroke = style.stroke as any;
         }
         
-        if (style.strokeThickness !== undefined && textObject instanceof PIXI.Text) {
-            (textObject as PIXI.Text).style.strokeThickness = style.strokeThickness;
+        if (style.strokeThickness !== undefined) {
+            textObject.style.strokeThickness = style.strokeThickness;
         }
         
-        if (style.fontWeight !== undefined && textObject instanceof PIXI.Text) {
-            (textObject as PIXI.Text).style.fontWeight = style.fontWeight as PIXI.TextStyleFontWeight;
+        if (style.fontWeight !== undefined) {
+            textObject.style.fontWeight = style.fontWeight as PIXI.TextStyleFontWeight;
         }
         
-        if (style.align !== undefined && textObject instanceof PIXI.Text) {
-            (textObject as PIXI.Text).style.align = style.align;
-        }
-        
-        if (style.tint !== undefined) {
-            textObject.tint = style.tint;
+        if (style.align !== undefined) {
+            textObject.style.align = style.align;
         }
         
         if (style.alpha !== undefined) {

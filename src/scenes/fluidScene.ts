@@ -10,7 +10,7 @@ import * as PIXI from 'pixi.js';
 import { initSliderControls } from '../dev/sliderControls';
 import { createDynamicBlurMap, type DynamicBlurMapInstance } from '../pixiGraphicComponents/dynamicBlurMap';
 import { LinkCircle, updateLinks, lineLinkCircles } from '../pixiGraphicComponents/linkCircle';
-import { createTextUtility, type TextUtilityInstance } from '../pixiGraphicComponents/textUtility';
+import { createText, type TextUtilityInstance } from '../pixiGraphicComponents/textUtility';
 import { gsap } from 'gsap';
 
 declare const __DEV__: boolean;
@@ -88,15 +88,15 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Add the overlay circle to the overlay container
     overlayContainer.addChild(overlayCircle);
     
-    // ===== CREATE OVERLAY TEXT USING UTILITY =====
-    // Create "confusion lab" text for the overlay using utility
-    const overlayTextUtility = createTextUtility({
+    // ===== CREATE OVERLAY TEXT =====
+    // Create "confusion lab" text for the overlay
+    const overlayTextUtility = createText({
         text: 'confusion lab',
         fontFamily: 'IBMPlexMono-Regular-smallsubset, monospace',
         fontSize: 24,
         fill: 0x000000, // Black text
         
-        fontWeight: 'bold',
+        fontWeight: 'normal',
         x: 0,
         y: 0,
         anchorX: 0.5,
