@@ -448,18 +448,29 @@ export class Engine {
                 }
             });
             refreshDebugTextures(this.app, this.debugSystem, this.pixiGraphic, this.mainCombine, this.shadingCombine, this.blurMapCombine, this.riveCanvasManager, this.pipeline);
-        } else {
-            // Production mode: Create sprites with custom classes for better dev tools visibility
+        }
+
+        // Create overlay sprite for both dev and production modes
+        class OverlaySprite extends PIXI.Sprite {
+            constructor() {
+                super();
+                this.name = 'Overlay Content';
+            }
+        }
+        
+        this.overlaySprite = new OverlaySprite();
+        this.overlaySprite.x = 0;
+        this.overlaySprite.y = 0;
+        this.overlaySprite.interactive = false; // Disable interactivity for RT sprite
+        this.overlaySprite.zIndex = 10; // Higher z-index to appear on top
+        this.app.stage.addChild(this.overlaySprite);
+
+        if (!__DEV__) {
+            // Production mode: Create sprite to display final composite output
             class FinalOutputSprite extends PIXI.Sprite {
                 constructor() {
                     super();
                     this.name = 'Final Output';
-                }
-            }
-            class OverlaySprite extends PIXI.Sprite {
-                constructor() {
-                    super();
-                    this.name = 'Overlay Content';
                 }
             }
             
@@ -468,14 +479,9 @@ export class Engine {
             this.finalOutputSprite.y = 0;
             this.finalOutputSprite.interactive = false; // Disable interactivity for RT sprite
             this.app.stage.addChild(this.finalOutputSprite);
-            
-            this.overlaySprite = new OverlaySprite();
-            this.overlaySprite.x = 0;
-            this.overlaySprite.y = 0;
-            this.overlaySprite.interactive = false; // Disable interactivity for RT sprite
-            this.overlaySprite.zIndex = 10; // Higher z-index to appear on top
-            this.app.stage.addChild(this.overlaySprite);
             console.log('🎭 Production output sprite and overlay sprite created');
+        } else {
+            console.log('🎭 Development mode: overlay sprite created');
         }
 
         // Handle page unload for cleanup
@@ -546,8 +552,8 @@ export class Engine {
                 }
             }
             
-            // Update overlay sprite with Pixi overlay content
-            if (!__DEV__ && this.overlaySprite) {
+            // Update overlay sprite with Pixi overlay content (both dev and production)
+            if (this.overlaySprite) {
                 this.overlaySprite.texture = this.pixiGraphic.rtOverlayPixi;
             }
             this.animationFrameId = requestAnimationFrame(tick);

@@ -76,19 +76,12 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // Create a test overlay circle with no fill and black outline
     const overlayCircle = createTaggedGraphics('overlay');
-    overlayCircle.lineStyle(5, 0xff0000, 1.0); // 5px RED outline, fully opaque (more visible)
-    overlayCircle.drawCircle(centerX, centerY, 200); // Circle at center, radius 200 (larger)
+    overlayCircle.lineStyle(2, 0x000000, 1.0); // 5px BLACK outline, fully opaque
+    overlayCircle.drawCircle(0, 0, 200); // Circle at origin, radius 200 (will be positioned by container)
     overlayCircle.endFill(); // No fill
     
-    // Add a second overlay element for testing - a filled rectangle
-    const overlayRect = createTaggedGraphics('overlay');
-    overlayRect.beginFill(0x00ff00, 0.8); // Green with 80% opacity
-    overlayRect.drawRect(centerX - 50, centerY - 50, 100, 100); // 100x100 rectangle
-    overlayRect.endFill();
-    
-    // Add the overlay elements to the overlay container
+    // Add the overlay circle to the overlay container
     overlayContainer.addChild(overlayCircle);
-    overlayContainer.addChild(overlayRect);
     
     // Add the overlay container to the main scene
     container.addChild(overlayContainer);
@@ -109,6 +102,12 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         if (mouse.x !== undefined && mouse.y !== undefined) {
             circleB.x = mouse.x;
             circleB.y = mouse.y;
+        }
+        
+        // Make overlay circle follow mouse cursor
+        if (mouse.x !== undefined && mouse.y !== undefined) {
+            overlayContainer.x = mouse.x;
+            overlayContainer.y = mouse.y;
         }
         
         // Update link circles
