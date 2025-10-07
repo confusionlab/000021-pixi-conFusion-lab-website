@@ -69,6 +69,60 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // ===== CREATE GRAPHICS =====
     // Add your fluid graphics here
     
+    // ===== LOAD IBM FONT =====
+    console.log('🔤 Loading IBM font...');
+    
+    // Load font asynchronously and create text when ready
+    PIXI.Assets.load('fonts/ibm/IBMPlexMono-Regular-smallsubset-msdf.json').then((fontAsset) => {
+        console.log('🔤 IBM font loaded successfully:', fontAsset);
+        
+        // Check if the font is registered
+        if (PIXI.BitmapFont.available['IBMPlexMono-Regular-smallsubset']) {
+            console.log('🔤 Font is registered, creating text...');
+            
+            // ===== CREATE TEXT WITH IBM FONT =====
+            const text = new PIXI.BitmapText('ConFusion Lab', {
+                fontName: 'IBMPlexMono-Regular-smallsubset',
+                fontSize: 64,
+                tint: 0xffffff, // White text
+            });
+            
+            // Position text at the top center of the screen
+            text.x = centerX - text.width / 2;
+            text.y = 100;
+            text.anchor.set(0.5, 0);
+            
+            // Add text to the scene
+            container.addChild(text);
+            console.log('🔤 IBM font text created and added to scene');
+        } else {
+            console.warn('🔤 Font loaded but not registered. Available fonts:', Object.keys(PIXI.BitmapFont.available));
+            
+            // Try to register the font manually
+            try {
+                const fontData = fontAsset;
+                PIXI.BitmapFont.from('IBMPlexMono-Regular-smallsubset', fontData);
+                console.log('🔤 Font registered manually, creating text...');
+                
+                const text = new PIXI.BitmapText('ConFusion Lab', {
+                    fontName: 'IBMPlexMono-Regular-smallsubset',
+                    fontSize: 64,
+                    tint: 0xffffff,
+                });
+                
+                text.x = centerX - text.width / 2;
+                text.y = 100;
+                text.anchor.set(0.5, 0);
+                container.addChild(text);
+                console.log('🔤 IBM font text created and added to scene (manual registration)');
+            } catch (regError) {
+                console.error('🔤 Failed to register font manually:', regError);
+            }
+        }
+    }).catch((error) => {
+        console.error('🔤 Failed to load IBM font:', error);
+    });
+    
     // ===== CREATE OVERLAY TEST =====
     // Test the new overlay functionality with a circle
     console.log('🎨 Creating overlay test with center:', centerX, centerY);
