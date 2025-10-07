@@ -346,29 +346,45 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
             lineGraphics.visible = true;
             textUtility.textObject.visible = true;
             lineGraphics.alpha = 1;
-            textUtility.textObject.alpha = 0;
-            lineProgress.first = 0;
-            lineProgress.second = 0;
+            
+            // Don't reset lineProgress - animate from current state for smooth interruption
+            // Only set initial alpha for text
+            const currentTextAlpha = textUtility.textObject.alpha;
+            
             renderLines();
 
             animationTimeline = gsap.timeline();
-            animationTimeline.to(lineProgress, {
-                duration: lineDuration,
-                first: 1,
-                ease: 'power1.in',
-                onUpdate: renderLines,
-            });
-            animationTimeline.to(lineProgress, {
-                duration: lineDuration,
-                second: 1,
-                ease: 'power1.out',
-                onUpdate: renderLines,
-            }, '>');
-            animationTimeline.to(textUtility.textObject, {
-                duration: textDuration,
-                alpha: 1,
-                ease: 'power1.inOut',
-            }, '-=0.1');
+            
+            // Animate first line to full length (from wherever it currently is)
+            const firstLineDuration = lineDuration * (1 - lineProgress.first);
+            if (lineProgress.first < 1) {
+                animationTimeline.to(lineProgress, {
+                    duration: firstLineDuration,
+                    first: 1,
+                    ease: 'power1.in',
+                    onUpdate: renderLines,
+                });
+            }
+            
+            // Animate second line to full length
+            const secondLineDuration = lineDuration * (1 - lineProgress.second);
+            if (lineProgress.second < 1) {
+                animationTimeline.to(lineProgress, {
+                    duration: secondLineDuration,
+                    second: 1,
+                    ease: 'power1.out',
+                    onUpdate: renderLines,
+                }, lineProgress.first >= 1 ? '<' : '>'); // Start immediately if first is done, otherwise after
+            }
+            
+            // Fade in text if not already visible
+            if (currentTextAlpha < 1) {
+                animationTimeline.to(textUtility.textObject, {
+                    duration: textDuration,
+                    alpha: 1,
+                    ease: 'power1.inOut',
+                }, '-=0.1');
+            }
         } else {
             animationTimeline = gsap.timeline({
                 onComplete: () => {
@@ -377,23 +393,38 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
                 },
             });
 
-            animationTimeline.to(textUtility.textObject, {
-                duration: textDuration,
-                alpha: 0,
-                ease: 'power1.inOut',
-            });
-            animationTimeline.to(lineProgress, {
-                duration: lineDuration,
-                second: 0,
-                ease: 'power1.in',
-                onUpdate: renderLines,
-            }, '-=0.1');
-            animationTimeline.to(lineProgress, {
-                duration: lineDuration,
-                first: 0,
-                ease: 'power1.out',
-                onUpdate: renderLines,
-            }, '>');
+            const currentTextAlpha = textUtility.textObject.alpha;
+            
+            // Fade out text if visible
+            if (currentTextAlpha > 0) {
+                animationTimeline.to(textUtility.textObject, {
+                    duration: textDuration * currentTextAlpha,
+                    alpha: 0,
+                    ease: 'power1.inOut',
+                });
+            }
+            
+            // Retract second line (proportional to current progress)
+            const secondLineDuration = lineDuration * lineProgress.second;
+            if (lineProgress.second > 0) {
+                animationTimeline.to(lineProgress, {
+                    duration: secondLineDuration,
+                    second: 0,
+                    ease: 'power1.in',
+                    onUpdate: renderLines,
+                }, currentTextAlpha > 0 ? '-=0.1' : '<');
+            }
+            
+            // Retract first line (proportional to current progress)
+            const firstLineDuration = lineDuration * lineProgress.first;
+            if (lineProgress.first > 0) {
+                animationTimeline.to(lineProgress, {
+                    duration: firstLineDuration,
+                    first: 0,
+                    ease: 'power1.out',
+                    onUpdate: renderLines,
+                }, '>');
+            }
         }
     };
 
