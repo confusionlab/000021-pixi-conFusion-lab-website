@@ -121,6 +121,12 @@ export function createText(config: TextUtilityConfig): TextUtilityInstance {
             textObject.style.align = style.align;
         }
         
+        if (style.anchorX !== undefined || style.anchorY !== undefined) {
+            const newAnchorX = style.anchorX !== undefined ? style.anchorX : textObject.anchor.x;
+            const newAnchorY = style.anchorY !== undefined ? style.anchorY : textObject.anchor.y;
+            textObject.anchor.set(newAnchorX, newAnchorY);
+        }
+        
         if (style.alpha !== undefined) {
             textObject.alpha = style.alpha;
         }

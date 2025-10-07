@@ -115,6 +115,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         text: 'hover here\nfor the landing page',
         directionX: 'right',
         directionY: 'down',
+        autoDirection: true,  // Automatically flip direction if label goes off-screen
+        rendererWidth: app.renderer.width,
+        rendererHeight: app.renderer.height,
         lineColor: 0x000000,
         lineWidth: 2,
         lineAlpha: 1.0,
@@ -155,6 +158,11 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         if (mouse.x !== undefined && mouse.y !== undefined) {
             overlayContainer.x = mouse.x;
             overlayContainer.y = mouse.y;
+            
+            // Update label auto-direction based on new position
+            // Since linedLabel is at (0,0) relative to overlayContainer, 
+            // its screen position is the same as overlayContainer's position
+            linedLabel.updateAutoDirection(mouse.x, mouse.y);
         }
         
         // Update link circles

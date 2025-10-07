@@ -18,6 +18,10 @@ export interface LinedLabelConfig {
     // Direction controls
     directionX?: 'left' | 'right';  // Horizontal direction for both lines
     directionY?: 'up' | 'down';     // Vertical direction for first line
+    // Auto-direction mode
+    autoDirection?: boolean;  // Automatically flip direction if label goes off-screen
+    rendererWidth?: number;   // Renderer width for bounds checking (required if autoDirection)
+    rendererHeight?: number;  // Renderer height for bounds checking (required if autoDirection)
     textConfig?: Partial<Omit<TextUtilityConfig, 'text' | 'x' | 'y' | 'name'>>;
 }
 
@@ -26,6 +30,7 @@ export interface LinedLabelInstance {
     textUtility: TextUtilityInstance;
     updatePosition: (x: number, y: number) => void;
     updateText: (newText: string) => void;
+    updateAutoDirection: (parentGlobalX: number, parentGlobalY: number) => void;
     destroy: () => void;
 }
 
@@ -49,13 +54,20 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
         offset1Y = 100,
         offset2X = 50,
         textOffsetX = 10,
-        directionX = 'left',
-        directionY = 'up',
+        directionX: initialDirectionX = 'left',
+        directionY: initialDirectionY = 'up',
+        autoDirection = false,
+        rendererWidth,
+        rendererHeight,
         textConfig = {}
     } = config;
 
     // offset2Y is always 0 (horizontal line only)
     const offset2Y = 0;
+
+    // Start with initial directions (auto-direction will adjust these dynamically)
+    let directionX = initialDirectionX;
+    let directionY = initialDirectionY;
 
     // Create overlay container for the entire component
     const container = createTaggedContainer('overlay');
@@ -125,6 +137,90 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
         textUtility.updateText(newText);
     };
 
+    const updateAutoDirection = (parentGlobalX: number, parentGlobalY: number) => {
+        if (!autoDirection || rendererWidth === undefined || rendererHeight === undefined) {
+            // Just update position if auto-direction is disabled
+            updatePosition(container.x, container.y);
+            return;
+        }
+
+        // Calculate global position: parent's global position + label's local position
+        const globalX = parentGlobalX + container.x;
+        const globalY = parentGlobalY + container.y;
+
+        // Recalculate directions based on global position
+        let newDirectionX = initialDirectionX;
+        let newDirectionY = initialDirectionY;
+
+        const prelimSignX = newDirectionX === 'left' ? -1 : 1;
+        const prelimSignY = newDirectionY === 'up' ? -1 : 1;
+        // Calculate global positions of line ends and text
+        const prelimLine2EndX = globalX + (offset1X * prelimSignX) + (offset2X * prelimSignX);
+        const prelimLine2EndY = globalY + (offset1Y * prelimSignY);
+        const prelimTextX = prelimLine2EndX + (textOffsetX * prelimSignX);
+        
+        const estimatedTextWidth = text.length * 10;
+        
+        // Check horizontal bounds using global coordinates
+        if (newDirectionX === 'left') {
+            const leftBound = prelimTextX - estimatedTextWidth;
+            if (leftBound < 0) {
+                newDirectionX = 'right';
+            }
+        } else {
+            const rightBound = prelimTextX + estimatedTextWidth;
+            if (rightBound > rendererWidth) {
+                newDirectionX = 'left';
+            }
+        }
+        
+        // Check vertical bounds using global coordinates
+        if (newDirectionY === 'up') {
+            if (prelimLine2EndY < 0) {
+                newDirectionY = 'down';
+            }
+        } else {
+            if (prelimLine2EndY > rendererHeight) {
+                newDirectionY = 'up';
+            }
+        }
+
+        // Only rebuild if direction changed
+        if (newDirectionX !== directionX || newDirectionY !== directionY) {
+            // Update the directions
+            directionX = newDirectionX;
+            directionY = newDirectionY;
+
+            // Recalculate with new directions
+            const newSignX = directionX === 'left' ? -1 : 1;
+            const newSignY = directionY === 'up' ? -1 : 1;
+            const newLine1EndX = offset1X * newSignX;
+            const newLine1EndY = offset1Y * newSignY;
+            const newLine2EndX = newLine1EndX + (offset2X * newSignX);
+            const newLine2EndY = newLine1EndY + (offset2Y * newSignY);
+            const newTextX = newLine2EndX + (textOffsetX * newSignX);
+            const newTextAnchorX = directionX === 'left' ? 1.0 : 0.0;
+            const newTextAlign = directionX === 'left' ? 'right' : 'left';
+
+            // Rebuild the line graphics
+            lineGraphics.clear();
+            lineGraphics.lineStyle(lineWidth, lineColor, lineAlpha);
+            lineGraphics.moveTo(0, 0);
+            lineGraphics.lineTo(newLine1EndX, newLine1EndY);
+            lineGraphics.lineTo(newLine2EndX, newLine2EndY);
+
+            // Update text position and alignment
+            textUtility.updatePosition(newTextX, newLine2EndY);
+            textUtility.updateStyle({
+                anchorX: newTextAnchorX,
+                align: newTextAlign as 'left' | 'center' | 'right'
+            });
+        }
+        
+        // Note: We don't update container.x/y here because the label's local position 
+        // within its parent doesn't change - only the parent's global position changes
+    };
+
     const destroy = () => {
         textUtility.destroy();
         lineGraphics.destroy();
@@ -136,6 +232,7 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
         textUtility,
         updatePosition,
         updateText,
+        updateAutoDirection,
         destroy
     };
 }
