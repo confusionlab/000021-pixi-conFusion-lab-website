@@ -5,8 +5,8 @@ export interface TextUtilityConfig {
     text: string;
     fontSize?: number;
     fontFamily?: string;
-    fill?: number;
-    stroke?: number;
+    fill?: number | string | string[];
+    stroke?: number | string;
     strokeThickness?: number;
     fontWeight?: 'normal' | 'bold' | 'bolder' | 'lighter' | '100' | '200' | '300' | '400' | '500' | '600' | '700' | '800' | '900';
     align?: 'left' | 'center' | 'right';
@@ -104,6 +104,7 @@ export function createTextUtility(config: TextUtilityConfig): TextUtilityInstanc
     textObject.alpha = alpha;
     textObject.visible = visible;
     textObject.tint = tint;
+    (textObject as any).name = name;
 
     // Set anchor for regular Text objects
     if (textObject instanceof PIXI.Text) {
@@ -139,11 +140,11 @@ export function createTextUtility(config: TextUtilityConfig): TextUtilityInstanc
         }
         
         if (style.fill !== undefined && textObject instanceof PIXI.Text) {
-            (textObject as PIXI.Text).style.fill = style.fill;
+            (textObject as PIXI.Text).style.fill = style.fill as any;
         }
         
         if (style.stroke !== undefined && textObject instanceof PIXI.Text) {
-            (textObject as PIXI.Text).style.stroke = style.stroke;
+            (textObject as PIXI.Text).style.stroke = style.stroke as any;
         }
         
         if (style.strokeThickness !== undefined && textObject instanceof PIXI.Text) {
