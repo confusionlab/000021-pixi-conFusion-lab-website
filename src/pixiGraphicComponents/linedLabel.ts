@@ -245,8 +245,6 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
         nextDirectionY: 'up' | 'down',
         { duration = directionTransitionDuration } = {}
     ) => {
-        lineGeometryTween?.kill();
-
         const startState: GeometryState = {
             line1EndX,
             line1EndY,
@@ -262,6 +260,15 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
 
         directionX = nextDirectionX;
         directionY = nextDirectionY;
+
+        if (!isCurrentlyVisible) {
+            lineGeometryTween?.kill();
+            lineGeometryTween = null;
+            applyGeometryState(endState);
+            return;
+        }
+
+        lineGeometryTween?.kill();
 
         const tweenTarget = { ...startState };
 
@@ -418,8 +425,10 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
         const hideTextDuration = textDuration * 0.35;
 
         animationTimeline?.kill();
-        lineGeometryTween?.kill();
-        lineGeometryTween = null;
+        if (!visible) {
+            lineGeometryTween?.kill();
+            lineGeometryTween = null;
+        }
 
         if (immediate) {
             isCurrentlyVisible = visible;
@@ -430,6 +439,11 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
             lineGraphics.visible = visible;
             textUtility.textObject.visible = visible;
             renderLines();
+            if (visible) {
+                // Ensure any pending direction animation completes immediately
+                const endState = computeGeometryForDirections(directionX, directionY);
+                applyGeometryState(endState);
+            }
             return;
         }
 
