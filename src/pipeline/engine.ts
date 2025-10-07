@@ -91,6 +91,9 @@ export class Engine {
             autoDensity: false, // Disable auto density to maintain consistent sizing
             powerPreference: config.powerPreference,
         });
+        
+        // Enable z-index sorting on the stage so children render in correct order
+        this.app.stage.sortableChildren = true;
 
         // Initialize PixiJS devtools (now enabled in both dev and production)
         // Delay initialization to ensure renderer is fully ready
