@@ -10,7 +10,7 @@ import * as PIXI from 'pixi.js';
 import { initSliderControls } from '../dev/sliderControls';
 import { createDynamicBlurMap, type DynamicBlurMapInstance } from '../pixiGraphicComponents/dynamicBlurMap';
 import { LinkCircle, updateLinks, lineLinkCircles } from '../pixiGraphicComponents/linkCircle';
-import { createTextUtility, createTextUtilityWithFont, type TextUtilityInstance } from '../pixiGraphicComponents/textUtility';
+import { createTextUtility, type TextUtilityInstance } from '../pixiGraphicComponents/textUtility';
 import { gsap } from 'gsap';
 
 declare const __DEV__: boolean;
@@ -75,48 +75,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // Create a single overlay container for all overlay content
     const overlayContainer = createTaggedContainer('overlay');
-    
-    createTextUtilityWithFont({
-        text: 'ConFusion Lab',
-        fontSize: 64,
-        tint: 0xffffff,
-        useBitmapFont: true,
-        fontName: 'IBMPlexMono-Regular-Subset',
-        x: centerX,
-        y: 100,
-        anchorX: 0.5,
-        anchorY: 0,
-        name: 'overlay', // Explicitly set to overlay pass
-    }, 'fonts/ibm/IBMPlexMono-Regular-Subset.xml')
-    .then((textUtility: TextUtilityInstance) => {
-        overlayContainer.addChild(textUtility.container);
-        console.log('🔤 IBM font text created and added to overlay container using utility');
-        console.log('🔤 Text positioned at:', textUtility.textObject.x, textUtility.textObject.y);
-        console.log('🔤 Text dimensions:', textUtility.textObject.width, 'x', textUtility.textObject.height);
-    })
-    .catch((error) => {
-        console.error('🔤 Failed to create IBM font text with utility:', error);
-        
-        // Fallback: create regular text using utility
-        const fallbackTextUtility = createTextUtility({
-            text: 'ConFusion Lab',
-            fontSize: 64,
-            fontFamily: 'IBMPlexMono-Regular-smallsubset, monospace',
-            fill: 0xffffff,
-            x: centerX,
-            y: 100,
-            anchorX: 0.5,
-            anchorY: 0,
-            name: 'overlay', // Explicitly set to overlay pass
-        });
-        
-        overlayContainer.addChild(fallbackTextUtility.container);
-        console.log('🔤 Fallback text created using utility');
-    });
-    
+
     // ===== CREATE OVERLAY TEST =====
     // Test the new overlay functionality with a circle
-    console.log('🎨 Creating overlay test with center:', centerX, centerY);
     
     // Create a test overlay circle with no fill and black outline
     const overlayCircle = createTaggedGraphics('overlay');
@@ -132,12 +93,12 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const overlayTextUtility = createTextUtility({
         text: 'confusion lab',
         fontFamily: 'IBMPlexMono-Regular-smallsubset, monospace',
-        fontSize: 48,
+        fontSize: 24,
         fill: 0x000000, // Black text
         
         fontWeight: 'bold',
-        x: centerX,
-        y: centerY,
+        x: 0,
+        y: 0,
         anchorX: 0.5,
         anchorY: 0.5,
     });

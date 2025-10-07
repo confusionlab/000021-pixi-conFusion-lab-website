@@ -204,28 +204,3 @@ export function createTextUtility(config: TextUtilityConfig): TextUtilityInstanc
     };
 }
 
-/**
- * Creates a text utility with bitmap font support and async font loading
- * @param config - Configuration for the text (includes optional name for rendering passes)
- * @param fontPath - Optional path to font file for loading
- * @returns Promise that resolves to TextUtilityInstance
- */
-export async function createTextUtilityWithFont(
-    config: TextUtilityConfig, 
-    fontPath?: string
-): Promise<TextUtilityInstance> {
-    const { useBitmapFont, fontName } = config;
-    
-    // If using bitmap font and font path provided, load the font first
-    if (useBitmapFont && fontName && fontPath) {
-        try {
-            await PIXI.Assets.load(fontPath);
-            console.log(`🔤 Font loaded successfully: ${fontName}`);
-        } catch (error) {
-            console.error(`🔤 Failed to load font from ${fontPath}:`, error);
-            // Continue with fallback
-        }
-    }
-    
-    return createTextUtility(config);
-}
