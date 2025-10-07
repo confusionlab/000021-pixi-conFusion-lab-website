@@ -113,6 +113,20 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
 
     let animationTimeline: gsap.core.Timeline | null = null;
     let isCurrentlyVisible = true;
+    let lineGeometryTween: gsap.core.Tween | null = null;
+
+    const directionTransitionDuration = 0.35;
+
+    type GeometryState = {
+        line1EndX: number;
+        line1EndY: number;
+        line2EndX: number;
+        line2EndY: number;
+        textX: number;
+        textY: number;
+        anchorX: number;
+        align: 'left' | 'right';
+    };
 
     const renderLines = () => {
         lineGraphics.clear();
@@ -191,25 +205,87 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
         textUtility.updateText(newText);
     };
 
+    const computeGeometryForDirections = (dirX: 'left' | 'right', dirY: 'up' | 'down'): GeometryState => {
+        const signX = dirX === 'left' ? -1 : 1;
+        const signY = dirY === 'up' ? -1 : 1;
+
+        const newLine1EndX = offset1X * signX;
+        const newLine1EndY = offset1Y * signY;
+        const newLine2EndX = newLine1EndX + (offset2X * signX);
+        const newLine2EndY = newLine1EndY + (offset2Y * signY);
+        const textX = newLine2EndX + (textOffsetX * signX);
+
+        return {
+            line1EndX: newLine1EndX,
+            line1EndY: newLine1EndY,
+            line2EndX: newLine2EndX,
+            line2EndY: newLine2EndY,
+            textX,
+            textY: newLine2EndY,
+            anchorX: dirX === 'left' ? 1.0 : 0.0,
+            align: dirX === 'left' ? 'right' : 'left'
+        };
+    };
+
+    const applyGeometryState = (state: GeometryState) => {
+        line1EndX = state.line1EndX;
+        line1EndY = state.line1EndY;
+        line2EndX = state.line2EndX;
+        line2EndY = state.line2EndY;
+        renderLines();
+        textUtility.updatePosition(state.textX, state.textY);
+        textUtility.updateStyle({
+            anchorX: state.anchorX,
+            align: state.align
+        });
+    };
+
+    const animateDirectionChange = (
+        nextDirectionX: 'left' | 'right',
+        nextDirectionY: 'up' | 'down',
+        { duration = directionTransitionDuration } = {}
+    ) => {
+        lineGeometryTween?.kill();
+
+        const startState: GeometryState = {
+            line1EndX,
+            line1EndY,
+            line2EndX,
+            line2EndY,
+            textX: textUtility.textObject.x,
+            textY: textUtility.textObject.y,
+            anchorX: textUtility.textObject.anchor.x,
+            align: textUtility.textObject.style.align as 'left' | 'right',
+        };
+
+        const endState = computeGeometryForDirections(nextDirectionX, nextDirectionY);
+
+        directionX = nextDirectionX;
+        directionY = nextDirectionY;
+
+        const tweenTarget = { ...startState };
+
+        lineGeometryTween = gsap.to(tweenTarget, {
+            duration,
+            ...endState,
+            ease: 'power2.inOut',
+            onUpdate: () => {
+                applyGeometryState(tweenTarget);
+            },
+            onComplete: () => {
+                applyGeometryState(endState);
+                lineGeometryTween = null;
+            }
+        });
+    };
+
     const updateLineGeometry = (overrideDirectionX?: 'left' | 'right', overrideDirectionY?: 'up' | 'down') => {
         const dirX = overrideDirectionX ?? directionX;
         const dirY = overrideDirectionY ?? directionY;
 
-        const signX = dirX === 'left' ? -1 : 1;
-        const signY = dirY === 'up' ? -1 : 1;
-
-        line1EndX = offset1X * signX;
-        line1EndY = offset1Y * signY;
-        line2EndX = line1EndX + (offset2X * signX);
-        line2EndY = line1EndY + (offset2Y * signY);
-
-
-        renderLines();
-
-        const textX = line2EndX + (textOffsetX * signX);
-        textUtility.updatePosition(textX, line2EndY);
+        const targetState = computeGeometryForDirections(dirX, dirY);
+        applyGeometryState(targetState);
         textUtility.updateStyle({
-            anchorX: dirX === 'left' ? 1.0 : 0.0,
             align: dirX === 'left' ? 'right' : 'left'
         });
     };
@@ -325,10 +401,7 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
         }
 
         if (desiredDirectionX !== directionX || desiredDirectionY !== directionY) {
-            directionX = desiredDirectionX;
-            directionY = desiredDirectionY;
-
-            updateLineGeometry(desiredDirectionX, desiredDirectionY);
+            animateDirectionChange(desiredDirectionX, desiredDirectionY);
         }
     };
 
@@ -345,6 +418,8 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
         const hideTextDuration = textDuration * 0.35;
 
         animationTimeline?.kill();
+        lineGeometryTween?.kill();
+        lineGeometryTween = null;
 
         if (immediate) {
             isCurrentlyVisible = visible;
@@ -581,16 +656,15 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
             from: { directionX, directionY },
             to: { targetDirectionX, targetDirectionY }
         });
-        directionX = targetDirectionX;
-        directionY = targetDirectionY;
-        updateLineGeometry(targetDirectionX, targetDirectionY);
-        
+        animateDirectionChange(targetDirectionX, targetDirectionY);
+
         console.log('📍 Direction change applied successfully');
         return true;
     };
 
     const destroy = () => {
         animationTimeline?.kill();
+        lineGeometryTween?.kill();
         textUtility.destroy();
         lineGraphics.destroy();
         container.destroy();
