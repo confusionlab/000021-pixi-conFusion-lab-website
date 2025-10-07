@@ -447,6 +447,7 @@ export class Engine {
             this.overlaySprite.x = 0;
             this.overlaySprite.y = 0;
             this.overlaySprite.interactive = false; // Disable interactivity for RT sprite
+            this.overlaySprite.zIndex = 10; // Higher z-index to appear on top
             this.app.stage.addChild(this.overlaySprite);
             console.log('🎭 Production output sprite and overlay sprite created');
         }

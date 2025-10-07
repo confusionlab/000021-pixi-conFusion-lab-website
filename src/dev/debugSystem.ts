@@ -59,6 +59,7 @@ export function initializeDebugSystem(
 
     // Create debug sprite
     ctx.debugSprite = new PIXI.Sprite();
+    ctx.debugSprite.name = 'Debug Sprite';
     ctx.debugSprite.x = 0;
     ctx.debugSprite.y = 0;
     ctx.debugSprite.zIndex = 0; // Above debug background
