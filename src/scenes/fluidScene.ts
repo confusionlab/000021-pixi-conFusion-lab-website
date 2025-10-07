@@ -11,6 +11,7 @@ import { initSliderControls } from '../dev/sliderControls';
 import { createDynamicBlurMap, type DynamicBlurMapInstance } from '../pixiGraphicComponents/dynamicBlurMap';
 import { LinkCircle, updateLinks, lineLinkCircles } from '../pixiGraphicComponents/linkCircle';
 import { createText, type TextUtilityInstance } from '../pixiGraphicComponents/textUtility';
+import { createLinedLabel, type LinedLabelInstance } from '../pixiGraphicComponents/linedLabel';
 import { gsap } from 'gsap';
 
 declare const __DEV__: boolean;
@@ -106,11 +107,31 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Add the overlay text utility container to the overlay container
     overlayContainer.addChild(overlayTextUtility.container);
     
+    // ===== CREATE LINED LABEL =====
+    // Create a lined label pointing to the center of the overlay circle
+    const linedLabel = createLinedLabel({
+        x: 0,  // Position to the right of center
+        y: 0,    // At vertical center
+        text: 'hover here',
+        lineColor: 0x000000,
+        lineWidth: 2,
+        lineAlpha: 1.0,
+        textConfig: {
+            fontSize: 14,
+            fontFamily: 'IBMPlexMono-Regular-smallsubset, monospace',
+            fill: 0x000000
+        }
+    });
+    
+    // Add the lined label to the overlay container
+    overlayContainer.addChild(linedLabel.container);
+    
     // Add the overlay container to the main scene (contains all overlay content)
     container.addChild(overlayContainer);
     
     console.log('🎨 Overlay container created with', overlayContainer.children.length, 'children');
     console.log('🎨 Overlay text positioned at:', overlayTextUtility.textObject.x, overlayTextUtility.textObject.y);
+    console.log('🎨 Lined label positioned at:', linedLabel.container.x, linedLabel.container.y);
     console.log('🎨 Main container now has', container.children.length, 'children');
     
     // ===== ANIMATION AND INTERACTION =====
