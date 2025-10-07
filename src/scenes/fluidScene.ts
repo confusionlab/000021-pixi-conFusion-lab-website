@@ -80,32 +80,32 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // ===== CREATE OVERLAY TEST =====
     // Test the new overlay functionality with a circle
     
-    // Create a test overlay circle with no fill and black outline
-    const overlayCircle = createTaggedGraphics('overlay');
-    overlayCircle.lineStyle(2, 0x000000, 1.0); // 5px BLACK outline, fully opaque
-    overlayCircle.drawCircle(0, 0, 200); // Circle at origin, radius 200 (will be positioned by container)
-    overlayCircle.endFill(); // No fill
+    // // Create a test overlay circle with no fill and black outline
+    // const overlayCircle = createTaggedGraphics('overlay');
+    // overlayCircle.lineStyle(2, 0x000000, 1.0); // 5px BLACK outline, fully opaque
+    // overlayCircle.drawCircle(0, 0, 200); // Circle at origin, radius 200 (will be positioned by container)
+    // overlayCircle.endFill(); // No fill
     
-    // Add the overlay circle to the overlay container
-    overlayContainer.addChild(overlayCircle);
+    // // Add the overlay circle to the overlay container
+    // overlayContainer.addChild(overlayCircle);
     
     // ===== CREATE OVERLAY TEXT =====
-    // Create "confusion lab" text for the overlay
-    const overlayTextUtility = createText({
-        text: 'confusion lab',
-        fontFamily: 'IBMPlexMono-Regular-smallsubset, monospace',
-        fontSize: 24,
-        fill: 0x000000, // Black text
+    // // Create "confusion lab" text for the overlay
+    // const overlayTextUtility = createText({
+    //     text: 'confusion lab',
+    //     fontFamily: 'IBMPlexMono-Regular-smallsubset, monospace',
+    //     fontSize: 24,
+    //     fill: 0x000000, // Black text
         
-        fontWeight: 'normal',
-        x: 0,
-        y: 0,
-        anchorX: 0.5,
-        anchorY: 0.5,
-    });
+    //     fontWeight: 'normal',
+    //     x: 0,
+    //     y: 0,
+    //     anchorX: 0.5,
+    //     anchorY: 0.5,
+    // });
     
-    // Add the overlay text utility container to the overlay container
-    overlayContainer.addChild(overlayTextUtility.container);
+    // // Add the overlay text utility container to the overlay container
+    // overlayContainer.addChild(overlayTextUtility.container);
     
     // ===== CREATE LINED LABEL =====
     // Create a lined label pointing to the center of the overlay circle
@@ -135,11 +135,6 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Add the overlay container to the main scene (contains all overlay content)
     container.addChild(overlayContainer);
     
-    console.log('🎨 Overlay container created with', overlayContainer.children.length, 'children');
-    console.log('🎨 Overlay text positioned at:', overlayTextUtility.textObject.x, overlayTextUtility.textObject.y);
-    console.log('🎨 Lined label positioned at:', linedLabel.container.x, linedLabel.container.y);
-    console.log('🎨 Main container now has', container.children.length, 'children');
-    
     // ===== ANIMATION AND INTERACTION =====
     
     // Example update function
@@ -157,14 +152,14 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         
         // Make overlay circle and text follow mouse cursor
         if (mouse.x !== undefined && mouse.y !== undefined) {
-            overlayContainer.x = mouse.x;
-            overlayContainer.y = mouse.y;
             
             // Update label auto-direction based on new position
             // Since linedLabel is at (0,0) relative to overlayContainer, 
             // its screen position is the same as overlayContainer's position
             linedLabel.updateAutoDirection(mouse.x, mouse.y);
         }
+
+        linedLabel.updatePosition(circleB.x+circleB.body.x, circleB.y+circleB.body.y);
         
         // Update link circles
         lineLinkCircles(container, {
