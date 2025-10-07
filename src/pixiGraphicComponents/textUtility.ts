@@ -20,6 +20,8 @@ export interface TextUtilityConfig {
     // For bitmap fonts
     fontName?: string;
     useBitmapFont?: boolean;
+    // Name for rendering passes (used by the tagging system)
+    name?: 'main' | 'shading' | 'blurMap' | 'overlay';
 }
 
 export interface TextUtilityInstance {
@@ -37,7 +39,8 @@ export interface TextUtilityInstance {
  * @returns TextUtilityInstance with container and control methods
  */
 export function createTextUtility(config: TextUtilityConfig): TextUtilityInstance {
-    const container = createTaggedContainer('text-utility');
+    const name = config.name || 'overlay'; // Default to 'overlay' name
+    const container = createTaggedContainer(name);
     
     const {
         text,
@@ -56,7 +59,8 @@ export function createTextUtility(config: TextUtilityConfig): TextUtilityInstanc
         alpha = 1,
         visible = true,
         fontName,
-        useBitmapFont = false
+        useBitmapFont = false,
+        name: _name // Exclude from destructuring since we already used it
     } = config;
 
     let textObject: PIXI.Text | PIXI.BitmapText;
@@ -185,7 +189,7 @@ export function createTextUtility(config: TextUtilityConfig): TextUtilityInstanc
 
 /**
  * Creates a text utility with bitmap font support and async font loading
- * @param config - Configuration for the text
+ * @param config - Configuration for the text (includes optional name for rendering passes)
  * @param fontPath - Optional path to font file for loading
  * @returns Promise that resolves to TextUtilityInstance
  */

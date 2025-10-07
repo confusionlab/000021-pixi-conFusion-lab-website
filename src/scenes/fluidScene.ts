@@ -73,6 +73,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // ===== CREATE IBM FONT TEXT USING UTILITY =====
     console.log('🔤 Creating IBM font text using utility...');
     
+    // Create a single overlay container for all overlay content
+    const overlayContainer = createTaggedContainer('overlay');
+    
     createTextUtilityWithFont({
         text: 'ConFusion Lab',
         fontSize: 64,
@@ -83,10 +86,11 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         y: 100,
         anchorX: 0.5,
         anchorY: 0,
+        name: 'overlay', // Explicitly set to overlay pass
     }, 'fonts/ibm/IBMPlexMono-Regular-Subset.xml')
     .then((textUtility: TextUtilityInstance) => {
-        container.addChild(textUtility.container);
-        console.log('🔤 IBM font text created and added to scene using utility');
+        overlayContainer.addChild(textUtility.container);
+        console.log('🔤 IBM font text created and added to overlay container using utility');
         console.log('🔤 Text positioned at:', textUtility.textObject.x, textUtility.textObject.y);
         console.log('🔤 Text dimensions:', textUtility.textObject.width, 'x', textUtility.textObject.height);
     })
@@ -103,16 +107,16 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             y: 100,
             anchorX: 0.5,
             anchorY: 0,
+            name: 'overlay', // Explicitly set to overlay pass
         });
         
-        container.addChild(fallbackTextUtility.container);
+        overlayContainer.addChild(fallbackTextUtility.container);
         console.log('🔤 Fallback text created using utility');
     });
     
     // ===== CREATE OVERLAY TEST =====
     // Test the new overlay functionality with a circle
     console.log('🎨 Creating overlay test with center:', centerX, centerY);
-    const overlayContainer = createTaggedContainer('overlay');
     
     // Create a test overlay circle with no fill and black outline
     const overlayCircle = createTaggedGraphics('overlay');
@@ -142,7 +146,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Add the overlay text utility container to the overlay container
     overlayContainer.addChild(overlayTextUtility.container);
     
-    // Add the overlay container to the main scene
+    // Add the overlay container to the main scene (contains all overlay content)
     container.addChild(overlayContainer);
     
     console.log('🎨 Overlay container created with', overlayContainer.children.length, 'children');
