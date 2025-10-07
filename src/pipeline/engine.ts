@@ -247,7 +247,14 @@ export class Engine {
                 console.log('🎬 Scene container attached to app stage at z-index:', sceneContainer.zIndex);
             } else {
                 console.log('🎬 No createScenePixiContainer provided - using empty container');
-                const emptyContainer = new PIXI.Container();
+                // Create custom class for better dev tools visibility
+                class EmptySceneContainer extends PIXI.Container {
+                    constructor() {
+                        super();
+                        this.name = 'Empty Scene Container';
+                    }
+                }
+                const emptyContainer = new EmptySceneContainer();
                 setSceneContainer(this.pixiGraphic, emptyContainer);
                 this.app.stage.addChild(emptyContainer);
                 emptyContainer.zIndex = -1000; // Bottom layer
@@ -256,7 +263,14 @@ export class Engine {
             }
         } catch (error) {
             console.error('🎬 Error creating scene container:', error);
-            const fallbackContainer = new PIXI.Container();
+            // Create custom class for better dev tools visibility
+            class FallbackSceneContainer extends PIXI.Container {
+                constructor() {
+                    super();
+                    this.name = 'Fallback Scene Container';
+                }
+            }
+            const fallbackContainer = new FallbackSceneContainer();
             setSceneContainer(this.pixiGraphic, fallbackContainer);
             this.app.stage.addChild(fallbackContainer);
             fallbackContainer.zIndex = -1000; // Bottom layer
@@ -435,15 +449,27 @@ export class Engine {
             });
             refreshDebugTextures(this.app, this.debugSystem, this.pixiGraphic, this.mainCombine, this.shadingCombine, this.blurMapCombine, this.riveCanvasManager, this.pipeline);
         } else {
-            // Production mode: Create sprite to display final composite output
-            this.finalOutputSprite = new PIXI.Sprite();
+            // Production mode: Create sprites with custom classes for better dev tools visibility
+            class FinalOutputSprite extends PIXI.Sprite {
+                constructor() {
+                    super();
+                    this.name = 'Final Output';
+                }
+            }
+            class OverlaySprite extends PIXI.Sprite {
+                constructor() {
+                    super();
+                    this.name = 'Overlay Content';
+                }
+            }
+            
+            this.finalOutputSprite = new FinalOutputSprite();
             this.finalOutputSprite.x = 0;
             this.finalOutputSprite.y = 0;
             this.finalOutputSprite.interactive = false; // Disable interactivity for RT sprite
             this.app.stage.addChild(this.finalOutputSprite);
             
-            // Create separate overlay sprite for Pixi overlay content
-            this.overlaySprite = new PIXI.Sprite();
+            this.overlaySprite = new OverlaySprite();
             this.overlaySprite.x = 0;
             this.overlaySprite.y = 0;
             this.overlaySprite.interactive = false; // Disable interactivity for RT sprite

@@ -47,8 +47,14 @@ export function initializeDebugSystem(
 ): void {
     if (!__DEV__) return;
 
-    // Create debug background (opaque background to hide scene container)
-    ctx.debugBackground = new PIXI.Graphics();
+    // Create debug background with custom class for better dev tools visibility
+    class DebugBackground extends PIXI.Graphics {
+        constructor() {
+            super();
+            this.name = 'Debug Background';
+        }
+    }
+    ctx.debugBackground = new DebugBackground();
     ctx.debugBackground.beginFill(0x224f53);
     ctx.debugBackground.drawRect(0, 0, app.renderer.width, app.renderer.height);
     ctx.debugBackground.endFill();
@@ -57,9 +63,14 @@ export function initializeDebugSystem(
     ctx.debugBackground.zIndex = -500; // Between scene container (-1000) and debug sprite (0)
     app.stage.addChild(ctx.debugBackground);
 
-    // Create debug sprite
-    ctx.debugSprite = new PIXI.Sprite();
-    ctx.debugSprite.name = 'Debug Sprite';
+    // Create debug sprite with custom class for better dev tools visibility
+    class DebugSprite extends PIXI.Sprite {
+        constructor() {
+            super();
+            this.name = 'Debug Sprite';
+        }
+    }
+    ctx.debugSprite = new DebugSprite();
     ctx.debugSprite.x = 0;
     ctx.debugSprite.y = 0;
     ctx.debugSprite.zIndex = 0; // Above debug background
