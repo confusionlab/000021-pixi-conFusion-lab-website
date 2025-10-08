@@ -85,15 +85,19 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const overlayCircle = createTaggedGraphics('overlay');
     circleA.body.addChild(overlayCircle);
     
-    // Configurable radius values for in/out states
+    // Configurable dash circle parameters for in/out states
     const radiusOut = circleARadius+ 10;  // Radius when outside (smaller)
     const radiusIn = circleARadius + 50;   // Radius when inside (bigger)
+    const dashLengthOut = 0;   // Dash length when outside (invisible)
+    const gapLengthOut = 30;   // Gap length when outside
+    const dashLengthIn = 12;   // Dash length when inside (visible)
+    const gapLengthIn = 20;    // Gap length when inside
     
     // GSAP-animated dash pattern state
     const dashState = {
-        dashLength: 0,  // Start with no dash (invisible)
-        gapLength: 30,  // Start with max gap length (sum = 30)
-        radius: radiusOut  // Start with out radius
+        dashLength: dashLengthOut,  // Start with out state
+        gapLength: gapLengthOut,    // Start with out state
+        radius: radiusOut           // Start with out radius
     };
     
     // Track whether we're inside the radius to avoid retriggering animation
@@ -218,10 +222,10 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         
         // Animate dash pattern when entering/exiting the radius
         if (isWithinRadius && !wasInsideRadius) {
-            // Just entered the radius - animate dash from [0,30] to [10,20] (sum=30) and grow radius
+            // Just entered the radius - animate to "in" state
             gsap.to(dashState, {
-                dashLength: 10,
-                gapLength: 20,
+                dashLength: dashLengthIn,
+                gapLength: gapLengthIn,
                 radius: radiusIn,
                 duration: 0.6,
                 ease: "power2.out",
@@ -229,10 +233,10 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             });
             wasInsideRadius = true;
         } else if (!isWithinRadius && wasInsideRadius) {
-            // Just exited the radius - animate dash from [10,20] to [0,30] (sum=30) and shrink radius
+            // Just exited the radius - animate to "out" state
             gsap.to(dashState, {
-                dashLength: 0,
-                gapLength: 30,
+                dashLength: dashLengthOut,
+                gapLength: gapLengthOut,
                 radius: radiusOut,
                 duration: 0.6,
                 ease: "power2.in",
