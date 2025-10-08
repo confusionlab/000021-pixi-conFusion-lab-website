@@ -38,10 +38,10 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Customize these values to create your fluid scene
     
     // LinkCircle demo parameters (from linkCircleDemoScene)
-    const decayRadius = 120; // radius for circle A
-    const decayStartPoint = { x: centerX, y: centerY };
-    const radiusB = 25; // smaller circle for waist shift
-    const decayEndPoint = { x: centerX + 500, y: centerY }; // ensure touching
+    const circleARadius = 120; // radius for circle A
+    const circleAPosition = { x: centerX, y: centerY };
+    const circleBRadius = 25; // radius for circle B
+    const circleBPosition = { x: centerX + 500, y: centerY }; // initial position for circle B
     const width = 8; // waist width
     const unlinkThreshold = 300;
     
@@ -64,8 +64,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // ===== CREATE LINK CIRCLES =====
     // Create two LinkCircles (from linkCircleDemoScene)
-    const circleA = new LinkCircle(decayStartPoint.x, decayStartPoint.y, decayRadius, 0xffffff, unlinkThreshold, 'A');
-    const circleB = new LinkCircle(decayEndPoint.x, decayEndPoint.y, radiusB, 0xffffff, unlinkThreshold, 'B');
+    const circleA = new LinkCircle(circleAPosition.x, circleAPosition.y, circleARadius, 0xffffff, unlinkThreshold, 'A');
+    const circleB = new LinkCircle(circleBPosition.x, circleBPosition.y, circleBRadius, 0xffffff, unlinkThreshold, 'B');
     container.addChild(circleB);
     container.addChild(circleA);
     
@@ -86,8 +86,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     circleA.body.addChild(overlayCircle);
     
     // Configurable radius values for in/out states
-    const radiusOut = 170;  // Radius when outside (smaller)
-    const radiusIn = 200;   // Radius when inside (bigger)
+    const radiusOut = circleARadius;  // Radius when outside (smaller)
+    const radiusIn = circleARadius;   // Radius when inside (bigger)
     
     // GSAP-animated dash pattern state
     const dashState = {
@@ -214,7 +214,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         const dx = circleB.x - circleA.x;
         const dy = circleB.y - circleA.y;
         const distance = Math.sqrt(dx * dx + dy * dy);
-        const isWithinRadius = distance < decayRadius;
+        const isWithinRadius = distance < circleARadius;
         
         // Animate dash pattern when entering/exiting the radius
         if (isWithinRadius && !wasInsideRadius) {
