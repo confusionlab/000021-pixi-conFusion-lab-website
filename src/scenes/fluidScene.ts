@@ -72,12 +72,16 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Customize these values to create your fluid scene
     
     // LinkCircle demo parameters (from linkCircleDemoScene)
-    const circleARadius = 120; // radius for circle A
+    const circleARadius = 120; // radius for circle A (final size)
     const circleAPosition = { x: centerX, y: centerY };
     const circleBRadius = 25; // radius for circle B
     const circleBPosition = { x: centerX + 500, y: centerY }; // initial position for circle B
     const width = 8; // waist width
     const unlinkThreshold = 200;
+    
+    // CircleA activation parameters
+    const circleABeginCursorAwayThreshold = 150; // Distance cursor must be from circleA to activate
+    let circleAActivated = false; // Track if circleA has grown to full size
     
     // ===== CREATE DYNAMIC BLUR MAP =====
     const dynamicBlurMap: DynamicBlurMapInstance = createDynamicBlurMap({
@@ -98,7 +102,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // ===== CREATE LINK CIRCLES =====
     // Create two LinkCircles (from linkCircleDemoScene)
-    const circleA = new LinkCircle(circleAPosition.x, circleAPosition.y, circleARadius, 0xffffff, unlinkThreshold, 'A');
+    // CircleA starts with radius 0 and will grow when cursor moves away
+    const circleA = new LinkCircle(circleAPosition.x, circleAPosition.y, 0, 0xffffff, unlinkThreshold, 'A');
     const circleB = new LinkCircle(circleBPosition.x, circleBPosition.y, circleBRadius, 0xffffff, unlinkThreshold, 'B');
     
     // Enable interactive mode on circleA and add click handler
@@ -110,8 +115,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         event.stopPropagation();
     });
     
+    // Add circleB immediately, but circleA will be added later when activated
     container.addChild(circleB);
-    container.addChild(circleA);
+    // Don't add circleA yet - it will be added when the animation starts
     
     // ===== CREATE GRAPHICS =====
     // Add your fluid graphics here
@@ -326,6 +332,34 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         // Note: Dashed circle is redrawn by GSAP's onUpdate callback during animation
         // No need to redraw every frame - saves performance!
         
+        // Check if cursor is far enough from circleA to activate it (grow from radius 0)
+        if (!circleAActivated && mouse.x !== undefined && mouse.y !== undefined) {
+            const dxFromCenter = mouse.x - circleAPosition.x;
+            const dyFromCenter = mouse.y - circleAPosition.y;
+            const distanceFromCenter = Math.sqrt(dxFromCenter * dxFromCenter + dyFromCenter * dyFromCenter);
+            
+            if (distanceFromCenter > circleABeginCursorAwayThreshold) {
+                // Cursor is far enough - activate circleA with GSAP animation
+                circleAActivated = true;
+                
+                // Animate radius from 0 to circleARadius with 1.5 second delay
+                const radiusState = { value: 0 };
+                gsap.to(radiusState, {
+                    value: circleARadius,
+                    duration: 1.5,
+                    delay: 1.7,
+                    ease: "power2.out",
+                    onStart: () => {
+                        // Add circleA to the scene when the animation starts (after delay)
+                        container.addChild(circleA);
+                    },
+                    onUpdate: () => {
+                        circleA.setRadius(radiusState.value);
+                    }
+                });
+            }
+        }
+        
         // Update dynamic blur map with mouse position
         dynamicBlurMap.updateDynamicBlurMap(mouse.x, mouse.y);
         
@@ -419,7 +453,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         const dx = circleB.x - circleA.x;
         const dy = circleB.y - circleA.y;
         const distance = Math.sqrt(dx * dx + dy * dy);
-        const isWithinRadius = distance < circleARadius;
+        // Use circleA's actual current radius (which animates from 0 to circleARadius)
+        const isWithinRadius = distance < circleA.radius;
         
         // Animate dash pattern and corner text when entering/exiting the radius (only in animation stage 1)
         if (currentAnimationStage === 1) {
