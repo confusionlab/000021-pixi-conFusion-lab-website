@@ -174,9 +174,15 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // ===== ANIMATION AND INTERACTION =====
     
-    // Circle A follow parameters (slight movement towards cursor)
+    // Circle A follow parameters (slight movement towards cursor with momentum)
     const circleAFollowStrength = 0.15;  // How much circleA follows the cursor (0 = none, 1 = full follow)
     const circleAMaxOffset = 60;         // Maximum distance circleA can move from center
+    const circleAAcceleration = 0.08;    // How quickly circleA accelerates towards target
+    const circleADamping = 0.85;         // Velocity damping (lower = more friction, 1 = no friction)
+    
+    // Circle A physics state (velocity for momentum/inertia)
+    let circleAVelocityX = 0;
+    let circleAVelocityY = 0;
     
     // Track label visibility state to avoid unnecessary toggles
     let isLabelVisible = true;
@@ -205,25 +211,53 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         const isLinked = distance < circleARadius;
         
         // Make circleA follow cursor slightly while staying near center (only when linked)
+        // Using physics-based movement with velocity for momentum/inertia
         if (isLinked && mouse.x !== undefined && mouse.y !== undefined) {
-            // Calculate offset from center to cursor
-            const offsetX = (mouse.x - circleAPosition.x) * circleAFollowStrength;
-            const offsetY = (mouse.y - circleAPosition.y) * circleAFollowStrength;
+            // Calculate target offset from center to cursor
+            const targetOffsetX = (mouse.x - circleAPosition.x) * circleAFollowStrength;
+            const targetOffsetY = (mouse.y - circleAPosition.y) * circleAFollowStrength;
             
-            // Clamp the offset to maximum distance
-            const offsetDistance = Math.sqrt(offsetX * offsetX + offsetY * offsetY);
-            if (offsetDistance > circleAMaxOffset) {
-                const scale = circleAMaxOffset / offsetDistance;
-                circleA.x = circleAPosition.x + offsetX * scale;
-                circleA.y = circleAPosition.y + offsetY * scale;
+            // Clamp the target offset to maximum distance
+            const targetOffsetDistance = Math.sqrt(targetOffsetX * targetOffsetX + targetOffsetY * targetOffsetY);
+            let clampedTargetX, clampedTargetY;
+            if (targetOffsetDistance > circleAMaxOffset) {
+                const scale = circleAMaxOffset / targetOffsetDistance;
+                clampedTargetX = circleAPosition.x + targetOffsetX * scale;
+                clampedTargetY = circleAPosition.y + targetOffsetY * scale;
             } else {
-                circleA.x = circleAPosition.x + offsetX;
-                circleA.y = circleAPosition.y + offsetY;
+                clampedTargetX = circleAPosition.x + targetOffsetX;
+                clampedTargetY = circleAPosition.y + targetOffsetY;
             }
+            
+            // Calculate force towards target position (spring-like)
+            const forceX = (clampedTargetX - circleA.x) * circleAAcceleration;
+            const forceY = (clampedTargetY - circleA.y) * circleAAcceleration;
+            
+            // Apply force to velocity (acceleration)
+            circleAVelocityX += forceX;
+            circleAVelocityY += forceY;
+            
+            // Apply damping to velocity (friction)
+            circleAVelocityX *= circleADamping;
+            circleAVelocityY *= circleADamping;
+            
+            // Apply velocity to position
+            circleA.x += circleAVelocityX;
+            circleA.y += circleAVelocityY;
         } else {
-            // When not linked, smoothly return to center
-            circleA.x += (circleAPosition.x - circleA.x) * 0.1;
-            circleA.y += (circleAPosition.y - circleA.y) * 0.1;
+            // When not linked, smoothly return to center with physics
+            const returnForceX = (circleAPosition.x - circleA.x) * 0.05;
+            const returnForceY = (circleAPosition.y - circleA.y) * 0.05;
+            
+            circleAVelocityX += returnForceX;
+            circleAVelocityY += returnForceY;
+            
+            // Apply stronger damping when returning
+            circleAVelocityX *= 0.9;
+            circleAVelocityY *= 0.9;
+            
+            circleA.x += circleAVelocityX;
+            circleA.y += circleAVelocityY;
         }
         
         // Update label position
