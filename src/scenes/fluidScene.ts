@@ -77,7 +77,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const circleBRadius = 25; // radius for circle B
     const circleBPosition = { x: centerX + 500, y: centerY }; // initial position for circle B
     const width = 8; // waist width
-    const unlinkThreshold = 300;
+    const unlinkThreshold = 200;
     
     // ===== CREATE DYNAMIC BLUR MAP =====
     const dynamicBlurMap: DynamicBlurMapInstance = createDynamicBlurMap({
@@ -148,12 +148,15 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     let wasInsideRadius = false;
     
     // ===== CREATE CORNER TEXT =====
+    // Padding from the circle edge to the corner text
+    const cornerTextPadding = 30;
+    
     // Create text at the right bottom corner of the circle
-    // Using the same font and size as linedLabel (IBM Plex Mono, size 16)
+    // Using the same font and size as linedLabel (IBM Plex Mono, size 12)
     const cornerText = createText({
-        text: 'confusion lab',
+        text: '(click)',
         fontFamily: 'IBMPlexMono-Regular-smallsubset, monospace',
-        fontSize: 16,
+        fontSize: 12,
         fill: 0x000000, // Black text
         x: dashState.radius,
         y: dashState.radius,
@@ -170,12 +173,13 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // Function to update corner text position based on current radius
     const updateCornerTextPosition = () => {
-        // Position at the right-bottom corner of the animated circle
+        // Position at the right-bottom corner of the animated circle with padding
         // Using Math.sqrt(2)/2 ≈ 0.707 to position at 45-degree angle for exact corner
         const angle = Math.PI / 4; // 45 degrees
+        const radiusWithPadding = dashState.radius + cornerTextPadding;
         cornerText.updatePosition(
-            dashState.radius * Math.cos(angle),
-            dashState.radius * Math.sin(angle)
+            radiusWithPadding * Math.cos(angle),
+            radiusWithPadding * Math.sin(angle)
         );
     };
     
@@ -335,6 +339,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         lineLinkCircles(container, {
             waistWidth: width,
             fillColor: 0xffffff,
+            pulledIntensity: 40,
         });
         
         // Check if circleA is linked to any circle (using LinkCircle's built-in linked set)
