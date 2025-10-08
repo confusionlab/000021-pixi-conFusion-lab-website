@@ -147,6 +147,38 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Track whether we're inside the radius to avoid retriggering animation
     let wasInsideRadius = false;
     
+    // ===== CREATE CORNER TEXT =====
+    // Create text at the right bottom corner of the circle
+    // Using the same font and size as linedLabel (IBM Plex Mono, size 16)
+    const cornerText = createText({
+        text: 'confusion lab',
+        fontFamily: 'IBMPlexMono-Regular-smallsubset, monospace',
+        fontSize: 16,
+        fill: 0x000000, // Black text
+        x: dashState.radius,
+        y: dashState.radius,
+        anchorX: 0, // Anchor at left so text extends right from the corner
+        anchorY: 0, // Anchor at top so text extends down from the corner
+        name: 'overlay'
+    });
+    
+    // Set initial alpha to 0 (hidden, will fade in when cursor enters)
+    cornerText.textObject.alpha = 0;
+    
+    // Add corner text to circleA's body (so it moves with the circle)
+    circleA.body.addChild(cornerText.container);
+    
+    // Function to update corner text position based on current radius
+    const updateCornerTextPosition = () => {
+        // Position at the right-bottom corner of the animated circle
+        // Using Math.sqrt(2)/2 ≈ 0.707 to position at 45-degree angle for exact corner
+        const angle = Math.PI / 4; // 45 degrees
+        cornerText.updatePosition(
+            dashState.radius * Math.cos(angle),
+            dashState.radius * Math.sin(angle)
+        );
+    };
+    
     // Function to redraw the dashed circle with current dash pattern
     const redrawDashedCircle = () => {
         // Clear previous drawing
@@ -170,6 +202,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             dashState.gapLength,
             40
         );
+        
+        // Update corner text position to follow the animated radius
+        updateCornerTextPosition();
     };
     
     // Initial draw
@@ -252,7 +287,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         const currentAnimationStage = engine.getAnimationStage();
         const animationStageChanged = currentAnimationStage !== prevAnimationStage;
         
-        // If stage changed away from 1, smoothly hide label and dash
+        // If stage changed away from 1, smoothly hide label, dash, and corner text
         if (animationStageChanged && currentAnimationStage !== 1) {
             // Animate dash to "out" state
             if (wasInsideRadius) {
@@ -266,6 +301,13 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 });
                 wasInsideRadius = false;
             }
+            
+            // Fade out corner text
+            gsap.to(cornerText.textObject, {
+                alpha: 0,
+                duration: 0.4,
+                ease: "power2.in"
+            });
             
             // Hide label
             if (isLabelVisible) {
@@ -374,7 +416,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         const distance = Math.sqrt(dx * dx + dy * dy);
         const isWithinRadius = distance < circleARadius;
         
-        // Animate dash pattern when entering/exiting the radius (only in animation stage 1)
+        // Animate dash pattern and corner text when entering/exiting the radius (only in animation stage 1)
         if (currentAnimationStage === 1) {
             if (isWithinRadius && !wasInsideRadius) {
                 // Just entered the radius - animate to "in" state
@@ -386,6 +428,12 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                     ease: "power2.out",
                     onUpdate: redrawDashedCircle
                 });
+                // Fade in corner text
+                gsap.to(cornerText.textObject, {
+                    alpha: 1,
+                    duration: 0.4,
+                    ease: "power2.out"
+                });
                 wasInsideRadius = true;
             } else if (!isWithinRadius && wasInsideRadius) {
                 // Just exited the radius - animate to "out" state
@@ -396,6 +444,12 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                     duration: 0.6,
                     ease: "power2.in",
                     onUpdate: redrawDashedCircle
+                });
+                // Fade out corner text
+                gsap.to(cornerText.textObject, {
+                    alpha: 0,
+                    duration: 0.4,
+                    ease: "power2.in"
                 });
                 wasInsideRadius = false;
             }
