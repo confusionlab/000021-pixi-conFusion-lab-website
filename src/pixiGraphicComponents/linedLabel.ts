@@ -261,7 +261,8 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
         directionX = nextDirectionX;
         directionY = nextDirectionY;
 
-        if (!isCurrentlyVisible) {
+        // If not visible (alpha is 0), apply instantly without animation
+        if (!isCurrentlyVisible || lineGraphics.alpha === 0) {
             lineGeometryTween?.kill();
             lineGeometryTween = null;
             applyGeometryState(endState);
@@ -277,7 +278,19 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
             ...endState,
             ease: 'power2.inOut',
             onUpdate: () => {
-                applyGeometryState(tweenTarget);
+                // Update geometry values that renderLines() will use
+                line1EndX = tweenTarget.line1EndX;
+                line1EndY = tweenTarget.line1EndY;
+                line2EndX = tweenTarget.line2EndX;
+                line2EndY = tweenTarget.line2EndY;
+                // Update text position and style
+                textUtility.updatePosition(tweenTarget.textX, tweenTarget.textY);
+                textUtility.updateStyle({
+                    anchorX: tweenTarget.anchorX,
+                    align: tweenTarget.align
+                });
+                // Render with updated geometry - this can run concurrently with visibility animation
+                renderLines();
             },
             onComplete: () => {
                 applyGeometryState(endState);
