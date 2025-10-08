@@ -17,9 +17,6 @@ importers:
       gsap:
         specifier: ^3.13.0
         version: 3.13.0
-      pixi-dashed-line:
-        specifier: ^1.4.2
-        version: 1.4.2(pixi.js@7.4.3)
       pixi.js:
         specifier: ^7.0.0
         version: 7.4.3
@@ -1459,11 +1456,6 @@ packages:
   picomatch@4.0.3:
     resolution: {integrity: sha512-5gTmgEY/sqK6gFXLIsQNH19lWb4ebPDLA4SdLP7dsWkIXHWlG66oPuVvXSGFPppYZz8ZDZq0dYYrbHfBCVUb1Q==}
     engines: {node: '>=12'}
-
-  pixi-dashed-line@1.4.2:
-    resolution: {integrity: sha512-THMJdKc+IrzZTxSm/EncJT2i0VQmRLTn8EVpshA9JnvYBjTk6xiqtVUFQBe72yr4Kzp4UJ9JCKdDdqzdWtUKbw==}
-    peerDependencies:
-      pixi.js: ^6.2.2
 
   pixi.js@7.4.3:
     resolution: {integrity: sha512-uIWdH0EI2dVgNoqN9aFaHCmR0V65OEhMkXs2sek3c/QP2ItV6UoM+ouX9esSv3ibo20F+J5D1XwnQhUZI6wqeQ==}
@@ -3277,10 +3269,6 @@ snapshots:
   picomatch@2.3.1: {}
 
   picomatch@4.0.3: {}
-
-  pixi-dashed-line@1.4.2(pixi.js@7.4.3):
-    dependencies:
-      pixi.js: 7.4.3
 
   pixi.js@7.4.3:
     dependencies:

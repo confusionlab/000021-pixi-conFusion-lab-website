@@ -13,9 +13,52 @@ import { LinkCircle, updateLinks, lineLinkCircles } from '../pixiGraphicComponen
 import { createText, type TextUtilityInstance } from '../pixiGraphicComponents/textUtility';
 import { createLinedLabel, type LinedLabelInstance } from '../pixiGraphicComponents/linedLabel';
 import { gsap } from 'gsap';
-import { DashLine } from 'pixi-dashed-line';
 
 declare const __DEV__: boolean;
+
+/**
+ * Helper function to draw a dashed circle using native PixiJS Graphics
+ * @param graphics - The Graphics object to draw on
+ * @param x - Center x position
+ * @param y - Center y position
+ * @param radius - Circle radius
+ * @param dashLength - Length of each dash
+ * @param gapLength - Length of each gap
+ * @param segments - Number of segments to approximate the circle (default 80)
+ */
+function drawDashedCircle(
+    graphics: PIXI.Graphics,
+    x: number,
+    y: number,
+    radius: number,
+    dashLength: number,
+    gapLength: number,
+    segments: number = 80
+): void {
+    const circumference = 2 * Math.PI * radius;
+    const dashGapTotal = dashLength + gapLength;
+    const numDashes = Math.floor(circumference / dashGapTotal);
+    
+    for (let i = 0; i < numDashes; i++) {
+        const startAngle = (i * dashGapTotal / circumference) * 2 * Math.PI;
+        const endAngle = ((i * dashGapTotal + dashLength) / circumference) * 2 * Math.PI;
+        
+        const startX = x + Math.cos(startAngle) * radius;
+        const startY = y + Math.sin(startAngle) * radius;
+        
+        graphics.moveTo(startX, startY);
+        
+        // Draw arc from start to end angle
+        const arcSegments = Math.max(2, Math.floor(segments * (dashLength / circumference)));
+        for (let j = 1; j <= arcSegments; j++) {
+            const t = j / arcSegments;
+            const angle = startAngle + (endAngle - startAngle) * t;
+            const arcX = x + Math.cos(angle) * radius;
+            const arcY = y + Math.sin(angle) * radius;
+            graphics.lineTo(arcX, arcY);
+        }
+    }
+}
 
 function createScene(app: PIXI.Application, inputManager: InputManagerContext, engine: Engine): SceneContainer {
     console.log('🎬 Creating fluid scene with renderer size:', app.renderer.width, 'x', app.renderer.height);
@@ -109,19 +152,24 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         // Clear previous drawing
         overlayCircle.clear();
         
-        // Create new DashLine instance with current animated pattern
-        // PERFORMANCE NOTE: useTexture:false is faster for animated dashes since
-        // texture caching doesn't work with changing dash values
-        const dashLine = new DashLine(overlayCircle, {
-            dash: [dashState.dashLength, dashState.gapLength],
+        // Set line style for the dashed circle
+        overlayCircle.lineStyle({
             width: 1.5,
             color: 0x000000,
-            useTexture: true // Faster for animated patterns
+            alpha: 1
         });
         
         // Draw dashed circle with fewer points for better performance
         // 40 points instead of default 80 (still looks smooth for a circle)
-        dashLine.drawCircle(0, 0, dashState.radius, 40);
+        drawDashedCircle(
+            overlayCircle,
+            0,
+            0,
+            dashState.radius,
+            dashState.dashLength,
+            dashState.gapLength,
+            40
+        );
     };
     
     // Initial draw
