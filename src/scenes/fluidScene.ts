@@ -174,6 +174,10 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // ===== ANIMATION AND INTERACTION =====
     
+    // Circle A follow parameters (slight movement towards cursor)
+    const circleAFollowStrength = 0.15;  // How much circleA follows the cursor (0 = none, 1 = full follow)
+    const circleAMaxOffset = 60;         // Maximum distance circleA can move from center
+    
     // Track label visibility state to avoid unnecessary toggles
     let isLabelVisible = true;
     let skipAutoDirectionFrames = 0; // Skip autoDirection for N frames after manual direction change
@@ -192,6 +196,34 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         if (mouse.x !== undefined && mouse.y !== undefined) {
             circleB.x = mouse.x;
             circleB.y = mouse.y;
+        }
+        
+        // Check if circles are linked (close enough)
+        const dx = circleB.x - circleA.x;
+        const dy = circleB.y - circleA.y;
+        const distance = Math.sqrt(dx * dx + dy * dy);
+        const isLinked = distance < circleARadius;
+        
+        // Make circleA follow cursor slightly while staying near center (only when linked)
+        if (isLinked && mouse.x !== undefined && mouse.y !== undefined) {
+            // Calculate offset from center to cursor
+            const offsetX = (mouse.x - circleAPosition.x) * circleAFollowStrength;
+            const offsetY = (mouse.y - circleAPosition.y) * circleAFollowStrength;
+            
+            // Clamp the offset to maximum distance
+            const offsetDistance = Math.sqrt(offsetX * offsetX + offsetY * offsetY);
+            if (offsetDistance > circleAMaxOffset) {
+                const scale = circleAMaxOffset / offsetDistance;
+                circleA.x = circleAPosition.x + offsetX * scale;
+                circleA.y = circleAPosition.y + offsetY * scale;
+            } else {
+                circleA.x = circleAPosition.x + offsetX;
+                circleA.y = circleAPosition.y + offsetY;
+            }
+        } else {
+            // When not linked, smoothly return to center
+            circleA.x += (circleAPosition.x - circleA.x) * 0.1;
+            circleA.y += (circleAPosition.y - circleA.y) * 0.1;
         }
         
         // Update label position
@@ -214,14 +246,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             linedLabel.updateAutoDirection(mouse.x, mouse.y);
         }
         
-        // Check proximity between circleA and circleB for label visibility toggle
-        const dx = circleB.x - circleA.x;
-        const dy = circleB.y - circleA.y;
-        const distance = Math.sqrt(dx * dx + dy * dy);
-        const isWithinRadius = distance < circleARadius;
-        
-        // Animate dash pattern when entering/exiting the radius
-        if (isWithinRadius && !wasInsideRadius) {
+        // Animate dash pattern when entering/exiting the radius (reuse isLinked from above)
+        if (isLinked && !wasInsideRadius) {
             // Just entered the radius - animate to "in" state
             gsap.to(dashState, {
                 dashLength: dashLengthIn,
@@ -232,7 +258,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 onUpdate: redrawDashedCircle
             });
             wasInsideRadius = true;
-        } else if (!isWithinRadius && wasInsideRadius) {
+        } else if (!isLinked && wasInsideRadius) {
             // Just exited the radius - animate to "out" state
             gsap.to(dashState, {
                 dashLength: dashLengthOut,
@@ -246,11 +272,11 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         }
         
         // Toggle label visibility based on proximity
-        if (isWithinRadius && isLabelVisible) {
+        if (isLinked && isLabelVisible) {
             // Circle B is within circle A's radius - turn off label
             linedLabel.toggleVisibility(false);
             isLabelVisible = false;
-        } else if (!isWithinRadius && !isLabelVisible) {
+        } else if (!isLinked && !isLabelVisible) {
             // Circle B is outside circle A's radius - turn on label
             
             // Determine which quadrant circle B is in relative to circle A
