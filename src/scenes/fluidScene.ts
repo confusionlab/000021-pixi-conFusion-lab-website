@@ -86,8 +86,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     circleA.body.addChild(overlayCircle);
     
     // Configurable radius values for in/out states
-    const radiusOut = circleARadius;  // Radius when outside (smaller)
-    const radiusIn = circleARadius;   // Radius when inside (bigger)
+    const radiusOut = circleARadius+ 10;  // Radius when outside (smaller)
+    const radiusIn = circleARadius + 50;   // Radius when inside (bigger)
     
     // GSAP-animated dash pattern state
     const dashState = {
