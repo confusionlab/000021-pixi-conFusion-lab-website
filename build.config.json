@@ -1,0 +1,12 @@
+{
+  "_comment": "Build configuration for scene selection",
+  "_usage": "Use 'include' to build only specific scenes, or 'exclude' to build all except specific scenes. If both are empty, all scenes are built.",
+  "scenes": {
+    "include": [
+      "fluidScene",
+      "fluidNonRiveScene"
+    ],
+    "exclude": []
+  }
+}
+

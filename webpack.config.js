@@ -4,13 +4,50 @@ const CopyWebpackPlugin = require('copy-webpack-plugin');
 const webpack = require('webpack');
 const TerserPlugin = require('terser-webpack-plugin');
 const glob = require('glob');
+const fs = require('fs');
 
 module.exports = (env, argv) => {
   const mode = argv.mode || process.env.NODE_ENV || 'development';
   const isProd = mode === 'production';
 
+  // Read build configuration from build.config.json
+  let buildConfig = { scenes: { include: [], exclude: [] } };
+  const configPath = path.join(__dirname, 'build.config.json');
+  if (fs.existsSync(configPath)) {
+    try {
+      buildConfig = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+    } catch (e) {
+      console.warn('⚠️ Failed to parse build.config.json, building all scenes');
+    }
+  }
+
   // Build a multi-entry map from src/scenes/*.ts (used for production output only)
-  const sceneEntryFiles = glob.sync(path.join(__dirname, 'src/scenes/*.ts'));
+  let sceneEntryFiles = glob.sync(path.join(__dirname, 'src/scenes/*.ts'));
+  
+  // Filter based on build.config.json
+  const { include, exclude } = buildConfig.scenes;
+  
+  if (include && include.length > 0) {
+    // If include list is specified, only build those scenes
+    sceneEntryFiles = sceneEntryFiles.filter(filePathAbs => {
+      const name = path.basename(filePathAbs, path.extname(filePathAbs));
+      return include.includes(name);
+    });
+    console.log(`🎯 Building scenes from include list: ${include.join(', ')}`);
+  } else if (exclude && exclude.length > 0) {
+    // If exclude list is specified, build all except those
+    sceneEntryFiles = sceneEntryFiles.filter(filePathAbs => {
+      const name = path.basename(filePathAbs, path.extname(filePathAbs));
+      return !exclude.includes(name);
+    });
+    const builtScenes = sceneEntryFiles.map(f => path.basename(f, path.extname(f)));
+    console.log(`🎯 Building all scenes except: ${exclude.join(', ')}`);
+    console.log(`📦 Scenes to build: ${builtScenes.join(', ')}`);
+  } else {
+    // No filters, build all
+    console.log(`🎯 Building all scenes (${sceneEntryFiles.length} total)`);
+  }
+  
   const entry = sceneEntryFiles.reduce((acc, filePathAbs) => {
     const name = path.basename(filePathAbs, path.extname(filePathAbs));
     acc[name] = filePathAbs; // absolute path for reliability
