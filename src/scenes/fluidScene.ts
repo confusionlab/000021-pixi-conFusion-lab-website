@@ -60,6 +60,31 @@ function drawDashedCircle(
     }
 }
 
+/**
+ * ===== FLUID SCENE - ANIMATION STAGES OVERVIEW =====
+ * 
+ * This scene progresses through multiple animation stages:
+ * 
+ * STAGE 0 (Initial State):
+ * - CircleA starts with radius 0 (invisible)
+ * - CircleB follows cursor
+ * - When cursor moves >150px from center, circleA grows to full size (delay: 1.7s, duration: 1.5s)
+ * 
+ * STAGE 1 (Circle Interaction Phase):
+ * - CircleA and CircleB can link/connect
+ * - CircleA follows cursor when linked (with momentum)
+ * - Dashed circle overlay animates on circleA when cursor enters radius
+ * - Corner text "(click)" fades in/out with dashed circle
+ * - Lined label "add some confusion" follows circleB and toggles visibility
+ * - Click on circleA advances to Stage 2
+ * 
+ * STAGE 2 (Cursor System Phase):
+ * - CircleA and CircleB animate to scale 0 (disappear)
+ * - Custom cursor system activates with physics
+ * - Webflow interaction triggered to show landing text
+ * 
+ * ================================================
+ */
 function createScene(app: PIXI.Application, inputManager: InputManagerContext, engine: Engine): SceneContainer {
     console.log('🎬 Creating fluid scene with renderer size:', app.renderer.width, 'x', app.renderer.height);
     const container = createTaggedContainer('fluid-scene');
@@ -266,6 +291,130 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Add the overlay container to the main scene (contains all overlay content)
     container.addChild(overlayContainer);
     
+    // ===== CREATE CURSOR SYSTEM (from cursorScene) =====
+    // Circle radius variables
+    const cursorCircleRadius = 7;
+    const physicsCircleRadius = 12;
+    
+    // Line thickness variable
+    const lineThickness = 5;
+    
+    // Shading circle variables
+    const shadingCircleColor = 0x14171c;
+    const shadingCircleSize = 1.5; // Size multiplier relative to cursor circle
+    
+    // Physics variables
+    const springForce = 0.02; // How strong the pull towards cursor is
+    const damping = 0.9; // Damping factor (0-1, closer to 1 = less damping)
+    const maxVelocity = 100; // Maximum velocity to prevent extreme speeds
+    
+    // Create cursor-following circle (instant)
+    const cursorCircle = createTaggedGraphics('main');
+    cursorCircle.beginFill(0xffffff); // White color
+    cursorCircle.drawCircle(0, 0, cursorCircleRadius);
+    cursorCircle.endFill();
+    cursorCircle.visible = false; // Hidden initially, shown at stage 2
+    container.addChild(cursorCircle);
+    
+    // Create shading circle (must be at container level for proper layer rendering)
+    const shadingCircle = createTaggedGraphics('shading');
+    shadingCircle.beginFill(shadingCircleColor);
+    shadingCircle.drawCircle(0, 0, cursorCircleRadius * shadingCircleSize);
+    shadingCircle.endFill();
+    shadingCircle.visible = false; // Hidden initially, shown at stage 2
+    container.addChild(shadingCircle);
+    
+    // Create physics circle (with momentum/inertia)
+    const physicsCircle = createTaggedGraphics('main');
+    physicsCircle.beginFill(0xffffff); // White color
+    physicsCircle.drawCircle(0, 0, physicsCircleRadius);
+    physicsCircle.endFill();
+    physicsCircle.visible = false; // Hidden initially, shown at stage 2
+    container.addChild(physicsCircle);
+    
+    // Create line graphics to connect the circles
+    const connectionLine = createTaggedGraphics('main');
+    connectionLine.lineStyle(lineThickness, 0xffffff, 1); // White line
+    connectionLine.visible = false; // Hidden initially, shown at stage 2
+    container.addChild(connectionLine);
+    
+    // Physics state
+    let physicsVelocity = { x: 0, y: 0 };
+    const initialMouse = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
+    let physicsPosition = { x: initialMouse.x, y: initialMouse.y };
+    
+    // Set initial position of physics circle
+    physicsCircle.x = physicsPosition.x;
+    physicsCircle.y = physicsPosition.y;
+    
+    // Cursor active flag
+    let cursorSystemActive = false;
+    
+    // Update function for cursor circle (instant following)
+    const updateCursorPosition = () => {
+        if (!cursorSystemActive) return;
+        
+        const mousePos = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
+        cursorCircle.x = mousePos.x;
+        cursorCircle.y = mousePos.y;
+        // Also update shading circle position
+        shadingCircle.x = mousePos.x;
+        shadingCircle.y = mousePos.y;
+    };
+    
+    // Update function for physics circle and connection line
+    const updateCursorPhysics = () => {
+        if (!cursorSystemActive) return;
+        
+        const mousePos = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
+        
+        // Calculate distance and direction to cursor
+        const dx = mousePos.x - physicsPosition.x;
+        const dy = mousePos.y - physicsPosition.y;
+        const distance = Math.sqrt(dx * dx + dy * dy);
+
+        // Avoid division by zero (and NaN) when distance is zero
+        if (distance < 1e-6) {
+            // Still update the connection line for first frame correctness
+            connectionLine.clear();
+            connectionLine.lineStyle(lineThickness, 0xffffff, 1);
+            connectionLine.moveTo(cursorCircle.x, cursorCircle.y);
+            connectionLine.lineTo(physicsPosition.x, physicsPosition.y);
+            // Maintain current physics position/velocity
+            physicsCircle.x = physicsPosition.x;
+            physicsCircle.y = physicsPosition.y;
+            return;
+        }
+        
+        // Calculate spring force (stronger when further away)
+        const forceMultiplier = Math.min(distance * springForce, maxVelocity);
+        const invDist = 1 / distance;
+        const forceX = dx * invDist * forceMultiplier;
+        const forceY = dy * invDist * forceMultiplier;
+        
+        // Apply force to velocity
+        physicsVelocity.x += forceX;
+        physicsVelocity.y += forceY;
+        
+        // Apply damping
+        physicsVelocity.x *= damping;
+        physicsVelocity.y *= damping;
+        
+        // Update position
+        physicsPosition.x += physicsVelocity.x;
+        physicsPosition.y += physicsVelocity.y;
+        
+        // Update physics circle position
+        physicsCircle.x = physicsPosition.x;
+        physicsCircle.y = physicsPosition.y;
+        
+        // Update connection line
+        connectionLine.clear();
+        connectionLine.lineStyle(lineThickness, 0xffffff, 1);
+        connectionLine.moveTo(cursorCircle.x, cursorCircle.y);
+        connectionLine.lineTo(physicsCircle.x, physicsCircle.y);
+    };
+    
     // ===== ANIMATION AND INTERACTION =====
     
     // Circle A follow parameters (slight movement towards cursor with momentum)
@@ -291,13 +440,15 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         isLabelVisible = false;
     }
     
-    // Example update function
+    // ===== MAIN UPDATE LOOP =====
     const updateFrame = () => {
-        // Check if animation stage changed
+        // ===================================================================
+        // ANIMATION STAGE TRACKING & TRANSITIONS
+        // ===================================================================
         const currentAnimationStage = engine.getAnimationStage();
         const animationStageChanged = currentAnimationStage !== prevAnimationStage;
         
-        // If stage changed away from 1, smoothly hide label, dash, and corner text
+        // Handle stage transitions (cleanup when leaving stage 1)
         if (animationStageChanged && currentAnimationStage !== 1) {
             // Animate dash to "out" state
             if (wasInsideRadius) {
@@ -329,10 +480,12 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         prevAnimationStage = currentAnimationStage;
         const mouse = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
         
-        // Note: Dashed circle is redrawn by GSAP's onUpdate callback during animation
-        // No need to redraw every frame - saves performance!
         
-        // Check if cursor is far enough from circleA to activate it (grow from radius 0)
+        // ===================================================================
+        // STAGE 0: INITIAL STATE - CircleA Activation
+        // ===================================================================
+        // CircleA starts with radius 0 and grows when cursor moves away from center
+        
         if (!circleAActivated && mouse.x !== undefined && mouse.y !== undefined) {
             const dxFromCenter = mouse.x - circleAPosition.x;
             const dyFromCenter = mouse.y - circleAPosition.y;
@@ -342,7 +495,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 // Cursor is far enough - activate circleA with GSAP animation
                 circleAActivated = true;
                 
-                // Animate radius from 0 to circleARadius with 1.5 second delay
+                // Animate radius from 0 to circleARadius with delay
                 const radiusState = { value: 0 };
                 gsap.to(radiusState, {
                     value: circleARadius,
@@ -360,10 +513,20 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             }
         }
         
+        
+        // ===================================================================
+        // STAGE 1: CIRCLE INTERACTION PHASE
+        // ===================================================================
+        // CircleA and CircleB interact, with linking, dashed circle overlay,
+        // corner text, and lined label
+        
+        // --- Always Update: Core Systems ---
+        // These run regardless of stage (but may be stage-aware internally)
+        
         // Update dynamic blur map with mouse position
         dynamicBlurMap.updateDynamicBlurMap(mouse.x, mouse.y);
         
-        // Make circleB follow mouse cursor (from linkCircleDemoScene)
+        // Make circleB follow mouse cursor
         if (mouse.x !== undefined && mouse.y !== undefined) {
             circleB.x = mouse.x;
             circleB.y = mouse.y;
@@ -376,11 +539,13 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             pulledIntensity: 40,
         });
         
-        // Check if circleA is linked to any circle (using LinkCircle's built-in linked set)
+        // Check if circleA is linked to any circle
         const isLinked = circleA.linked.size > 0;
         
+        // --- CircleA Movement: Follow Cursor When Linked ---
         // Make circleA follow cursor slightly while staying near center (only when linked)
         // Using physics-based movement with velocity for momentum/inertia
+        
         if (isLinked && mouse.x !== undefined && mouse.y !== undefined) {
             // Calculate target offset from center to cursor
             const targetOffsetX = (mouse.x - circleAPosition.x) * circleAFollowStrength;
@@ -429,10 +594,12 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             circleA.y += circleAVelocityY;
         }
         
-        // Update label position
+        // --- Stage 1 Only: Lined Label System ---
+        
+        // Update label position (follows circleB)
         linedLabel.updatePosition(circleB.x+circleB.body.x, circleB.y+circleB.body.y);
         
-        // Decrement skip counter
+        // Decrement skip counter for auto-direction
         if (skipAutoDirectionFrames > 0) {
             skipAutoDirectionFrames--;
             if (skipAutoDirectionFrames === 0) {
@@ -440,23 +607,20 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             }
         }
         
-        // Only update auto-direction when in animation stage 1, label is visible and skip counter is 0
-        // (Don't override manual direction changes immediately after they're set)
+        // Update auto-direction when in stage 1, label is visible and skip counter is 0
         if (currentAnimationStage === 1 && isLabelVisible && skipAutoDirectionFrames <= 0 && mouse.x !== undefined && mouse.y !== undefined) {
-            // Update label auto-direction based on new position
-            // Since linedLabel is at (0,0) relative to overlayContainer, 
-            // its screen position is the same as overlayContainer's position
             linedLabel.updateAutoDirection(mouse.x, mouse.y);
         }
         
-        // Calculate distance between circleA and circleB for label and dash animation logic
+        // --- Stage 1 Only: Dashed Circle & Corner Text Animation ---
+        
+        // Calculate distance between circleA and circleB
         const dx = circleB.x - circleA.x;
         const dy = circleB.y - circleA.y;
         const distance = Math.sqrt(dx * dx + dy * dy);
-        // Use circleA's actual current radius (which animates from 0 to circleARadius)
         const isWithinRadius = distance < circleA.radius;
         
-        // Animate dash pattern and corner text when entering/exiting the radius (only in animation stage 1)
+        // Animate dash pattern and corner text when entering/exiting the radius
         if (currentAnimationStage === 1) {
             if (isWithinRadius && !wasInsideRadius) {
                 // Just entered the radius - animate to "in" state
@@ -495,28 +659,26 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             }
         }
         
-        // Toggle label visibility based on raw distance (only in animation stage 1)
+        // --- Stage 1 Only: Label Visibility Toggle ---
+        
+        // Toggle label visibility based on distance from circleA
         if (currentAnimationStage === 1) {
             if (isWithinRadius && isLabelVisible) {
-                // Circle B is within circle A's radius - turn off label
+                // Circle B is within circle A's radius - hide label
                 linedLabel.toggleVisibility(false);
                 isLabelVisible = false;
             } else if (!isWithinRadius && !isLabelVisible) {
-                // Circle B is outside circle A's radius - turn on label
+                // Circle B is outside circle A's radius - show label
                 
                 // Determine which quadrant circle B is in relative to circle A
                 const isRight = circleB.x > circleA.x;
                 const isUp = circleB.y < circleA.y;
                 
                 // Set label direction based on quadrant to point away from center
-                // Upper right quadrant: point right and up
-                // Upper left quadrant: point left and up  
-                // Lower left quadrant: point left and down
-                // Lower right quadrant: point right and down
                 const targetDirectionX = isRight ? 'right' : 'left';
                 const targetDirectionY = isUp ? 'up' : 'down';
                 
-                // Calculate the actual label position (where it currently is)
+                // Calculate the actual label position
                 const labelGlobalX = circleB.x + circleB.body.x;
                 const labelGlobalY = circleB.y + circleB.body.y;
                 
@@ -530,7 +692,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                     targetDirectionY
                 });
                 
-                // Force set the direction based on quadrant (ignore autoDirection constraints)
+                // Force set the direction based on quadrant
                 const success = linedLabel.toggleDirection({
                     directionX: targetDirectionX,
                     directionY: targetDirectionY,
@@ -541,29 +703,44 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 
                 console.log('🎯 toggleDirection result:', success ? 'SUCCESS' : 'BLOCKED');
                 
-                // Prevent autoDirection from overriding this manual change for a while
-                // (60 frames at 60fps = 1 second)
+                // Prevent autoDirection from overriding this manual change for 1 second
                 skipAutoDirectionFrames = 60;
                 
-                // Turn on label visibility
+                // Show label
                 linedLabel.toggleVisibility(true);
                 isLabelVisible = true;
             }
         }
         
-        // Add your fluid update logic here
+        
+        // ===================================================================
+        // STAGE 2: CURSOR SYSTEM PHASE
+        // ===================================================================
+        // Custom cursor with physics follows the mouse
+        
+        updateCursorPosition();
+        updateCursorPhysics();
     };
     
     // Store update functions on container for external access
     container.updateBlurMapPosition = updateFrame;
     
-    // Animation stage handler - responds to animationStage changes
+    // ===== ANIMATION STAGE HANDLER =====
+    // Responds to animationStage changes triggered externally (e.g., clicking circleA)
     container.updateAnimationStage = (stage: number) => {
         console.log('🎬 Fluid animation stage changed to:', stage);
         
-        // When animation stage reaches 2, animate both circles to scale 0 and trigger Webflow interaction
+        // ===================================================================
+        // STAGE 2 TRANSITION: Circle Interaction → Cursor System
+        // ===================================================================
+        // - Animate circleA and circleB to scale 0 (hide them)
+        // - Activate custom cursor system
+        // - Trigger Webflow interaction to show landing text
+        
         if (stage === 2) {
-            console.log('🎬 Animating circles to scale 0 with GSAP');
+            console.log('🎬 Transitioning to Stage 2: Cursor System');
+            
+            // --- Hide Circle Interaction Elements ---
             
             // Animate both circles to scale 0 using GSAP
             gsap.to(circleA.scale, {
@@ -580,7 +757,31 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 ease: "power2.inOut"
             });
             
-            // Trigger Webflow interaction
+            // --- Activate Cursor System ---
+            
+            console.log('🎬 Activating cursor system');
+            cursorSystemActive = true;
+            
+            // Make all cursor elements visible
+            cursorCircle.visible = true;
+            shadingCircle.visible = true;
+            physicsCircle.visible = true;
+            connectionLine.visible = true;
+            
+            // Reset physics state to current mouse position for smooth start
+            const mousePos = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
+            physicsPosition.x = mousePos.x;
+            physicsPosition.y = mousePos.y;
+            physicsVelocity.x = 0;
+            physicsVelocity.y = 0;
+            
+            // Initialize cursor positions immediately
+            updateCursorPosition();
+            updateCursorPhysics();
+            
+            // --- Trigger External Interactions ---
+            
+            // Trigger Webflow interaction to show landing text
             const wfIx = (window as any).Webflow?.require("ix3");
             if (wfIx) {
                 console.log('🎬 Triggering Webflow interaction: show-landing-text');
@@ -631,10 +832,10 @@ const SCENE_CONFIG: SceneConfig = {
     powerPreference: DEFAULT_SCENE_CONFIG.powerPreference,
     
 // Blob Pass Configuration
-blobBlurRadius: 17,
-blobBlurQuality: 7,
+blobBlurRadius: 20,
+blobBlurQuality: 12,
 blobMatteThreshold: 0.25,
-blobMatteFeather: 0,
+blobMatteFeather: 0.01,
     blobDownscale: DEFAULT_SCENE_CONFIG.blobDownscale,
     
    // Wobble Pass Configuration
