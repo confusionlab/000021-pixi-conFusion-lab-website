@@ -820,7 +820,7 @@ const SCENE_CONFIG: SceneConfig = {
     scaleBlurMapPixi: DEFAULT_SCENE_CONFIG.scaleBlurMapPixi,
     
     // Layer control flags
-    enableRive: false,         // Rive is used for fluid animations
+    enableRive: true,         // Rive is used for fluid animations
     useRive: true,            // Enable Rive for fluid animations
     usePixi: true,            // Keep Pixi enabled for custom graphics
     riveOnTop: false,
