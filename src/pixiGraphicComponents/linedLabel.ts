@@ -106,7 +106,9 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
     let line2EndX = line1EndX + (offset2X * signX);
     let line2EndY = line1EndY + (offset2Y * signY);  // offset2Y is always 0
 
-    const lineProgress = {
+    // Trim progress values (0..1) represent how much of each segment is visible.
+    // These are independent from the target geometry so they can animate concurrently.
+    const lineTrim = {
         first: 1,
         second: 1,
     };
@@ -131,7 +133,7 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
     const renderLines = () => {
         lineGraphics.clear();
 
-        if (lineProgress.first <= 0 && lineProgress.second <= 0) {
+        if (lineTrim.first <= 0 && lineTrim.second <= 0) {
             if (isCurrentlyVisible) {
                 // Draw a point at origin to keep graphics valid when visible but no length
                 lineGraphics.lineStyle(lineWidth, lineColor, lineAlpha);
@@ -141,17 +143,17 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
             return;
         }
 
-    lineGraphics.lineStyle(lineWidth, lineColor, lineAlpha);
-    lineGraphics.moveTo(0, 0);
+        lineGraphics.lineStyle(lineWidth, lineColor, lineAlpha);
+        lineGraphics.moveTo(0, 0);
 
-        if (lineProgress.first > 0) {
-            const clampedFirst = Math.min(Math.max(lineProgress.first, 0), 1);
+        if (lineTrim.first > 0) {
+            const clampedFirst = Math.min(Math.max(lineTrim.first, 0), 1);
             const firstX = line1EndX * clampedFirst;
             const firstY = line1EndY * clampedFirst;
             lineGraphics.lineTo(firstX, firstY);
 
-            if (lineProgress.second > 0) {
-                const clampedSecond = Math.min(Math.max(lineProgress.second, 0), 1);
+            if (lineTrim.second > 0) {
+                const clampedSecond = Math.min(Math.max(lineTrim.second, 0), 1);
                 const secondX = line1EndX + (line2EndX - line1EndX) * clampedSecond;
                 const secondY = line1EndY + (line2EndY - line1EndY) * clampedSecond;
                 lineGraphics.lineTo(secondX, secondY);
@@ -261,13 +263,7 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
         directionX = nextDirectionX;
         directionY = nextDirectionY;
 
-        // If not visible (alpha is 0), apply instantly without animation
-        if (!isCurrentlyVisible || lineGraphics.alpha === 0) {
-            lineGeometryTween?.kill();
-            lineGeometryTween = null;
-            applyGeometryState(endState);
-            return;
-        }
+        // Always animate direction change regardless of current visibility or alpha
 
         lineGeometryTween?.kill();
 
@@ -430,15 +426,11 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
         const hideTextDuration = textDuration * 0.35;
 
         animationTimeline?.kill();
-        if (!visible) {
-            lineGeometryTween?.kill();
-            lineGeometryTween = null;
-        }
 
         if (immediate) {
             isCurrentlyVisible = visible;
-            lineProgress.first = visible ? 1 : 0;
-            lineProgress.second = visible ? 1 : 0;
+            lineTrim.first = visible ? 1 : 0;
+            lineTrim.second = visible ? 1 : 0;
             textUtility.textObject.alpha = visible ? 1 : 0;
             lineGraphics.alpha = visible ? 1 : 0;
             lineGraphics.visible = visible;
@@ -463,7 +455,7 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
             textUtility.textObject.visible = true;
             lineGraphics.alpha = 1;
             
-            // Don't reset lineProgress - animate from current state for smooth interruption
+            // Don't reset lineTrim - animate from current state for smooth interruption
             // Only set initial alpha for text
             const currentTextAlpha = textUtility.textObject.alpha;
             
@@ -472,9 +464,9 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
             animationTimeline = gsap.timeline();
             
             // Animate first line to full length (from wherever it currently is)
-            const firstLineDuration = lineDuration * (1 - lineProgress.first);
-            if (lineProgress.first < 1) {
-                animationTimeline.to(lineProgress, {
+            const firstLineDuration = lineDuration * (1 - lineTrim.first);
+            if (lineTrim.first < 1) {
+                animationTimeline.to(lineTrim, {
                     duration: firstLineDuration,
                     first: 1,
                     ease: 'power1.in',
@@ -483,14 +475,14 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
             }
             
             // Animate second line to full length
-            const secondLineDuration = lineDuration * (1 - lineProgress.second);
-            if (lineProgress.second < 1) {
-                animationTimeline.to(lineProgress, {
+            const secondLineDuration = lineDuration * (1 - lineTrim.second);
+            if (lineTrim.second < 1) {
+                animationTimeline.to(lineTrim, {
                     duration: secondLineDuration,
                     second: 1,
                     ease: 'power1.out',
                     onUpdate: renderLines,
-                }, lineProgress.first >= 1 ? '<' : '>'); // Start immediately if first is done, otherwise after
+                }, lineTrim.first >= 1 ? '<' : '>'); // Start immediately if first is done, otherwise after
             }
             
             // Fade in text if not already visible
@@ -521,9 +513,9 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
             }
             
             // Retract second line (proportional to current progress, shorter, linear)
-            const secondLineDuration = hideLineDuration * lineProgress.second;
-            if (lineProgress.second > 0) {
-                animationTimeline.to(lineProgress, {
+            const secondLineDuration = hideLineDuration * lineTrim.second;
+            if (lineTrim.second > 0) {
+                animationTimeline.to(lineTrim, {
                     duration: secondLineDuration,
                     second: 0,
                     ease: 'none', // Linear retraction (constant speed)
@@ -532,9 +524,9 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
             }
             
             // Retract first line (proportional to current progress, shorter, linear)
-            const firstLineDuration = hideLineDuration * lineProgress.first;
-            if (lineProgress.first > 0) {
-                animationTimeline.to(lineProgress, {
+            const firstLineDuration = hideLineDuration * lineTrim.first;
+            if (lineTrim.first > 0) {
+                animationTimeline.to(lineTrim, {
                     duration: firstLineDuration,
                     first: 0,
                     ease: 'none', // Linear retraction (constant speed)
