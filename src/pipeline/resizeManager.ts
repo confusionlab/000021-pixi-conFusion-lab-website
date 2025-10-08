@@ -133,9 +133,9 @@ export function resumeRiveComponentsWithManager(riveCanvasManager: RiveCanvasMan
 export function resizePipeline(
     app: PIXI.Application,
     pipeline: any,
-    mainCombine: CombineContext,
-    shadingCombine: CombineContext,
-    blurMapCombine: CombineContext,
+    mainCombine: CombineContext | undefined,
+    shadingCombine: CombineContext | undefined,
+    blurMapCombine: CombineContext | undefined,
     pixiGraphic: PixiGraphicContext
 ): void {
     if (!pipeline) return;
@@ -144,20 +144,36 @@ export function resizePipeline(
     resizePixiGraphicContext(app, pixiGraphic);
 
     // Update pipeline resource keys to point to resized textures
-    pipeline.registerResource('rtMainCombined', mainCombine.rtCombined);
-    pipeline.registerResource('rtShadingCombined', shadingCombine.rtCombined);
-    pipeline.registerResource('rtBlurMapCombined', blurMapCombine.rtCombined);
+    if (mainCombine && shadingCombine && blurMapCombine) {
+        // Rive is enabled - use combined textures
+        pipeline.registerResource('rtMainCombined', mainCombine.rtCombined);
+        pipeline.registerResource('rtShadingCombined', shadingCombine.rtCombined);
+        pipeline.registerResource('rtBlurMapCombined', blurMapCombine.rtCombined);
+        
+        // Ensure shading pass uses the new shading texture
+        const shadingCtx = pipeline.getPassContext('shadingPost');
+        if (shadingCtx) {
+            shadingCtx.rtShading = shadingCombine.rtCombined;
+            shadingCtx.sourceSprite.texture = shadingCombine.rtCombined;
+        }
+    } else {
+        // Rive is disabled - use Pixi textures directly
+        pipeline.registerResource('rtMainCombined', pixiGraphic.rtMainPixi);
+        pipeline.registerResource('rtShadingCombined', pixiGraphic.rtShadingPixi);
+        pipeline.registerResource('rtBlurMapCombined', pixiGraphic.rtBlurMapPixi);
+        
+        // Ensure shading pass uses the new shading texture
+        const shadingCtx = pipeline.getPassContext('shadingPost');
+        if (shadingCtx) {
+            shadingCtx.rtShading = pixiGraphic.rtShadingPixi;
+            shadingCtx.sourceSprite.texture = pixiGraphic.rtShadingPixi;
+        }
+    }
+    
     pipeline.registerResource('rtBlurMapPixi', pixiGraphic.rtBlurMapPixi);
 
     // Note: Individual Rive render textures are no longer registered for debugging
     // Only the combined versions (Pixi + Rive) are used for cleaner debugging
-
-    // Ensure shading pass uses the new shading texture
-    const shadingCtx = pipeline.getPassContext('shadingPost');
-    if (shadingCtx) {
-        shadingCtx.rtShading = shadingCombine.rtCombined;
-        shadingCtx.sourceSprite.texture = shadingCombine.rtCombined;
-    }
 
     // Resize downstream passes
     pipeline.resizeAll();
@@ -170,9 +186,9 @@ export function handleDebugSystemResize(
     app: PIXI.Application,
     debugSystem: DebugSystemContext,
     pixiGraphic: PixiGraphicContext,
-    mainCombine: CombineContext,
-    shadingCombine: CombineContext,
-    blurMapCombine: CombineContext,
+    mainCombine: CombineContext | undefined,
+    shadingCombine: CombineContext | undefined,
+    blurMapCombine: CombineContext | undefined,
     riveCanvasManager?: any,
     pipeline?: any
 ): boolean {
@@ -220,14 +236,14 @@ export function handleInputSystemResize(inputManager: InputManagerContext): void
 export function performCompleteResize(
     app: PIXI.Application,
     ctx: ResizeManagerContext,
-    mainCombine: CombineContext,
-    shadingCombine: CombineContext,
-    blurMapCombine: CombineContext,
+    mainCombine: CombineContext | undefined,
+    shadingCombine: CombineContext | undefined,
+    blurMapCombine: CombineContext | undefined,
     pixiGraphic: PixiGraphicContext,
     debugSystem: DebugSystemContext,
     inputManager: InputManagerContext,
     pipeline: any,
-    riveCanvasManager: RiveCanvasManagerContext,
+    riveCanvasManager: RiveCanvasManagerContext | undefined,
     updateCombinedContent: () => void,
     updateShadingCombinedContent: () => void,
     updateBlurMapCombinedContent: () => void
@@ -235,11 +251,15 @@ export function performCompleteResize(
     // Resize renderer
     const capped = resizeRenderer(app, ctx);
     
-    // Resize combine passes
-    resizeCombinePasses(app, mainCombine, shadingCombine, blurMapCombine);
+    // Resize combine passes (only if they exist)
+    if (mainCombine && shadingCombine && blurMapCombine) {
+        resizeCombinePasses(app, mainCombine, shadingCombine, blurMapCombine);
+    }
     
-    // Resize Rive components
-    resizeRiveComponentsWithManager(riveCanvasManager);
+    // Resize Rive components (only if Rive is enabled)
+    if (riveCanvasManager) {
+        resizeRiveComponentsWithManager(riveCanvasManager);
+    }
     
     // Resize pipeline
     resizePipeline(app, pipeline, mainCombine, shadingCombine, blurMapCombine, pixiGraphic);
@@ -274,7 +294,9 @@ export function performCompleteResize(
             updateBlurMapCombinedContent();
             if (pipeline) pipeline.renderAll();
         } finally {
-            resumeRiveComponentsWithManager(riveCanvasManager);
+            if (riveCanvasManager) {
+                resumeRiveComponentsWithManager(riveCanvasManager);
+            }
         }
     });
 }

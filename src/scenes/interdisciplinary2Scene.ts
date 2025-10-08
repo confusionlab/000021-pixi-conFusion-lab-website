@@ -202,8 +202,9 @@ const SCENE_CONFIG: SceneConfig = {
     scaleBlurMapPixi: DEFAULT_SCENE_CONFIG.scaleBlurMapPixi,
 
     // Layer control flags
+    enableRive: false,        // Rive not needed for this scene
     useRive: false,           // Set to true if you want Rive animations
-    usePixi: true,           // Keep Pixi enabled for custom graphics
+    usePixi: true,            // Keep Pixi enabled for custom graphics
     riveOnTop: false,
 
     // Animation stage control

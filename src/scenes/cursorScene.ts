@@ -173,8 +173,9 @@ const CURSOR_SCENE_CONFIG: SceneConfig = {
 	scaleBlurMapPixi: DEFAULT_SCENE_CONFIG.scaleBlurMapPixi,
 	
 	// Layer control flags - Rive disabled as requested
+	enableRive: false,        // Rive not needed for this scene
 	useRive: false,           // Disabled as requested
-	usePixi: true,           // Keep Pixi enabled
+	usePixi: true,            // Keep Pixi enabled
 	riveOnTop: false,
 	
 	// Animation stage control

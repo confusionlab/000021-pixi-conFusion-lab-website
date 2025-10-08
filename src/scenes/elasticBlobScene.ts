@@ -373,6 +373,7 @@ const ELASTIC_BLOB_SCENE_CONFIG: SceneConfig = {
     scaleBlurMapPixi: DEFAULT_SCENE_CONFIG.scaleBlurMapPixi,
 
     // Layer control
+    enableRive: false,        // Rive not needed for this scene
     useRive: false,
     usePixi: true,
     riveOnTop: false,

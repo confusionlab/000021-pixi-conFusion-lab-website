@@ -264,6 +264,7 @@ const SCENE_CONFIG: SceneConfig = {
     scaleBlob: DEFAULT_SCENE_CONFIG.scaleBlob,
     scaleBlurred: DEFAULT_SCENE_CONFIG.scaleBlurred,
     scaleBlurMapPixi: DEFAULT_SCENE_CONFIG.scaleBlurMapPixi,
+    enableRive: false,        // Rive not needed for this scene
     useRive: false,
     usePixi: true,
     riveOnTop: false,

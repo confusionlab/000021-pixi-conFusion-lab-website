@@ -18,7 +18,8 @@ export interface SceneConfig {
 	scaleBlurMapPixi: number;
 
 	// Layer control flags
-	useRive: boolean;
+	enableRive: boolean; // Whether to mount Rive at all (if false, Rive is not created)
+	useRive: boolean; // Whether to show Rive content (only applies if enableRive is true)
 	usePixi: boolean;
 	riveOnTop: boolean;
 
@@ -106,6 +107,7 @@ export const DEFAULT_SCENE_CONFIG: SceneConfig = {
 	scaleBlurMapPixi: 0.25,
 
 	// Layer control
+	enableRive: true, // Set to false to disable Rive entirely (no mounting, no combining)
 	useRive: true,
 	usePixi: true,
 	riveOnTop: false,

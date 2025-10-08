@@ -164,11 +164,18 @@ export function refreshDebugTextures(
 
     ctx.debugTextures = [];
 
-    // Add combined textures (Pixi + Rive) for main, shading, and blurmap
-    // These names reflect that they show the actual combined content from both sources
-    ctx.debugTextures.push({ name: 'rtMain (Pixi+Rive)', texture: mainCombine.rtCombined });
-    ctx.debugTextures.push({ name: 'rtShading (Pixi+Rive)', texture: shadingCombine.rtCombined });
-    ctx.debugTextures.push({ name: 'rtBlurMap (Pixi+Rive)', texture: blurMapCombine.rtCombined });
+    // Add combined textures (Pixi + Rive) or Pixi-only textures depending on whether Rive is enabled
+    if (mainCombine && shadingCombine && blurMapCombine) {
+        // Rive is enabled - show combined textures
+        ctx.debugTextures.push({ name: 'rtMain (Pixi+Rive)', texture: mainCombine.rtCombined });
+        ctx.debugTextures.push({ name: 'rtShading (Pixi+Rive)', texture: shadingCombine.rtCombined });
+        ctx.debugTextures.push({ name: 'rtBlurMap (Pixi+Rive)', texture: blurMapCombine.rtCombined });
+    } else if (pixiGraphic) {
+        // Rive is disabled - show Pixi textures directly
+        ctx.debugTextures.push({ name: 'rtMain (Pixi only)', texture: pixiGraphic.rtMainPixi });
+        ctx.debugTextures.push({ name: 'rtShading (Pixi only)', texture: pixiGraphic.rtShadingPixi });
+        ctx.debugTextures.push({ name: 'rtBlurMap (Pixi only)', texture: pixiGraphic.rtBlurMapPixi });
+    }
 
     // Add individual post-processing render textures
     if (pipeline) {

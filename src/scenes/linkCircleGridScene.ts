@@ -240,8 +240,9 @@ const SCENE_CONFIG: SceneConfig = {
     scaleBlurMapPixi: DEFAULT_SCENE_CONFIG.scaleBlurMapPixi,
 
     // Layer control flags
+    enableRive: false,        // Rive not needed for this scene
     useRive: false,           // No Rive animations for this scene
-    usePixi: true,           // Enable Pixi for link circles
+    usePixi: true,            // Enable Pixi for link circles
     riveOnTop: false,
 
     // Animation stage control

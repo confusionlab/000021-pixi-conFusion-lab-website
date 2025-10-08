@@ -99,6 +99,7 @@ const HOME_SCENE_CONFIG: SceneConfig = {
 	scaleBlurMapPixi: DEFAULT_SCENE_CONFIG.scaleBlurMapPixi,
 	
 	// Layer control flags
+	enableRive: DEFAULT_SCENE_CONFIG.enableRive, // Set to false to disable Rive entirely (no mounting, no combining - Pixi only)
 	useRive: DEFAULT_SCENE_CONFIG.useRive,
 	usePixi: DEFAULT_SCENE_CONFIG.usePixi,
 	riveOnTop: DEFAULT_SCENE_CONFIG.riveOnTop,
