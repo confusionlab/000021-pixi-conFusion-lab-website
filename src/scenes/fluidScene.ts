@@ -188,8 +188,44 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     let isLabelVisible = true;
     let skipAutoDirectionFrames = 0; // Skip autoDirection for N frames after manual direction change
     
+    // Track previous animation stage to detect changes
+    let prevAnimationStage = engine.getAnimationStage();
+    
+    // Initialize label visibility based on animation stage
+    if (prevAnimationStage !== 1) {
+        linedLabel.toggleVisibility(false);
+        isLabelVisible = false;
+    }
+    
     // Example update function
     const updateFrame = () => {
+        // Check if animation stage changed
+        const currentAnimationStage = engine.getAnimationStage();
+        const animationStageChanged = currentAnimationStage !== prevAnimationStage;
+        
+        // If stage changed away from 1, smoothly hide label and dash
+        if (animationStageChanged && currentAnimationStage !== 1) {
+            // Animate dash to "out" state
+            if (wasInsideRadius) {
+                gsap.to(dashState, {
+                    dashLength: dashLengthOut,
+                    gapLength: gapLengthOut,
+                    radius: radiusOut,
+                    duration: 0.6,
+                    ease: "power2.in",
+                    onUpdate: redrawDashedCircle
+                });
+                wasInsideRadius = false;
+            }
+            
+            // Hide label
+            if (isLabelVisible) {
+                linedLabel.toggleVisibility(false);
+                isLabelVisible = false;
+            }
+        }
+        
+        prevAnimationStage = currentAnimationStage;
         const mouse = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
         
         // Note: Dashed circle is redrawn by GSAP's onUpdate callback during animation
@@ -274,9 +310,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             }
         }
         
-        // Only update auto-direction when label is visible and skip counter is 0
+        // Only update auto-direction when in animation stage 1, label is visible and skip counter is 0
         // (Don't override manual direction changes immediately after they're set)
-        if (isLabelVisible && skipAutoDirectionFrames <= 0 && mouse.x !== undefined && mouse.y !== undefined) {
+        if (currentAnimationStage === 1 && isLabelVisible && skipAutoDirectionFrames <= 0 && mouse.x !== undefined && mouse.y !== undefined) {
             // Update label auto-direction based on new position
             // Since linedLabel is at (0,0) relative to overlayContainer, 
             // its screen position is the same as overlayContainer's position
@@ -289,83 +325,87 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         const distance = Math.sqrt(dx * dx + dy * dy);
         const isWithinRadius = distance < circleARadius;
         
-        // Animate dash pattern when entering/exiting the radius (based on distance)
-        if (isWithinRadius && !wasInsideRadius) {
-            // Just entered the radius - animate to "in" state
-            gsap.to(dashState, {
-                dashLength: dashLengthIn,
-                gapLength: gapLengthIn,
-                radius: radiusIn,
-                duration: 0.6,
-                ease: "power2.out",
-                onUpdate: redrawDashedCircle
-            });
-            wasInsideRadius = true;
-        } else if (!isWithinRadius && wasInsideRadius) {
-            // Just exited the radius - animate to "out" state
-            gsap.to(dashState, {
-                dashLength: dashLengthOut,
-                gapLength: gapLengthOut,
-                radius: radiusOut,
-                duration: 0.6,
-                ease: "power2.in",
-                onUpdate: redrawDashedCircle
-            });
-            wasInsideRadius = false;
+        // Animate dash pattern when entering/exiting the radius (only in animation stage 1)
+        if (currentAnimationStage === 1) {
+            if (isWithinRadius && !wasInsideRadius) {
+                // Just entered the radius - animate to "in" state
+                gsap.to(dashState, {
+                    dashLength: dashLengthIn,
+                    gapLength: gapLengthIn,
+                    radius: radiusIn,
+                    duration: 0.6,
+                    ease: "power2.out",
+                    onUpdate: redrawDashedCircle
+                });
+                wasInsideRadius = true;
+            } else if (!isWithinRadius && wasInsideRadius) {
+                // Just exited the radius - animate to "out" state
+                gsap.to(dashState, {
+                    dashLength: dashLengthOut,
+                    gapLength: gapLengthOut,
+                    radius: radiusOut,
+                    duration: 0.6,
+                    ease: "power2.in",
+                    onUpdate: redrawDashedCircle
+                });
+                wasInsideRadius = false;
+            }
         }
         
-        // Toggle label visibility based on raw distance
-        if (isWithinRadius && isLabelVisible) {
-            // Circle B is within circle A's radius - turn off label
-            linedLabel.toggleVisibility(false);
-            isLabelVisible = false;
-        } else if (!isWithinRadius && !isLabelVisible) {
-            // Circle B is outside circle A's radius - turn on label
-            
-            // Determine which quadrant circle B is in relative to circle A
-            const isRight = circleB.x > circleA.x;
-            const isUp = circleB.y < circleA.y;
-            
-            // Set label direction based on quadrant to point away from center
-            // Upper right quadrant: point right and up
-            // Upper left quadrant: point left and up  
-            // Lower left quadrant: point left and down
-            // Lower right quadrant: point right and down
-            const targetDirectionX = isRight ? 'right' : 'left';
-            const targetDirectionY = isUp ? 'up' : 'down';
-            
-            // Calculate the actual label position (where it currently is)
-            const labelGlobalX = circleB.x + circleB.body.x;
-            const labelGlobalY = circleB.y + circleB.body.y;
-            
-            console.log('🎯 Label toggle ON - Quadrant detection:', {
-                circleBPos: { x: circleB.x, y: circleB.y },
-                circleAPos: { x: circleA.x, y: circleA.y },
-                labelPos: { x: labelGlobalX, y: labelGlobalY },
-                isRight,
-                isUp,
-                targetDirectionX,
-                targetDirectionY
-            });
-            
-            // Force set the direction based on quadrant (ignore autoDirection constraints)
-            const success = linedLabel.toggleDirection({
-                directionX: targetDirectionX,
-                directionY: targetDirectionY,
-                globalX: labelGlobalX,
-                globalY: labelGlobalY,
-                force: true  // Force the direction even if it would go off-screen
-            });
-            
-            console.log('🎯 toggleDirection result:', success ? 'SUCCESS' : 'BLOCKED');
-            
-            // Prevent autoDirection from overriding this manual change for a while
-            // (60 frames at 60fps = 1 second)
-            skipAutoDirectionFrames = 60;
-            
-            // Turn on label visibility
-            linedLabel.toggleVisibility(true);
-            isLabelVisible = true;
+        // Toggle label visibility based on raw distance (only in animation stage 1)
+        if (currentAnimationStage === 1) {
+            if (isWithinRadius && isLabelVisible) {
+                // Circle B is within circle A's radius - turn off label
+                linedLabel.toggleVisibility(false);
+                isLabelVisible = false;
+            } else if (!isWithinRadius && !isLabelVisible) {
+                // Circle B is outside circle A's radius - turn on label
+                
+                // Determine which quadrant circle B is in relative to circle A
+                const isRight = circleB.x > circleA.x;
+                const isUp = circleB.y < circleA.y;
+                
+                // Set label direction based on quadrant to point away from center
+                // Upper right quadrant: point right and up
+                // Upper left quadrant: point left and up  
+                // Lower left quadrant: point left and down
+                // Lower right quadrant: point right and down
+                const targetDirectionX = isRight ? 'right' : 'left';
+                const targetDirectionY = isUp ? 'up' : 'down';
+                
+                // Calculate the actual label position (where it currently is)
+                const labelGlobalX = circleB.x + circleB.body.x;
+                const labelGlobalY = circleB.y + circleB.body.y;
+                
+                console.log('🎯 Label toggle ON - Quadrant detection:', {
+                    circleBPos: { x: circleB.x, y: circleB.y },
+                    circleAPos: { x: circleA.x, y: circleA.y },
+                    labelPos: { x: labelGlobalX, y: labelGlobalY },
+                    isRight,
+                    isUp,
+                    targetDirectionX,
+                    targetDirectionY
+                });
+                
+                // Force set the direction based on quadrant (ignore autoDirection constraints)
+                const success = linedLabel.toggleDirection({
+                    directionX: targetDirectionX,
+                    directionY: targetDirectionY,
+                    globalX: labelGlobalX,
+                    globalY: labelGlobalY,
+                    force: true  // Force the direction even if it would go off-screen
+                });
+                
+                console.log('🎯 toggleDirection result:', success ? 'SUCCESS' : 'BLOCKED');
+                
+                // Prevent autoDirection from overriding this manual change for a while
+                // (60 frames at 60fps = 1 second)
+                skipAutoDirectionFrames = 60;
+                
+                // Turn on label visibility
+                linedLabel.toggleVisibility(true);
+                isLabelVisible = true;
+            }
         }
         
         // Add your fluid update logic here
