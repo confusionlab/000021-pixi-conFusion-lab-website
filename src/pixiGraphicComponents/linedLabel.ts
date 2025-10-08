@@ -323,14 +323,6 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
             : 20; // Fallback for unrendered text
         const horizontalPadding = Math.max(12, textOffsetX * 0.5);
         const verticalPadding = 16;
-        
-        console.log('📊 Text measurements:', {
-            actualWidth: textUtility.textObject.width,
-            actualHeight: textUtility.textObject.height,
-            measuredTextWidth,
-            measuredTextHeight,
-            textLength: text.length
-        });
 
         const computeGeometry = (dirX: 'left' | 'right', dirY: 'up' | 'down') => {
             const signX = dirX === 'left' ? -1 : 1;
