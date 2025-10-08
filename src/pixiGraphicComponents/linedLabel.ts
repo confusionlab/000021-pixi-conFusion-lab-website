@@ -436,6 +436,10 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
             lineGraphics.visible = visible;
             textUtility.textObject.visible = visible;
             renderLines();
+            if (autoDirection && rendererWidth !== undefined && rendererHeight !== undefined) {
+                const gp = (container as any).getGlobalPosition ? (container as any).getGlobalPosition() : { x: container.x, y: container.y };
+                updateAutoDirection(gp.x, gp.y);
+            }
             if (visible) {
                 // Ensure any pending direction animation completes immediately
                 const endState = computeGeometryForDirections(directionX, directionY);
@@ -470,7 +474,13 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
                     duration: firstLineDuration,
                     first: 1,
                     ease: 'power1.in',
-                    onUpdate: renderLines,
+                    onUpdate: () => {
+                        renderLines();
+                        if (autoDirection && rendererWidth !== undefined && rendererHeight !== undefined) {
+                            const gp = (container as any).getGlobalPosition ? (container as any).getGlobalPosition() : { x: container.x, y: container.y };
+                            updateAutoDirection(gp.x, gp.y);
+                        }
+                    },
                 });
             }
             
@@ -481,7 +491,13 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
                     duration: secondLineDuration,
                     second: 1,
                     ease: 'power1.out',
-                    onUpdate: renderLines,
+                    onUpdate: () => {
+                        renderLines();
+                        if (autoDirection && rendererWidth !== undefined && rendererHeight !== undefined) {
+                            const gp = (container as any).getGlobalPosition ? (container as any).getGlobalPosition() : { x: container.x, y: container.y };
+                            updateAutoDirection(gp.x, gp.y);
+                        }
+                    },
                 }, lineTrim.first >= 1 ? '<' : '>'); // Start immediately if first is done, otherwise after
             }
             
@@ -519,7 +535,13 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
                     duration: secondLineDuration,
                     second: 0,
                     ease: 'none', // Linear retraction (constant speed)
-                    onUpdate: renderLines,
+                    onUpdate: () => {
+                        renderLines();
+                        if (autoDirection && rendererWidth !== undefined && rendererHeight !== undefined) {
+                            const gp = (container as any).getGlobalPosition ? (container as any).getGlobalPosition() : { x: container.x, y: container.y };
+                            updateAutoDirection(gp.x, gp.y);
+                        }
+                    },
                 }, currentTextAlpha > 0 ? '-=0.05' : '<'); // Reduced overlap
             }
             
@@ -530,7 +552,13 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
                     duration: firstLineDuration,
                     first: 0,
                     ease: 'none', // Linear retraction (constant speed)
-                    onUpdate: renderLines,
+                    onUpdate: () => {
+                        renderLines();
+                        if (autoDirection && rendererWidth !== undefined && rendererHeight !== undefined) {
+                            const gp = (container as any).getGlobalPosition ? (container as any).getGlobalPosition() : { x: container.x, y: container.y };
+                            updateAutoDirection(gp.x, gp.y);
+                        }
+                    },
                 }, '>');
             }
         }
