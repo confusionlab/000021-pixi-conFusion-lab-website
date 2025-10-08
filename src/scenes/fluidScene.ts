@@ -21,15 +21,6 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     console.log('🎬 Creating fluid scene with renderer size:', app.renderer.width, 'x', app.renderer.height);
     const container = createTaggedContainer('fluid-scene');
     
-    // Enable interactive mode to receive pointer events
-    container.interactive = true;
-
-    // Add click event listener to advance animation stage
-    container.on('pointerdown', (event: PIXI.FederatedPointerEvent) => {
-        console.log('🎬 Fluid scene clicked - advancing animation stage');
-        engine.setAnimationStage(engine.getAnimationStage() + 1);
-    });
-    
     // Get renderer center for positioning
     const centerX = app.renderer.width / 2;
     const centerY = app.renderer.height / 2;
@@ -66,6 +57,16 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Create two LinkCircles (from linkCircleDemoScene)
     const circleA = new LinkCircle(circleAPosition.x, circleAPosition.y, circleARadius, 0xffffff, unlinkThreshold, 'A');
     const circleB = new LinkCircle(circleBPosition.x, circleBPosition.y, circleBRadius, 0xffffff, unlinkThreshold, 'B');
+    
+    // Enable interactive mode on circleA and add click handler
+    circleA.enableInteractive();
+    circleA.on('pointerdown', (event: PIXI.FederatedPointerEvent) => {
+        console.log('🎬 Circle A clicked - advancing animation stage');
+        engine.setAnimationStage(engine.getAnimationStage() + 1);
+        // Stop propagation so the click doesn't bubble up
+        event.stopPropagation();
+    });
+    
     container.addChild(circleB);
     container.addChild(circleA);
     
@@ -487,11 +488,11 @@ const SCENE_CONFIG: SceneConfig = {
     backgroundColor: DEFAULT_SCENE_CONFIG.backgroundColor,
     powerPreference: DEFAULT_SCENE_CONFIG.powerPreference,
     
-    // Blob Pass Configuration
-    blobBlurRadius: 0,
-    blobBlurQuality: 1,
-    blobMatteThreshold: 0.25,
-    blobMatteFeather: 0,
+// Blob Pass Configuration
+blobBlurRadius: 17,
+blobBlurQuality: 7,
+blobMatteThreshold: 0.25,
+blobMatteFeather: 0,
     blobDownscale: DEFAULT_SCENE_CONFIG.blobDownscale,
     
    // Wobble Pass Configuration
