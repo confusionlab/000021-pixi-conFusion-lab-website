@@ -204,11 +204,14 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             circleB.y = mouse.y;
         }
         
-        // Check if circles are linked (close enough)
-        const dx = circleB.x - circleA.x;
-        const dy = circleB.y - circleA.y;
-        const distance = Math.sqrt(dx * dx + dy * dy);
-        const isLinked = distance < circleARadius;
+        // Update link circles to detect links/unlinks
+        lineLinkCircles(container, {
+            waistWidth: width,
+            fillColor: 0xffffff,
+        });
+        
+        // Check if circleA is linked to any circle (using LinkCircle's built-in linked set)
+        const isLinked = circleA.linked.size > 0;
         
         // Make circleA follow cursor slightly while staying near center (only when linked)
         // Using physics-based movement with velocity for momentum/inertia
@@ -280,8 +283,14 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             linedLabel.updateAutoDirection(mouse.x, mouse.y);
         }
         
-        // Animate dash pattern when entering/exiting the radius (reuse isLinked from above)
-        if (isLinked && !wasInsideRadius) {
+        // Calculate distance between circleA and circleB for label and dash animation logic
+        const dx = circleB.x - circleA.x;
+        const dy = circleB.y - circleA.y;
+        const distance = Math.sqrt(dx * dx + dy * dy);
+        const isWithinRadius = distance < circleARadius;
+        
+        // Animate dash pattern when entering/exiting the radius (based on distance)
+        if (isWithinRadius && !wasInsideRadius) {
             // Just entered the radius - animate to "in" state
             gsap.to(dashState, {
                 dashLength: dashLengthIn,
@@ -292,7 +301,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 onUpdate: redrawDashedCircle
             });
             wasInsideRadius = true;
-        } else if (!isLinked && wasInsideRadius) {
+        } else if (!isWithinRadius && wasInsideRadius) {
             // Just exited the radius - animate to "out" state
             gsap.to(dashState, {
                 dashLength: dashLengthOut,
@@ -305,12 +314,12 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             wasInsideRadius = false;
         }
         
-        // Toggle label visibility based on proximity
-        if (isLinked && isLabelVisible) {
+        // Toggle label visibility based on raw distance
+        if (isWithinRadius && isLabelVisible) {
             // Circle B is within circle A's radius - turn off label
             linedLabel.toggleVisibility(false);
             isLabelVisible = false;
-        } else if (!isLinked && !isLabelVisible) {
+        } else if (!isWithinRadius && !isLabelVisible) {
             // Circle B is outside circle A's radius - turn on label
             
             // Determine which quadrant circle B is in relative to circle A
@@ -358,12 +367,6 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             linedLabel.toggleVisibility(true);
             isLabelVisible = true;
         }
-        
-        // Update link circles
-        lineLinkCircles(container, {
-            waistWidth: width,
-            fillColor: 0xffffff,
-        });
         
         // Add your fluid update logic here
     };
