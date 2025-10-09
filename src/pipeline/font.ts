@@ -32,9 +32,9 @@ export const FONT_CONFIG = {
     // Primary bitmap font (high performance)
     PRIMARY: {
         name: 'IBMPlexMono-Regular',
-        xmlFile: 'IBMPlexMono-Regular-20px.xml',
-        pngFile: 'IBMPlexMono-Regular-20px.png',
-        baseSize: 20,
+        xmlFile: 'IBMPlexMono-Regular-16px.xml',
+        pngFile: 'IBMPlexMono-Regular-16px.png',
+        baseSize: 16,
         fallbackFamily: 'IBMPlexMono-Regular-smallsubset, monospace'
     },
     
@@ -221,14 +221,14 @@ export const FONTS = {
     PRIMARY: 'IBMPlexMono-Regular',
     LEGACY: 'IBMPlexMono-Regular-Subset',
     FALLBACK_FAMILY: 'IBMPlexMono-Regular-smallsubset, monospace',
-    BASE_SIZE: 20
+    BASE_SIZE: 16
 } as const;
 
 // Export size recommendations
 export const FONT_SIZES = {
-    SMALL: 14,
-    NORMAL: 20,
-    LARGE: 24,
-    HEADING: 28,
-    TITLE: 32
+    SMALL: 12,
+    NORMAL: 16,
+    LARGE: 20,
+    HEADING: 24,
+    TITLE: 28
 } as const;

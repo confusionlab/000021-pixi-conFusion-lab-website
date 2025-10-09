@@ -194,7 +194,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const cornerText = createText({
         text: '(click)',
         fontFamily: 'IBMPlexMono-Regular-smallsubset, monospace',
-        fontSize: 20,
+        fontSize: 16,
         fill: 0x000000, // Black text
         x: dashState.radius,
         y: dashState.radius,
@@ -289,7 +289,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         lineWidth: 1,
         lineAlpha: 1.0,
         textConfig: {
-            fontSize: 20,
+            fontSize: 16,
             fontFamily: 'IBMPlexMono-Regular-smallsubset, monospace',
             fill: 0x000000
         }

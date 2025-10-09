@@ -20,7 +20,7 @@ if (FontManager.isLoaded()) {
     // Create text with confidence
     const text = createText({
         text: 'Hello World',
-        fontSize: FONT_SIZES.LARGE, // 24px
+        fontSize: FONT_SIZES.LARGE, // 20px
         fill: 0xffffff
     });
 }
@@ -46,11 +46,11 @@ FONTS.FALLBACK_FAMILY // 'IBMPlexMono-Regular-smallsubset, monospace'
 ```typescript
 import { FONT_SIZES } from '../pipeline/font';
 
-FONT_SIZES.SMALL   // 14px
-FONT_SIZES.NORMAL  // 20px (default)
-FONT_SIZES.LARGE   // 24px
-FONT_SIZES.HEADING // 28px
-FONT_SIZES.TITLE   // 32px
+FONT_SIZES.SMALL   // 12px
+FONT_SIZES.NORMAL  // 16px (default)
+FONT_SIZES.LARGE   // 20px
+FONT_SIZES.HEADING // 24px
+FONT_SIZES.TITLE   // 28px
 ```
 
 ## Font Manager API
@@ -76,13 +76,13 @@ await FontManager.preloadFonts()
 FontManager.getPrimaryFontName() // 'IBMPlexMono-Regular'
 
 // Get base font size
-FontManager.getPrimaryFontBaseSize() // 20
+FontManager.getPrimaryFontBaseSize() // 16
 
 // Get fallback font family
 FontManager.getFallbackFontFamily() // 'IBMPlexMono-Regular-smallsubset, monospace'
 
 // Calculate scale factor for desired size
-FontManager.calculateScale(24) // 1.2 (24 / 20)
+FontManager.calculateScale(24) // 1.5 (24 / 16)
 ```
 
 ## Text Creation
@@ -91,7 +91,7 @@ FontManager.calculateScale(24) // 1.2 (24 / 20)
 ```typescript
 import { createText, FONT_SIZES } from '../pixiGraphicComponents/textUtility';
 
-// Basic text with default 20px font
+// Basic text with default 16px font
 const text1 = createText({
     text: 'Hello World',
     fill: 0xffffff
