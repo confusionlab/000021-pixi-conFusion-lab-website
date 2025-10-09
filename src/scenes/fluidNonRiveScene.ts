@@ -389,8 +389,21 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         return luminance < 0.65;
     };
     
-    // Helper function to update paragraph color based on background
-    const updateParagraphColor = (sprite: PIXI.Sprite) => {
+    // Helper function to update paragraph color based on background or cluster target
+    const updateParagraphColor = (sprite: PIXI.Sprite, clusterTarget?: PIXI.Sprite) => {
+        // If clustering near another paragraph, inherit its color
+        if (clusterTarget && clusterTarget.filters && clusterTarget.filters.length > 0) {
+            const targetFilter = clusterTarget.filters[0];
+            if (targetFilter instanceof PIXI.ColorMatrixFilter) {
+                // Clone the color matrix from the cluster target
+                const colorMatrix = new PIXI.ColorMatrixFilter();
+                colorMatrix.matrix = [...targetFilter.matrix] as any;
+                sprite.filters = [colorMatrix];
+                return;
+            }
+        }
+        
+        // Otherwise, determine color based on background
         const isDark = isBackgroundDark(sprite.x, sprite.y);
         
         // Create or update color matrix
@@ -420,7 +433,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Function to get random position within screen bounds (accounting for sprite size and padding)
     // Note: Anchor is at center (0.5, 0.5), so sprite extends half its size in all directions
     // Supports clustering and edge snapping: positions can be biased towards other paragraphs or screen edges
-    const getRandomPosition = (sprite: PIXI.Sprite) => {
+    // Returns: { x, y, clusterTarget?: PIXI.Sprite }
+    const getRandomPosition = (sprite: PIXI.Sprite): { x: number; y: number; clusterTarget?: PIXI.Sprite } => {
         const padding = paragraphConfig.padding;
         const halfWidth = sprite.width / 2;
         const halfHeight = sprite.height / 2;
@@ -484,7 +498,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 clusterX = Math.max(minX, Math.min(maxX, clusterX));
                 clusterY = Math.max(minY, Math.min(maxY, clusterY));
                 
-                return { x: clusterX, y: clusterY };
+                // Return with cluster target so color can be inherited
+                return { x: clusterX, y: clusterY, clusterTarget: targetParagraph };
             }
         }
         
@@ -514,12 +529,12 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             console.log(`📄 Paragraph ${index + 1} loaded:`, sprite.width, 'x', sprite.height);
             
             // Set initial random position
-            const initialPos = getRandomPosition(sprite);
-            sprite.x = initialPos.x;
-            sprite.y = initialPos.y;
+            const positionResult = getRandomPosition(sprite);
+            sprite.x = positionResult.x;
+            sprite.y = positionResult.y;
             
-            // Update color based on background (after position is set)
-            updateParagraphColor(sprite);
+            // Update color based on background or cluster target (after position is set)
+            updateParagraphColor(sprite, positionResult.clusterTarget);
         });
         
         // Add to overlay container
@@ -533,12 +548,12 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // Function to instantly move paragraph to new random position
     const jumpParagraphToNewPosition = (sprite: PIXI.Sprite) => {
-        const newPos = getRandomPosition(sprite);
-        sprite.x = newPos.x;
-        sprite.y = newPos.y;
+        const positionResult = getRandomPosition(sprite);
+        sprite.x = positionResult.x;
+        sprite.y = positionResult.y;
         
-        // Update color based on new background position
-        updateParagraphColor(sprite);
+        // Update color based on new background position or cluster target
+        updateParagraphColor(sprite, positionResult.clusterTarget);
     };
     
     // Array to store all paragraph animation intervals for cleanup
