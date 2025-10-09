@@ -227,6 +227,25 @@
             background: #000;
             color: white;
         }
+        
+        /* HTML Overlay Styles */
+        #pixi-html-overlay {
+            /* Position and sizing is set via JavaScript */
+            /* Child elements will be positioned absolutely within this container */
+        }
+        
+        /* SVG overlay elements for crisp rendering */
+        #pixi-html-overlay svg {
+            transform-origin: center center;
+        }
+        
+        /* HTML text overlays with proper font rendering */
+        #pixi-html-overlay div {
+            /* Use browser's native text rendering for crispness */
+            text-rendering: optimizeLegibility;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
     </style>
 </head>
 <body>

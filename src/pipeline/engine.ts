@@ -20,6 +20,7 @@ import { getCappedSize, DEFAULT_MAX_RENDER_DIMENSION } from './resolution';
 import type { SceneConfig } from './sceneConfig';
 import { DEFAULT_SCENE_CONFIG } from './sceneConfig';
 import { FontManager } from './font';
+import { createHtmlOverlayManager, updateHtmlOverlayScale, cleanupHtmlOverlayManager, type HtmlOverlayManagerContext } from './htmlOverlayManager';
 
 declare const __DEV__: boolean;
 declare const __BUILD_TIME__: string;
@@ -68,6 +69,8 @@ export class Engine {
     private currentAnimationStage: number;
     // Store the original scene config for reference
     private sceneConfig: SceneConfig;
+    // HTML overlay manager for full-resolution overlays
+    private htmlOverlayManager: HtmlOverlayManagerContext;
 
     constructor(mountContainer?: HTMLElement, maxRenderDimension: number = DEFAULT_MAX_RENDER_DIMENSION, sceneConfig?: Partial<SceneConfig>) {
         console.log('🚀 Engine constructor called', { mountContainer, maxRenderDimension, __DEV__ });
@@ -235,6 +238,13 @@ export class Engine {
 
         // Initialize resize management system
         this.resizeManager = createResizeManager(this.maxRenderDimension);
+
+        // Initialize HTML overlay manager for full-resolution overlays
+        this.htmlOverlayManager = createHtmlOverlayManager(
+            this.app,
+            containerEl || document.body,
+            capped.scale
+        );
 
         // Initialize input management system with Rive canvases (if Rive is enabled)
         if (this.riveCanvasManager) {
@@ -644,6 +654,10 @@ export class Engine {
             () => this.updateShadingCombinedContent(),
             () => this.updateBlurMapCombinedContent()
         );
+        
+        // Update HTML overlay scale after resize
+        const capped = getCappedSize(window.innerWidth, window.innerHeight, this.maxRenderDimension);
+        updateHtmlOverlayScale(this.htmlOverlayManager, capped.scale);
     }
 
     private cleanup(): void {
@@ -674,6 +688,9 @@ export class Engine {
         if (this.riveCanvasManager) {
             cleanupRiveCanvases(this.riveCanvasManager);
         }
+
+        // Clean up HTML overlay manager
+        cleanupHtmlOverlayManager(this.htmlOverlayManager);
     }
 
 
@@ -884,6 +901,14 @@ export class Engine {
      */
     public getOverlayContainer(): PIXI.Container | undefined {
         return this.pixiGraphic.overlayContainer;
+    }
+
+    /**
+     * Gets the HTML overlay manager for adding full-resolution HTML/CSS overlays.
+     * Use this for crisp text and UI elements while keeping Pixi rendering at capped resolution.
+     */
+    public getHtmlOverlayManager(): HtmlOverlayManagerContext {
+        return this.htmlOverlayManager;
     }
 
     /**

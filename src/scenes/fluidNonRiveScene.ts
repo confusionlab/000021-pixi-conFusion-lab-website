@@ -18,50 +18,6 @@ import { gsap } from 'gsap';
 declare const __DEV__: boolean;
 
 /**
- * Helper function to draw a dashed circle using native PixiJS Graphics
- * @param graphics - The Graphics object to draw on
- * @param x - Center x position
- * @param y - Center y position
- * @param radius - Circle radius
- * @param dashLength - Length of each dash
- * @param gapLength - Length of each gap
- * @param segments - Number of segments to approximate the circle (default 80)
- */
-function drawDashedCircle(
-    graphics: PIXI.Graphics,
-    x: number,
-    y: number,
-    radius: number,
-    dashLength: number,
-    gapLength: number,
-    segments: number = 80
-): void {
-    const circumference = 2 * Math.PI * radius;
-    const dashGapTotal = dashLength + gapLength;
-    const numDashes = Math.floor(circumference / dashGapTotal);
-    
-    for (let i = 0; i < numDashes; i++) {
-        const startAngle = (i * dashGapTotal / circumference) * 2 * Math.PI;
-        const endAngle = ((i * dashGapTotal + dashLength) / circumference) * 2 * Math.PI;
-        
-        const startX = x + Math.cos(startAngle) * radius;
-        const startY = y + Math.sin(startAngle) * radius;
-        
-        graphics.moveTo(startX, startY);
-        
-        // Draw arc from start to end angle
-        const arcSegments = Math.max(2, Math.floor(segments * (dashLength / circumference)));
-        for (let j = 1; j <= arcSegments; j++) {
-            const t = j / arcSegments;
-            const angle = startAngle + (endAngle - startAngle) * t;
-            const arcX = x + Math.cos(angle) * radius;
-            const arcY = y + Math.sin(angle) * radius;
-            graphics.lineTo(arcX, arcY);
-        }
-    }
-}
-
-/**
  * ===== FLUID SCENE - ANIMATION STAGES OVERVIEW =====
  * 
  * This scene progresses through multiple animation stages:
@@ -181,26 +137,39 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // ===== CREATE IBM FONT TEXT USING UTILITY =====
     console.log('🔤 Creating IBM font text using utility...');
     
-    // Get the overlay container from the engine (renders at top z-index)
+    // Get the HTML overlay manager from the engine (full resolution rendering)
+    const htmlOverlay = engine.getHtmlOverlayManager();
+    
+    // Also get the Pixi overlay container for components that still need it (like linedLabel and paragraphs)
     const overlayContainer = engine.getOverlayContainer();
     
     if (!overlayContainer) {
         console.warn('⚠️ Overlay container not available from engine');
     }
 
-    // ===== CREATE OVERLAY TEST =====
-    // Test the new overlay functionality with a circle
+    // ===== CREATE HTML/SVG OVERLAY FOR DASHED CIRCLE =====
+    // Create an SVG dashed circle (full resolution, crisp)
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const svgContainer = document.createElementNS(svgNS, 'svg');
+    svgContainer.style.position = 'absolute';
+    svgContainer.style.pointerEvents = 'none';
+    svgContainer.style.overflow = 'visible';
+    svgContainer.setAttribute('width', '1');
+    svgContainer.setAttribute('height', '1');
     
-    // Create a test overlay circle with dashed outline (will be redrawn each frame)
-    const overlayCircle = new PIXI.Graphics();
-    // Add to overlay container (will need to update position to follow circleA)
-    if (overlayContainer) {
-        overlayContainer.addChild(overlayCircle);
-    }
+    const dashedCircleElement = document.createElementNS(svgNS, 'circle');
+    dashedCircleElement.setAttribute('cx', '0');
+    dashedCircleElement.setAttribute('cy', '0');
+    dashedCircleElement.setAttribute('fill', 'none');
+    dashedCircleElement.setAttribute('stroke', '#000000');
+    dashedCircleElement.setAttribute('stroke-width', '1.5');
+    
+    svgContainer.appendChild(dashedCircleElement);
+    htmlOverlay.overlayElement.appendChild(svgContainer);
     
     // Configurable dash circle parameters for in/out states
-    const radiusOut = circleARadius+ 10;  // Radius when outside (smaller)
-    const radiusIn = circleARadius + 50;   // Radius when inside (bigger)
+    const radiusOut = circleARadius * 1.2;  // Radius when outside (smaller)
+    const radiusIn = circleARadius * 1.6;   // Radius when inside (bigger)
     const dashLengthOut = 0;   // Dash length when outside (invisible)
     const gapLengthOut = 30;   // Gap length when outside
     const dashLengthIn = 12;   // Dash length when inside (visible)
@@ -216,75 +185,72 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Track whether we're inside the radius to avoid retriggering animation
     let wasInsideRadius = false;
     
-    // ===== CREATE CORNER TEXT =====
+    // ===== CREATE CORNER TEXT (HTML) =====
     // Padding from the circle edge to the corner text
     const cornerTextPadding = 30;
     
-    // Create text at the right bottom corner of the circle
-    // Using the same font and size as linedLabel (IBM Plex Mono, size 12)
-    const cornerText = createText({
-        text: '(click)',
-        fontFamily: 'IBMPlexMono-Regular-smallsubset, monospace',
-        fontSize: 16,
-        fill: 0x000000, // Black text
-        x: dashState.radius,
-        y: dashState.radius,
-        anchorX: 0, // Anchor at left so text extends right from the corner
-        anchorY: 0, // Anchor at top so text extends down from the corner
-        name: 'overlay'
-    });
+    // Create HTML text element (full resolution, crisp)
+    const cornerTextElement = document.createElement('div');
+    cornerTextElement.textContent = '(click)';
+    cornerTextElement.style.position = 'absolute';
+    cornerTextElement.style.fontFamily = 'IBMPlexMono-Regular-smallsubset, monospace';
+    cornerTextElement.style.fontSize = '16px';
+    cornerTextElement.style.color = '#000000';
+    cornerTextElement.style.pointerEvents = 'none';
+    cornerTextElement.style.whiteSpace = 'nowrap';
+    cornerTextElement.style.opacity = '0'; // Hidden initially
+    cornerTextElement.style.transition = 'opacity 0.4s'; // Smooth fade transitions
     
-    // Set initial alpha to 0 (hidden, will fade in when cursor enters)
-    cornerText.textObject.alpha = 0;
-    
-    // Add corner text to overlay container (will need to update position to follow circleA)
-    if (overlayContainer) {
-        overlayContainer.addChild(cornerText.container);
-    }
+    htmlOverlay.overlayElement.appendChild(cornerTextElement);
     
     // Function to update corner text position based on current radius
     const updateCornerTextPosition = () => {
         // Position at the right-bottom corner of the animated circle with padding
-        // Using Math.sqrt(2)/2 ≈ 0.707 to position at 45-degree angle for exact corner
         const angle = Math.PI / 4; // 45 degrees
         const radiusWithPadding = dashState.radius + cornerTextPadding;
         
-        // Calculate position relative to circleA's global position
-        const globalX = circleA.x + circleA.body.x + radiusWithPadding * Math.cos(angle);
-        const globalY = circleA.y + circleA.body.y + radiusWithPadding * Math.sin(angle);
+        // Calculate position in Pixi space
+        const pixiX = circleA.x + circleA.body.x + radiusWithPadding * Math.cos(angle);
+        const pixiY = circleA.y + circleA.body.y + radiusWithPadding * Math.sin(angle);
         
-        cornerText.updatePosition(globalX, globalY);
+        // Convert to viewport coordinates
+        const viewportPos = {
+            x: (pixiX / app.renderer.width) * window.innerWidth,
+            y: (pixiY / app.renderer.height) * window.innerHeight
+        };
+        
+        cornerTextElement.style.left = `${viewportPos.x}px`;
+        cornerTextElement.style.top = `${viewportPos.y}px`;
     };
     
-    // Function to redraw the dashed circle with current dash pattern
-    const redrawDashedCircle = () => {
-        // Clear previous drawing
-        overlayCircle.clear();
+    // Function to update the dashed circle SVG with current dash pattern
+    const updateDashedCircleSVG = () => {
+        // Update SVG circle attributes
+        dashedCircleElement.setAttribute('r', dashState.radius.toString());
         
-        // Set line style for the dashed circle
-        overlayCircle.lineStyle({
-            width: 1.5,
-            color: 0x000000,
-            alpha: 1
-        });
+        // Calculate dash array for SVG
+        const circumference = 2 * Math.PI * dashState.radius;
+        const dashArray = dashState.dashLength > 0 
+            ? `${dashState.dashLength} ${dashState.gapLength}`
+            : '0 1000'; // Invisible when dashLength is 0
         
-        // Draw dashed circle with fewer points for better performance
-        // 40 points instead of default 80 (still looks smooth for a circle)
-        drawDashedCircle(
-            overlayCircle,
-            0,
-            0,
-            dashState.radius,
-            dashState.dashLength,
-            dashState.gapLength,
-            40
-        );
+        dashedCircleElement.setAttribute('stroke-dasharray', dashArray);
         
-        // Note: Position updates are now handled in the main update loop
+        // Update position
+        const pixiX = circleA.x + circleA.body.x;
+        const pixiY = circleA.y + circleA.body.y;
+        
+        const viewportPos = {
+            x: (pixiX / app.renderer.width) * window.innerWidth,
+            y: (pixiY / app.renderer.height) * window.innerHeight
+        };
+        
+        svgContainer.style.left = `${viewportPos.x}px`;
+        svgContainer.style.top = `${viewportPos.y}px`;
     };
     
-    // Initial draw
-    redrawDashedCircle();
+    // Initial update
+    updateDashedCircleSVG();
     
     // ===== CREATE OVERLAY TEXT =====
     // // Create "confusion lab" text for the overlay
@@ -754,17 +720,13 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                     radius: radiusOut,
                     duration: 0.6,
                     ease: "power2.in",
-                    onUpdate: redrawDashedCircle
+                    onUpdate: updateDashedCircleSVG
                 });
                 wasInsideRadius = false;
             }
             
-            // Fade out corner text
-            gsap.to(cornerText.textObject, {
-                alpha: 0,
-                duration: 0.4,
-                ease: "power2.in"
-            });
+            // Fade out corner text (HTML)
+            cornerTextElement.style.opacity = '0';
             
             // Hide label
             if (isLabelVisible) {
@@ -916,10 +878,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         const distance = Math.sqrt(dx * dx + dy * dy);
         const isWithinRadius = distance < circleA.radius;
         
-        // Update overlay circle position to follow circleA every frame (stage 1 only)
+        // Update HTML overlay positions to follow circleA every frame (stage 1 only)
         if (currentAnimationStage === 1) {
-            overlayCircle.x = circleA.x + circleA.body.x;
-            overlayCircle.y = circleA.y + circleA.body.y;
+            updateDashedCircleSVG();
             updateCornerTextPosition();
         }
         
@@ -933,14 +894,10 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                     radius: radiusIn,
                     duration: 0.6,
                     ease: "power2.out",
-                    onUpdate: redrawDashedCircle
+                    onUpdate: updateDashedCircleSVG
                 });
-                // Fade in corner text
-                gsap.to(cornerText.textObject, {
-                    alpha: 1,
-                    duration: 0.4,
-                    ease: "power2.out"
-                });
+                // Fade in corner text (HTML)
+                cornerTextElement.style.opacity = '1';
                 wasInsideRadius = true;
             } else if (!isWithinRadius && wasInsideRadius) {
                 // Just exited the radius - animate to "out" state
@@ -950,14 +907,10 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                     radius: radiusOut,
                     duration: 0.6,
                     ease: "power2.in",
-                    onUpdate: redrawDashedCircle
+                    onUpdate: updateDashedCircleSVG
                 });
-                // Fade out corner text
-                gsap.to(cornerText.textObject, {
-                    alpha: 0,
-                    duration: 0.4,
-                    ease: "power2.in"
-                });
+                // Fade out corner text (HTML)
+                cornerTextElement.style.opacity = '0';
                 wasInsideRadius = false;
             }
         }

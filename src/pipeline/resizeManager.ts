@@ -81,7 +81,7 @@ export function setResizing(ctx: ResizeManagerContext, resizing: boolean): void 
 export function resizeRenderer(
     app: PIXI.Application,
     ctx: ResizeManagerContext
-): { width: number; height: number } {
+): { width: number; height: number; scale: number } {
     const capped = getCappedSize(window.innerWidth, window.innerHeight, ctx.maxRenderDimension);
     app.renderer.resize(capped.width, capped.height);
     
