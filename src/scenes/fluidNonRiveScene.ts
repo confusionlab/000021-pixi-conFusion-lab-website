@@ -110,7 +110,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     let circleAActivated = false; // Track if circleA has grown to full size
     
     // ===== VIDEO SETUP =====
-    // Create video sprite using the reusable component
+    // Create video sprite using the reusable component (hidden until stage 2)
     const video = createVideoSprite({
         videoPath: 'video/animation.mp4',
         x: centerX,
@@ -122,7 +122,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         centerAnchor: true,
         loop: true,
         muted: true,
-        autoplay: true,
+        autoplay: false, // Don't autoplay - will be started at stage 2
         tag: 'main', // Flows through rtMainPixi -> pipeline
         onLoaded: (videoEl) => {
             console.log('🎥 Video ready:', videoEl.videoWidth, 'x', videoEl.videoHeight);
@@ -132,7 +132,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         }
     });
     
-    // Add video sprite to container
+    // Add video sprite to container but hide it initially
+    video.hide(); // Hidden until stage 2
     container.addChild(video.sprite);
     
     // ===== CREATE DYNAMIC BLUR MAP =====
@@ -783,6 +784,12 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 duration: 1.0,
                 ease: "power2.inOut"
             });
+            
+            // --- Show and Play Video ---
+            
+            console.log('🎬 Showing and playing video');
+            video.show();
+            video.play();
             
             // --- Activate Cursor System ---
             
