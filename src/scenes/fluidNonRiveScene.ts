@@ -66,7 +66,6 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const unlinkThreshold = 200;
     
     // CircleA activation parameters
-    const circleABeginCursorAwayThreshold = 150; // Distance cursor must be from circleA to activate
     let circleAActivated = false; // Track if circleA has been activated
     let circleAInitialAnimationComplete = false; // Track if initial entrance animation is complete
     
@@ -804,54 +803,48 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         // ===================================================================
         // STAGE 0: INITIAL STATE - CircleA Activation
         // ===================================================================
-        // After 4s delay, circleA appears at furthest edge from cursor and animates to center
+        // After 2s delay, circleA appears at furthest edge from cursor and animates to center
         
         if (!circleAActivated && mouse.x !== undefined && mouse.y !== undefined) {
-            const dxFromCenter = mouse.x - circleAPosition.x;
-            const dyFromCenter = mouse.y - circleAPosition.y;
-            const distanceFromCenter = Math.sqrt(dxFromCenter * dxFromCenter + dyFromCenter * dyFromCenter);
+            // Trigger circleA entrance after 2 second delay
+            circleAActivated = true;
             
-            if (distanceFromCenter > circleABeginCursorAwayThreshold) {
-                // Cursor is far enough - trigger circleA entrance after 4 second delay
-                circleAActivated = true;
+            // Schedule the entrance animation with 2 second delay
+            // Position and appearance are calculated at the 2 second mark, not now
+            gsap.delayedCall(2.0, () => {
+                // Calculate the direction from center to cursor at this moment (2 seconds later)
+                const currentMouse = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
+                const dx = currentMouse.x - circleAPosition.x;
+                const dy = currentMouse.y - circleAPosition.y;
+                const angle = Math.atan2(dy, dx);
                 
-                // Schedule the entrance animation with 4 second delay
-                // Position and appearance are calculated at the 4 second mark, not now
-                gsap.delayedCall(3.0, () => {
-                    // Calculate the direction from center to cursor at this moment (4 seconds later)
-                    const currentMouse = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
-                    const dx = currentMouse.x - circleAPosition.x;
-                    const dy = currentMouse.y - circleAPosition.y;
-                    const angle = Math.atan2(dy, dx);
-                    
-                    // Position circleA at the opposite edge (furthest from cursor)
-                    const edgeDistance = Math.max(app.renderer.width, app.renderer.height) * 0.7;
-                    const startX = circleAPosition.x - Math.cos(angle) * edgeDistance;
-                    const startY = circleAPosition.y - Math.sin(angle) * edgeDistance;
-                    
-                    // Set initial position at the edge
-                    circleA.x = startX;
-                    circleA.y = startY;
-                    
-                    // Add circleA to the scene now (at 4 second mark)
-                    container.addChild(circleA);
-                    
-                    console.log('🎬 CircleA appearing at edge - starting entrance animation');
-                    
-                    // Immediately start animation to center
-                    gsap.to(circleA, {
-                        x: circleAPosition.x,
-                        y: circleAPosition.y,
-                        duration: 3.0,
-                        ease: "power2.out",
-                        onComplete: () => {
-                            // Mark animation complete when GSAP finishes
-                            circleAInitialAnimationComplete = true;
-                            console.log('🎬 Initial entrance animation complete');
-                        }
-                    });
+                // Position circleA at the opposite edge (furthest from cursor)
+                const edgeDistance = Math.max(app.renderer.width, app.renderer.height) * 0.7;
+                const startX = circleAPosition.x - Math.cos(angle) * edgeDistance;
+                const startY = circleAPosition.y - Math.sin(angle) * edgeDistance;
+                
+                // Set initial position at the edge
+                circleA.x = startX;
+                circleA.y = startY;
+                
+                // Add circleA to the scene now (at 2 second mark)
+                container.addChild(circleA);
+                
+                console.log('🎬 CircleA appearing at edge - starting entrance animation');
+                
+                // Immediately start animation to center
+                gsap.to(circleA, {
+                    x: circleAPosition.x,
+                    y: circleAPosition.y,
+                    duration: 4.0,
+                    ease: "power2.inOut",
+                    onComplete: () => {
+                        // Mark animation complete when GSAP finishes
+                        circleAInitialAnimationComplete = true;
+                        console.log('🎬 Initial entrance animation complete');
+                    }
                 });
-            }
+            });
         }
         
         
