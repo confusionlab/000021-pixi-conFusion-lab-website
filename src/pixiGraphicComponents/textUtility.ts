@@ -56,22 +56,34 @@ export function createText(config: TextUtilityConfig): TextUtilityInstance {
         name: _name // Exclude from destructuring since we already used it
     } = config;
 
-    // Create regular PIXI.Text object
+    // Create regular PIXI.Text object with optimized settings for sharp rendering
     const textStyle: Partial<PIXI.ITextStyle> = {
         fontFamily,
         fontSize,
         fill,
         fontWeight,
         align,
+        // Optimize for sharp text rendering
+        letterSpacing: 0,
+        lineJoin: 'round',
+        miterLimit: 2,
     };
     if (stroke !== undefined) textStyle.stroke = stroke;
     if (strokeThickness !== undefined) textStyle.strokeThickness = strokeThickness;
     
     const textObject = new PIXI.Text(text, textStyle);
+    
+    // Set resolution to 2x device pixel ratio for extra sharp text on all displays
+    // This ensures text is rendered at higher resolution than the canvas itself
+    textObject.resolution = Math.max(2, (window.devicePixelRatio || 1) * 2);
+
+    // Round positions to whole pixels to avoid subpixel blurring
+    const roundedX = Math.round(x);
+    const roundedY = Math.round(y);
 
     // Set properties
-    textObject.x = x;
-    textObject.y = y;
+    textObject.x = roundedX;
+    textObject.y = roundedY;
     textObject.alpha = alpha;
     textObject.visible = visible;
     (textObject as any).name = name;
@@ -88,8 +100,9 @@ export function createText(config: TextUtilityConfig): TextUtilityInstance {
     };
 
     const updatePosition = (newX: number, newY: number) => {
-        textObject.x = newX;
-        textObject.y = newY;
+        // Round positions to whole pixels to avoid subpixel blurring
+        textObject.x = Math.round(newX);
+        textObject.y = Math.round(newY);
     };
 
     const updateStyle = (style: Partial<TextUtilityConfig>) => {

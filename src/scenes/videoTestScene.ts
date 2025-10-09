@@ -71,9 +71,13 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             fontFamily: 'Arial',
             fontSize: 16,
             fill: 0xffffff,
+            letterSpacing: 0,
+            lineJoin: 'round',
+            miterLimit: 2,
         });
-        label.x = 90;
-        label.y = 20;
+        label.resolution = Math.max(2, (window.devicePixelRatio || 1) * 2);
+        label.x = Math.round(90);
+        label.y = Math.round(20);
         label.anchor.set(0.5);
         button.addChild(label);
         
@@ -148,9 +152,13 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         fontSize: 14,
         fill: 0xffffff,
         align: 'right',
+        letterSpacing: 0,
+        lineJoin: 'round',
+        miterLimit: 2,
     });
-    infoText.x = app.renderer.width - 20;
-    infoText.y = 20;
+    infoText.resolution = Math.max(2, (window.devicePixelRatio || 1) * 2);
+    infoText.x = Math.round(app.renderer.width - 20);
+    infoText.y = Math.round(20);
     infoText.anchor.set(1, 0);
     infoContainer.addChild(infoText);
     container.addChild(infoContainer);

@@ -213,6 +213,13 @@ export class Engine {
         canvas.style.top = '0';
         canvas.style.left = '0';
         canvas.style.zIndex = '1000'; // Above Rive canvases for debugging
+        
+        // Optimize canvas rendering for sharp text and graphics
+        // Use smooth scaling for better quality when canvas is scaled
+        (canvas.style as any).imageRendering = 'auto';
+        (canvas.style as any).webkitFontSmoothing = 'antialiased';
+        (canvas.style as any).mozOsxFontSmoothing = 'grayscale';
+        (canvas.style as any).fontSmooth = 'always';
 
         // Initialize Pixi graphic context for managing tagged scene content
         this.pixiGraphic = createPixiGraphicContext(this.app);
