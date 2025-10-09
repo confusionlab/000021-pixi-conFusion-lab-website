@@ -345,11 +345,13 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Configuration for paragraph animations
     const paragraphConfig = {
         changeIntervalSeconds: 1.0, // Base interval for position changes
-        randomTimingVariation: 1.0, // Random variation in seconds (±0.3s means each paragraph changes at slightly different times)
+        randomTimingVariation: 0.5, // Random variation in seconds (±0.3s means each paragraph changes at slightly different times)
         padding: -100, // Keep paragraphs this many pixels away from screen edges
         scale: 0.7, // Scale multiplier for paragraph images
         clusterStrength: 0.3, // 0-1: Probability of clustering near another paragraph (0 = fully random, 1 = always cluster)
-        clusterRadius: 100 // Maximum distance from target paragraph when clustering
+        clusterRadius: 100, // Maximum distance from target paragraph when clustering
+        edgeSnapStrength: 0.7, // 0-1: Probability of positioning near screen edges (0 = no edge bias, 1 = always near edges)
+        edgeSnapMargin: 100 // Distance from edge to consider as "near edge" (in pixels)
     };
     
     // Array to store paragraph sprites
@@ -357,7 +359,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // Function to get random position within screen bounds (accounting for sprite size and padding)
     // Note: Anchor is at center (0.5, 0.5), so sprite extends half its size in all directions
-    // Supports clustering: positions can be biased towards other paragraphs
+    // Supports clustering and edge snapping: positions can be biased towards other paragraphs or screen edges
     const getRandomPosition = (sprite: PIXI.Sprite) => {
         const padding = paragraphConfig.padding;
         const halfWidth = sprite.width / 2;
@@ -368,7 +370,40 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         const minY = padding + halfHeight;
         const maxY = app.renderer.height - padding - halfHeight;
         
-        // Decide whether to cluster or use random position
+        // First, check if we should snap to edge (highest priority)
+        const shouldSnapToEdge = Math.random() < paragraphConfig.edgeSnapStrength;
+        
+        if (shouldSnapToEdge) {
+            // Choose a random edge: 0=top, 1=right, 2=bottom, 3=left
+            const edge = Math.floor(Math.random() * 4);
+            const margin = paragraphConfig.edgeSnapMargin;
+            
+            let edgeX: number, edgeY: number;
+            
+            switch (edge) {
+                case 0: // Top edge
+                    edgeX = minX + Math.random() * (maxX - minX);
+                    edgeY = minY + Math.random() * Math.min(margin, maxY - minY);
+                    break;
+                case 1: // Right edge
+                    edgeX = maxX - Math.random() * Math.min(margin, maxX - minX);
+                    edgeY = minY + Math.random() * (maxY - minY);
+                    break;
+                case 2: // Bottom edge
+                    edgeX = minX + Math.random() * (maxX - minX);
+                    edgeY = maxY - Math.random() * Math.min(margin, maxY - minY);
+                    break;
+                case 3: // Left edge
+                default:
+                    edgeX = minX + Math.random() * Math.min(margin, maxX - minX);
+                    edgeY = minY + Math.random() * (maxY - minY);
+                    break;
+            }
+            
+            return { x: edgeX, y: edgeY };
+        }
+        
+        // Second, check if we should cluster near another paragraph
         const shouldCluster = Math.random() < paragraphConfig.clusterStrength;
         
         if (shouldCluster && paragraphSprites.length > 0) {
