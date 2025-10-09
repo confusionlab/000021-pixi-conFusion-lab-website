@@ -24,13 +24,14 @@ declare const __DEV__: boolean;
  * This scene progresses through multiple animation stages:
  * 
  * STAGE 0 (Initial State):
- * - CircleA starts from furthest edge away from cursor (full size)
  * - CircleB follows cursor
- * - When cursor moves >150px from center, circleA slowly drifts to center (initial physics: force 0.001, damping 0.95)
- * - Once within 50px of center, switches to normal physics (force 0.05, damping 0.9)
+ * - When cursor moves >150px from center, trigger 4 second delay
+ * - After 4s: Calculate furthest edge from cursor position at that moment
+ * - CircleA appears at that edge and animates to center (duration: 3s, power2.out easing)
+ * - Physics is disabled during entrance animation
  * 
  * STAGE 1 (Circle Interaction Phase):
- * - All interactions disabled until initial entrance animation completes (within 50px of center)
+ * - All interactions disabled until initial GSAP animation completes
  * - Once complete: CircleA and CircleB can link/connect
  * - CircleA follows cursor when linked (with momentum)
  * - Dashed circle overlay animates on circleA when cursor enters radius
@@ -68,6 +69,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const circleABeginCursorAwayThreshold = 150; // Distance cursor must be from circleA to activate
     let circleAActivated = false; // Track if circleA has been activated
     let circleAInitialAnimationComplete = false; // Track if initial entrance animation is complete
+    let circleAPhysicsEnabled = false; // Track if physics should be active (disabled during GSAP entrance)
     
     // ===== VIDEO SETUP =====
     // Create video sprite using the reusable component (hidden until stage 2)
@@ -743,8 +745,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const circleADamping = 0.85;         // Velocity damping (lower = more friction, 1 = no friction)
     
     // Circle A return to center physics (when not linked)
-    // Initial entrance: force 0.001, damping 0.95 (very slow drift)
-    // Normal return: force 0.05, damping 0.9 (faster return after being linked)
+    // Physics only active after initial GSAP entrance animation completes
+    // Return force: 0.05, damping: 0.9
     
     // Circle A physics state (velocity for momentum/inertia)
     let circleAVelocityX = 0;
@@ -803,7 +805,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         // ===================================================================
         // STAGE 0: INITIAL STATE - CircleA Activation
         // ===================================================================
-        // CircleA starts from furthest edge away from cursor and animates to center
+        // After 4s delay, circleA appears at furthest edge from cursor and animates to center
         
         if (!circleAActivated && mouse.x !== undefined && mouse.y !== undefined) {
             const dxFromCenter = mouse.x - circleAPosition.x;
@@ -811,26 +813,46 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             const distanceFromCenter = Math.sqrt(dxFromCenter * dxFromCenter + dyFromCenter * dyFromCenter);
             
             if (distanceFromCenter > circleABeginCursorAwayThreshold) {
-                // Cursor is far enough - activate circleA with physics animation
+                // Cursor is far enough - trigger circleA entrance after 4 second delay
                 circleAActivated = true;
                 
-                // Calculate the direction from center to cursor
-                const angle = Math.atan2(dyFromCenter, dxFromCenter);
-                
-                // Position circleA at the opposite edge (furthest from cursor)
-                // Place it at a distance that puts it well outside the viewport
-                const edgeDistance = Math.max(app.renderer.width, app.renderer.height) * 0.7;
-                const startX = circleAPosition.x - Math.cos(angle) * edgeDistance;
-                const startY = circleAPosition.y - Math.sin(angle) * edgeDistance;
-                
-                // Set initial position at the edge
-                circleA.x = startX;
-                circleA.y = startY;
-                
-                // Add circleA to the scene immediately
-                container.addChild(circleA);
-                
-                // Physics will handle the animation to center (see update loop)
+                // Schedule the entrance animation with 4 second delay
+                // Position and appearance are calculated at the 4 second mark, not now
+                gsap.delayedCall(4.0, () => {
+                    // Calculate the direction from center to cursor at this moment (4 seconds later)
+                    const currentMouse = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
+                    const dx = currentMouse.x - circleAPosition.x;
+                    const dy = currentMouse.y - circleAPosition.y;
+                    const angle = Math.atan2(dy, dx);
+                    
+                    // Position circleA at the opposite edge (furthest from cursor)
+                    const edgeDistance = Math.max(app.renderer.width, app.renderer.height) * 0.7;
+                    const startX = circleAPosition.x - Math.cos(angle) * edgeDistance;
+                    const startY = circleAPosition.y - Math.sin(angle) * edgeDistance;
+                    
+                    // Set initial position at the edge
+                    circleA.x = startX;
+                    circleA.y = startY;
+                    
+                    // Add circleA to the scene now (at 4 second mark)
+                    container.addChild(circleA);
+                    
+                    console.log('🎬 CircleA appearing at edge - starting entrance animation');
+                    
+                    // Immediately start animation to center
+                    gsap.to(circleA, {
+                        x: circleAPosition.x,
+                        y: circleAPosition.y,
+                        duration: 3.0,
+                        ease: "power2.out",
+                        onComplete: () => {
+                            // Enable physics and interactions when animation completes
+                            circleAInitialAnimationComplete = true;
+                            circleAPhysicsEnabled = true;
+                            console.log('🎬 Initial entrance animation complete - physics enabled');
+                        }
+                    });
+                });
             }
         }
         
@@ -866,78 +888,59 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         // --- CircleA Movement: Follow Cursor When Linked ---
         // Make circleA follow cursor slightly while staying near center (only when linked)
         // Using physics-based movement with velocity for momentum/inertia
-        // Only allow interaction after initial entrance animation is complete
+        // Only runs after initial GSAP entrance animation is complete
         
-        if (isLinked && circleAInitialAnimationComplete && mouse.x !== undefined && mouse.y !== undefined) {
-            // Calculate target offset from center to cursor
-            const targetOffsetX = (mouse.x - circleAPosition.x) * circleAFollowStrength;
-            const targetOffsetY = (mouse.y - circleAPosition.y) * circleAFollowStrength;
-            
-            // Clamp the target offset to maximum distance
-            const targetOffsetDistance = Math.sqrt(targetOffsetX * targetOffsetX + targetOffsetY * targetOffsetY);
-            let clampedTargetX, clampedTargetY;
-            if (targetOffsetDistance > circleAMaxOffset) {
-                const scale = circleAMaxOffset / targetOffsetDistance;
-                clampedTargetX = circleAPosition.x + targetOffsetX * scale;
-                clampedTargetY = circleAPosition.y + targetOffsetY * scale;
-            } else {
-                clampedTargetX = circleAPosition.x + targetOffsetX;
-                clampedTargetY = circleAPosition.y + targetOffsetY;
-            }
-            
-            // Calculate force towards target position (spring-like)
-            const forceX = (clampedTargetX - circleA.x) * circleAAcceleration;
-            const forceY = (clampedTargetY - circleA.y) * circleAAcceleration;
-            
-            // Apply force to velocity (acceleration)
-            circleAVelocityX += forceX;
-            circleAVelocityY += forceY;
-            
-            // Apply damping to velocity (friction)
-            circleAVelocityX *= circleADamping;
-            circleAVelocityY *= circleADamping;
-            
-            // Apply velocity to position
-            circleA.x += circleAVelocityX;
-            circleA.y += circleAVelocityY;
-        } else {
-            // When not linked, smoothly return to center with physics
-            // Use different physics for initial entrance vs normal return
-            let returnForce, damping;
-            
-            if (!circleAInitialAnimationComplete) {
-                // Initial entrance animation: very slow drift
-                returnForce = 0.001;
-                damping = 0.95;
+        if (circleAPhysicsEnabled) {
+            if (isLinked && mouse.x !== undefined && mouse.y !== undefined) {
+                // Calculate target offset from center to cursor
+                const targetOffsetX = (mouse.x - circleAPosition.x) * circleAFollowStrength;
+                const targetOffsetY = (mouse.y - circleAPosition.y) * circleAFollowStrength;
                 
-                // Check if close enough to center to consider animation complete
-                const distanceToCenter = Math.sqrt(
-                    Math.pow(circleAPosition.x - circleA.x, 2) + 
-                    Math.pow(circleAPosition.y - circleA.y, 2)
-                );
-                
-                if (distanceToCenter < 50) {
-                    circleAInitialAnimationComplete = true;
-                    console.log('🎬 Initial entrance animation complete');
+                // Clamp the target offset to maximum distance
+                const targetOffsetDistance = Math.sqrt(targetOffsetX * targetOffsetX + targetOffsetY * targetOffsetY);
+                let clampedTargetX, clampedTargetY;
+                if (targetOffsetDistance > circleAMaxOffset) {
+                    const scale = circleAMaxOffset / targetOffsetDistance;
+                    clampedTargetX = circleAPosition.x + targetOffsetX * scale;
+                    clampedTargetY = circleAPosition.y + targetOffsetY * scale;
+                } else {
+                    clampedTargetX = circleAPosition.x + targetOffsetX;
+                    clampedTargetY = circleAPosition.y + targetOffsetY;
                 }
+                
+                // Calculate force towards target position (spring-like)
+                const forceX = (clampedTargetX - circleA.x) * circleAAcceleration;
+                const forceY = (clampedTargetY - circleA.y) * circleAAcceleration;
+                
+                // Apply force to velocity (acceleration)
+                circleAVelocityX += forceX;
+                circleAVelocityY += forceY;
+                
+                // Apply damping to velocity (friction)
+                circleAVelocityX *= circleADamping;
+                circleAVelocityY *= circleADamping;
+                
+                // Apply velocity to position
+                circleA.x += circleAVelocityX;
+                circleA.y += circleAVelocityY;
             } else {
-                // Normal return to center: faster response
-                returnForce = 0.05;
-                damping = 0.9;
+                // When not linked, smoothly return to center with physics
+                const returnForce = 0.05;
+                const damping = 0.9;
+                
+                const returnForceX = (circleAPosition.x - circleA.x) * returnForce;
+                const returnForceY = (circleAPosition.y - circleA.y) * returnForce;
+                
+                circleAVelocityX += returnForceX;
+                circleAVelocityY += returnForceY;
+                
+                // Apply damping
+                circleAVelocityX *= damping;
+                circleAVelocityY *= damping;
+                
+                circleA.x += circleAVelocityX;
+                circleA.y += circleAVelocityY;
             }
-            
-            const returnForceX = (circleAPosition.x - circleA.x) * returnForce;
-            const returnForceY = (circleAPosition.y - circleA.y) * returnForce;
-            
-            circleAVelocityX += returnForceX;
-            circleAVelocityY += returnForceY;
-            
-            // Apply damping
-            circleAVelocityX *= damping;
-            circleAVelocityY *= damping;
-            
-            circleA.x += circleAVelocityX;
-            circleA.y += circleAVelocityY;
         }
         
         // --- Stage 1 Only: Lined Label System ---
