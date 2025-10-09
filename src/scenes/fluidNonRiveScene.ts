@@ -847,7 +847,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 gsap.to(circleAParent, {
                     x: circleAPosition.x,
                     y: circleAPosition.y,
-                    duration: 4.0,
+                    duration: 6.0,
                     ease: "power2.inOut",
                     onComplete: () => {
                         // Mark animation complete when GSAP finishes
