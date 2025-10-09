@@ -345,7 +345,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Configuration for paragraph animations
     const paragraphConfig = {
         changeIntervalSeconds: 0.6, // Change position every 3 seconds
-        padding: 100, // Keep paragraphs this many pixels away from screen edges
+        padding: -100, // Keep paragraphs this many pixels away from screen edges
         scale: 0.7 // Scale multiplier for paragraph images
     };
     
