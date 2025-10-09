@@ -38,38 +38,9 @@
 
 import * as PIXI from 'pixi.js';
 import { createTaggedContainer, type SceneContainer } from '../rt/rtPixiGraphic';
-import { getAssetUrl } from '../pipeline/assetUrl';
+import { FontManager, FONTS, FONT_SIZES } from '../pipeline/font';
 
-// Track if bitmap font is loaded
-let bitmapFontLoaded = false;
-let bitmapFontLoadPromise: Promise<void> | null = null;
-
-/**
- * Load the IBM Plex Mono bitmap font for high-performance text rendering
- */
-async function loadBitmapFont(): Promise<void> {
-    if (bitmapFontLoaded) return;
-    if (bitmapFontLoadPromise) return bitmapFontLoadPromise;
-    
-    bitmapFontLoadPromise = (async () => {
-        try {
-            // Check if already loaded
-            if (PIXI.BitmapFont.available['IBMPlexMono-Regular-Subset']) {
-                bitmapFontLoaded = true;
-                return;
-            }
-            
-            const fontUrl = getAssetUrl('fonts/ibm/IBMPlexMono-Regular-Subset.xml');
-            await PIXI.Assets.load(fontUrl);
-            bitmapFontLoaded = true;
-            console.log('✅ Bitmap font loaded successfully');
-        } catch (error) {
-            console.warn('⚠️ Failed to load bitmap font, falling back to regular text:', error);
-        }
-    })();
-    
-    return bitmapFontLoadPromise;
-}
+// Font loading is now handled by FontManager in font.ts
 
 export interface TextUtilityConfig {
     text: string;
@@ -111,9 +82,10 @@ export interface TextUtilityInstance {
  */
 export function createText(config: TextUtilityConfig): TextUtilityInstance {
     // Check if bitmap font is available
-    if (!isBitmapFontAvailable()) {
+    if (!FontManager.isLoaded()) {
         console.error('❌ Bitmap font not loaded! Font should load automatically at engine startup.');
         console.log('💡 This error means font loading failed or text was created too early.');
+        console.log('📊 Font status:', FontManager.getStatus());
         throw new Error('Bitmap font not available. Font may still be loading or failed to load.');
     }
     
@@ -122,7 +94,7 @@ export function createText(config: TextUtilityConfig): TextUtilityInstance {
     
     const {
         text,
-        fontSize = 32,
+        fontSize = FONT_SIZES.NORMAL,
         fill = 0xffffff,
         anchorX = 0.5,
         anchorY = 0.5,
@@ -132,13 +104,13 @@ export function createText(config: TextUtilityConfig): TextUtilityInstance {
         visible = true,
     } = config;
 
-    // The bitmap font is rendered at 72pt, so we scale to match desired fontSize
-    const baseFontSize = 72;
-    const scale = fontSize / baseFontSize;
+    // Calculate scale factor for desired font size
+    const baseFontSize = FontManager.getPrimaryFontBaseSize();
+    const scale = FontManager.calculateScale(fontSize);
 
     // Create BitmapText object
     const textObject = new PIXI.BitmapText(text, {
-        fontName: 'IBMPlexMono-Regular-Subset',
+        fontName: FontManager.getPrimaryFontName(),
         fontSize: baseFontSize,
         tint: typeof fill === 'number' ? fill : 0xffffff,
     });
@@ -215,13 +187,6 @@ export function createText(config: TextUtilityConfig): TextUtilityInstance {
 }
 
 
-/**
- * Pre-load bitmap font for immediate use. Call this early in your app initialization.
- * If not called, the first createText() call will load it automatically.
- */
-export async function preloadBitmapFont(): Promise<void> {
-    return loadBitmapFont();
-}
 
 /**
  * Check if bitmap font is loaded and ready to use.
@@ -230,7 +195,7 @@ export async function preloadBitmapFont(): Promise<void> {
  * @returns true if bitmap font is available, false otherwise
  */
 export function isBitmapFontAvailable(): boolean {
-    return bitmapFontLoaded || PIXI.BitmapFont.available['IBMPlexMono-Regular-Subset'] !== undefined;
+    return FontManager.isLoaded();
 }
 
 /**
@@ -244,15 +209,21 @@ export function getTextRenderingStatus(): {
     availableFonts: string[];
     recommendation: string;
 } {
-    const available = isBitmapFontAvailable();
-    const fonts = Object.keys(PIXI.BitmapFont.available);
+    const status = FontManager.getStatus();
     
     return {
-        bitmapFontLoaded: available,
-        availableFonts: fonts,
-        recommendation: available 
+        bitmapFontLoaded: status.isLoaded,
+        availableFonts: status.availableFonts,
+        recommendation: status.isLoaded 
             ? '✅ Bitmap font ready! createText() uses high-performance bitmap rendering.'
             : '⚠️ Bitmap font not loaded. createText() will fail until font loads.'
     };
+}
+
+/**
+ * Preload bitmap font (delegates to FontManager)
+ */
+export async function preloadBitmapFont(): Promise<void> {
+    return FontManager.preloadFonts();
 }
 

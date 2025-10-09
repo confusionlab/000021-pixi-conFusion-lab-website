@@ -225,7 +225,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const cornerText = createText({
         text: '(click)',
         fontFamily: 'IBMPlexMono-Regular-smallsubset, monospace',
-        fontSize: 12,
+        fontSize: 16,
         fill: 0x000000, // Black text
         x: dashState.radius,
         y: dashState.radius,
@@ -280,12 +280,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             40
         );
         
-        // Update overlay circle position to follow circleA
-        overlayCircle.x = circleA.x + circleA.body.x;
-        overlayCircle.y = circleA.y + circleA.body.y;
-        
-        // Update corner text position to follow the animated radius
-        updateCornerTextPosition();
+        // Note: Position updates are now handled in the main update loop
     };
     
     // Initial draw
@@ -325,7 +320,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         lineWidth: 1,
         lineAlpha: 1.0,
         textConfig: {
-            fontSize: 12,
+            fontSize: 16,
             fontFamily: 'IBMPlexMono-Regular-smallsubset, monospace',
             fill: 0x000000
         }
@@ -664,6 +659,13 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         const dy = circleB.y - circleA.y;
         const distance = Math.sqrt(dx * dx + dy * dy);
         const isWithinRadius = distance < circleA.radius;
+        
+        // Update overlay circle position to follow circleA every frame (stage 1 only)
+        if (currentAnimationStage === 1) {
+            overlayCircle.x = circleA.x + circleA.body.x;
+            overlayCircle.y = circleA.y + circleA.body.y;
+            updateCornerTextPosition();
+        }
         
         // Animate dash pattern and corner text when entering/exiting the radius
         if (currentAnimationStage === 1) {

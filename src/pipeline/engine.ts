@@ -19,7 +19,7 @@ import { labelRenderTexture } from '../dev/renderTexturePerformanceMonitor';
 import { getCappedSize, DEFAULT_MAX_RENDER_DIMENSION } from './resolution';
 import type { SceneConfig } from './sceneConfig';
 import { DEFAULT_SCENE_CONFIG } from './sceneConfig';
-import { preloadBitmapFont, getTextRenderingStatus } from '../pixiGraphicComponents/textUtility';
+import { FontManager } from './font';
 
 declare const __DEV__: boolean;
 declare const __BUILD_TIME__: string;
@@ -250,7 +250,7 @@ export class Engine {
         // Preload bitmap font BEFORE scene creation (critical!)
         // Scene creation must wait for font to be available
         console.log('⏳ Loading bitmap font before scene creation...');
-        preloadBitmapFont().then(() => {
+        FontManager.preloadFonts().then(() => {
             console.log('✅ Bitmap font loaded - proceeding with scene creation');
             this.initializeScene(config);
         }).catch(err => {
@@ -493,7 +493,7 @@ export class Engine {
         if (__DEV__) {
             (window as any).pixiRiveEngine = this;
             // Expose text rendering status checker
-            (window as any).checkTextStatus = getTextRenderingStatus;
+            (window as any).checkTextStatus = () => FontManager.getStatus();
             console.log('💡 Debug tip: Type checkTextStatus() in console to verify bitmap font status');
         }
     }
@@ -501,7 +501,7 @@ export class Engine {
 
     /**
      * Initialize scene after bitmap font is loaded.
-     * This must be called after preloadBitmapFont() completes.
+     * This must be called after FontManager.preloadFonts() completes.
      */
     private initializeScene(config: SceneConfig): void {
         // Create unified scene-level Pixi container (per-scene)
