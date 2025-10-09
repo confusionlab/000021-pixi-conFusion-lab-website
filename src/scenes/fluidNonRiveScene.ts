@@ -319,7 +319,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         overlayContainer.addChild(linedLabel.container);
     }
     
-    // ===== CREATE PARAGRAPH IMAGES =====
+    // ===== CREATE PARAGRAPH IMAGES (HTML-BASED) =====
     // Load and display paragraph images with random positioning animation
     const paragraphImagePaths = [
         'paragraphs/paragraph-1.png',
@@ -334,19 +334,29 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const paragraphConfig = {
         changeIntervalSeconds: 1.0, // Base interval for position changes
         randomTimingVariation: 0.5, // Random variation in seconds (±0.3s means each paragraph changes at slightly different times)
-        padding: -100, // Keep paragraphs this many pixels away from screen edges
+        padding: -100, // Keep paragraphs this many pixels away from screen edges (in Pixi space)
         scale: 0.7, // Scale multiplier for paragraph images
         clusterStrength: 0.3, // 0-1: Probability of clustering near another paragraph (0 = fully random, 1 = always cluster)
-        clusterRadius: 100, // Maximum distance from target paragraph when clustering
+        clusterRadius: 100, // Maximum distance from target paragraph when clustering (in Pixi space)
         edgeSnapStrength: 0.7, // 0-1: Probability of positioning near screen edges (0 = no edge bias, 1 = always near edges)
-        edgeSnapMargin: 100 // Distance from edge to consider as "near edge" (in pixels)
+        edgeSnapMargin: 100 // Distance from edge to consider as "near edge" (in Pixi space)
     };
     
-    // Array to store paragraph sprites
-    const paragraphSprites: PIXI.Sprite[] = [];
+    // Interface for paragraph data (position in Pixi space, HTML element, dimensions)
+    interface ParagraphData {
+        element: HTMLImageElement;
+        pixiX: number;
+        pixiY: number;
+        pixiWidth: number;
+        pixiHeight: number;
+        loaded: boolean;
+    }
+    
+    // Array to store paragraph data
+    const paragraphElements: ParagraphData[] = [];
     
     // Helper function to sample pixel color from composite texture and determine if background is dark
-    const isBackgroundDark = (x: number, y: number): boolean => {
+    const isBackgroundDark = (pixiX: number, pixiY: number): boolean => {
         const compositeTexture = engine.getCompositeTexture();
         if (!compositeTexture) return true; // Default to dark if no texture yet
         
@@ -359,8 +369,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         
         // Clamp coordinates to texture bounds (samples closest edge if outside)
         // This ensures paragraphs outside the render area still get proper color
-        const px = Math.floor(Math.max(0, Math.min(width - 1, x)));
-        const py = Math.floor(Math.max(0, Math.min(height - 1, y)));
+        const px = Math.floor(Math.max(0, Math.min(width - 1, pixiX)));
+        const py = Math.floor(Math.max(0, Math.min(height - 1, pixiY)));
         
         // Get RGBA values (pixels is Uint8Array with RGBA data)
         const index = (py * width + px) * 4;
@@ -378,54 +388,34 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     };
     
     // Helper function to update paragraph color based on background or cluster target
-    const updateParagraphColor = (sprite: PIXI.Sprite, clusterTarget?: PIXI.Sprite) => {
+    const updateParagraphColor = (paragraph: ParagraphData, clusterTarget?: ParagraphData) => {
         // If clustering near another paragraph, inherit its color
-        if (clusterTarget && clusterTarget.filters && clusterTarget.filters.length > 0) {
-            const targetFilter = clusterTarget.filters[0];
-            if (targetFilter instanceof PIXI.ColorMatrixFilter) {
-                // Clone the color matrix from the cluster target
-                const colorMatrix = new PIXI.ColorMatrixFilter();
-                colorMatrix.matrix = [...targetFilter.matrix] as any;
-                sprite.filters = [colorMatrix];
-                return;
-            }
+        if (clusterTarget && clusterTarget.element.style.filter) {
+            paragraph.element.style.filter = clusterTarget.element.style.filter;
+            return;
         }
         
         // Otherwise, determine color based on background
-        const isDark = isBackgroundDark(sprite.x, sprite.y);
+        const isDark = isBackgroundDark(paragraph.pixiX, paragraph.pixiY);
         
-        // Create or update color matrix
-        const colorMatrix = new PIXI.ColorMatrixFilter();
-        
+        // Use CSS filter for color inversion
         if (isDark) {
-            // Dark background -> white text
-            colorMatrix.matrix = [
-                0, 0, 0, 0, 1,  // Red = 1 (white)
-                0, 0, 0, 0, 1,  // Green = 1 (white)
-                0, 0, 0, 0, 1,  // Blue = 1 (white)
-                0, 0, 0, 1, 0   // Alpha = preserve original alpha
-            ];
+            // Dark background -> white text (invert to white)
+            paragraph.element.style.filter = 'invert(1) brightness(1)';
         } else {
-            // Light background -> black text
-            colorMatrix.matrix = [
-                0, 0, 0, 0, 0,  // Red = 0 (black)
-                0, 0, 0, 0, 0,  // Green = 0 (black)
-                0, 0, 0, 0, 0,  // Blue = 0 (black)
-                0, 0, 0, 1, 0   // Alpha = preserve original alpha
-            ];
+            // Light background -> black text (no inversion)
+            paragraph.element.style.filter = 'invert(0) brightness(1)';
         }
-        
-        sprite.filters = [colorMatrix];
     };
     
-    // Function to get random position within screen bounds (accounting for sprite size and padding)
-    // Note: Anchor is at center (0.5, 0.5), so sprite extends half its size in all directions
+    // Function to get random position within screen bounds (accounting for paragraph size and padding)
+    // Note: Position is centered, so paragraph extends half its size in all directions
     // Supports clustering and edge snapping: positions can be biased towards other paragraphs or screen edges
-    // Returns: { x, y, clusterTarget?: PIXI.Sprite }
-    const getRandomPosition = (sprite: PIXI.Sprite): { x: number; y: number; clusterTarget?: PIXI.Sprite } => {
+    // Returns: { x, y, clusterTarget?: ParagraphData } (coordinates in Pixi space)
+    const getRandomPosition = (paragraph: ParagraphData): { x: number; y: number; clusterTarget?: ParagraphData } => {
         const padding = paragraphConfig.padding;
-        const halfWidth = sprite.width / 2;
-        const halfHeight = sprite.height / 2;
+        const halfWidth = paragraph.pixiWidth / 2;
+        const halfHeight = paragraph.pixiHeight / 2;
         
         const minX = padding + halfWidth;
         const maxX = app.renderer.width - padding - halfWidth;
@@ -468,9 +458,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         // Second, check if we should cluster near another paragraph
         const shouldCluster = Math.random() < paragraphConfig.clusterStrength;
         
-        if (shouldCluster && paragraphSprites.length > 0) {
+        if (shouldCluster && paragraphElements.length > 0) {
             // Pick a random other paragraph to cluster near
-            const otherParagraphs = paragraphSprites.filter(s => s !== sprite && s.width > 0);
+            const otherParagraphs = paragraphElements.filter(p => p !== paragraph && p.loaded && p.pixiWidth > 0);
             
             if (otherParagraphs.length > 0) {
                 const targetParagraph = otherParagraphs[Math.floor(Math.random() * otherParagraphs.length)];
@@ -479,8 +469,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 const angle = Math.random() * Math.PI * 2;
                 const distance = Math.random() * paragraphConfig.clusterRadius;
                 
-                let clusterX = targetParagraph.x + Math.cos(angle) * distance;
-                let clusterY = targetParagraph.y + Math.sin(angle) * distance;
+                let clusterX = targetParagraph.pixiX + Math.cos(angle) * distance;
+                let clusterY = targetParagraph.pixiY + Math.sin(angle) * distance;
                 
                 // Clamp to screen bounds
                 clusterX = Math.max(minX, Math.min(maxX, clusterX));
@@ -498,51 +488,88 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         };
     };
     
-    // Load paragraph images
-    paragraphImagePaths.forEach((path, index) => {
-        const texture = PIXI.Texture.from(getAssetUrl(path));
-        const sprite = new PIXI.Sprite(texture);
-        
-        // Set anchor to center for easier positioning
-        sprite.anchor.set(0.5, 0.5);
-        
-        // Apply scale
-        sprite.scale.set(paragraphConfig.scale);
-        
-        // Hidden initially - will be shown at animation stage 2
-        sprite.alpha = 0;
-        sprite.visible = false;
-        
-        // Wait for texture to load to get proper dimensions
-        texture.baseTexture.on('loaded', () => {
-            console.log(`📄 Paragraph ${index + 1} loaded:`, sprite.width, 'x', sprite.height);
+    // Helper function to update paragraph HTML element position (queued for sync)
+    const updateParagraphPosition = (paragraph: ParagraphData) => {
+        queueOverlayUpdate(htmlOverlay, () => {
+            // Convert Pixi space to viewport space
+            const viewportX = (paragraph.pixiX / app.renderer.width) * window.innerWidth;
+            const viewportY = (paragraph.pixiY / app.renderer.height) * window.innerHeight;
             
-            // Set initial random position
-            const positionResult = getRandomPosition(sprite);
-            sprite.x = positionResult.x;
-            sprite.y = positionResult.y;
+            // Apply scale to dimensions
+            const viewportScale = (window.innerWidth / app.renderer.width);
+            const scaledWidth = paragraph.pixiWidth * viewportScale;
+            const scaledHeight = paragraph.pixiHeight * viewportScale;
+            
+            // Position is centered, so offset by half width/height
+            paragraph.element.style.left = `${viewportX - scaledWidth / 2}px`;
+            paragraph.element.style.top = `${viewportY - scaledHeight / 2}px`;
+            paragraph.element.style.width = `${scaledWidth}px`;
+            paragraph.element.style.height = `${scaledHeight}px`;
+        });
+    };
+    
+    // Load paragraph images as HTML elements
+    paragraphImagePaths.forEach((path, index) => {
+        // Create HTML img element
+        const imgElement = document.createElement('img');
+        imgElement.src = getAssetUrl(path);
+        imgElement.style.position = 'absolute';
+        imgElement.style.pointerEvents = 'none';
+        imgElement.style.opacity = '0'; // Hidden initially - will be shown at animation stage 2
+        imgElement.style.transition = 'opacity 0.3s';
+        imgElement.style.objectFit = 'contain';
+        
+        // Create paragraph data object
+        const paragraphData: ParagraphData = {
+            element: imgElement,
+            pixiX: 0,
+            pixiY: 0,
+            pixiWidth: 0,
+            pixiHeight: 0,
+            loaded: false
+        };
+        
+        // Wait for image to load to get proper dimensions
+        imgElement.onload = () => {
+            // Calculate dimensions in Pixi space (natural size * scale)
+            paragraphData.pixiWidth = imgElement.naturalWidth * paragraphConfig.scale;
+            paragraphData.pixiHeight = imgElement.naturalHeight * paragraphConfig.scale;
+            paragraphData.loaded = true;
+            
+            console.log(`📄 Paragraph ${index + 1} loaded:`, paragraphData.pixiWidth, 'x', paragraphData.pixiHeight);
+            
+            // Set initial random position (in Pixi space)
+            const positionResult = getRandomPosition(paragraphData);
+            paragraphData.pixiX = positionResult.x;
+            paragraphData.pixiY = positionResult.y;
+            
+            // Update HTML element position
+            updateParagraphPosition(paragraphData);
             
             // Update color based on background or cluster target (after position is set)
-            updateParagraphColor(sprite, positionResult.clusterTarget);
-        });
+            updateParagraphColor(paragraphData, positionResult.clusterTarget);
+        };
         
-        // Add to overlay container
-        if (overlayContainer) {
-            overlayContainer.addChild(sprite);
-        }
+        // Add to HTML overlay
+        htmlOverlay.overlayElement.appendChild(imgElement);
         
         // Store reference
-        paragraphSprites.push(sprite);
+        paragraphElements.push(paragraphData);
     });
     
     // Function to instantly move paragraph to new random position
-    const jumpParagraphToNewPosition = (sprite: PIXI.Sprite) => {
-        const positionResult = getRandomPosition(sprite);
-        sprite.x = positionResult.x;
-        sprite.y = positionResult.y;
+    const jumpParagraphToNewPosition = (paragraph: ParagraphData) => {
+        if (!paragraph.loaded) return; // Skip if not loaded yet
+        
+        const positionResult = getRandomPosition(paragraph);
+        paragraph.pixiX = positionResult.x;
+        paragraph.pixiY = positionResult.y;
+        
+        // Update HTML element position
+        updateParagraphPosition(paragraph);
         
         // Update color based on new background position or cluster target
-        updateParagraphColor(sprite, positionResult.clusterTarget);
+        updateParagraphColor(paragraph, positionResult.clusterTarget);
     };
     
     // Array to store all paragraph animation intervals for cleanup
@@ -554,7 +581,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         paragraphAnimationIntervals.length = 0;
         
         // Set up individual interval for each paragraph with random timing
-        paragraphSprites.forEach((sprite, index) => {
+        paragraphElements.forEach((paragraph, index) => {
             // Calculate random interval for this paragraph
             // Base interval ± random variation
             const randomVariation = (Math.random() - 0.5) * 2 * paragraphConfig.randomTimingVariation;
@@ -565,7 +592,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             
             // Create interval for this paragraph
             const intervalId = window.setInterval(() => {
-                jumpParagraphToNewPosition(sprite);
+                jumpParagraphToNewPosition(paragraph);
             }, intervalMs);
             
             paragraphAnimationIntervals.push(intervalId);
@@ -1048,9 +1075,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             // --- Show Paragraphs ---
             
             console.log('📄 Showing paragraphs');
-            paragraphSprites.forEach((sprite) => {
-                sprite.visible = true;
-                sprite.alpha = 1;
+            paragraphElements.forEach((paragraph) => {
+                paragraph.element.style.opacity = '1';
             });
             
             // Start paragraph animation if not already started
