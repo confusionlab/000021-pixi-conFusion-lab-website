@@ -98,9 +98,6 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
     let directionX = initialDirectionX;
     let directionY = initialDirectionY;
 
-    // Track current text alignment (needed for BitmapText compatibility)
-    let currentTextAlign: 'left' | 'right' = initialDirectionX === 'left' ? 'right' : 'left';
-
     // Create overlay container for the entire component (kept for compatibility, even though lines are now in HTML)
     const container = createTaggedContainer('overlay');
 
@@ -152,7 +149,7 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
         textX: number;
         textY: number;
         anchorX: number;
-        align: 'left' | 'right';
+        align: 'center';
     };
 
     // Helper to update SVG path and position (queued for sync with Pixi)
@@ -208,9 +205,8 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
     textElement.style.opacity = '1';
     textElement.style.transformOrigin = 'center center';
     
-    // Set initial text alignment based on direction
-    const textAlign = directionX === 'left' ? 'right' : 'left';
-    textElement.style.textAlign = textAlign;
+    // Always use center alignment - position will be animated instead
+    textElement.style.textAlign = 'center';
     
     htmlOverlayManager.overlayElement.appendChild(textElement);
     
@@ -232,29 +228,33 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
         return { width: measuredWidth, height: measuredHeight };
     };
     
+    // Helper to get text dimensions in Pixi space (for geometry calculations)
+    const getTextDimensionsPixiSpace = () => {
+        const viewportDimensions = getTextDimensions();
+        const viewportToPixiScale = htmlOverlayManager.app.renderer.width / window.innerWidth;
+        return {
+            width: viewportDimensions.width * viewportToPixiScale,
+            height: viewportDimensions.height * viewportToPixiScale
+        };
+    };
+    
     // Calculate text position with offset applied
-    let textLocalX = line2EndX + (textOffsetX * signX);
+    // Get text dimensions for proper alignment offset
+    const initialTextDimensions = getTextDimensionsPixiSpace();
+    const initialTextWidthOffset = (initialTextDimensions.width / 2) * signX;
+    
+    let textLocalX = line2EndX + (textOffsetX * signX) + initialTextWidthOffset;
     let textLocalY = line2EndY;
     
-    // Function to update HTML text position and alignment (queued for sync with Pixi)
+    // Function to update HTML text position (queued for sync with Pixi)
     const updateTextPosition = () => {
         queueOverlayUpdate(htmlOverlayManager, () => {
             const viewportPos = localToViewport(textLocalX, textLocalY);
             const dimensions = getTextDimensions();
             
-            // Adjust position based on text alignment (anchor simulation)
-            let adjustedX = viewportPos.x;
-            let adjustedY = viewportPos.y;
-            
-            // Horizontal alignment (simulate anchorX)
-            if (directionX === 'left') {
-                // Text on left, anchor right (text extends left from point)
-                adjustedX = viewportPos.x - dimensions.width;
-            }
-            // For 'right', anchor left (text extends right from point) - no adjustment needed
-            
-            // Vertical alignment (simulate anchorY 0.5 - center)
-            adjustedY = viewportPos.y - (dimensions.height / 2);
+            // Center alignment - position the center of the text
+            const adjustedX = viewportPos.x - (dimensions.width / 2);
+            const adjustedY = viewportPos.y - (dimensions.height / 2);
             
             textElement.style.left = `${adjustedX}px`;
             textElement.style.top = `${adjustedY}px`;
@@ -290,7 +290,12 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
         const newLine1EndY = offset1Y * signY;
         const newLine2EndX = newLine1EndX + (offset2X * signX);
         const newLine2EndY = newLine1EndY + (offset2Y * signY);
-        const textX = newLine2EndX + (textOffsetX * signX);
+        
+        // Get text dimensions in Pixi space and add offset for center alignment
+        const textDimensions = getTextDimensionsPixiSpace();
+        const textWidthOffset = (textDimensions.width / 2) * signX;
+        
+        const textX = newLine2EndX + (textOffsetX * signX) + textWidthOffset;
 
         return {
             line1EndX: newLine1EndX,
@@ -299,8 +304,8 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
             line2EndY: newLine2EndY,
             textX,
             textY: newLine2EndY,
-            anchorX: dirX === 'left' ? 1.0 : 0.0,
-            align: dirX === 'left' ? 'right' : 'left'
+            anchorX: 0.5, // Always center aligned
+            align: 'center'
         };
     };
 
@@ -314,10 +319,6 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
         
         // Update SVG lines path
         updateLinesPath();
-        
-        // Update HTML text alignment
-        textElement.style.textAlign = state.align;
-        currentTextAlign = state.align;
         
         // Update HTML text position
         updateTextPosition();
@@ -335,8 +336,8 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
             line2EndY,
             textX: textLocalX,
             textY: textLocalY,
-            anchorX: directionX === 'left' ? 1.0 : 0.0,
-            align: currentTextAlign,
+            anchorX: 0.5, // Always center aligned
+            align: 'center',
         };
 
         const endState = computeGeometryForDirections(nextDirectionX, nextDirectionY);
@@ -355,7 +356,7 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
             ...endState,
             ease: 'power2.inOut',
             onUpdate: () => {
-                // Update geometry values that renderLines() will use
+                // Update geometry values (lines and text position)
                 line1EndX = tweenTarget.line1EndX;
                 line1EndY = tweenTarget.line1EndY;
                 line2EndX = tweenTarget.line2EndX;
@@ -363,10 +364,7 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
                 textLocalX = tweenTarget.textX;
                 textLocalY = tweenTarget.textY;
                 
-                // Update HTML text alignment
-                textElement.style.textAlign = tweenTarget.align;
-                
-                // Update HTML text position
+                // Update HTML text position (alignment stays center)
                 updateTextPosition();
                 
                 // Update SVG lines path
@@ -385,9 +383,6 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
 
         const targetState = computeGeometryForDirections(dirX, dirY);
         applyGeometryState(targetState);
-        const newAlign = dirX === 'left' ? 'right' : 'left';
-        textElement.style.textAlign = newAlign;
-        currentTextAlign = newAlign;
     };
 
     updateLineGeometry();
@@ -425,7 +420,10 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
             const line1LocalY = offset1YViewport * signY;
             const line2LocalX = line1LocalX + (offset2XViewport * signX);
             const line2LocalY = line1LocalY; // offset2Y is always 0
-            const textLocalX = line2LocalX + (textOffsetXViewport * signX);
+            
+            // Add text width offset for center alignment
+            const textWidthOffset = (measuredTextWidth / 2) * signX;
+            const textLocalX = line2LocalX + (textOffsetXViewport * signX) + textWidthOffset;
             const textLocalY = line2LocalY;
 
             const line1GlobalX = globalViewportX + line1LocalX;
@@ -433,9 +431,10 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
             const textCenterGlobalX = globalViewportX + textLocalX;
             const textCenterGlobalY = globalViewportY + textLocalY;
 
-            const anchorXValue = dirX === 'left' ? 1.0 : 0.0;
-            const textLeftGlobal = anchorXValue === 1 ? (textCenterGlobalX - measuredTextWidth) : textCenterGlobalX;
-            const textRightGlobal = anchorXValue === 1 ? textCenterGlobalX : (textCenterGlobalX + measuredTextWidth);
+            // Always center aligned
+            const anchorXValue = 0.5;
+            const textLeftGlobal = textCenterGlobalX - (measuredTextWidth / 2);
+            const textRightGlobal = textCenterGlobalX + (measuredTextWidth / 2);
             const halfTextHeight = measuredTextHeight * 0.5;
             const textTopGlobal = textCenterGlobalY - halfTextHeight;
             const textBottomGlobal = textCenterGlobalY + halfTextHeight;
@@ -703,7 +702,10 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
                 const line1LocalY = offset1YViewport * signY;
                 const line2LocalX = line1LocalX + (offset2XViewport * signX);
                 const line2LocalY = line1LocalY; // offset2Y is always 0
-                const textLocalX = line2LocalX + (textOffsetXViewport * signX);
+                
+                // Add text width offset for center alignment
+                const textWidthOffset = (measuredTextWidth / 2) * signX;
+                const textLocalX = line2LocalX + (textOffsetXViewport * signX) + textWidthOffset;
                 const textLocalY = line2LocalY;
                 
                 const line1GlobalX = globalViewportX + line1LocalX;
@@ -711,9 +713,10 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
                 const textCenterGlobalX = globalViewportX + textLocalX;
                 const textCenterGlobalY = globalViewportY + textLocalY;
                 
-                const anchorXValue = dirX === 'left' ? 1.0 : 0.0;
-                const textLeftGlobal = anchorXValue === 1 ? (textCenterGlobalX - measuredTextWidth) : textCenterGlobalX;
-                const textRightGlobal = anchorXValue === 1 ? textCenterGlobalX : (textCenterGlobalX + measuredTextWidth);
+                // Always center aligned
+                const anchorXValue = 0.5;
+                const textLeftGlobal = textCenterGlobalX - (measuredTextWidth / 2);
+                const textRightGlobal = textCenterGlobalX + (measuredTextWidth / 2);
                 const halfTextHeight = measuredTextHeight * 0.5;
                 const textTopGlobal = textCenterGlobalY - halfTextHeight;
                 const textBottomGlobal = textCenterGlobalY + halfTextHeight;
