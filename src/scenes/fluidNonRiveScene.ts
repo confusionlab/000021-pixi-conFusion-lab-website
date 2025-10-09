@@ -24,12 +24,14 @@ declare const __DEV__: boolean;
  * This scene progresses through multiple animation stages:
  * 
  * STAGE 0 (Initial State):
- * - CircleA starts with radius 0 (invisible)
+ * - CircleA starts from furthest edge away from cursor (full size)
  * - CircleB follows cursor
- * - When cursor moves >150px from center, circleA grows to full size (delay: 1.7s, duration: 1.5s)
+ * - When cursor moves >150px from center, circleA slowly drifts to center (initial physics: force 0.001, damping 0.95)
+ * - Once within 50px of center, switches to normal physics (force 0.05, damping 0.9)
  * 
  * STAGE 1 (Circle Interaction Phase):
- * - CircleA and CircleB can link/connect
+ * - All interactions disabled until initial entrance animation completes (within 50px of center)
+ * - Once complete: CircleA and CircleB can link/connect
  * - CircleA follows cursor when linked (with momentum)
  * - Dashed circle overlay animates on circleA when cursor enters radius
  * - Corner text "(click)" fades in/out with dashed circle
@@ -64,7 +66,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // CircleA activation parameters
     const circleABeginCursorAwayThreshold = 150; // Distance cursor must be from circleA to activate
-    let circleAActivated = false; // Track if circleA has grown to full size
+    let circleAActivated = false; // Track if circleA has been activated
+    let circleAInitialAnimationComplete = false; // Track if initial entrance animation is complete
     
     // ===== VIDEO SETUP =====
     // Create video sprite using the reusable component (hidden until stage 2)
@@ -115,13 +118,18 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // ===== CREATE LINK CIRCLES =====
     // Create two LinkCircles (from linkCircleDemoScene)
-    // CircleA starts with radius 0 and will grow when cursor moves away
-    const circleA = new LinkCircle(circleAPosition.x, circleAPosition.y, 0, 0xffffff, unlinkThreshold, 'A');
+    // CircleA starts at full size but positioned at furthest edge from cursor
+    const circleA = new LinkCircle(circleAPosition.x, circleAPosition.y, circleARadius, 0xffffff, unlinkThreshold, 'A');
     const circleB = new LinkCircle(circleBPosition.x, circleBPosition.y, circleBRadius, 0xffffff, unlinkThreshold, 'B');
     
     // Enable interactive mode on circleA and add click handler
     circleA.enableInteractive();
     circleA.on('pointerdown', (event: PIXI.FederatedPointerEvent) => {
+        // Only allow click after initial entrance animation is complete
+        if (!circleAInitialAnimationComplete) {
+            console.log('🎬 Circle A click ignored - initial animation still in progress');
+            return;
+        }
         console.log('🎬 Circle A clicked - advancing animation stage');
         engine.setAnimationStage(engine.getAnimationStage() + 1);
         // Stop propagation so the click doesn't bubble up
@@ -728,11 +736,15 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // ===== ANIMATION AND INTERACTION =====
     
-    // Circle A follow parameters (slight movement towards cursor with momentum)
+    // Circle A follow parameters (slight movement towards cursor with momentum when linked)
     const circleAFollowStrength = 0.15;  // How much circleA follows the cursor (0 = none, 1 = full follow)
     const circleAMaxOffset = 60;         // Maximum distance circleA can move from center
     const circleAAcceleration = 0.08;    // How quickly circleA accelerates towards target
     const circleADamping = 0.85;         // Velocity damping (lower = more friction, 1 = no friction)
+    
+    // Circle A return to center physics (when not linked)
+    // Initial entrance: force 0.001, damping 0.95 (very slow drift)
+    // Normal return: force 0.05, damping 0.9 (faster return after being linked)
     
     // Circle A physics state (velocity for momentum/inertia)
     let circleAVelocityX = 0;
@@ -791,7 +803,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         // ===================================================================
         // STAGE 0: INITIAL STATE - CircleA Activation
         // ===================================================================
-        // CircleA starts with radius 0 and grows when cursor moves away from center
+        // CircleA starts from furthest edge away from cursor and animates to center
         
         if (!circleAActivated && mouse.x !== undefined && mouse.y !== undefined) {
             const dxFromCenter = mouse.x - circleAPosition.x;
@@ -799,24 +811,26 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             const distanceFromCenter = Math.sqrt(dxFromCenter * dxFromCenter + dyFromCenter * dyFromCenter);
             
             if (distanceFromCenter > circleABeginCursorAwayThreshold) {
-                // Cursor is far enough - activate circleA with GSAP animation
+                // Cursor is far enough - activate circleA with physics animation
                 circleAActivated = true;
                 
-                // Animate radius from 0 to circleARadius with delay
-                const radiusState = { value: 0 };
-                gsap.to(radiusState, {
-                    value: circleARadius,
-                    duration: 1.5,
-                    delay: 1.7,
-                    ease: "power2.out",
-                    onStart: () => {
-                        // Add circleA to the scene when the animation starts (after delay)
-                        container.addChild(circleA);
-                    },
-                    onUpdate: () => {
-                        circleA.setRadius(radiusState.value);
-                    }
-                });
+                // Calculate the direction from center to cursor
+                const angle = Math.atan2(dyFromCenter, dxFromCenter);
+                
+                // Position circleA at the opposite edge (furthest from cursor)
+                // Place it at a distance that puts it well outside the viewport
+                const edgeDistance = Math.max(app.renderer.width, app.renderer.height) * 0.7;
+                const startX = circleAPosition.x - Math.cos(angle) * edgeDistance;
+                const startY = circleAPosition.y - Math.sin(angle) * edgeDistance;
+                
+                // Set initial position at the edge
+                circleA.x = startX;
+                circleA.y = startY;
+                
+                // Add circleA to the scene immediately
+                container.addChild(circleA);
+                
+                // Physics will handle the animation to center (see update loop)
             }
         }
         
@@ -852,8 +866,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         // --- CircleA Movement: Follow Cursor When Linked ---
         // Make circleA follow cursor slightly while staying near center (only when linked)
         // Using physics-based movement with velocity for momentum/inertia
+        // Only allow interaction after initial entrance animation is complete
         
-        if (isLinked && mouse.x !== undefined && mouse.y !== undefined) {
+        if (isLinked && circleAInitialAnimationComplete && mouse.x !== undefined && mouse.y !== undefined) {
             // Calculate target offset from center to cursor
             const targetOffsetX = (mouse.x - circleAPosition.x) * circleAFollowStrength;
             const targetOffsetY = (mouse.y - circleAPosition.y) * circleAFollowStrength;
@@ -887,15 +902,39 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             circleA.y += circleAVelocityY;
         } else {
             // When not linked, smoothly return to center with physics
-            const returnForceX = (circleAPosition.x - circleA.x) * 0.05;
-            const returnForceY = (circleAPosition.y - circleA.y) * 0.05;
+            // Use different physics for initial entrance vs normal return
+            let returnForce, damping;
+            
+            if (!circleAInitialAnimationComplete) {
+                // Initial entrance animation: very slow drift
+                returnForce = 0.001;
+                damping = 0.95;
+                
+                // Check if close enough to center to consider animation complete
+                const distanceToCenter = Math.sqrt(
+                    Math.pow(circleAPosition.x - circleA.x, 2) + 
+                    Math.pow(circleAPosition.y - circleA.y, 2)
+                );
+                
+                if (distanceToCenter < 50) {
+                    circleAInitialAnimationComplete = true;
+                    console.log('🎬 Initial entrance animation complete');
+                }
+            } else {
+                // Normal return to center: faster response
+                returnForce = 0.05;
+                damping = 0.9;
+            }
+            
+            const returnForceX = (circleAPosition.x - circleA.x) * returnForce;
+            const returnForceY = (circleAPosition.y - circleA.y) * returnForce;
             
             circleAVelocityX += returnForceX;
             circleAVelocityY += returnForceY;
             
-            // Apply stronger damping when returning
-            circleAVelocityX *= 0.9;
-            circleAVelocityY *= 0.9;
+            // Apply damping
+            circleAVelocityX *= damping;
+            circleAVelocityY *= damping;
             
             circleA.x += circleAVelocityX;
             circleA.y += circleAVelocityY;
@@ -933,7 +972,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         }
         
         // Animate dash pattern and corner text when entering/exiting the radius
-        if (currentAnimationStage === 1) {
+        // Only allow interaction after initial entrance animation is complete
+        if (currentAnimationStage === 1 && circleAInitialAnimationComplete) {
             if (isWithinRadius && !wasInsideRadius) {
                 // Just entered the radius - animate to "in" state
                 gsap.to(dashState, {
@@ -966,7 +1006,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         // --- Stage 1 Only: Label Visibility Toggle ---
         
         // Toggle label visibility based on distance from circleA
-        if (currentAnimationStage === 1) {
+        // Only allow interaction after initial entrance animation is complete
+        if (currentAnimationStage === 1 && circleAInitialAnimationComplete) {
             if (isWithinRadius && isLabelVisible) {
                 // Circle B is within circle A's radius - hide label
                 linedLabel.toggleVisibility(false);
