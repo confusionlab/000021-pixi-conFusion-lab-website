@@ -369,7 +369,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         const width = compositeTexture.width;
         const height = compositeTexture.height;
         
-        // Clamp coordinates to texture bounds
+        // Clamp coordinates to texture bounds (samples closest edge if outside)
+        // This ensures paragraphs outside the render area still get proper color
         const px = Math.floor(Math.max(0, Math.min(width - 1, x)));
         const py = Math.floor(Math.max(0, Math.min(height - 1, y)));
         
@@ -383,8 +384,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         // Using sRGB formula: Y = 0.2126*R + 0.7152*G + 0.0722*B
         const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
         
-        // Return true if dark (luminance below 0.5), false if light
-        return luminance < 0.5;
+        // Return true if dark (luminance below 0.65), false if light
+        // More generous threshold: backgrounds up to 65% brightness are considered "dark" and get white text
+        return luminance < 0.65;
     };
     
     // Helper function to update paragraph color based on background
