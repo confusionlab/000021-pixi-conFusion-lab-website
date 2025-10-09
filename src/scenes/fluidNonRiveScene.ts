@@ -28,15 +28,15 @@ declare const __DEV__: boolean;
  * - When cursor moves >150px from center, trigger 4 second delay
  * - After 4s: Calculate furthest edge from cursor position at that moment
  * - CircleA appears at that edge and animates to center (duration: 3s, power2.out easing)
- * - Physics is disabled during entrance animation
+ * - GSAP animation and physics both active during entrance (can interact while animating)
  * 
  * STAGE 1 (Circle Interaction Phase):
  * - Dashed circle overlay animates on circleA when cursor enters radius (after circleA spawns at 4s mark)
  * - Corner text "(click)" fades in/out with dashed circle (after spawn)
  * - Lined label "add some confusion" follows circleB and toggles visibility (after spawn)
- * - Physics-based link/movement only enabled after initial GSAP animation completes (at 7s mark)
- * - CircleA and CircleB can link/connect (after animation completes)
- * - CircleA follows cursor when linked with momentum (after animation completes)
+ * - CircleA and CircleB can link/connect (after spawn)
+ * - CircleA follows cursor when linked with momentum (after spawn, even during entrance animation)
+ * - Physics-based movement works immediately after spawn
  * - Click on circleA advances to Stage 2 (after animation completes)
  * 
  * STAGE 2 (Cursor System Phase):
@@ -69,7 +69,6 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const circleABeginCursorAwayThreshold = 150; // Distance cursor must be from circleA to activate
     let circleAActivated = false; // Track if circleA has been activated
     let circleAInitialAnimationComplete = false; // Track if initial entrance animation is complete
-    let circleAPhysicsEnabled = false; // Track if physics should be active (disabled during GSAP entrance)
     
     // ===== VIDEO SETUP =====
     // Create video sprite using the reusable component (hidden until stage 2)
@@ -745,7 +744,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const circleADamping = 0.85;         // Velocity damping (lower = more friction, 1 = no friction)
     
     // Circle A return to center physics (when not linked)
-    // Physics only active after initial GSAP entrance animation completes
+    // Physics active as soon as circleA spawns (works during entrance animation)
     // Return force: 0.05, damping: 0.9
     
     // Circle A physics state (velocity for momentum/inertia)
@@ -846,10 +845,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                         duration: 3.0,
                         ease: "power2.out",
                         onComplete: () => {
-                            // Enable physics and interactions when animation completes
+                            // Mark animation complete when GSAP finishes
                             circleAInitialAnimationComplete = true;
-                            circleAPhysicsEnabled = true;
-                            console.log('🎬 Initial entrance animation complete - physics enabled');
+                            console.log('🎬 Initial entrance animation complete');
                         }
                     });
                 });
@@ -888,9 +886,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         // --- CircleA Movement: Follow Cursor When Linked ---
         // Make circleA follow cursor slightly while staying near center (only when linked)
         // Using physics-based movement with velocity for momentum/inertia
-        // Only runs after initial GSAP entrance animation is complete
+        // Only runs after circleA has been spawned
         
-        if (circleAPhysicsEnabled) {
+        if (circleA.parent !== null) {
             if (isLinked && mouse.x !== undefined && mouse.y !== undefined) {
                 // Calculate target offset from center to cursor
                 const targetOffsetX = (mouse.x - circleAPosition.x) * circleAFollowStrength;
