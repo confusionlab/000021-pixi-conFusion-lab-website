@@ -2,16 +2,16 @@ import { mountPixiRive } from '../pipeline/engine';
 import type { Engine } from '../pipeline/engine';
 import type { SceneConfig } from '../pipeline/sceneConfig';
 import { DEFAULT_SCENE_CONFIG } from '../pipeline/sceneConfig';
-import { createTaggedGraphics, createTaggedContainer, createTaggedSprite, type SceneContainer } from '../rt/rtPixiGraphic';
+import { createTaggedContainer, type SceneContainer } from '../rt/rtPixiGraphic';
 import type { InputManagerContext } from '../pipeline/inputManager';
 import * as PIXI from 'pixi.js';
-import { getAssetUrl } from '../pipeline/assetUrl';
+import { createVideoSprite, type VideoSpriteInstance } from '../pixiGraphicComponents/videoSprite';
 
 declare const __DEV__: boolean;
 
 /**
  * Video Test Scene
- * Demonstrates how to integrate video into the rendering pipeline
+ * Demonstrates how to integrate video into the rendering pipeline using the videoSprite component
  * - Video sprite tagged as "main" flows through rtMainPixi -> pipeline
  * - Simple play/pause control
  * - Show/hide functionality
@@ -24,51 +24,29 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const centerY = app.renderer.height / 2;
     
     // ===== VIDEO SETUP =====
-    // Using local animation.mp4 file from public folder
-    const videoUrl = getAssetUrl('video/animation.mp4');
-    
-    let videoSprite: PIXI.Sprite | null = null;
-    let videoElement: HTMLVideoElement | null = null;
-    
-    // Create video element
-    const video = document.createElement('video');
-    video.src = videoUrl;
-    video.crossOrigin = 'anonymous';
-    video.loop = true;
-    video.muted = true; // Start muted for autoplay
-    video.playsInline = true;
-    
-    // Wait for video to load
-    video.addEventListener('loadeddata', () => {
-        console.log('🎥 Video loaded:', video.videoWidth, 'x', video.videoHeight);
-        
-        // Create texture from video
-        const videoTexture = PIXI.Texture.from(video);
-        
-        // Create sprite and tag it as "main" so it flows through rtMainPixi
-        videoSprite = createTaggedSprite('main', videoTexture);
-        
-        // Center the video
-        videoSprite.anchor.set(0.5);
-        videoSprite.x = centerX;
-        videoSprite.y = centerY;
-        
-        // Scale to fit nicely (adjust as needed)
-        const scale = Math.min(app.renderer.width / video.videoWidth, app.renderer.height / video.videoHeight) * 0.6;
-        videoSprite.scale.set(scale);
-        
-        container.addChild(videoSprite);
-        
-        // Store reference for controls
-        videoElement = video;
-        
-        // Auto-play
-        video.play().catch(err => {
-            console.warn('Autoplay failed:', err);
-        });
+    // Create video sprite using the reusable component
+    const video = createVideoSprite({
+        videoPath: 'video/animation.mp4',
+        x: centerX,
+        y: centerY,
+        fitWidth: app.renderer.width,
+        fitHeight: app.renderer.height,
+        scale: 0.6, // Scale down to 60% of fit size
+        centerAnchor: true,
+        loop: true,
+        muted: true,
+        autoplay: true,
+        tag: 'main', // Flows through rtMainPixi -> pipeline
+        onLoaded: (videoEl) => {
+            console.log('🎥 Video ready:', videoEl.videoWidth, 'x', videoEl.videoHeight);
+        },
+        onError: (error) => {
+            console.error('🎥 Video failed to load:', error);
+        }
     });
     
-    video.load();
+    // Add video sprite to container
+    container.addChild(video.sprite);
     
     // ===== CONTROL PANEL =====
     // Simple text-based controls for demo purposes
@@ -119,41 +97,42 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     };
     
     // Play/Pause button
-    let isPlaying = true;
     const playPauseButton = createButton('Pause Video', 0, () => {
-        if (!videoElement) return;
-        
-        if (isPlaying) {
-            videoElement.pause();
+        if (video.isPlaying()) {
+            video.pause();
             const label = playPauseButton.children[1] as PIXI.Text;
             label.text = 'Play Video';
         } else {
-            videoElement.play();
+            video.play();
             const label = playPauseButton.children[1] as PIXI.Text;
             label.text = 'Pause Video';
         }
-        isPlaying = !isPlaying;
     });
     
     // Show/Hide button
-    let isVisible = true;
     const toggleButton = createButton('Hide Video', 50, () => {
-        if (!videoSprite) return;
-        
-        isVisible = !isVisible;
-        videoSprite.visible = isVisible;
-        
-        const label = toggleButton.children[1] as PIXI.Text;
-        label.text = isVisible ? 'Hide Video' : 'Show Video';
+        if (video.isVisible()) {
+            video.hide();
+            const label = toggleButton.children[1] as PIXI.Text;
+            label.text = 'Show Video';
+        } else {
+            video.show();
+            const label = toggleButton.children[1] as PIXI.Text;
+            label.text = 'Hide Video';
+        }
     });
     
     // Unmute button
     const unmuteButton = createButton('Unmute Audio', 100, () => {
-        if (!videoElement) return;
-        
-        videoElement.muted = !videoElement.muted;
-        const label = unmuteButton.children[1] as PIXI.Text;
-        label.text = videoElement.muted ? 'Unmute Audio' : 'Mute Audio';
+        if (video.isMuted()) {
+            video.unmute();
+            const label = unmuteButton.children[1] as PIXI.Text;
+            label.text = 'Mute Audio';
+        } else {
+            video.mute();
+            const label = unmuteButton.children[1] as PIXI.Text;
+            label.text = 'Unmute Audio';
+        }
     });
     
     controlsContainer.addChild(playPauseButton);
