@@ -12,6 +12,7 @@ import { createDynamicBlurMap, type DynamicBlurMapInstance } from '../pixiGraphi
 import { LinkCircle, updateLinks, lineLinkCircles } from '../pixiGraphicComponents/linkCircle';
 import { createText, type TextUtilityInstance } from '../pixiGraphicComponents/textUtility';
 import { createLinedLabel, type LinedLabelInstance } from '../pixiGraphicComponents/linedLabel';
+import { createVideoSprite, type VideoSpriteInstance } from '../pixiGraphicComponents/videoSprite';
 import { gsap } from 'gsap';
 
 declare const __DEV__: boolean;
@@ -107,6 +108,32 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // CircleA activation parameters
     const circleABeginCursorAwayThreshold = 150; // Distance cursor must be from circleA to activate
     let circleAActivated = false; // Track if circleA has grown to full size
+    
+    // ===== VIDEO SETUP =====
+    // Create video sprite using the reusable component
+    const video = createVideoSprite({
+        videoPath: 'video/animation.mp4',
+        x: centerX,
+        y: centerY,
+        fitWidth: app.renderer.width,
+        fitHeight: app.renderer.height,
+        fitMode: 'cover', // Fill entire area (vs 'contain' which fits within bounds)
+        scale: 1,
+        centerAnchor: true,
+        loop: true,
+        muted: true,
+        autoplay: true,
+        tag: 'main', // Flows through rtMainPixi -> pipeline
+        onLoaded: (videoEl) => {
+            console.log('🎥 Video ready:', videoEl.videoWidth, 'x', videoEl.videoHeight);
+        },
+        onError: (error) => {
+            console.error('🎥 Video failed to load:', error);
+        }
+    });
+    
+    // Add video sprite to container
+    container.addChild(video.sprite);
     
     // ===== CREATE DYNAMIC BLUR MAP =====
     const dynamicBlurMap: DynamicBlurMapInstance = createDynamicBlurMap({
