@@ -157,8 +157,16 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
 
     // Helper to update SVG path and position
     const updateLinesPath = () => {
-        // Build SVG path: M (move to origin) → L (line to first point) → L (line to second point)
-        const pathData = `M 0,0 L ${line1EndX},${line1EndY} L ${line2EndX},${line2EndY}`;
+        // Scale path coordinates from Pixi space to viewport space
+        const pixiToViewportScale = window.innerWidth / htmlOverlayManager.app.renderer.width;
+        
+        const line1EndXViewport = line1EndX * pixiToViewportScale;
+        const line1EndYViewport = line1EndY * pixiToViewportScale;
+        const line2EndXViewport = line2EndX * pixiToViewportScale;
+        const line2EndYViewport = line2EndY * pixiToViewportScale;
+        
+        // Build SVG path with viewport coordinates
+        const pathData = `M 0,0 L ${line1EndXViewport},${line1EndYViewport} L ${line2EndXViewport},${line2EndYViewport}`;
         linesPath.setAttribute('d', pathData);
         
         // Calculate total path length for trim animation
@@ -169,7 +177,7 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
         linesPath.setAttribute('stroke-dasharray', pathLength.toString());
         linesPath.setAttribute('stroke-dashoffset', (pathLength - visibleLength).toString());
         
-        // Update SVG position to match container
+        // Update SVG position to match container in viewport space
         const viewportPos = {
             x: (container.x / htmlOverlayManager.app.renderer.width) * window.innerWidth,
             y: (container.y / htmlOverlayManager.app.renderer.height) * window.innerHeight
@@ -177,6 +185,10 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
         
         linesSvg.style.left = `${viewportPos.x}px`;
         linesSvg.style.top = `${viewportPos.y}px`;
+        
+        // Also scale stroke width to viewport space for consistent visual appearance
+        const strokeWidthViewport = lineWidth * pixiToViewportScale;
+        linesPath.setAttribute('stroke-width', strokeWidthViewport.toString());
     };
     
     // Initial path update
