@@ -351,7 +351,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         clusterStrength: 0.3, // 0-1: Probability of clustering near another paragraph (0 = fully random, 1 = always cluster)
         clusterRadius: 100, // Maximum distance from target paragraph when clustering
         edgeSnapStrength: 0.7, // 0-1: Probability of positioning near screen edges (0 = no edge bias, 1 = always near edges)
-        edgeSnapMargin: 100 // Distance from edge to consider as "near edge" (in pixels)
+        edgeSnapMargin: 100, // Distance from edge to consider as "near edge" (in pixels)
+        invertProbability: 0.5 // 0-1: Probability that each paragraph will have inverted colors (0 = none inverted, 1 = all inverted)
     };
     
     // Array to store paragraph sprites
@@ -448,6 +449,30 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         
         // Fully visible immediately
         sprite.alpha = 1;
+        
+        // Randomly choose white or black text based on invertProbability
+        if (Math.random() < paragraphConfig.invertProbability) {
+            // Force all pixels to pure white while preserving alpha
+            const colorMatrix = new PIXI.ColorMatrixFilter();
+            colorMatrix.matrix = [
+                0, 0, 0, 0, 1,  // Red = 1 (white)
+                0, 0, 0, 0, 1,  // Green = 1 (white)
+                0, 0, 0, 0, 1,  // Blue = 1 (white)
+                0, 0, 0, 1, 0   // Alpha = preserve original alpha
+            ];
+            sprite.filters = [colorMatrix];
+            console.log(`📄 Paragraph ${index + 1} will be pure white`);
+        } else {
+            // Force all pixels to pure black while preserving alpha
+            const colorMatrix = new PIXI.ColorMatrixFilter();
+            colorMatrix.matrix = [
+                0, 0, 0, 0, 0,  // Red = 0 (black)
+                0, 0, 0, 0, 0,  // Green = 0 (black)
+                0, 0, 0, 0, 0,  // Blue = 0 (black)
+                0, 0, 0, 1, 0   // Alpha = preserve original alpha
+            ];
+            sprite.filters = [colorMatrix];
+        }
         
         // Wait for texture to load to get proper dimensions
         texture.baseTexture.on('loaded', () => {
