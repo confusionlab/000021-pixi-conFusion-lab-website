@@ -331,6 +331,108 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         overlayContainer.addChild(linedLabel.container);
     }
     
+    // ===== CREATE PARAGRAPH IMAGES =====
+    // Load and display paragraph images with random positioning animation
+    const paragraphImagePaths = [
+        'paragraphs/paragraph-1.png',
+        'paragraphs/paragraph-2.png',
+        'paragraphs/paragraph-3.png',
+        'paragraphs/paragraph-4.png',
+        'paragraphs/paragraph-5.png',
+        'paragraphs/paragraph-6.png'
+    ];
+    
+    // Configuration for paragraph animations
+    const paragraphConfig = {
+        changeIntervalSeconds: 0.6, // Change position every 3 seconds
+        padding: 100, // Keep paragraphs this many pixels away from screen edges
+        scale: 0.7 // Scale multiplier for paragraph images
+    };
+    
+    // Array to store paragraph sprites
+    const paragraphSprites: PIXI.Sprite[] = [];
+    
+    // Function to get random position within screen bounds (accounting for sprite size and padding)
+    const getRandomPosition = (sprite: PIXI.Sprite) => {
+        const padding = paragraphConfig.padding;
+        const spriteWidth = sprite.width;
+        const spriteHeight = sprite.height;
+        
+        const minX = padding;
+        const maxX = app.renderer.width - spriteWidth - padding;
+        const minY = padding;
+        const maxY = app.renderer.height - spriteHeight - padding;
+        
+        return {
+            x: minX + Math.random() * (maxX - minX),
+            y: minY + Math.random() * (maxY - minY)
+        };
+    };
+    
+    // Load paragraph images
+    paragraphImagePaths.forEach((path, index) => {
+        const texture = PIXI.Texture.from(getAssetUrl(path));
+        const sprite = new PIXI.Sprite(texture);
+        
+        // Set anchor to center for easier positioning
+        sprite.anchor.set(0.5, 0.5);
+        
+        // Apply scale
+        sprite.scale.set(paragraphConfig.scale);
+        
+        // Fully visible immediately
+        sprite.alpha = 1;
+        
+        // Wait for texture to load to get proper dimensions
+        texture.baseTexture.on('loaded', () => {
+            console.log(`📄 Paragraph ${index + 1} loaded:`, sprite.width, 'x', sprite.height);
+            
+            // Set initial random position
+            const initialPos = getRandomPosition(sprite);
+            sprite.x = initialPos.x;
+            sprite.y = initialPos.y;
+        });
+        
+        // Add to overlay container
+        if (overlayContainer) {
+            overlayContainer.addChild(sprite);
+        }
+        
+        // Store reference
+        paragraphSprites.push(sprite);
+    });
+    
+    // Function to instantly move paragraph to new random position
+    const jumpParagraphToNewPosition = (sprite: PIXI.Sprite) => {
+        const newPos = getRandomPosition(sprite);
+        sprite.x = newPos.x;
+        sprite.y = newPos.y;
+    };
+    
+    // Set up interval to change paragraph positions
+    let paragraphAnimationInterval: number | null = null;
+    
+    const startParagraphAnimation = () => {
+        // Clear any existing interval
+        if (paragraphAnimationInterval !== null) {
+            clearInterval(paragraphAnimationInterval);
+        }
+        
+        // Set up new interval
+        paragraphAnimationInterval = window.setInterval(() => {
+            // Instantly move all paragraphs to new positions
+            paragraphSprites.forEach((sprite) => {
+                jumpParagraphToNewPosition(sprite);
+            });
+        }, paragraphConfig.changeIntervalSeconds * 1000);
+    };
+    
+    // Start animation after a short delay to allow textures to load
+    setTimeout(() => {
+        console.log('📄 Starting paragraph position animation');
+        startParagraphAnimation();
+    }, 2000);
+    
     // ===== CREATE CURSOR SYSTEM (from cursorScene) =====
     // Circle radius variables
     const cursorCircleRadius = 7;
@@ -771,6 +873,19 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // Store update functions on container for external access
     container.updateBlurMapPosition = updateFrame;
+    
+    // ===== CLEANUP FUNCTION =====
+    // Clean up intervals and resources
+    const cleanup = () => {
+        if (paragraphAnimationInterval !== null) {
+            clearInterval(paragraphAnimationInterval);
+            paragraphAnimationInterval = null;
+            console.log('📄 Cleaned up paragraph animation interval');
+        }
+    };
+    
+    // Store cleanup function on container for external access
+    container.cleanup = cleanup;
     
     // ===== ANIMATION STAGE HANDLER =====
     // Responds to animationStage changes triggered externally (e.g., clicking circleA)

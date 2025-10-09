@@ -213,6 +213,9 @@ export interface SceneContainer extends PIXI.Container {
     /** Called by engine when animation stage changes (optional) */
     updateAnimationStage?: (stage: number) => void;
 
+    /** Called when scene needs to clean up resources (optional) */
+    cleanup?: () => void;
+
     /** Optional parameters object for debugging/tweaking */
     params?: Record<string, any>;
 }
