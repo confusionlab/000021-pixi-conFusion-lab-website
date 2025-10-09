@@ -90,6 +90,9 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
     let directionX = initialDirectionX;
     let directionY = initialDirectionY;
 
+    // Track current text alignment (needed for BitmapText compatibility)
+    let currentTextAlign: 'left' | 'right' = initialDirectionX === 'left' ? 'right' : 'left';
+
     // Create overlay container for the entire component
     const container = createTaggedContainer('overlay');
 
@@ -240,6 +243,8 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
             anchorX: state.anchorX,
             align: state.align
         });
+        // Update tracked align value
+        currentTextAlign = state.align;
     };
 
     const animateDirectionChange = (
@@ -255,7 +260,7 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
             textX: textUtility.textObject.x,
             textY: textUtility.textObject.y,
             anchorX: textUtility.textObject.anchor.x,
-            align: textUtility.textObject.style.align as 'left' | 'right',
+            align: currentTextAlign, // Use tracked value instead of style.align for BitmapText compatibility
         };
 
         const endState = computeGeometryForDirections(nextDirectionX, nextDirectionY);
@@ -301,9 +306,11 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
 
         const targetState = computeGeometryForDirections(dirX, dirY);
         applyGeometryState(targetState);
+        const newAlign = dirX === 'left' ? 'right' : 'left';
         textUtility.updateStyle({
-            align: dirX === 'left' ? 'right' : 'left'
+            align: newAlign
         });
+        currentTextAlign = newAlign;
     };
 
     updateLineGeometry();
@@ -320,7 +327,10 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
 
         // Force text bounds calculation if not yet available
         if (textUtility.textObject.width === 0 || textUtility.textObject.height === 0) {
-            textUtility.textObject.updateText(false); // Force bounds recalculation
+            // Only regular Text has updateText method, BitmapText calculates bounds automatically
+            if (!textUtility.isBitmap && 'updateText' in textUtility.textObject) {
+                (textUtility.textObject as any).updateText(false); // Force bounds recalculation
+            }
         }
 
         // Use actual text bounding box, with fallback only if width is 0 (not yet rendered)
@@ -611,7 +621,10 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
             
             // Force text bounds calculation if not yet available
             if (textUtility.textObject.width === 0 || textUtility.textObject.height === 0) {
-                textUtility.textObject.updateText(false); // Force bounds recalculation
+                // Only regular Text has updateText method, BitmapText calculates bounds automatically
+                if (!textUtility.isBitmap && 'updateText' in textUtility.textObject) {
+                    (textUtility.textObject as any).updateText(false); // Force bounds recalculation
+                }
             }
             
             // Use actual text bounding box, with fallback only if width is 0 (not yet rendered)

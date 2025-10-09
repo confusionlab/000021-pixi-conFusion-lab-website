@@ -19,6 +19,7 @@ import { labelRenderTexture } from '../dev/renderTexturePerformanceMonitor';
 import { getCappedSize, DEFAULT_MAX_RENDER_DIMENSION } from './resolution';
 import type { SceneConfig } from './sceneConfig';
 import { DEFAULT_SCENE_CONFIG } from './sceneConfig';
+import { preloadBitmapFont } from '../pixiGraphicComponents/textUtility';
 
 declare const __DEV__: boolean;
 declare const __BUILD_TIME__: string;
@@ -223,6 +224,11 @@ export class Engine {
 
         // Initialize Pixi graphic context for managing tagged scene content
         this.pixiGraphic = createPixiGraphicContext(this.app);
+
+        // Preload bitmap font for high-performance text rendering
+        preloadBitmapFont().catch(err => {
+            console.warn('⚠️ Bitmap font preload failed, falling back to regular text:', err);
+        });
 
         // Initialize debug system
         this.debugSystem = createDebugSystem();
