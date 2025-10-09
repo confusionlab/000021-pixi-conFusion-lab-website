@@ -521,8 +521,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         // Apply scale
         sprite.scale.set(paragraphConfig.scale);
         
-        // Fully visible immediately
-        sprite.alpha = 1;
+        // Hidden initially - will be shown at animation stage 2
+        sprite.alpha = 0;
+        sprite.visible = false;
         
         // Wait for texture to load to get proper dimensions
         texture.baseTexture.on('loaded', () => {
@@ -583,11 +584,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         });
     };
     
-    // Start animation after a short delay to allow textures to load
-    setTimeout(() => {
-        console.log('📄 Starting paragraph position animation with random timing');
-        startParagraphAnimation();
-    }, 2000);
+    // Note: Paragraph animation is now started in animation stage 2 handler
+    // (previously auto-started after 2 seconds)
     
     // ===== CREATE CURSOR SYSTEM (from cursorScene) =====
     // Circle radius variables
@@ -1072,6 +1070,19 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 duration: 1.0,
                 ease: "power2.inOut"
             });
+            
+            // --- Show Paragraphs ---
+            
+            console.log('📄 Showing paragraphs');
+            paragraphSprites.forEach((sprite) => {
+                sprite.visible = true;
+                sprite.alpha = 1;
+            });
+            
+            // Start paragraph animation if not already started
+            if (paragraphAnimationIntervals.length === 0) {
+                startParagraphAnimation();
+            }
             
             // --- Show and Play Video ---
             
