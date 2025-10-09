@@ -119,8 +119,14 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // ===== CREATE LINK CIRCLES =====
     // Create two LinkCircles (from linkCircleDemoScene)
     // CircleA starts at full size but positioned at furthest edge from cursor
-    const circleA = new LinkCircle(circleAPosition.x, circleAPosition.y, circleARadius, 0xffffff, unlinkThreshold, 'A');
+    const circleA = new LinkCircle(0, 0, circleARadius, 0xffffff, unlinkThreshold, 'A'); // Position at (0,0) relative to parent
     const circleB = new LinkCircle(circleBPosition.x, circleBPosition.y, circleBRadius, 0xffffff, unlinkThreshold, 'B');
+    
+    // Create a parent container for circleA that will be animated
+    const circleAParent = new PIXI.Container();
+    circleAParent.x = circleAPosition.x;
+    circleAParent.y = circleAPosition.y;
+    circleAParent.addChild(circleA);
     
     // Enable interactive mode on circleA and add click handler
     circleA.enableInteractive();
@@ -219,9 +225,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             const angle = Math.PI / 4; // 45 degrees
             const radiusWithPadding = dashState.radius + cornerTextPadding;
             
-            // Calculate position in Pixi space
-            const pixiX = circleA.x + circleA.body.x + radiusWithPadding * Math.cos(angle);
-            const pixiY = circleA.y + circleA.body.y + radiusWithPadding * Math.sin(angle);
+            // Calculate position in Pixi space (account for parent container position)
+            const pixiX = circleAParent.x + circleA.x + circleA.body.x + radiusWithPadding * Math.cos(angle);
+            const pixiY = circleAParent.y + circleA.y + circleA.body.y + radiusWithPadding * Math.sin(angle);
             
             // Convert to viewport coordinates
             const viewportPos = {
@@ -258,9 +264,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             const strokeWidthViewport = 1.5 * pixiToViewportScale;
             dashedCircleElement.setAttribute('stroke-width', strokeWidthViewport.toString());
             
-            // Update position
-            const pixiX = circleA.x + circleA.body.x;
-            const pixiY = circleA.y + circleA.body.y;
+            // Update position (account for parent container position)
+            const pixiX = circleAParent.x + circleA.x + circleA.body.x;
+            const pixiY = circleAParent.y + circleA.y + circleA.body.y;
             
             const viewportPos = {
                 x: (pixiX / app.renderer.width) * window.innerWidth,
@@ -818,22 +824,22 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 const dy = currentMouse.y - circleAPosition.y;
                 const angle = Math.atan2(dy, dx);
                 
-                // Position circleA at the opposite edge (furthest from cursor)
+                // Position circleAParent at the opposite edge (furthest from cursor)
                 const edgeDistance = Math.max(app.renderer.width, app.renderer.height) * 0.7;
                 const startX = circleAPosition.x - Math.cos(angle) * edgeDistance;
                 const startY = circleAPosition.y - Math.sin(angle) * edgeDistance;
                 
-                // Set initial position at the edge
-                circleA.x = startX;
-                circleA.y = startY;
+                // Set initial position of parent at the edge
+                circleAParent.x = startX;
+                circleAParent.y = startY;
                 
-                // Add circleA to the scene now (at 2 second mark)
-                container.addChild(circleA);
+                // Add circleAParent (with circleA as child) to the scene now (at 2 second mark)
+                container.addChild(circleAParent);
                 
                 console.log('🎬 CircleA appearing at edge - starting entrance animation');
                 
-                // Immediately start animation to center
-                gsap.to(circleA, {
+                // Animate the parent container to center (circleA stays at 0,0 relative to parent)
+                gsap.to(circleAParent, {
                     x: circleAPosition.x,
                     y: circleAPosition.y,
                     duration: 4.0,
@@ -892,11 +898,11 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 let clampedTargetX, clampedTargetY;
                 if (targetOffsetDistance > circleAMaxOffset) {
                     const scale = circleAMaxOffset / targetOffsetDistance;
-                    clampedTargetX = circleAPosition.x + targetOffsetX * scale;
-                    clampedTargetY = circleAPosition.y + targetOffsetY * scale;
+                    clampedTargetX = targetOffsetX * scale; // Relative to parent (which is at circleAPosition)
+                    clampedTargetY = targetOffsetY * scale;
                 } else {
-                    clampedTargetX = circleAPosition.x + targetOffsetX;
-                    clampedTargetY = circleAPosition.y + targetOffsetY;
+                    clampedTargetX = targetOffsetX; // Relative to parent
+                    clampedTargetY = targetOffsetY;
                 }
                 
                 // Calculate force towards target position (spring-like)
@@ -915,12 +921,12 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 circleA.x += circleAVelocityX;
                 circleA.y += circleAVelocityY;
             } else {
-                // When not linked, smoothly return to center with physics
+                // When not linked, smoothly return to (0,0) relative to parent with physics
                 const returnForce = 0.05;
                 const damping = 0.9;
                 
-                const returnForceX = (circleAPosition.x - circleA.x) * returnForce;
-                const returnForceY = (circleAPosition.y - circleA.y) * returnForce;
+                const returnForceX = (0 - circleA.x) * returnForce;
+                const returnForceY = (0 - circleA.y) * returnForce;
                 
                 circleAVelocityX += returnForceX;
                 circleAVelocityY += returnForceY;
@@ -955,8 +961,12 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         // --- Stage 1 Only: Dashed Circle & Corner Text Animation ---
         
         // Calculate distance between circleA and circleB
-        const dx = circleB.x - circleA.x;
-        const dy = circleB.y - circleA.y;
+        // Calculate global position of circleA (parent + local position)
+        const circleAGlobalX = circleAParent.x + circleA.x;
+        const circleAGlobalY = circleAParent.y + circleA.y;
+        
+        const dx = circleB.x - circleAGlobalX;
+        const dy = circleB.y - circleAGlobalY;
         const distance = Math.sqrt(dx * dx + dy * dy);
         const isWithinRadius = distance < circleA.radius;
         
@@ -1009,9 +1019,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             } else if (!isWithinRadius && !isLabelVisible) {
                 // Circle B is outside circle A's radius - show label
                 
-                // Determine which quadrant circle B is in relative to circle A
-                const isRight = circleB.x > circleA.x;
-                const isUp = circleB.y < circleA.y;
+                // Determine which quadrant circle B is in relative to circle A (use global position)
+                const isRight = circleB.x > circleAGlobalX;
+                const isUp = circleB.y < circleAGlobalY;
                 
                 // Set label direction based on quadrant to point away from center
                 const targetDirectionX = isRight ? 'right' : 'left';
@@ -1023,7 +1033,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 
                 console.log('🎯 Label toggle ON - Quadrant detection:', {
                     circleBPos: { x: circleB.x, y: circleB.y },
-                    circleAPos: { x: circleA.x, y: circleA.y },
+                    circleAPos: { x: circleAGlobalX, y: circleAGlobalY },
                     labelPos: { x: labelGlobalX, y: labelGlobalY },
                     isRight,
                     isUp,
