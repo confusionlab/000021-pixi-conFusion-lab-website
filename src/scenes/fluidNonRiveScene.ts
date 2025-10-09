@@ -353,15 +353,16 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const paragraphSprites: PIXI.Sprite[] = [];
     
     // Function to get random position within screen bounds (accounting for sprite size and padding)
+    // Note: Anchor is at center (0.5, 0.5), so sprite extends half its size in all directions
     const getRandomPosition = (sprite: PIXI.Sprite) => {
         const padding = paragraphConfig.padding;
-        const spriteWidth = sprite.width;
-        const spriteHeight = sprite.height;
+        const halfWidth = sprite.width / 2;
+        const halfHeight = sprite.height / 2;
         
-        const minX = padding;
-        const maxX = app.renderer.width - spriteWidth - padding;
-        const minY = padding;
-        const maxY = app.renderer.height - spriteHeight - padding;
+        const minX = padding + halfWidth;
+        const maxX = app.renderer.width - padding - halfWidth;
+        const minY = padding + halfHeight;
+        const maxY = app.renderer.height - padding - halfHeight;
         
         return {
             x: minX + Math.random() * (maxX - minX),
