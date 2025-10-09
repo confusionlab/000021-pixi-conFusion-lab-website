@@ -19,7 +19,7 @@ import { labelRenderTexture } from '../dev/renderTexturePerformanceMonitor';
 import { getCappedSize, DEFAULT_MAX_RENDER_DIMENSION } from './resolution';
 import type { SceneConfig } from './sceneConfig';
 import { DEFAULT_SCENE_CONFIG } from './sceneConfig';
-import { preloadBitmapFont } from '../pixiGraphicComponents/textUtility';
+import { preloadBitmapFont, getTextRenderingStatus } from '../pixiGraphicComponents/textUtility';
 
 declare const __DEV__: boolean;
 declare const __BUILD_TIME__: string;
@@ -225,11 +225,6 @@ export class Engine {
         // Initialize Pixi graphic context for managing tagged scene content
         this.pixiGraphic = createPixiGraphicContext(this.app);
 
-        // Preload bitmap font for high-performance text rendering
-        preloadBitmapFont().catch(err => {
-            console.warn('⚠️ Bitmap font preload failed, falling back to regular text:', err);
-        });
-
         // Initialize debug system
         this.debugSystem = createDebugSystem();
 
@@ -253,89 +248,24 @@ export class Engine {
             initializeInputManager(this.app, this.inputManager, null as any, null as any, null as any, null as any);
         }
 
-        // Create unified scene-level Pixi container (per-scene)
-        try {
-            const createScene = (config.createScenePixiContainer as any);
-            console.log('🎬 createScenePixiContainer type:', typeof createScene);
-            console.log('🎬 createScenePixiContainer value:', createScene);
-            if (typeof createScene === 'function') {
-                console.log('🎬 Calling createScene function...');
-                const sceneContainer = createScene(this.app, this.inputManager, this);
-                setSceneContainer(this.pixiGraphic, sceneContainer);
-
-                // Attach scene container to app stage at bottom z-index
-                this.app.stage.addChild(sceneContainer);
-                sceneContainer.zIndex = -1000; // Bottom layer
-                sceneContainer.x = 0;
-                sceneContainer.y = 0;
-                console.log('🎬 Scene container attached to app stage at z-index:', sceneContainer.zIndex);
-            } else {
-                console.log('🎬 No createScenePixiContainer provided - using empty container');
-                // Create custom class for better dev tools visibility
-                class EmptySceneContainer extends PIXI.Container {
-                    constructor() {
-                        super();
-                        this.name = 'Empty Scene Container';
-                    }
-                }
-                const emptyContainer = new EmptySceneContainer();
-                setSceneContainer(this.pixiGraphic, emptyContainer);
-                this.app.stage.addChild(emptyContainer);
-                emptyContainer.zIndex = -1000; // Bottom layer
-                emptyContainer.x = 0;
-                emptyContainer.y = 0;
-            }
-        } catch (error) {
-            console.error('🎬 Error creating scene container:', error);
-            // Create custom class for better dev tools visibility
-            class FallbackSceneContainer extends PIXI.Container {
-                constructor() {
-                    super();
-                    this.name = 'Fallback Scene Container';
-                }
-            }
-            const fallbackContainer = new FallbackSceneContainer();
-            setSceneContainer(this.pixiGraphic, fallbackContainer);
-            this.app.stage.addChild(fallbackContainer);
-            fallbackContainer.zIndex = -1000; // Bottom layer
-            fallbackContainer.x = 0;
-            fallbackContainer.y = 0;
-        }
+        // Preload bitmap font BEFORE scene creation (critical!)
+        // Scene creation must wait for font to be available
+        console.log('⏳ Loading bitmap font before scene creation...');
+        preloadBitmapFont().then(() => {
+            console.log('✅ Bitmap font loaded - proceeding with scene creation');
+            this.initializeScene(config);
+        }).catch(err => {
+            console.error('❌ Bitmap font preload failed:', err);
+            console.error('⚠️ Attempting scene creation without bitmap font (will fail if text is used)');
+            // Still try to create scene - it will fail if text is used, but that's clear feedback
+            this.initializeScene(config);
+        });
 
         // Build modular pipeline matching the original ordering
         this.pipeline = new RenderPipeline(this.app);
 
-        // Pipeline reference will be set in initializePerformanceMonitor after async loading
-
-        // Do initial render of scene container to populate Pixi render textures
-        console.log('🎬 About to render scene to textures...');
-        renderSceneToTextures(this.app, this.pixiGraphic);
-        console.log('🎬 Scene rendered to textures');
-
-        // Register textures with pipeline (combined if Rive is enabled, otherwise direct Pixi textures)
-        if (this.enableRive && this.mainCombine && this.shadingCombine && this.blurMapCombine) {
-            // Initialize the combined content and register with pipeline
-            this.updateCombinedContent();
-            this.pipeline.registerResource('rtMainCombined', this.mainCombine.rtCombined);
-
-            // Register combined textures for shading and blurmap (following same pattern as rtMain)
-            this.updateShadingCombinedContent();
-            this.updateBlurMapCombinedContent();
-            this.pipeline.registerResource('rtShadingCombined', this.shadingCombine.rtCombined);
-            this.pipeline.registerResource('rtBlurMapCombined', this.blurMapCombine.rtCombined);
-        } else {
-            // Use Pixi textures directly without combining
-            this.pipeline.registerResource('rtMainCombined', this.pixiGraphic.rtMainPixi);
-            this.pipeline.registerResource('rtShadingCombined', this.pixiGraphic.rtShadingPixi);
-            this.pipeline.registerResource('rtBlurMapCombined', this.pixiGraphic.rtBlurMapPixi);
-        }
-        // Register Pixi blurmap source texture produced by the scene
-        this.pipeline.registerResource('rtBlurMapPixi', this.pixiGraphic.rtBlurMapPixi);
-        // Register Pixi overlay source texture produced by the scene
-        this.pipeline.registerResource('rtOverlayPixi', this.pixiGraphic.rtOverlayPixi);
-
-        // Note: Individual Rive render textures are no longer registered for debugging
-        // Only the combined versions (Pixi + Rive) are used for cleaner debugging
+        // Note: Scene creation and texture registration moved to initializeScene()
+        // which is called after bitmap font loads
 
         // Passes: shading blur (in-place on rtShading)
         const shadingPost = createShadingPostAdapter('shadingPost', 'rtShadingCombined', {
@@ -418,8 +348,8 @@ export class Engine {
         });
         this.pipeline.addPass(compositePass);
 
-        // Initialize all passes once
-        this.pipeline.createAll();
+        // Note: Pipeline initialization (createAll) moved to initializeScene()
+        // Must happen AFTER resources are registered
 
         // Initialize resize management system
         initializeResizeManager(this.app, this.resizeManager, () => this.handleResize());
@@ -491,7 +421,8 @@ export class Engine {
                     console.log(`🎬 Animation stage decremented to: ${newStage}`);
                 }
             });
-            refreshDebugTextures(this.app, this.debugSystem, this.pixiGraphic, this.mainCombine, this.shadingCombine, this.blurMapCombine, this.riveCanvasManager, this.pipeline);
+            // Note: refreshDebugTextures moved to initializeScene()
+            // Must happen AFTER pipeline is fully initialized
         }
 
         // Create overlay sprite for both dev and production modes
@@ -573,9 +504,107 @@ export class Engine {
         // Expose engine globally for development tools only
         if (__DEV__) {
             (window as any).pixiRiveEngine = this;
+            // Expose text rendering status checker
+            (window as any).checkTextStatus = getTextRenderingStatus;
+            console.log('💡 Debug tip: Type checkTextStatus() in console to verify bitmap font status');
         }
     }
 
+
+    /**
+     * Initialize scene after bitmap font is loaded.
+     * This must be called after preloadBitmapFont() completes.
+     */
+    private initializeScene(config: SceneConfig): void {
+        // Create unified scene-level Pixi container (per-scene)
+        try {
+            const createScene = (config.createScenePixiContainer as any);
+            console.log('🎬 createScenePixiContainer type:', typeof createScene);
+            console.log('🎬 createScenePixiContainer value:', createScene);
+            if (typeof createScene === 'function') {
+                console.log('🎬 Calling createScene function...');
+                const sceneContainer = createScene(this.app, this.inputManager, this);
+                setSceneContainer(this.pixiGraphic, sceneContainer);
+
+                // Attach scene container to app stage at bottom z-index
+                this.app.stage.addChild(sceneContainer);
+                sceneContainer.zIndex = -1000; // Bottom layer
+                sceneContainer.x = 0;
+                sceneContainer.y = 0;
+                console.log('🎬 Scene container attached to app stage at z-index:', sceneContainer.zIndex);
+            } else {
+                console.log('🎬 No createScenePixiContainer provided - using empty container');
+                // Create custom class for better dev tools visibility
+                class EmptySceneContainer extends PIXI.Container {
+                    constructor() {
+                        super();
+                        this.name = 'Empty Scene Container';
+                    }
+                }
+                const emptyContainer = new EmptySceneContainer();
+                setSceneContainer(this.pixiGraphic, emptyContainer);
+                this.app.stage.addChild(emptyContainer);
+                emptyContainer.zIndex = -1000; // Bottom layer
+                emptyContainer.x = 0;
+                emptyContainer.y = 0;
+            }
+        } catch (error) {
+            console.error('🎬 Error creating scene container:', error);
+            // Create custom class for better dev tools visibility
+            class FallbackSceneContainer extends PIXI.Container {
+                constructor() {
+                    super();
+                    this.name = 'Fallback Scene Container';
+                }
+            }
+            const fallbackContainer = new FallbackSceneContainer();
+            setSceneContainer(this.pixiGraphic, fallbackContainer);
+            this.app.stage.addChild(fallbackContainer);
+            fallbackContainer.zIndex = -1000; // Bottom layer
+            fallbackContainer.x = 0;
+            fallbackContainer.y = 0;
+        }
+
+        // Do initial render of scene container to populate Pixi render textures
+        console.log('🎬 About to render scene to textures...');
+        renderSceneToTextures(this.app, this.pixiGraphic);
+        console.log('🎬 Scene rendered to textures');
+
+        // Register textures with pipeline (combined if Rive is enabled, otherwise direct Pixi textures)
+        if (this.enableRive && this.mainCombine && this.shadingCombine && this.blurMapCombine) {
+            // Initialize the combined content and register with pipeline
+            this.updateCombinedContent();
+            this.pipeline!.registerResource('rtMainCombined', this.mainCombine.rtCombined);
+
+            // Register combined textures for shading and blurmap (following same pattern as rtMain)
+            this.updateShadingCombinedContent();
+            this.updateBlurMapCombinedContent();
+            this.pipeline!.registerResource('rtShadingCombined', this.shadingCombine.rtCombined);
+            this.pipeline!.registerResource('rtBlurMapCombined', this.blurMapCombine.rtCombined);
+        } else {
+            // Use Pixi textures directly without combining
+            this.pipeline!.registerResource('rtMainCombined', this.pixiGraphic.rtMainPixi);
+            this.pipeline!.registerResource('rtShadingCombined', this.pixiGraphic.rtShadingPixi);
+            this.pipeline!.registerResource('rtBlurMapCombined', this.pixiGraphic.rtBlurMapPixi);
+        }
+        // Register Pixi blurmap source texture produced by the scene
+        this.pipeline!.registerResource('rtBlurMapPixi', this.pixiGraphic.rtBlurMapPixi);
+        // Register Pixi overlay source texture produced by the scene
+        this.pipeline!.registerResource('rtOverlayPixi', this.pixiGraphic.rtOverlayPixi);
+
+        // Now that all resources are registered, initialize all pipeline passes
+        console.log('🎬 Initializing pipeline passes...');
+        this.pipeline!.createAll();
+        console.log('🎬 Pipeline passes initialized');
+
+        // Refresh debug textures now that pipeline is fully initialized
+        if (__DEV__) {
+            refreshDebugTextures(this.app, this.debugSystem, this.pixiGraphic, this.mainCombine, this.shadingCombine, this.blurMapCombine, this.riveCanvasManager, this.pipeline);
+            console.log('🎬 Debug textures refreshed');
+        }
+
+        console.log('🎬 Scene initialization complete');
+    }
 
     private startAnimationLoop(): void {
         const tick = () => {

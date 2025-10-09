@@ -6,6 +6,7 @@ import { createTaggedContainer, type SceneContainer } from '../rt/rtPixiGraphic'
 import type { InputManagerContext } from '../pipeline/inputManager';
 import * as PIXI from 'pixi.js';
 import { createVideoSprite, type VideoSpriteInstance } from '../pixiGraphicComponents/videoSprite';
+import { createText } from '../pixiGraphicComponents/textUtility';
 
 declare const __DEV__: boolean;
 
@@ -67,19 +68,16 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         bg.endFill();
         button.addChild(bg);
         
-        const label = new PIXI.Text(text, {
-            fontFamily: 'Arial',
+        const labelText = createText({
+            text,
             fontSize: 16,
             fill: 0xffffff,
-            letterSpacing: 0,
-            lineJoin: 'round',
-            miterLimit: 2,
+            x: 90,
+            y: 20,
+            anchorX: 0.5,
+            anchorY: 0.5,
         });
-        label.resolution = Math.max(2, (window.devicePixelRatio || 1) * 2);
-        label.x = Math.round(90);
-        label.y = Math.round(20);
-        label.anchor.set(0.5);
-        button.addChild(label);
+        button.addChild(labelText.container);
         
         // Hover effects
         button.on('pointerover', () => {
@@ -146,22 +144,17 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     container.addChild(controlsContainer);
     
     // ===== INFO TEXT =====
-    const infoContainer = createTaggedContainer('overlay');
-    const infoText = new PIXI.Text('Video Test Scene\nVideo flows through rtMainPixi → pipeline', {
-        fontFamily: 'Arial',
+    const infoText = createText({
+        text: 'Video Test Scene\nVideo flows through rtMainPixi → pipeline',
         fontSize: 14,
         fill: 0xffffff,
-        align: 'right',
-        letterSpacing: 0,
-        lineJoin: 'round',
-        miterLimit: 2,
+        x: app.renderer.width - 20,
+        y: 20,
+        anchorX: 1,
+        anchorY: 0,
+        name: 'overlay'
     });
-    infoText.resolution = Math.max(2, (window.devicePixelRatio || 1) * 2);
-    infoText.x = Math.round(app.renderer.width - 20);
-    infoText.y = Math.round(20);
-    infoText.anchor.set(1, 0);
-    infoContainer.addChild(infoText);
-    container.addChild(infoContainer);
+    container.addChild(infoText.container);
     
     return container;
 }
