@@ -1,8 +1,10 @@
 import { gsap } from 'gsap';
 import { createTaggedContainer, createTaggedGraphics, type SceneContainer } from '../rt/rtPixiGraphic';
-import { createText, type TextUtilityInstance, type TextUtilityConfig } from './textUtility';
+import type { HtmlOverlayManagerContext } from '../pipeline/htmlOverlayManager';
 
 export interface LinedLabelConfig {
+    // HTML overlay manager for crisp text rendering
+    htmlOverlayManager: HtmlOverlayManagerContext;
     x: number;
     y: number;
     text: string;
@@ -22,7 +24,10 @@ export interface LinedLabelConfig {
     autoDirection?: boolean;  // Automatically flip direction if label goes off-screen
     rendererWidth?: number;   // Renderer width for bounds checking (required if autoDirection)
     rendererHeight?: number;  // Renderer height for bounds checking (required if autoDirection)
-    textConfig?: Partial<Omit<TextUtilityConfig, 'text' | 'x' | 'y' | 'name'>>;
+    // Text styling
+    fontSize?: number;
+    fontFamily?: string;
+    textColor?: string;
 }
 
 export interface LinedLabelToggleOptions {
@@ -42,7 +47,7 @@ export interface LinedLabelDirectionOptions {
 
 export interface LinedLabelInstance {
     container: SceneContainer;
-    textUtility: TextUtilityInstance;
+    textElement: HTMLElement;  // Changed from textUtility to textElement
     updatePosition: (x: number, y: number) => void;
     updateText: (newText: string) => void;
     updateAutoDirection: (labelGlobalX: number, labelGlobalY: number) => void;
@@ -68,6 +73,7 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
         x,
         y,
         text,
+        htmlOverlayManager,
         lineColor = 0x000000,
         lineWidth = 2,
         lineAlpha = 1.0,
@@ -80,7 +86,9 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
         autoDirection = false,
         rendererWidth,
         rendererHeight,
-        textConfig = {}
+        fontSize = 16,
+        fontFamily = 'IBMPlexMono-Regular-smallsubset, monospace',
+        textColor = '#000000'
     } = config;
 
     // offset2Y is always 0 (horizontal line only)
@@ -169,32 +177,71 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
     // Add line graphics to container
     container.addChild(lineGraphics);
 
-    // Determine text alignment based on horizontal direction
-    // Text on left → right aligned (1.0), text on right → left aligned (0.0)
-    const textAnchorX = directionX === 'left' ? 1.0 : 0.0;
+    // Create HTML text element (full resolution, crisp)
+    const textElement = document.createElement('div');
+    textElement.textContent = text;
+    textElement.style.position = 'absolute';
+    textElement.style.fontFamily = fontFamily;
+    textElement.style.fontSize = `${fontSize}px`;
+    textElement.style.color = textColor;
+    textElement.style.pointerEvents = 'none';
+    textElement.style.whiteSpace = 'nowrap';
+    textElement.style.opacity = '1';
+    textElement.style.transformOrigin = 'center center';
+    
+    // Set initial text alignment based on direction
     const textAlign = directionX === 'left' ? 'right' : 'left';
+    textElement.style.textAlign = textAlign;
+    
+    htmlOverlayManager.overlayElement.appendChild(textElement);
+    
+    // Helper to convert local container coords to viewport coords
+    const localToViewport = (localX: number, localY: number) => {
+        const globalPixiX = container.x + localX;
+        const globalPixiY = container.y + localY;
+        
+        return {
+            x: (globalPixiX / htmlOverlayManager.app.renderer.width) * window.innerWidth,
+            y: (globalPixiY / htmlOverlayManager.app.renderer.height) * window.innerHeight
+        };
+    };
+    
+    // Helper to get text dimensions (approximate for unrendered text)
+    const getTextDimensions = () => {
+        const measuredWidth = textElement.offsetWidth > 0 ? textElement.offsetWidth : text.length * (fontSize * 0.6);
+        const measuredHeight = textElement.offsetHeight > 0 ? textElement.offsetHeight : fontSize * 1.2;
+        return { width: measuredWidth, height: measuredHeight };
+    };
     
     // Calculate text position with offset applied
-    const textX = line2EndX + (textOffsetX * signX);
+    let textLocalX = line2EndX + (textOffsetX * signX);
+    let textLocalY = line2EndY;
     
-    // Create text at the end of the line with offset
-    const textUtility = createText({
-        text,
-        fontSize: 16,
-        fontFamily: 'IBMPlexMono-Regular-smallsubset, monospace',
-        fill: lineColor,
-        ...textConfig,
-        // These values should not be overridden
-        x: textX,
-        y: line2EndY,
-        anchorX: textAnchorX, // Align based on direction (left=1.0, right=0.0)
-        anchorY: 0.5, // Center vertically
-        align: textAlign, // Text alignment within box
-        name: 'overlay' // Ensure it's tagged for overlay
-    });
-
-    // Add text to container
-    container.addChild(textUtility.container);
+    // Function to update HTML text position and alignment
+    const updateTextPosition = () => {
+        const viewportPos = localToViewport(textLocalX, textLocalY);
+        const dimensions = getTextDimensions();
+        
+        // Adjust position based on text alignment (anchor simulation)
+        let adjustedX = viewportPos.x;
+        let adjustedY = viewportPos.y;
+        
+        // Horizontal alignment (simulate anchorX)
+        if (directionX === 'left') {
+            // Text on left, anchor right (text extends left from point)
+            adjustedX = viewportPos.x - dimensions.width;
+        }
+        // For 'right', anchor left (text extends right from point) - no adjustment needed
+        
+        // Vertical alignment (simulate anchorY 0.5 - center)
+        adjustedY = viewportPos.y - (dimensions.height / 2);
+        
+        textElement.style.left = `${adjustedX}px`;
+        textElement.style.top = `${adjustedY}px`;
+    };
+    
+    // Initial position update
+    updateTextPosition();
 
     // Position the entire container
     container.x = x;
@@ -204,10 +251,13 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
     const updatePosition = (newX: number, newY: number) => {
         container.x = newX;
         container.y = newY;
+        // Update HTML text position when container moves
+        updateTextPosition();
     };
 
     const updateText = (newText: string) => {
-        textUtility.updateText(newText);
+        textElement.textContent = newText;
+        updateTextPosition();
     };
 
     const computeGeometryForDirections = (dirX: 'left' | 'right', dirY: 'up' | 'down'): GeometryState => {
@@ -237,14 +287,16 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
         line1EndY = state.line1EndY;
         line2EndX = state.line2EndX;
         line2EndY = state.line2EndY;
+        textLocalX = state.textX;
+        textLocalY = state.textY;
         renderLines();
-        textUtility.updatePosition(state.textX, state.textY);
-        textUtility.updateStyle({
-            anchorX: state.anchorX,
-            align: state.align
-        });
-        // Update tracked align value
+        
+        // Update HTML text alignment
+        textElement.style.textAlign = state.align;
         currentTextAlign = state.align;
+        
+        // Update HTML text position
+        updateTextPosition();
     };
 
     const animateDirectionChange = (
@@ -257,10 +309,10 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
             line1EndY,
             line2EndX,
             line2EndY,
-            textX: textUtility.textObject.x,
-            textY: textUtility.textObject.y,
-            anchorX: textUtility.textObject.anchor.x,
-            align: currentTextAlign, // Use tracked value instead of style.align for BitmapText compatibility
+            textX: textLocalX,
+            textY: textLocalY,
+            anchorX: directionX === 'left' ? 1.0 : 0.0,
+            align: currentTextAlign,
         };
 
         const endState = computeGeometryForDirections(nextDirectionX, nextDirectionY);
@@ -284,12 +336,15 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
                 line1EndY = tweenTarget.line1EndY;
                 line2EndX = tweenTarget.line2EndX;
                 line2EndY = tweenTarget.line2EndY;
-                // Update text position and style
-                textUtility.updatePosition(tweenTarget.textX, tweenTarget.textY);
-                textUtility.updateStyle({
-                    anchorX: tweenTarget.anchorX,
-                    align: tweenTarget.align
-                });
+                textLocalX = tweenTarget.textX;
+                textLocalY = tweenTarget.textY;
+                
+                // Update HTML text alignment
+                textElement.style.textAlign = tweenTarget.align;
+                
+                // Update HTML text position
+                updateTextPosition();
+                
                 // Render with updated geometry - this can run concurrently with visibility animation
                 renderLines();
             },
@@ -307,9 +362,7 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
         const targetState = computeGeometryForDirections(dirX, dirY);
         applyGeometryState(targetState);
         const newAlign = dirX === 'left' ? 'right' : 'left';
-        textUtility.updateStyle({
-            align: newAlign
-        });
+        textElement.style.textAlign = newAlign;
         currentTextAlign = newAlign;
     };
 
@@ -325,21 +378,10 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
         const globalX = labelGlobalX;
         const globalY = labelGlobalY;
 
-        // Force text bounds calculation if not yet available
-        if (textUtility.textObject.width === 0 || textUtility.textObject.height === 0) {
-            // Only regular Text has updateText method, BitmapText calculates bounds automatically
-            if (!textUtility.isBitmap && 'updateText' in textUtility.textObject) {
-                (textUtility.textObject as any).updateText(false); // Force bounds recalculation
-            }
-        }
-
-        // Use actual text bounding box, with fallback only if width is 0 (not yet rendered)
-        const measuredTextWidth = textUtility.textObject.width > 0 
-            ? textUtility.textObject.width 
-            : text.length * 8; // Fallback for unrendered text
-        const measuredTextHeight = textUtility.textObject.height > 0 
-            ? textUtility.textObject.height 
-            : 20; // Fallback for unrendered text
+        // Get HTML text dimensions
+        const textDimensions = getTextDimensions();
+        const measuredTextWidth = textDimensions.width;
+        const measuredTextHeight = textDimensions.height;
         const horizontalPadding = Math.max(12, textOffsetX * 0.5);
         const verticalPadding = 16;
 
@@ -441,10 +483,9 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
             isCurrentlyVisible = visible;
             lineTrim.first = visible ? 1 : 0;
             lineTrim.second = visible ? 1 : 0;
-            textUtility.textObject.alpha = visible ? 1 : 0;
+            textElement.style.opacity = visible ? '1' : '0';
             lineGraphics.alpha = visible ? 1 : 0;
             lineGraphics.visible = visible;
-            textUtility.textObject.visible = visible;
             renderLines();
             if (autoDirection && rendererWidth !== undefined && rendererHeight !== undefined) {
                 const gp = (container as any).getGlobalPosition ? (container as any).getGlobalPosition() : { x: container.x, y: container.y };
@@ -466,12 +507,11 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
 
         if (visible) {
             lineGraphics.visible = true;
-            textUtility.textObject.visible = true;
             lineGraphics.alpha = 1;
             
             // Don't reset lineTrim - animate from current state for smooth interruption
             // Only set initial alpha for text
-            const currentTextAlpha = textUtility.textObject.alpha;
+            const currentTextAlpha = parseFloat(textElement.style.opacity || '1');
             
             renderLines();
 
@@ -513,28 +553,35 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
             
             // Fade in text if not already visible
             if (currentTextAlpha < 1) {
-                animationTimeline.to(textUtility.textObject, {
+                const opacityTarget = { value: currentTextAlpha };
+                animationTimeline.to(opacityTarget, {
                     duration: textDuration,
-                    alpha: 1,
+                    value: 1,
                     ease: 'power1.inOut',
+                    onUpdate: () => {
+                        textElement.style.opacity = opacityTarget.value.toString();
+                    }
                 }, '-=0.1');
             }
         } else {
             animationTimeline = gsap.timeline({
                 onComplete: () => {
                     lineGraphics.visible = false;
-                    textUtility.textObject.visible = false;
                 },
             });
 
-            const currentTextAlpha = textUtility.textObject.alpha;
+            const currentTextAlpha = parseFloat(textElement.style.opacity || '1');
             
             // Fade out text if visible (shorter duration, linear)
             if (currentTextAlpha > 0) {
-                animationTimeline.to(textUtility.textObject, {
+                const opacityTarget = { value: currentTextAlpha };
+                animationTimeline.to(opacityTarget, {
                     duration: hideTextDuration * currentTextAlpha,
-                    alpha: 0,
+                    value: 0,
                     ease: 'none', // Linear fade out
+                    onUpdate: () => {
+                        textElement.style.opacity = opacityTarget.value.toString();
+                    }
                 });
             }
             
@@ -619,29 +666,18 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
             const globalX = providedGlobalX ?? container.x;
             const globalY = providedGlobalY ?? container.y;
             
-            // Force text bounds calculation if not yet available
-            if (textUtility.textObject.width === 0 || textUtility.textObject.height === 0) {
-                // Only regular Text has updateText method, BitmapText calculates bounds automatically
-                if (!textUtility.isBitmap && 'updateText' in textUtility.textObject) {
-                    (textUtility.textObject as any).updateText(false); // Force bounds recalculation
-                }
-            }
-            
-            // Use actual text bounding box, with fallback only if width is 0 (not yet rendered)
-            const measuredTextWidth = textUtility.textObject.width > 0 
-                ? textUtility.textObject.width 
-                : text.length * 8; // Fallback for unrendered text
-            const measuredTextHeight = textUtility.textObject.height > 0 
-                ? textUtility.textObject.height 
-                : 20; // Fallback for unrendered text
+            // Get HTML text dimensions
+            const textDimensions = getTextDimensions();
+            const measuredTextWidth = textDimensions.width;
+            const measuredTextHeight = textDimensions.height;
             const horizontalPadding = Math.max(12, textOffsetX * 0.5);
             const verticalPadding = 16;
             
             console.log('📍 Container position and constraints:', {
                 globalX,
                 globalY,
-                actualTextWidth: textUtility.textObject.width,
-                actualTextHeight: textUtility.textObject.height,
+                actualTextWidth: textElement.offsetWidth,
+                actualTextHeight: textElement.offsetHeight,
                 measuredTextWidth,
                 measuredTextHeight,
                 rendererWidth,
@@ -717,14 +753,14 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
     const destroy = () => {
         animationTimeline?.kill();
         lineGeometryTween?.kill();
-        textUtility.destroy();
+        textElement.remove();
         lineGraphics.destroy();
         container.destroy();
     };
 
     return {
         container,
-        textUtility,
+        textElement,
         updatePosition,
         updateText,
         updateAutoDirection,

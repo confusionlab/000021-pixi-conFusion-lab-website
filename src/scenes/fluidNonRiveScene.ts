@@ -273,6 +273,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // ===== CREATE LINED LABEL =====
     // Create a lined label pointing to the center of the overlay circle
     const linedLabel = createLinedLabel({
+        htmlOverlayManager: htmlOverlay,  // Pass HTML overlay manager for crisp text
         x: 0,  // Position to the right of center
         y: 0,    // At vertical center
         text: 'add some confusion',
@@ -285,11 +286,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         lineColor: 0x000000,
         lineWidth: 1,
         lineAlpha: 1.0,
-        textConfig: {
-            fontSize: 16,
-            fontFamily: 'IBMPlexMono-Regular-smallsubset, monospace',
-            fill: 0x000000
-        }
+        fontSize: 16,
+        fontFamily: 'IBMPlexMono-Regular-smallsubset, monospace',
+        textColor: '#000000'
     });
     
     // Add the lined label to the overlay container
