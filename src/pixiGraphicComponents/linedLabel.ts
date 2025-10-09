@@ -1,6 +1,6 @@
 import { gsap } from 'gsap';
 import { createTaggedContainer, type SceneContainer } from '../rt/rtPixiGraphic';
-import type { HtmlOverlayManagerContext } from '../pipeline/htmlOverlayManager';
+import { queueOverlayUpdate, type HtmlOverlayManagerContext } from '../pipeline/htmlOverlayManager';
 
 export interface LinedLabelConfig {
     // HTML overlay manager for crisp text rendering
@@ -155,40 +155,42 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
         align: 'left' | 'right';
     };
 
-    // Helper to update SVG path and position
+    // Helper to update SVG path and position (queued for sync with Pixi)
     const updateLinesPath = () => {
-        // Scale path coordinates from Pixi space to viewport space
-        const pixiToViewportScale = window.innerWidth / htmlOverlayManager.app.renderer.width;
-        
-        const line1EndXViewport = line1EndX * pixiToViewportScale;
-        const line1EndYViewport = line1EndY * pixiToViewportScale;
-        const line2EndXViewport = line2EndX * pixiToViewportScale;
-        const line2EndYViewport = line2EndY * pixiToViewportScale;
-        
-        // Build SVG path with viewport coordinates
-        const pathData = `M 0,0 L ${line1EndXViewport},${line1EndYViewport} L ${line2EndXViewport},${line2EndYViewport}`;
-        linesPath.setAttribute('d', pathData);
-        
-        // Calculate total path length for trim animation
-        const pathLength = linesPath.getTotalLength();
-        
-        // Apply trim using stroke-dasharray and stroke-dashoffset
-        const visibleLength = pathLength * lineTrim.progress;
-        linesPath.setAttribute('stroke-dasharray', pathLength.toString());
-        linesPath.setAttribute('stroke-dashoffset', (pathLength - visibleLength).toString());
-        
-        // Update SVG position to match container in viewport space
-        const viewportPos = {
-            x: (container.x / htmlOverlayManager.app.renderer.width) * window.innerWidth,
-            y: (container.y / htmlOverlayManager.app.renderer.height) * window.innerHeight
-        };
-        
-        linesSvg.style.left = `${viewportPos.x}px`;
-        linesSvg.style.top = `${viewportPos.y}px`;
-        
-        // Also scale stroke width to viewport space for consistent visual appearance
-        const strokeWidthViewport = lineWidth * pixiToViewportScale;
-        linesPath.setAttribute('stroke-width', strokeWidthViewport.toString());
+        queueOverlayUpdate(htmlOverlayManager, () => {
+            // Scale path coordinates from Pixi space to viewport space
+            const pixiToViewportScale = window.innerWidth / htmlOverlayManager.app.renderer.width;
+            
+            const line1EndXViewport = line1EndX * pixiToViewportScale;
+            const line1EndYViewport = line1EndY * pixiToViewportScale;
+            const line2EndXViewport = line2EndX * pixiToViewportScale;
+            const line2EndYViewport = line2EndY * pixiToViewportScale;
+            
+            // Build SVG path with viewport coordinates
+            const pathData = `M 0,0 L ${line1EndXViewport},${line1EndYViewport} L ${line2EndXViewport},${line2EndYViewport}`;
+            linesPath.setAttribute('d', pathData);
+            
+            // Calculate total path length for trim animation
+            const pathLength = linesPath.getTotalLength();
+            
+            // Apply trim using stroke-dasharray and stroke-dashoffset
+            const visibleLength = pathLength * lineTrim.progress;
+            linesPath.setAttribute('stroke-dasharray', pathLength.toString());
+            linesPath.setAttribute('stroke-dashoffset', (pathLength - visibleLength).toString());
+            
+            // Update SVG position to match container in viewport space
+            const viewportPos = {
+                x: (container.x / htmlOverlayManager.app.renderer.width) * window.innerWidth,
+                y: (container.y / htmlOverlayManager.app.renderer.height) * window.innerHeight
+            };
+            
+            linesSvg.style.left = `${viewportPos.x}px`;
+            linesSvg.style.top = `${viewportPos.y}px`;
+            
+            // Also scale stroke width to viewport space for consistent visual appearance
+            const strokeWidthViewport = lineWidth * pixiToViewportScale;
+            linesPath.setAttribute('stroke-width', strokeWidthViewport.toString());
+        });
     };
     
     // Initial path update
@@ -234,27 +236,29 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
     let textLocalX = line2EndX + (textOffsetX * signX);
     let textLocalY = line2EndY;
     
-    // Function to update HTML text position and alignment
+    // Function to update HTML text position and alignment (queued for sync with Pixi)
     const updateTextPosition = () => {
-        const viewportPos = localToViewport(textLocalX, textLocalY);
-        const dimensions = getTextDimensions();
-        
-        // Adjust position based on text alignment (anchor simulation)
-        let adjustedX = viewportPos.x;
-        let adjustedY = viewportPos.y;
-        
-        // Horizontal alignment (simulate anchorX)
-        if (directionX === 'left') {
-            // Text on left, anchor right (text extends left from point)
-            adjustedX = viewportPos.x - dimensions.width;
-        }
-        // For 'right', anchor left (text extends right from point) - no adjustment needed
-        
-        // Vertical alignment (simulate anchorY 0.5 - center)
-        adjustedY = viewportPos.y - (dimensions.height / 2);
-        
-        textElement.style.left = `${adjustedX}px`;
-        textElement.style.top = `${adjustedY}px`;
+        queueOverlayUpdate(htmlOverlayManager, () => {
+            const viewportPos = localToViewport(textLocalX, textLocalY);
+            const dimensions = getTextDimensions();
+            
+            // Adjust position based on text alignment (anchor simulation)
+            let adjustedX = viewportPos.x;
+            let adjustedY = viewportPos.y;
+            
+            // Horizontal alignment (simulate anchorX)
+            if (directionX === 'left') {
+                // Text on left, anchor right (text extends left from point)
+                adjustedX = viewportPos.x - dimensions.width;
+            }
+            // For 'right', anchor left (text extends right from point) - no adjustment needed
+            
+            // Vertical alignment (simulate anchorY 0.5 - center)
+            adjustedY = viewportPos.y - (dimensions.height / 2);
+            
+            textElement.style.left = `${adjustedX}px`;
+            textElement.style.top = `${adjustedY}px`;
+        });
     };
     
     // Initial position update

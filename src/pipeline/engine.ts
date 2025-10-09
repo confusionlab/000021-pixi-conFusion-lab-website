@@ -20,7 +20,7 @@ import { getCappedSize, DEFAULT_MAX_RENDER_DIMENSION } from './resolution';
 import type { SceneConfig } from './sceneConfig';
 import { DEFAULT_SCENE_CONFIG } from './sceneConfig';
 import { FontManager } from './font';
-import { createHtmlOverlayManager, updateHtmlOverlayScale, cleanupHtmlOverlayManager, type HtmlOverlayManagerContext } from './htmlOverlayManager';
+import { createHtmlOverlayManager, updateHtmlOverlayScale, cleanupHtmlOverlayManager, flushOverlayUpdates, type HtmlOverlayManagerContext } from './htmlOverlayManager';
 
 declare const __DEV__: boolean;
 declare const __BUILD_TIME__: string;
@@ -611,8 +611,13 @@ export class Engine {
 
             // Render scene-provided layers
             renderSceneToTextures(this.app, this.pixiGraphic);
-            // Update scene mouse tracking
+            // Update scene mouse tracking (queues HTML overlay updates)
             this.updateSceneMouseTracking();
+            
+            // Flush HTML overlay updates RIGHT AFTER scene renders, before post-processing
+            // This ensures HTML updates apply in the same frame as the scene geometry
+            flushOverlayUpdates(this.htmlOverlayManager);
+            
             // Update combined content (only if Rive is enabled)
             if (this.enableRive) {
                 this.updateCombinedContent();

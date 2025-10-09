@@ -11,6 +11,7 @@ export interface HtmlOverlayManagerContext {
     overlayElement: HTMLDivElement;
     app: PIXI.Application;
     resolutionScale: number; // Current resolution scale (e.g., 0.5 when capped from 2160 to 1080)
+    pendingUpdates: Array<() => void>; // Queue of pending DOM updates to sync with Pixi render
 }
 
 /**
@@ -33,6 +34,11 @@ export function createHtmlOverlayManager(
     overlayElement.style.zIndex = '10001'; // Above Pixi canvas
     overlayElement.style.overflow = 'hidden'; // Prevent scrollbars
     
+    // Performance hints for smooth rendering
+    overlayElement.style.willChange = 'transform'; // Hint browser for GPU compositing
+    overlayElement.style.backfaceVisibility = 'hidden'; // Force hardware acceleration
+    overlayElement.style.perspective = '1000px'; // Enable 3D rendering context
+    
     // Append to mount container
     mountContainer.appendChild(overlayElement);
     
@@ -41,7 +47,8 @@ export function createHtmlOverlayManager(
     return {
         overlayElement,
         app,
-        resolutionScale
+        resolutionScale,
+        pendingUpdates: []
     };
 }
 
@@ -206,9 +213,31 @@ export function createOverlaySVG(
 }
 
 /**
+ * Queues a DOM update to be applied in sync with Pixi rendering.
+ * This ensures HTML overlays don't update ahead of Pixi content.
+ */
+export function queueOverlayUpdate(ctx: HtmlOverlayManagerContext, updateFn: () => void): void {
+    ctx.pendingUpdates.push(updateFn);
+}
+
+/**
+ * Applies all queued overlay updates. Should be called after Pixi renders.
+ * This ensures HTML overlays stay in sync with Pixi content.
+ */
+export function flushOverlayUpdates(ctx: HtmlOverlayManagerContext): void {
+    // Apply all queued updates
+    for (const update of ctx.pendingUpdates) {
+        update();
+    }
+    // Clear the queue
+    ctx.pendingUpdates.length = 0;
+}
+
+/**
  * Cleans up the HTML overlay manager.
  */
 export function cleanupHtmlOverlayManager(ctx: HtmlOverlayManagerContext): void {
+    ctx.pendingUpdates.length = 0;
     ctx.overlayElement.remove();
     console.log('🎭 HTML overlay cleaned up');
 }

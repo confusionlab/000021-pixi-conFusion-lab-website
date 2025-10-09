@@ -237,6 +237,8 @@
         /* SVG overlay elements for crisp rendering */
         #pixi-html-overlay svg {
             transform-origin: center center;
+            will-change: transform;
+            backface-visibility: hidden;
         }
         
         /* HTML text overlays with proper font rendering */
@@ -245,6 +247,8 @@
             text-rendering: optimizeLegibility;
             -webkit-font-smoothing: antialiased;
             -moz-osx-font-smoothing: grayscale;
+            will-change: transform;
+            backface-visibility: hidden;
         }
     </style>
 </head>

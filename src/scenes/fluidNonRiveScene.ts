@@ -13,6 +13,7 @@ import { LinkCircle, updateLinks, lineLinkCircles } from '../pixiGraphicComponen
 import { createText, type TextUtilityInstance } from '../pixiGraphicComponents/textUtility';
 import { createLinedLabel, type LinedLabelInstance } from '../pixiGraphicComponents/linedLabel';
 import { createVideoSprite, type VideoSpriteInstance } from '../pixiGraphicComponents/videoSprite';
+import { queueOverlayUpdate } from '../pipeline/htmlOverlayManager';
 import { gsap } from 'gsap';
 
 declare const __DEV__: boolean;
@@ -203,52 +204,74 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     htmlOverlay.overlayElement.appendChild(cornerTextElement);
     
-    // Function to update corner text position based on current radius
+    // Function to update corner text position based on current radius (queued for sync)
     const updateCornerTextPosition = () => {
-        // Position at the right-bottom corner of the animated circle with padding
-        const angle = Math.PI / 4; // 45 degrees
-        const radiusWithPadding = dashState.radius + cornerTextPadding;
-        
-        // Calculate position in Pixi space
-        const pixiX = circleA.x + circleA.body.x + radiusWithPadding * Math.cos(angle);
-        const pixiY = circleA.y + circleA.body.y + radiusWithPadding * Math.sin(angle);
-        
-        // Convert to viewport coordinates
-        const viewportPos = {
-            x: (pixiX / app.renderer.width) * window.innerWidth,
-            y: (pixiY / app.renderer.height) * window.innerHeight
-        };
-        
-        cornerTextElement.style.left = `${viewportPos.x}px`;
-        cornerTextElement.style.top = `${viewportPos.y}px`;
+        queueOverlayUpdate(htmlOverlay, () => {
+            // Position at the right-bottom corner of the animated circle with padding
+            const angle = Math.PI / 4; // 45 degrees
+            const radiusWithPadding = dashState.radius + cornerTextPadding;
+            
+            // Calculate position in Pixi space
+            const pixiX = circleA.x + circleA.body.x + radiusWithPadding * Math.cos(angle);
+            const pixiY = circleA.y + circleA.body.y + radiusWithPadding * Math.sin(angle);
+            
+            // Convert to viewport coordinates
+            const viewportPos = {
+                x: (pixiX / app.renderer.width) * window.innerWidth,
+                y: (pixiY / app.renderer.height) * window.innerHeight
+            };
+            
+            cornerTextElement.style.left = `${viewportPos.x}px`;
+            cornerTextElement.style.top = `${viewportPos.y}px`;
+        });
     };
     
-    // Function to update the dashed circle SVG with current dash pattern
+    // Function to update the dashed circle SVG with current dash pattern (queued for sync)
     const updateDashedCircleSVG = () => {
-        // Update SVG circle attributes
-        dashedCircleElement.setAttribute('r', dashState.radius.toString());
-        
-        // Calculate dash array for SVG
-        const circumference = 2 * Math.PI * dashState.radius;
-        const dashArray = dashState.dashLength > 0 
-            ? `${dashState.dashLength} ${dashState.gapLength}`
-            : '0 1000'; // Invisible when dashLength is 0
-        
-        dashedCircleElement.setAttribute('stroke-dasharray', dashArray);
-        
-        // Update position
-        const pixiX = circleA.x + circleA.body.x;
-        const pixiY = circleA.y + circleA.body.y;
-        
-        const viewportPos = {
-            x: (pixiX / app.renderer.width) * window.innerWidth,
-            y: (pixiY / app.renderer.height) * window.innerHeight
-        };
-        
-        svgContainer.style.left = `${viewportPos.x}px`;
-        svgContainer.style.top = `${viewportPos.y}px`;
+        queueOverlayUpdate(htmlOverlay, () => {
+            // Scale radius to viewport space
+            const pixiToViewportScale = window.innerWidth / app.renderer.width;
+            const radiusViewport = dashState.radius * pixiToViewportScale;
+            
+            // Update SVG circle attributes
+            dashedCircleElement.setAttribute('r', radiusViewport.toString());
+            
+            // Calculate dash array for SVG in viewport space
+            const circumference = 2 * Math.PI * radiusViewport;
+            const dashLengthViewport = dashState.dashLength * pixiToViewportScale;
+            const gapLengthViewport = dashState.gapLength * pixiToViewportScale;
+            const dashArray = dashLengthViewport > 0 
+                ? `${dashLengthViewport} ${gapLengthViewport}`
+                : '0 1000'; // Invisible when dashLength is 0
+            
+            dashedCircleElement.setAttribute('stroke-dasharray', dashArray);
+            
+            // Also scale stroke width
+            const strokeWidthViewport = 1.5 * pixiToViewportScale;
+            dashedCircleElement.setAttribute('stroke-width', strokeWidthViewport.toString());
+            
+            // Update position
+            const pixiX = circleA.x + circleA.body.x;
+            const pixiY = circleA.y + circleA.body.y;
+            
+            const viewportPos = {
+                x: (pixiX / app.renderer.width) * window.innerWidth,
+                y: (pixiY / app.renderer.height) * window.innerHeight
+            };
+            
+            svgContainer.style.left = `${viewportPos.x}px`;
+            svgContainer.style.top = `${viewportPos.y}px`;
+        });
     };
     
+    // Schedule HTML overlay updates to the next frame so Pixi has rendered new positions
+    const scheduleHtmlOverlaySyncNextFrame = () => {
+        requestAnimationFrame(() => {
+            updateDashedCircleSVG();
+            updateCornerTextPosition();
+        });
+    };
+
     // Initial update
     updateDashedCircleSVG();
     
@@ -879,8 +902,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         
         // Update HTML overlay positions to follow circleA every frame (stage 1 only)
         if (currentAnimationStage === 1) {
-            updateDashedCircleSVG();
-            updateCornerTextPosition();
+            scheduleHtmlOverlaySyncNextFrame();
         }
         
         // Animate dash pattern and corner text when entering/exiting the radius
@@ -893,7 +915,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                     radius: radiusIn,
                     duration: 0.6,
                     ease: "power2.out",
-                    onUpdate: updateDashedCircleSVG
+                    onUpdate: () => scheduleHtmlOverlaySyncNextFrame()
                 });
                 // Fade in corner text (HTML)
                 cornerTextElement.style.opacity = '1';
@@ -906,7 +928,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                     radius: radiusOut,
                     duration: 0.6,
                     ease: "power2.in",
-                    onUpdate: updateDashedCircleSVG
+                    onUpdate: () => scheduleHtmlOverlaySyncNextFrame()
                 });
                 // Fade out corner text (HTML)
                 cornerTextElement.style.opacity = '0';
