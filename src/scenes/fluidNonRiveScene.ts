@@ -31,13 +31,13 @@ declare const __DEV__: boolean;
  * - Physics is disabled during entrance animation
  * 
  * STAGE 1 (Circle Interaction Phase):
- * - All interactions disabled until initial GSAP animation completes
- * - Once complete: CircleA and CircleB can link/connect
- * - CircleA follows cursor when linked (with momentum)
- * - Dashed circle overlay animates on circleA when cursor enters radius
- * - Corner text "(click)" fades in/out with dashed circle
- * - Lined label "add some confusion" follows circleB and toggles visibility
- * - Click on circleA advances to Stage 2
+ * - Dashed circle overlay animates on circleA when cursor enters radius (after circleA spawns at 4s mark)
+ * - Corner text "(click)" fades in/out with dashed circle (after spawn)
+ * - Lined label "add some confusion" follows circleB and toggles visibility (after spawn)
+ * - Physics-based link/movement only enabled after initial GSAP animation completes (at 7s mark)
+ * - CircleA and CircleB can link/connect (after animation completes)
+ * - CircleA follows cursor when linked with momentum (after animation completes)
+ * - Click on circleA advances to Stage 2 (after animation completes)
  * 
  * STAGE 2 (Cursor System Phase):
  * - CircleA and CircleB animate to scale 0 (disappear)
@@ -818,7 +818,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 
                 // Schedule the entrance animation with 4 second delay
                 // Position and appearance are calculated at the 4 second mark, not now
-                gsap.delayedCall(4.0, () => {
+                gsap.delayedCall(3.0, () => {
                     // Calculate the direction from center to cursor at this moment (4 seconds later)
                     const currentMouse = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
                     const dx = currentMouse.x - circleAPosition.x;
@@ -969,14 +969,14 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         const distance = Math.sqrt(dx * dx + dy * dy);
         const isWithinRadius = distance < circleA.radius;
         
-        // Update HTML overlay positions to follow circleA every frame (stage 1 only)
-        if (currentAnimationStage === 1) {
+        // Update HTML overlay positions to follow circleA every frame (stage 1 only, after spawn)
+        if (currentAnimationStage === 1 && circleA.parent !== null) {
             scheduleHtmlOverlaySyncNextFrame();
         }
         
         // Animate dash pattern and corner text when entering/exiting the radius
-        // Only allow interaction after initial entrance animation is complete
-        if (currentAnimationStage === 1 && circleAInitialAnimationComplete) {
+        // Only allow interaction after circleA has been spawned (added to scene)
+        if (currentAnimationStage === 1 && circleA.parent !== null) {
             if (isWithinRadius && !wasInsideRadius) {
                 // Just entered the radius - animate to "in" state
                 gsap.to(dashState, {
@@ -1009,8 +1009,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         // --- Stage 1 Only: Label Visibility Toggle ---
         
         // Toggle label visibility based on distance from circleA
-        // Only allow interaction after initial entrance animation is complete
-        if (currentAnimationStage === 1 && circleAInitialAnimationComplete) {
+        // Only allow interaction after circleA has been spawned (added to scene)
+        if (currentAnimationStage === 1 && circleA.parent !== null) {
             if (isWithinRadius && isLabelVisible) {
                 // Circle B is within circle A's radius - hide label
                 linedLabel.toggleVisibility(false);
