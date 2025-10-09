@@ -126,13 +126,16 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         tag: 'main', // Flows through rtMainPixi -> pipeline
         onLoaded: (videoEl) => {
             console.log('🎥 Video ready:', videoEl.videoWidth, 'x', videoEl.videoHeight);
+            // Explicitly pause the video after it loads
+            video.pause();
         },
         onError: (error) => {
             console.error('🎥 Video failed to load:', error);
         }
     });
     
-    // Add video sprite to container but hide it initially
+    // Ensure video is paused and hidden initially
+    video.pause(); // Paused until stage 2
     video.hide(); // Hidden until stage 2
     container.addChild(video.sprite);
     
