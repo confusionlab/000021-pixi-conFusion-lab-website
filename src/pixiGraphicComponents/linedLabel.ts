@@ -137,7 +137,7 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
     const lineTrim = {
         progress: 1, // Single trim value for the entire path
     };
-    
+
     let animationTimeline: gsap.core.Timeline | null = null;
     let isCurrentlyVisible = true;
     let lineGeometryTween: gsap.core.Tween | null = null;
@@ -154,7 +154,7 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
         anchorX: number;
         align: 'left' | 'right';
     };
-    
+
     // Helper to update SVG path and position
     const updateLinesPath = () => {
         // Build SVG path: M (move to origin) → L (line to first point) → L (line to second point)
@@ -383,31 +383,39 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
             return;
         }
 
-        const globalX = labelGlobalX;
-        const globalY = labelGlobalY;
+        // Convert Pixi coordinates to viewport coordinates for boundary checking
+        const globalViewportX = (labelGlobalX / htmlOverlayManager.app.renderer.width) * window.innerWidth;
+        const globalViewportY = (labelGlobalY / htmlOverlayManager.app.renderer.height) * window.innerHeight;
 
-        // Get HTML text dimensions
+        // Get HTML text dimensions (in viewport pixels)
         const textDimensions = getTextDimensions();
         const measuredTextWidth = textDimensions.width;
         const measuredTextHeight = textDimensions.height;
         const horizontalPadding = Math.max(12, textOffsetX * 0.5);
         const verticalPadding = 16;
 
+        // Convert offsets from Pixi space to viewport space
+        const pixiToViewportScale = window.innerWidth / htmlOverlayManager.app.renderer.width;
+        const offset1XViewport = offset1X * pixiToViewportScale;
+        const offset1YViewport = offset1Y * pixiToViewportScale;
+        const offset2XViewport = offset2X * pixiToViewportScale;
+        const textOffsetXViewport = textOffsetX * pixiToViewportScale;
+
         const computeGeometry = (dirX: 'left' | 'right', dirY: 'up' | 'down') => {
             const signX = dirX === 'left' ? -1 : 1;
             const signY = dirY === 'up' ? -1 : 1;
 
-            const line1LocalX = offset1X * signX;
-            const line1LocalY = offset1Y * signY;
-            const line2LocalX = line1LocalX + (offset2X * signX);
-            const line2LocalY = line1LocalY + (offset2Y * signY);
-            const textLocalX = line2LocalX + (textOffsetX * signX);
+            const line1LocalX = offset1XViewport * signX;
+            const line1LocalY = offset1YViewport * signY;
+            const line2LocalX = line1LocalX + (offset2XViewport * signX);
+            const line2LocalY = line1LocalY; // offset2Y is always 0
+            const textLocalX = line2LocalX + (textOffsetXViewport * signX);
             const textLocalY = line2LocalY;
 
-            const line1GlobalX = globalX + line1LocalX;
-            const line1GlobalY = globalY + line1LocalY;
-            const textCenterGlobalX = globalX + textLocalX;
-            const textCenterGlobalY = globalY + textLocalY;
+            const line1GlobalX = globalViewportX + line1LocalX;
+            const line1GlobalY = globalViewportY + line1LocalY;
+            const textCenterGlobalX = globalViewportX + textLocalX;
+            const textCenterGlobalY = globalViewportY + textLocalY;
 
             const anchorXValue = dirX === 'left' ? 1.0 : 0.0;
             const textLeftGlobal = anchorXValue === 1 ? (textCenterGlobalX - measuredTextWidth) : textCenterGlobalX;
@@ -416,8 +424,8 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
             const textTopGlobal = textCenterGlobalY - halfTextHeight;
             const textBottomGlobal = textCenterGlobalY + halfTextHeight;
 
-            const topMost = Math.min(globalY, line1GlobalY, textTopGlobal);
-            const bottomMost = Math.max(globalY, line1GlobalY, textBottomGlobal);
+            const topMost = Math.min(globalViewportY, line1GlobalY, textTopGlobal);
+            const bottomMost = Math.max(globalViewportY, line1GlobalY, textBottomGlobal);
 
             return {
                 signX,
@@ -430,9 +438,9 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
                 textLocalY,
                 anchorXValue,
                 leftMargin: textLeftGlobal - horizontalPadding,
-                rightMargin: rendererWidth - (textRightGlobal + horizontalPadding),
+                rightMargin: window.innerWidth - (textRightGlobal + horizontalPadding),
                 topMargin: topMost - verticalPadding,
-                bottomMargin: rendererHeight - (bottomMost + verticalPadding),
+                bottomMargin: window.innerHeight - (bottomMost + verticalPadding),
             };
         };
 
@@ -637,42 +645,55 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
         if (!force && autoDirection && rendererWidth !== undefined && rendererHeight !== undefined) {
             console.log('📍 Checking autoDirection constraints');
             // Use provided global position or fall back to container position
-            const globalX = providedGlobalX ?? container.x;
-            const globalY = providedGlobalY ?? container.y;
+            const globalPixiX = providedGlobalX ?? container.x;
+            const globalPixiY = providedGlobalY ?? container.y;
             
-            // Get HTML text dimensions
+            // Convert to viewport coordinates for boundary checking
+            const globalViewportX = (globalPixiX / htmlOverlayManager.app.renderer.width) * window.innerWidth;
+            const globalViewportY = (globalPixiY / htmlOverlayManager.app.renderer.height) * window.innerHeight;
+            
+            // Get HTML text dimensions (in viewport pixels)
             const textDimensions = getTextDimensions();
             const measuredTextWidth = textDimensions.width;
             const measuredTextHeight = textDimensions.height;
             const horizontalPadding = Math.max(12, textOffsetX * 0.5);
             const verticalPadding = 16;
             
+            // Convert offsets from Pixi space to viewport space
+            const pixiToViewportScale = window.innerWidth / htmlOverlayManager.app.renderer.width;
+            const offset1XViewport = offset1X * pixiToViewportScale;
+            const offset1YViewport = offset1Y * pixiToViewportScale;
+            const offset2XViewport = offset2X * pixiToViewportScale;
+            const textOffsetXViewport = textOffsetX * pixiToViewportScale;
+            
             console.log('📍 Container position and constraints:', {
-                globalX,
-                globalY,
+                globalPixiX,
+                globalPixiY,
+                globalViewportX,
+                globalViewportY,
                 actualTextWidth: textElement.offsetWidth,
                 actualTextHeight: textElement.offsetHeight,
                 measuredTextWidth,
                 measuredTextHeight,
-                rendererWidth,
-                rendererHeight
+                viewportWidth: window.innerWidth,
+                viewportHeight: window.innerHeight
             });
             
             const computeGeometry = (dirX: 'left' | 'right', dirY: 'up' | 'down') => {
                 const signX = dirX === 'left' ? -1 : 1;
                 const signY = dirY === 'up' ? -1 : 1;
                 
-                const line1LocalX = offset1X * signX;
-                const line1LocalY = offset1Y * signY;
-                const line2LocalX = line1LocalX + (offset2X * signX);
-                const line2LocalY = line1LocalY + (offset2Y * signY);
-                const textLocalX = line2LocalX + (textOffsetX * signX);
+                const line1LocalX = offset1XViewport * signX;
+                const line1LocalY = offset1YViewport * signY;
+                const line2LocalX = line1LocalX + (offset2XViewport * signX);
+                const line2LocalY = line1LocalY; // offset2Y is always 0
+                const textLocalX = line2LocalX + (textOffsetXViewport * signX);
                 const textLocalY = line2LocalY;
                 
-                const line1GlobalX = globalX + line1LocalX;
-                const line1GlobalY = globalY + line1LocalY;
-                const textCenterGlobalX = globalX + textLocalX;
-                const textCenterGlobalY = globalY + textLocalY;
+                const line1GlobalX = globalViewportX + line1LocalX;
+                const line1GlobalY = globalViewportY + line1LocalY;
+                const textCenterGlobalX = globalViewportX + textLocalX;
+                const textCenterGlobalY = globalViewportY + textLocalY;
                 
                 const anchorXValue = dirX === 'left' ? 1.0 : 0.0;
                 const textLeftGlobal = anchorXValue === 1 ? (textCenterGlobalX - measuredTextWidth) : textCenterGlobalX;
@@ -681,14 +702,14 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
                 const textTopGlobal = textCenterGlobalY - halfTextHeight;
                 const textBottomGlobal = textCenterGlobalY + halfTextHeight;
                 
-                const topMost = Math.min(globalY, line1GlobalY, textTopGlobal);
-                const bottomMost = Math.max(globalY, line1GlobalY, textBottomGlobal);
+                const topMost = Math.min(globalViewportY, line1GlobalY, textTopGlobal);
+                const bottomMost = Math.max(globalViewportY, line1GlobalY, textBottomGlobal);
                 
                 return {
                     leftMargin: textLeftGlobal - horizontalPadding,
-                    rightMargin: rendererWidth - (textRightGlobal + horizontalPadding),
+                    rightMargin: window.innerWidth - (textRightGlobal + horizontalPadding),
                     topMargin: topMost - verticalPadding,
-                    bottomMargin: rendererHeight - (bottomMost + verticalPadding),
+                    bottomMargin: window.innerHeight - (bottomMost + verticalPadding),
                 };
             };
             
