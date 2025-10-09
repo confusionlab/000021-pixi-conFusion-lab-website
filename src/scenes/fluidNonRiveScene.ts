@@ -351,12 +351,69 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         clusterStrength: 0.3, // 0-1: Probability of clustering near another paragraph (0 = fully random, 1 = always cluster)
         clusterRadius: 100, // Maximum distance from target paragraph when clustering
         edgeSnapStrength: 0.7, // 0-1: Probability of positioning near screen edges (0 = no edge bias, 1 = always near edges)
-        edgeSnapMargin: 100, // Distance from edge to consider as "near edge" (in pixels)
-        invertProbability: 0.5 // 0-1: Probability that each paragraph will have inverted colors (0 = none inverted, 1 = all inverted)
+        edgeSnapMargin: 100 // Distance from edge to consider as "near edge" (in pixels)
     };
     
     // Array to store paragraph sprites
     const paragraphSprites: PIXI.Sprite[] = [];
+    
+    // Helper function to sample pixel color from composite texture and determine if background is dark
+    const isBackgroundDark = (x: number, y: number): boolean => {
+        const compositeTexture = engine.getCompositeTexture();
+        if (!compositeTexture) return true; // Default to dark if no texture yet
+        
+        // Get the renderer to extract pixels
+        const pixels = app.renderer.extract.pixels(compositeTexture);
+        
+        // Calculate pixel index (texture coordinates to pixel array index)
+        const width = compositeTexture.width;
+        const height = compositeTexture.height;
+        
+        // Clamp coordinates to texture bounds
+        const px = Math.floor(Math.max(0, Math.min(width - 1, x)));
+        const py = Math.floor(Math.max(0, Math.min(height - 1, y)));
+        
+        // Get RGBA values (pixels is Uint8Array with RGBA data)
+        const index = (py * width + px) * 4;
+        const r = pixels[index] / 255;
+        const g = pixels[index + 1] / 255;
+        const b = pixels[index + 2] / 255;
+        
+        // Calculate relative luminance (perceptual brightness)
+        // Using sRGB formula: Y = 0.2126*R + 0.7152*G + 0.0722*B
+        const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        
+        // Return true if dark (luminance below 0.5), false if light
+        return luminance < 0.5;
+    };
+    
+    // Helper function to update paragraph color based on background
+    const updateParagraphColor = (sprite: PIXI.Sprite) => {
+        const isDark = isBackgroundDark(sprite.x, sprite.y);
+        
+        // Create or update color matrix
+        const colorMatrix = new PIXI.ColorMatrixFilter();
+        
+        if (isDark) {
+            // Dark background -> white text
+            colorMatrix.matrix = [
+                0, 0, 0, 0, 1,  // Red = 1 (white)
+                0, 0, 0, 0, 1,  // Green = 1 (white)
+                0, 0, 0, 0, 1,  // Blue = 1 (white)
+                0, 0, 0, 1, 0   // Alpha = preserve original alpha
+            ];
+        } else {
+            // Light background -> black text
+            colorMatrix.matrix = [
+                0, 0, 0, 0, 0,  // Red = 0 (black)
+                0, 0, 0, 0, 0,  // Green = 0 (black)
+                0, 0, 0, 0, 0,  // Blue = 0 (black)
+                0, 0, 0, 1, 0   // Alpha = preserve original alpha
+            ];
+        }
+        
+        sprite.filters = [colorMatrix];
+    };
     
     // Function to get random position within screen bounds (accounting for sprite size and padding)
     // Note: Anchor is at center (0.5, 0.5), so sprite extends half its size in all directions
@@ -450,30 +507,6 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         // Fully visible immediately
         sprite.alpha = 1;
         
-        // Randomly choose white or black text based on invertProbability
-        if (Math.random() < paragraphConfig.invertProbability) {
-            // Force all pixels to pure white while preserving alpha
-            const colorMatrix = new PIXI.ColorMatrixFilter();
-            colorMatrix.matrix = [
-                0, 0, 0, 0, 1,  // Red = 1 (white)
-                0, 0, 0, 0, 1,  // Green = 1 (white)
-                0, 0, 0, 0, 1,  // Blue = 1 (white)
-                0, 0, 0, 1, 0   // Alpha = preserve original alpha
-            ];
-            sprite.filters = [colorMatrix];
-            console.log(`📄 Paragraph ${index + 1} will be pure white`);
-        } else {
-            // Force all pixels to pure black while preserving alpha
-            const colorMatrix = new PIXI.ColorMatrixFilter();
-            colorMatrix.matrix = [
-                0, 0, 0, 0, 0,  // Red = 0 (black)
-                0, 0, 0, 0, 0,  // Green = 0 (black)
-                0, 0, 0, 0, 0,  // Blue = 0 (black)
-                0, 0, 0, 1, 0   // Alpha = preserve original alpha
-            ];
-            sprite.filters = [colorMatrix];
-        }
-        
         // Wait for texture to load to get proper dimensions
         texture.baseTexture.on('loaded', () => {
             console.log(`📄 Paragraph ${index + 1} loaded:`, sprite.width, 'x', sprite.height);
@@ -482,6 +515,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             const initialPos = getRandomPosition(sprite);
             sprite.x = initialPos.x;
             sprite.y = initialPos.y;
+            
+            // Update color based on background (after position is set)
+            updateParagraphColor(sprite);
         });
         
         // Add to overlay container
@@ -498,6 +534,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         const newPos = getRandomPosition(sprite);
         sprite.x = newPos.x;
         sprite.y = newPos.y;
+        
+        // Update color based on new background position
+        updateParagraphColor(sprite);
     };
     
     // Array to store all paragraph animation intervals for cleanup

@@ -887,6 +887,14 @@ export class Engine {
     }
 
     /**
+     * Gets the final composite render texture for pixel sampling.
+     * Returns undefined if the pipeline hasn't been initialized yet.
+     */
+    public getCompositeTexture(): PIXI.RenderTexture | undefined {
+        return this.pipeline?.getResource('rtComposite');
+    }
+
+    /**
      * Gets the current scene configuration.
      * This is used by development tools like slider controls to sync with current values.
      */
