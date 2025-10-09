@@ -504,9 +504,9 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
             stagger = 0.1,
         } = options;
         
-        // Much shorter durations for hide animation
-        const hideLineDuration = lineDuration * 0.35; // 65% shorter (very fast)
-        const hideTextDuration = textDuration * 0.35;
+        // Shorter durations for hide animation (half speed = 2x duration of the very fast version)
+        const hideLineDuration = lineDuration * 0.7; // Slowed down to 70% of show duration
+        const hideTextDuration = textDuration * 0.7;
 
         animationTimeline?.kill();
 
