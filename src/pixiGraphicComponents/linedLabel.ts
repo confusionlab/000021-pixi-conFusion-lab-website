@@ -1,5 +1,5 @@
 import { gsap } from 'gsap';
-import { createTaggedContainer, createTaggedGraphics, type SceneContainer } from '../rt/rtPixiGraphic';
+import { createTaggedContainer, type SceneContainer } from '../rt/rtPixiGraphic';
 import type { HtmlOverlayManagerContext } from '../pipeline/htmlOverlayManager';
 
 export interface LinedLabelConfig {
@@ -101,15 +101,12 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
     // Track current text alignment (needed for BitmapText compatibility)
     let currentTextAlign: 'left' | 'right' = initialDirectionX === 'left' ? 'right' : 'left';
 
-    // Create overlay container for the entire component
+    // Create overlay container for the entire component (kept for compatibility, even though lines are now in HTML)
     const container = createTaggedContainer('overlay');
 
     // Convert directions to signed multipliers
     const signX = directionX === 'left' ? -1 : 1;
     const signY = directionY === 'up' ? -1 : 1;
-
-    // Create graphics for the lines
-    const lineGraphics = createTaggedGraphics('overlay');
     
     // Calculate line endpoints with direction applied
     let line1EndX = offset1X * signX;
@@ -117,13 +114,30 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
     let line2EndX = line1EndX + (offset2X * signX);
     let line2EndY = line1EndY + (offset2Y * signY);  // offset2Y is always 0
 
-    // Trim progress values (0..1) represent how much of each segment is visible.
-    // These are independent from the target geometry so they can animate concurrently.
+    // Create SVG path for lines (full resolution, crisp)
+    const linesSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    linesSvg.style.position = 'absolute';
+    linesSvg.style.pointerEvents = 'none';
+    linesSvg.style.overflow = 'visible';
+    linesSvg.setAttribute('width', '1');
+    linesSvg.setAttribute('height', '1');
+    
+    const linesPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    // Convert hex color to CSS color
+    const colorHex = lineColor.toString(16).padStart(6, '0');
+    linesPath.setAttribute('fill', 'none');
+    linesPath.setAttribute('stroke', `#${colorHex}`);
+    linesPath.setAttribute('stroke-width', lineWidth.toString());
+    linesPath.setAttribute('opacity', lineAlpha.toString());
+    
+    linesSvg.appendChild(linesPath);
+    htmlOverlayManager.overlayElement.appendChild(linesSvg);
+    
+    // Trim progress (0..1) for animation
     const lineTrim = {
-        first: 1,
-        second: 1,
+        progress: 1, // Single trim value for the entire path
     };
-
+    
     let animationTimeline: gsap.core.Timeline | null = null;
     let isCurrentlyVisible = true;
     let lineGeometryTween: gsap.core.Tween | null = null;
@@ -140,42 +154,33 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
         anchorX: number;
         align: 'left' | 'right';
     };
-
-    const renderLines = () => {
-        lineGraphics.clear();
-
-        if (lineTrim.first <= 0 && lineTrim.second <= 0) {
-            if (isCurrentlyVisible) {
-                // Draw a point at origin to keep graphics valid when visible but no length
-                lineGraphics.lineStyle(lineWidth, lineColor, lineAlpha);
-                lineGraphics.moveTo(0, 0);
-                lineGraphics.lineTo(0, 0);
-            }
-            return;
-        }
-
-        lineGraphics.lineStyle(lineWidth, lineColor, lineAlpha);
-        lineGraphics.moveTo(0, 0);
-
-        if (lineTrim.first > 0) {
-            const clampedFirst = Math.min(Math.max(lineTrim.first, 0), 1);
-            const firstX = line1EndX * clampedFirst;
-            const firstY = line1EndY * clampedFirst;
-            lineGraphics.lineTo(firstX, firstY);
-
-            if (lineTrim.second > 0) {
-                const clampedSecond = Math.min(Math.max(lineTrim.second, 0), 1);
-                const secondX = line1EndX + (line2EndX - line1EndX) * clampedSecond;
-                const secondY = line1EndY + (line2EndY - line1EndY) * clampedSecond;
-                lineGraphics.lineTo(secondX, secondY);
-            }
-        } else {
-            lineGraphics.lineTo(0, 0);
-        }
+    
+    // Helper to update SVG path and position
+    const updateLinesPath = () => {
+        // Build SVG path: M (move to origin) → L (line to first point) → L (line to second point)
+        const pathData = `M 0,0 L ${line1EndX},${line1EndY} L ${line2EndX},${line2EndY}`;
+        linesPath.setAttribute('d', pathData);
+        
+        // Calculate total path length for trim animation
+        const pathLength = linesPath.getTotalLength();
+        
+        // Apply trim using stroke-dasharray and stroke-dashoffset
+        const visibleLength = pathLength * lineTrim.progress;
+        linesPath.setAttribute('stroke-dasharray', pathLength.toString());
+        linesPath.setAttribute('stroke-dashoffset', (pathLength - visibleLength).toString());
+        
+        // Update SVG position to match container
+        const viewportPos = {
+            x: (container.x / htmlOverlayManager.app.renderer.width) * window.innerWidth,
+            y: (container.y / htmlOverlayManager.app.renderer.height) * window.innerHeight
+        };
+        
+        linesSvg.style.left = `${viewportPos.x}px`;
+        linesSvg.style.top = `${viewportPos.y}px`;
     };
     
-    // Add line graphics to container
-    container.addChild(lineGraphics);
+    // Initial path update
+    updateLinesPath();
 
     // Create HTML text element (full resolution, crisp)
     const textElement = document.createElement('div');
@@ -251,8 +256,9 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
     const updatePosition = (newX: number, newY: number) => {
         container.x = newX;
         container.y = newY;
-        // Update HTML text position when container moves
+        // Update HTML text and SVG lines position when container moves
         updateTextPosition();
+        updateLinesPath();
     };
 
     const updateText = (newText: string) => {
@@ -289,7 +295,9 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
         line2EndY = state.line2EndY;
         textLocalX = state.textX;
         textLocalY = state.textY;
-        renderLines();
+        
+        // Update SVG lines path
+        updateLinesPath();
         
         // Update HTML text alignment
         textElement.style.textAlign = state.align;
@@ -345,8 +353,8 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
                 // Update HTML text position
                 updateTextPosition();
                 
-                // Render with updated geometry - this can run concurrently with visibility animation
-                renderLines();
+                // Update SVG lines path
+                updateLinesPath();
             },
             onComplete: () => {
                 applyGeometryState(endState);
@@ -481,12 +489,10 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
 
         if (immediate) {
             isCurrentlyVisible = visible;
-            lineTrim.first = visible ? 1 : 0;
-            lineTrim.second = visible ? 1 : 0;
+            lineTrim.progress = visible ? 1 : 0;
             textElement.style.opacity = visible ? '1' : '0';
-            lineGraphics.alpha = visible ? 1 : 0;
-            lineGraphics.visible = visible;
-            renderLines();
+            linesSvg.style.display = visible ? 'block' : 'none';
+            updateLinesPath();
             if (autoDirection && rendererWidth !== undefined && rendererHeight !== undefined) {
                 const gp = (container as any).getGlobalPosition ? (container as any).getGlobalPosition() : { x: container.x, y: container.y };
                 updateAutoDirection(gp.x, gp.y);
@@ -506,49 +512,32 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
         isCurrentlyVisible = visible;
 
         if (visible) {
-            lineGraphics.visible = true;
-            lineGraphics.alpha = 1;
+            linesSvg.style.display = 'block';
             
-            // Don't reset lineTrim - animate from current state for smooth interruption
-            // Only set initial alpha for text
+            // Animate from current progress to full
             const currentTextAlpha = parseFloat(textElement.style.opacity || '1');
             
-            renderLines();
+            updateLinesPath();
 
             animationTimeline = gsap.timeline();
             
-            // Animate first line to full length (from wherever it currently is)
-            const firstLineDuration = lineDuration * (1 - lineTrim.first);
-            if (lineTrim.first < 1) {
+            // Animate path trim to full length
+            const currentProgress = lineTrim.progress;
+            const trimDuration = lineDuration * (1 - currentProgress);
+            
+            if (currentProgress < 1) {
                 animationTimeline.to(lineTrim, {
-                    duration: firstLineDuration,
-                    first: 1,
-                    ease: 'power1.in',
+                    duration: trimDuration,
+                    progress: 1,
+                    ease: 'power1.out',
                     onUpdate: () => {
-                        renderLines();
+                        updateLinesPath();
                         if (autoDirection && rendererWidth !== undefined && rendererHeight !== undefined) {
                             const gp = (container as any).getGlobalPosition ? (container as any).getGlobalPosition() : { x: container.x, y: container.y };
                             updateAutoDirection(gp.x, gp.y);
                         }
                     },
                 });
-            }
-            
-            // Animate second line to full length
-            const secondLineDuration = lineDuration * (1 - lineTrim.second);
-            if (lineTrim.second < 1) {
-                animationTimeline.to(lineTrim, {
-                    duration: secondLineDuration,
-                    second: 1,
-                    ease: 'power1.out',
-                    onUpdate: () => {
-                        renderLines();
-                        if (autoDirection && rendererWidth !== undefined && rendererHeight !== undefined) {
-                            const gp = (container as any).getGlobalPosition ? (container as any).getGlobalPosition() : { x: container.x, y: container.y };
-                            updateAutoDirection(gp.x, gp.y);
-                        }
-                    },
-                }, lineTrim.first >= 1 ? '<' : '>'); // Start immediately if first is done, otherwise after
             }
             
             // Fade in text if not already visible
@@ -566,7 +555,7 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
         } else {
             animationTimeline = gsap.timeline({
                 onComplete: () => {
-                    lineGraphics.visible = false;
+                    linesSvg.style.display = 'none';
                 },
             });
 
@@ -578,45 +567,30 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
                 animationTimeline.to(opacityTarget, {
                     duration: hideTextDuration * currentTextAlpha,
                     value: 0,
-                    ease: 'none', // Linear fade out
+                    ease: 'none',
                     onUpdate: () => {
                         textElement.style.opacity = opacityTarget.value.toString();
                     }
                 });
             }
             
-            // Retract second line (proportional to current progress, shorter, linear)
-            const secondLineDuration = hideLineDuration * lineTrim.second;
-            if (lineTrim.second > 0) {
-                animationTimeline.to(lineTrim, {
-                    duration: secondLineDuration,
-                    second: 0,
-                    ease: 'none', // Linear retraction (constant speed)
-                    onUpdate: () => {
-                        renderLines();
-                        if (autoDirection && rendererWidth !== undefined && rendererHeight !== undefined) {
-                            const gp = (container as any).getGlobalPosition ? (container as any).getGlobalPosition() : { x: container.x, y: container.y };
-                            updateAutoDirection(gp.x, gp.y);
-                        }
-                    },
-                }, currentTextAlpha > 0 ? '-=0.05' : '<'); // Reduced overlap
-            }
+            // Retract path (proportional to current progress)
+            const currentProgress = lineTrim.progress;
+            const trimDuration = hideLineDuration * currentProgress;
             
-            // Retract first line (proportional to current progress, shorter, linear)
-            const firstLineDuration = hideLineDuration * lineTrim.first;
-            if (lineTrim.first > 0) {
+            if (currentProgress > 0) {
                 animationTimeline.to(lineTrim, {
-                    duration: firstLineDuration,
-                    first: 0,
-                    ease: 'none', // Linear retraction (constant speed)
+                    duration: trimDuration,
+                    progress: 0,
+                    ease: 'none',
                     onUpdate: () => {
-                        renderLines();
+                        updateLinesPath();
                         if (autoDirection && rendererWidth !== undefined && rendererHeight !== undefined) {
                             const gp = (container as any).getGlobalPosition ? (container as any).getGlobalPosition() : { x: container.x, y: container.y };
                             updateAutoDirection(gp.x, gp.y);
                         }
                     },
-                }, '>');
+                }, currentTextAlpha > 0 ? '-=0.05' : '<');
             }
         }
     };
@@ -754,7 +728,7 @@ export function createLinedLabel(config: LinedLabelConfig): LinedLabelInstance {
         animationTimeline?.kill();
         lineGeometryTween?.kill();
         textElement.remove();
-        lineGraphics.destroy();
+        linesSvg.remove();
         container.destroy();
     };
 
