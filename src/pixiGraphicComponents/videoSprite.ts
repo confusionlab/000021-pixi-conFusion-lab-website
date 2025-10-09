@@ -24,6 +24,8 @@ export interface VideoSpriteConfig {
     /** Optional: fit video to specific dimensions while maintaining aspect ratio */
     fitWidth?: number;
     fitHeight?: number;
+    /** Fit mode: 'contain' = fit within bounds, 'cover' = fill entire area (default: 'contain') */
+    fitMode?: 'contain' | 'cover';
     /** Optional: callback when video is loaded and ready */
     onLoaded?: (video: HTMLVideoElement) => void;
     /** Optional: callback when video fails to load */
@@ -108,6 +110,7 @@ export function createVideoSprite(config: VideoSpriteConfig): VideoSpriteInstanc
         tag = 'main',
         fitWidth,
         fitHeight,
+        fitMode = 'contain',
         onLoaded,
         onError
     } = config;
@@ -145,14 +148,20 @@ export function createVideoSprite(config: VideoSpriteConfig): VideoSpriteInstanc
         // Apply scaling
         if (fitWidth !== undefined || fitHeight !== undefined) {
             // Fit to specific dimensions while maintaining aspect ratio
-            const aspectRatio = video.videoWidth / video.videoHeight;
             let targetScale = scale;
             
             if (fitWidth !== undefined && fitHeight !== undefined) {
-                // Fit to both dimensions (letterbox/pillarbox)
+                // Fit to both dimensions
                 const scaleX = fitWidth / video.videoWidth;
                 const scaleY = fitHeight / video.videoHeight;
-                targetScale = Math.min(scaleX, scaleY) * scale;
+                
+                if (fitMode === 'cover') {
+                    // Cover: fill entire area (may crop)
+                    targetScale = Math.max(scaleX, scaleY) * scale;
+                } else {
+                    // Contain: fit within bounds (may have letterbox/pillarbox)
+                    targetScale = Math.min(scaleX, scaleY) * scale;
+                }
             } else if (fitWidth !== undefined) {
                 // Fit to width
                 targetScale = (fitWidth / video.videoWidth) * scale;

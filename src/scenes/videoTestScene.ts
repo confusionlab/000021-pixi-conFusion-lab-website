@@ -31,7 +31,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         y: centerY,
         fitWidth: app.renderer.width,
         fitHeight: app.renderer.height,
-        scale: 0.6, // Scale down to 60% of fit size
+        fitMode: 'cover', // Fill entire area (vs 'contain' which fits within bounds)
+        scale: 1,
         centerAnchor: true,
         loop: true,
         muted: true,
