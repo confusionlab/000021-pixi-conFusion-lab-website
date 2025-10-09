@@ -344,10 +344,12 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // Configuration for paragraph animations
     const paragraphConfig = {
-        changeIntervalSeconds: 1.3, // Base interval for position changes
-        randomTimingVariation: 0.3, // Random variation in seconds (±0.3s means each paragraph changes at slightly different times)
+        changeIntervalSeconds: 1.0, // Base interval for position changes
+        randomTimingVariation: 1.0, // Random variation in seconds (±0.3s means each paragraph changes at slightly different times)
         padding: -100, // Keep paragraphs this many pixels away from screen edges
-        scale: 0.7 // Scale multiplier for paragraph images
+        scale: 0.7, // Scale multiplier for paragraph images
+        clusterStrength: 0.3, // 0-1: Probability of clustering near another paragraph (0 = fully random, 1 = always cluster)
+        clusterRadius: 100 // Maximum distance from target paragraph when clustering
     };
     
     // Array to store paragraph sprites
@@ -355,6 +357,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // Function to get random position within screen bounds (accounting for sprite size and padding)
     // Note: Anchor is at center (0.5, 0.5), so sprite extends half its size in all directions
+    // Supports clustering: positions can be biased towards other paragraphs
     const getRandomPosition = (sprite: PIXI.Sprite) => {
         const padding = paragraphConfig.padding;
         const halfWidth = sprite.width / 2;
@@ -365,6 +368,32 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         const minY = padding + halfHeight;
         const maxY = app.renderer.height - padding - halfHeight;
         
+        // Decide whether to cluster or use random position
+        const shouldCluster = Math.random() < paragraphConfig.clusterStrength;
+        
+        if (shouldCluster && paragraphSprites.length > 0) {
+            // Pick a random other paragraph to cluster near
+            const otherParagraphs = paragraphSprites.filter(s => s !== sprite && s.width > 0);
+            
+            if (otherParagraphs.length > 0) {
+                const targetParagraph = otherParagraphs[Math.floor(Math.random() * otherParagraphs.length)];
+                
+                // Generate random offset within cluster radius
+                const angle = Math.random() * Math.PI * 2;
+                const distance = Math.random() * paragraphConfig.clusterRadius;
+                
+                let clusterX = targetParagraph.x + Math.cos(angle) * distance;
+                let clusterY = targetParagraph.y + Math.sin(angle) * distance;
+                
+                // Clamp to screen bounds
+                clusterX = Math.max(minX, Math.min(maxX, clusterX));
+                clusterY = Math.max(minY, Math.min(maxY, clusterY));
+                
+                return { x: clusterX, y: clusterY };
+            }
+        }
+        
+        // Default: fully random position
         return {
             x: minX + Math.random() * (maxX - minX),
             y: minY + Math.random() * (maxY - minY)
