@@ -6,8 +6,8 @@ export interface PixiGraphicContext {
     rtMainPixi: PIXI.RenderTexture;
     rtShadingPixi: PIXI.RenderTexture;
     rtBlurMapPixi: PIXI.RenderTexture;
-    rtOverlayPixi: PIXI.RenderTexture;
     sceneContainer?: SceneContainer;
+    overlayContainer?: PIXI.Container;
 }
 
 /**
@@ -15,7 +15,7 @@ export interface PixiGraphicContext {
  * This handles parsing tagged containers and rendering them to appropriate render textures.
  */
 export function createPixiGraphicContext(app: PIXI.Application): PixiGraphicContext {
-    // Create per-layer Pixi render textures (main, shading, blurMapPixi, overlay)
+    // Create per-layer Pixi render textures (main, shading, blurMapPixi)
     const rtMainPixi = PIXI.RenderTexture.create({
         width: app.renderer.width,
         height: app.renderer.height
@@ -28,18 +28,17 @@ export function createPixiGraphicContext(app: PIXI.Application): PixiGraphicCont
         width: app.renderer.width,
         height: app.renderer.height
     });
-    const rtOverlayPixi = PIXI.RenderTexture.create({
-        width: app.renderer.width,
-        height: app.renderer.height,
-        resolution: window.devicePixelRatio || 1
-    });
+
+    // Create overlay container (will be directly added to stage, not rendered to texture)
+    const overlayContainer = new PIXI.Container();
+    overlayContainer.name = 'Overlay Container';
 
     return {
         rtMainPixi,
         rtShadingPixi,
         rtBlurMapPixi,
-        rtOverlayPixi,
         sceneContainer: undefined,
+        overlayContainer,
     };
 }
 
@@ -71,6 +70,7 @@ export function setSceneContainer(ctx: PixiGraphicContext, sceneContainer: Scene
 /**
  * Renders the scene container to appropriate render textures based on child tags.
  * Children with names 'main', 'shading', or 'blurMap' are rendered to their respective textures.
+ * Note: 'overlay' tagged children are no longer rendered to a texture - use the overlayContainer instead.
  */
 export function renderSceneToTextures(app: PIXI.Application, ctx: PixiGraphicContext): void {
     if (!ctx.sceneContainer) {
@@ -148,19 +148,10 @@ export function renderSceneToTextures(app: PIXI.Application, ctx: PixiGraphicCon
         restoreAll();
     };
 
-    // Render scene-provided layers
+    // Render scene-provided layers (overlay is no longer rendered to texture)
     renderSceneLayer('main', ctx.rtMainPixi);
     renderSceneLayer('shading', ctx.rtShadingPixi);
     renderSceneLayer('blurMap', ctx.rtBlurMapPixi);
-    renderSceneLayer('overlay', ctx.rtOverlayPixi);
-    
-    // Debug: Log overlay rendering
-    if (__DEV__) {
-        const overlayChildren = ctx.sceneContainer?.children.filter(child => (child as any).name === 'overlay') || [];
-        // if (overlayChildren.length > 0) {
-        //     console.log('🎨 Rendering overlay layer with', overlayChildren.length, 'overlay children');
-        // }
-    }
 }
 
 /**
@@ -185,13 +176,8 @@ export function resizePixiGraphicContext(app: PIXI.Application, ctx: PixiGraphic
         width: app.renderer.width,
         height: app.renderer.height
     });
-
-    ctx.rtOverlayPixi.destroy(true);
-    ctx.rtOverlayPixi = PIXI.RenderTexture.create({
-        width: app.renderer.width,
-        height: app.renderer.height,
-        resolution: window.devicePixelRatio || 1
-    });
+    
+    // No need to resize overlay container - it's directly rendered to stage
 }
 
 /**
@@ -201,8 +187,8 @@ export function cleanupPixiGraphicContext(ctx: PixiGraphicContext): void {
     ctx.rtMainPixi.destroy(true);
     ctx.rtShadingPixi.destroy(true);
     ctx.rtBlurMapPixi.destroy(true);
-    ctx.rtOverlayPixi.destroy(true);
     ctx.sceneContainer?.destroy({ children: true });
+    ctx.overlayContainer?.destroy({ children: true });
 }
 
 // Extend PIXI types to include the name property that exists at runtime

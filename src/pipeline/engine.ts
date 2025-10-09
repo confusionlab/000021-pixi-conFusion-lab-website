@@ -63,7 +63,6 @@ export class Engine {
     // Resize management system
     private resizeManager: ResizeManagerContext;
     private finalOutputSprite?: PIXI.Sprite; // Production sprite to display final composite
-    private overlaySprite?: PIXI.Sprite; // Separate sprite for overlay content
     private maxRenderDimension: number;
     // Animation stage control
     private currentAnimationStage: number;
@@ -425,22 +424,13 @@ export class Engine {
             // Must happen AFTER pipeline is fully initialized
         }
 
-        // Create overlay sprite for both dev and production modes
-        class OverlaySprite extends PIXI.Sprite {
-            constructor() {
-                super();
-                this.name = 'Overlay Content';
-            }
+        // Add overlay container to stage at top z-index (directly rendered, no render texture)
+        if (this.pixiGraphic.overlayContainer) {
+            this.pixiGraphic.overlayContainer.zIndex = 10000; // Top z-index
+            this.pixiGraphic.overlayContainer.sortableChildren = true;
+            this.app.stage.addChild(this.pixiGraphic.overlayContainer);
+            console.log('🎭 Overlay container added to stage at z-index:', this.pixiGraphic.overlayContainer.zIndex);
         }
-        
-        this.overlaySprite = new OverlaySprite();
-        this.overlaySprite.x = 0;
-        this.overlaySprite.y = 0;
-        this.overlaySprite.width = this.app.renderer.width;
-        this.overlaySprite.height = this.app.renderer.height;
-        this.overlaySprite.interactive = false; // Disable interactivity for RT sprite
-        this.overlaySprite.zIndex = 10; // Higher z-index to appear on top
-        this.app.stage.addChild(this.overlaySprite);
 
         if (!__DEV__) {
             // Production mode: Create sprite to display final composite output
@@ -456,9 +446,7 @@ export class Engine {
             this.finalOutputSprite.y = 0;
             this.finalOutputSprite.interactive = false; // Disable interactivity for RT sprite
             this.app.stage.addChild(this.finalOutputSprite);
-            console.log('🎭 Production output sprite and overlay sprite created');
-        } else {
-            console.log('🎭 Development mode: overlay sprite created');
+            console.log('🎭 Production output sprite created');
         }
 
         // Handle page unload for cleanup
@@ -589,8 +577,6 @@ export class Engine {
         }
         // Register Pixi blurmap source texture produced by the scene
         this.pipeline!.registerResource('rtBlurMapPixi', this.pixiGraphic.rtBlurMapPixi);
-        // Register Pixi overlay source texture produced by the scene
-        this.pipeline!.registerResource('rtOverlayPixi', this.pixiGraphic.rtOverlayPixi);
 
         // Now that all resources are registered, initialize all pipeline passes
         console.log('🎬 Initializing pipeline passes...');
@@ -635,10 +621,6 @@ export class Engine {
                 }
             }
             
-            // Update overlay sprite with Pixi overlay content (both dev and production)
-            if (this.overlaySprite) {
-                this.overlaySprite.texture = this.pixiGraphic.rtOverlayPixi;
-            }
             this.animationFrameId = requestAnimationFrame(tick);
         };
         this.animationFrameId = requestAnimationFrame(tick);
@@ -662,12 +644,6 @@ export class Engine {
             () => this.updateShadingCombinedContent(),
             () => this.updateBlurMapCombinedContent()
         );
-        
-        // Update overlay sprite dimensions to match new renderer size
-        if (this.overlaySprite) {
-            this.overlaySprite.width = this.app.renderer.width;
-            this.overlaySprite.height = this.app.renderer.height;
-        }
     }
 
     private cleanup(): void {
@@ -697,11 +673,6 @@ export class Engine {
         // Clean up Rive canvas manager (only if it exists)
         if (this.riveCanvasManager) {
             cleanupRiveCanvases(this.riveCanvasManager);
-        }
-        
-        // Clean up overlay sprite
-        if (this.overlaySprite) {
-            this.overlaySprite.destroy();
         }
     }
 
@@ -905,6 +876,14 @@ export class Engine {
             return getRiveAudioStatus(this.riveCanvasManager);
         }
         return { main: false, shading: false, blurMap: false, overlay: false };
+    }
+
+    /**
+     * Gets the overlay container for adding overlay content directly.
+     * This container is rendered at the top z-index and does not go through render textures.
+     */
+    public getOverlayContainer(): PIXI.Container | undefined {
+        return this.pixiGraphic.overlayContainer;
     }
 
     /**

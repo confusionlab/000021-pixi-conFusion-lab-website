@@ -150,15 +150,22 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // ===== CREATE IBM FONT TEXT USING UTILITY =====
     console.log('🔤 Creating IBM font text using utility...');
     
-    // Create a single overlay container for all overlay content
-    const overlayContainer = createTaggedContainer('overlay');
+    // Get the overlay container from the engine (renders at top z-index)
+    const overlayContainer = engine.getOverlayContainer();
+    
+    if (!overlayContainer) {
+        console.warn('⚠️ Overlay container not available from engine');
+    }
 
     // ===== CREATE OVERLAY TEST =====
     // Test the new overlay functionality with a circle
     
     // Create a test overlay circle with dashed outline (will be redrawn each frame)
-    const overlayCircle = createTaggedGraphics('overlay');
-    circleA.body.addChild(overlayCircle);
+    const overlayCircle = new PIXI.Graphics();
+    // Add to overlay container (will need to update position to follow circleA)
+    if (overlayContainer) {
+        overlayContainer.addChild(overlayCircle);
+    }
     
     // Configurable dash circle parameters for in/out states
     const radiusOut = circleARadius+ 10;  // Radius when outside (smaller)
@@ -199,8 +206,10 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Set initial alpha to 0 (hidden, will fade in when cursor enters)
     cornerText.textObject.alpha = 0;
     
-    // Add corner text to circleA's body (so it moves with the circle)
-    circleA.body.addChild(cornerText.container);
+    // Add corner text to overlay container (will need to update position to follow circleA)
+    if (overlayContainer) {
+        overlayContainer.addChild(cornerText.container);
+    }
     
     // Function to update corner text position based on current radius
     const updateCornerTextPosition = () => {
@@ -208,10 +217,12 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         // Using Math.sqrt(2)/2 ≈ 0.707 to position at 45-degree angle for exact corner
         const angle = Math.PI / 4; // 45 degrees
         const radiusWithPadding = dashState.radius + cornerTextPadding;
-        cornerText.updatePosition(
-            radiusWithPadding * Math.cos(angle),
-            radiusWithPadding * Math.sin(angle)
-        );
+        
+        // Calculate position relative to circleA's global position
+        const globalX = circleA.x + circleA.body.x + radiusWithPadding * Math.cos(angle);
+        const globalY = circleA.y + circleA.body.y + radiusWithPadding * Math.sin(angle);
+        
+        cornerText.updatePosition(globalX, globalY);
     };
     
     // Function to redraw the dashed circle with current dash pattern
@@ -237,6 +248,10 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             dashState.gapLength,
             40
         );
+        
+        // Update overlay circle position to follow circleA
+        overlayCircle.x = circleA.x + circleA.body.x;
+        overlayCircle.y = circleA.y + circleA.body.y;
         
         // Update corner text position to follow the animated radius
         updateCornerTextPosition();
@@ -286,10 +301,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     });
     
     // Add the lined label to the overlay container
-    overlayContainer.addChild(linedLabel.container);
-    
-    // Add the overlay container to the main scene (contains all overlay content)
-    container.addChild(overlayContainer);
+    if (overlayContainer) {
+        overlayContainer.addChild(linedLabel.container);
+    }
     
     // ===== CREATE CURSOR SYSTEM (from cursorScene) =====
     // Circle radius variables
