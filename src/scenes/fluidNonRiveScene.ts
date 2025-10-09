@@ -344,7 +344,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // Configuration for paragraph animations
     const paragraphConfig = {
-        changeIntervalSeconds: 0.6, // Change position every 3 seconds
+        changeIntervalSeconds: 1.3, // Base interval for position changes
+        randomTimingVariation: 0.3, // Random variation in seconds (±0.3s means each paragraph changes at slightly different times)
         padding: -100, // Keep paragraphs this many pixels away from screen edges
         scale: 0.7 // Scale multiplier for paragraph images
     };
@@ -410,27 +411,36 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         sprite.y = newPos.y;
     };
     
-    // Set up interval to change paragraph positions
-    let paragraphAnimationInterval: number | null = null;
+    // Array to store all paragraph animation intervals for cleanup
+    const paragraphAnimationIntervals: number[] = [];
     
     const startParagraphAnimation = () => {
-        // Clear any existing interval
-        if (paragraphAnimationInterval !== null) {
-            clearInterval(paragraphAnimationInterval);
-        }
+        // Clear any existing intervals
+        paragraphAnimationIntervals.forEach(intervalId => clearInterval(intervalId));
+        paragraphAnimationIntervals.length = 0;
         
-        // Set up new interval
-        paragraphAnimationInterval = window.setInterval(() => {
-            // Instantly move all paragraphs to new positions
-            paragraphSprites.forEach((sprite) => {
+        // Set up individual interval for each paragraph with random timing
+        paragraphSprites.forEach((sprite, index) => {
+            // Calculate random interval for this paragraph
+            // Base interval ± random variation
+            const randomVariation = (Math.random() - 0.5) * 2 * paragraphConfig.randomTimingVariation;
+            const intervalSeconds = paragraphConfig.changeIntervalSeconds + randomVariation;
+            const intervalMs = Math.max(100, intervalSeconds * 1000); // Minimum 100ms to prevent issues
+            
+            console.log(`📄 Paragraph ${index + 1} interval: ${intervalSeconds.toFixed(3)}s`);
+            
+            // Create interval for this paragraph
+            const intervalId = window.setInterval(() => {
                 jumpParagraphToNewPosition(sprite);
-            });
-        }, paragraphConfig.changeIntervalSeconds * 1000);
+            }, intervalMs);
+            
+            paragraphAnimationIntervals.push(intervalId);
+        });
     };
     
     // Start animation after a short delay to allow textures to load
     setTimeout(() => {
-        console.log('📄 Starting paragraph position animation');
+        console.log('📄 Starting paragraph position animation with random timing');
         startParagraphAnimation();
     }, 2000);
     
@@ -878,11 +888,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // ===== CLEANUP FUNCTION =====
     // Clean up intervals and resources
     const cleanup = () => {
-        if (paragraphAnimationInterval !== null) {
-            clearInterval(paragraphAnimationInterval);
-            paragraphAnimationInterval = null;
-            console.log('📄 Cleaned up paragraph animation interval');
-        }
+        paragraphAnimationIntervals.forEach(intervalId => clearInterval(intervalId));
+        paragraphAnimationIntervals.length = 0;
+        console.log('📄 Cleaned up all paragraph animation intervals');
     };
     
     // Store cleanup function on container for external access
