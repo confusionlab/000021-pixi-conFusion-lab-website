@@ -67,6 +67,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // CircleA activation parameters
     let circleAActivated = false; // Track if circleA has been activated
+    let circleASpawned = false; // Track if circleA has been spawned (after 2-second delay)
     let circleAInitialAnimationComplete = false; // Track if initial entrance animation is complete
     
     // ===== VIDEO SETUP =====
@@ -836,7 +837,11 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 // Add circleAParent (with circleA as child) to the scene now (at 2 second mark)
                 container.addChild(circleAParent);
                 
-                console.log('🎬 CircleA appearing at edge - starting entrance animation');
+                // Mark as spawned - interactions are now allowed
+                circleASpawned = true;
+                
+                
+                console.log('🎬 CircleA spawned at edge - starting entrance animation and enabling interactions');
                 
                 // Animate the parent container to center (circleA stays at 0,0 relative to parent)
                 gsap.to(circleAParent, {
@@ -885,9 +890,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         // --- CircleA Movement: Follow Cursor When Linked ---
         // Make circleA follow cursor slightly while staying near center (only when linked)
         // Using physics-based movement with velocity for momentum/inertia
-        // Only runs after circleA has been spawned
+        // Only runs after circleA has been spawned (after 2-second delay)
         
-        if (circleA.parent !== null) {
+        if (circleA.parent !== null && circleASpawned) {
             if (isLinked && mouse.x !== undefined && mouse.y !== undefined) {
                 // Calculate target offset from center to cursor
                 const targetOffsetX = (mouse.x - circleAPosition.x) * circleAFollowStrength;
@@ -976,8 +981,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         }
         
         // Animate dash pattern and corner text when entering/exiting the radius
-        // Only allow interaction after circleA has been spawned (added to scene)
-        if (currentAnimationStage === 1 && circleA.parent !== null) {
+        // Only allow interaction after circleA has been spawned (after 2-second delay)
+        if (currentAnimationStage === 1 && circleA.parent !== null && circleASpawned) {
             if (isWithinRadius && !wasInsideRadius) {
                 // Just entered the radius - animate to "in" state
                 gsap.to(dashState, {
@@ -1010,8 +1015,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         // --- Stage 1 Only: Label Visibility Toggle ---
         
         // Toggle label visibility based on distance from circleA
-        // Only allow interaction after circleA has been spawned (added to scene)
-        if (currentAnimationStage === 1 && circleA.parent !== null) {
+        // Only allow interaction after circleA has been spawned (after 2-second delay)
+        if (currentAnimationStage === 1 && circleA.parent !== null && circleASpawned) {
             if (isWithinRadius && isLabelVisible) {
                 // Circle B is within circle A's radius - hide label
                 linedLabel.toggleVisibility(false);
