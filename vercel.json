@@ -7,6 +7,7 @@
       "source": "/(.*)",
       "headers": [
         { "key": "Access-Control-Allow-Origin", "value": "https://confusion-lab.webflow.io" },
+        { "key": "Access-Control-Allow-Origin", "value": "https://www.confusionlab.com" },
         { "key": "Access-Control-Allow-Methods", "value": "GET, OPTIONS" },
         { "key": "Access-Control-Allow-Headers", "value": "Content-Type" },
         { "key": "Access-Control-Max-Age", "value": "86400" }
