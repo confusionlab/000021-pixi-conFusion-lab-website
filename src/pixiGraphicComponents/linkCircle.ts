@@ -11,6 +11,25 @@ import { createTaggedGraphics } from '../rt/rtPixiGraphic';
  * Notes:
  * - Edge distance = distance(centers) - (r1 + r2)
  */
+/**
+ * Optional physics configuration for LinkCircle.
+ * When provided, the circle will follow linked circles with momentum-based physics.
+ */
+export interface LinkCirclePhysicsConfig {
+    /** How much the circle follows toward linked circles when linked (0 = none, 1 = full follow) */
+    followStrength?: number;
+    /** Maximum distance the circle can move from its anchor position */
+    maxOffset?: number;
+    /** How quickly the circle accelerates towards target position */
+    acceleration?: number;
+    /** Velocity damping factor (0-1, closer to 1 = less damping) */
+    damping?: number;
+    /** Force strength for returning to anchor when not linked */
+    returnForce?: number;
+    /** Damping when returning to anchor */
+    returnDamping?: number;
+}
+
 export class LinkCircle extends PIXI.Graphics {
     public radius: number;
     public unlinkThreshold: number;
@@ -39,17 +58,30 @@ export class LinkCircle extends PIXI.Graphics {
      * Reference to the shading circle graphics object.
      */
     public shadingCircle?: PIXI.Graphics;
+    
+    // Physics properties
+    /** Optional physics configuration */
+    public physicsConfig?: LinkCirclePhysicsConfig;
+    /** Anchor position (the base position the circle returns to when not linked) */
+    private anchorX: number = 0;
+    private anchorY: number = 0;
+    /** Physics velocity for momentum */
+    private velocityX: number = 0;
+    private velocityY: number = 0;
 
-    constructor(x: number, y: number, radius: number, color: number = 0xffffff, unlinkThreshold: number = 20, id?: string) {
+    constructor(x: number, y: number, radius: number, color: number = 0xffffff, unlinkThreshold: number = 20, id?: string, physicsConfig?: LinkCirclePhysicsConfig) {
         super();
         this.x = x;
         this.y = y;
+        this.anchorX = x;
+        this.anchorY = y;
         this.radius = radius;
         this.color = color;
         this.unlinkThreshold = unlinkThreshold;
         this.linked = new Set<LinkCircle>();
         this.id = id;
         this.interactive = false;
+        this.physicsConfig = physicsConfig;
 
         // Draw initial circle into inner body so we can offset visuals without changing base x/y
         this.body = new PIXI.Graphics();
@@ -208,6 +240,90 @@ export class LinkCircle extends PIXI.Graphics {
             this.linked.delete(other);
             other.linked.delete(this);
         }
+    }
+
+    /**
+     * Update physics simulation for this circle.
+     * Call this every frame for circles with physics enabled.
+     * @param mouseX - Optional mouse X position for follow behavior
+     * @param mouseY - Optional mouse Y position for follow behavior
+     */
+    public updatePhysics(mouseX?: number, mouseY?: number): void {
+        // Skip if no physics config
+        if (!this.physicsConfig) return;
+
+        // Default physics parameters
+        const followStrength = this.physicsConfig.followStrength ?? 0.15;
+        const maxOffset = this.physicsConfig.maxOffset ?? 60;
+        const acceleration = this.physicsConfig.acceleration ?? 0.08;
+        const damping = this.physicsConfig.damping ?? 0.85;
+        const returnForce = this.physicsConfig.returnForce ?? 0.05;
+        const returnDamping = this.physicsConfig.returnDamping ?? 0.9;
+
+        const isLinked = this.linked.size > 0;
+
+        if (isLinked && mouseX !== undefined && mouseY !== undefined) {
+            // Calculate target offset from anchor to mouse
+            const targetOffsetX = (mouseX - this.anchorX) * followStrength;
+            const targetOffsetY = (mouseY - this.anchorY) * followStrength;
+
+            // Clamp the target offset to maximum distance
+            const targetOffsetDistance = Math.sqrt(targetOffsetX * targetOffsetX + targetOffsetY * targetOffsetY);
+            let clampedTargetX, clampedTargetY;
+            if (targetOffsetDistance > maxOffset) {
+                const scale = maxOffset / targetOffsetDistance;
+                clampedTargetX = this.anchorX + targetOffsetX * scale;
+                clampedTargetY = this.anchorY + targetOffsetY * scale;
+            } else {
+                clampedTargetX = this.anchorX + targetOffsetX;
+                clampedTargetY = this.anchorY + targetOffsetY;
+            }
+
+            // Calculate force towards target position (spring-like)
+            const forceX = (clampedTargetX - this.x) * acceleration;
+            const forceY = (clampedTargetY - this.y) * acceleration;
+
+            // Apply force to velocity (acceleration)
+            this.velocityX += forceX;
+            this.velocityY += forceY;
+
+            // Apply damping to velocity (friction)
+            this.velocityX *= damping;
+            this.velocityY *= damping;
+
+            // Apply velocity to position
+            this.x += this.velocityX;
+            this.y += this.velocityY;
+        } else {
+            // When not linked, smoothly return to anchor with physics
+            const returnForceX = (this.anchorX - this.x) * returnForce;
+            const returnForceY = (this.anchorY - this.y) * returnForce;
+
+            this.velocityX += returnForceX;
+            this.velocityY += returnForceY;
+
+            // Apply damping
+            this.velocityX *= returnDamping;
+            this.velocityY *= returnDamping;
+
+            this.x += this.velocityX;
+            this.y += this.velocityY;
+        }
+    }
+
+    /**
+     * Set the anchor position (the position the circle returns to when not linked).
+     */
+    public setAnchor(x: number, y: number): void {
+        this.anchorX = x;
+        this.anchorY = y;
+    }
+
+    /**
+     * Get the anchor position.
+     */
+    public getAnchor(): { x: number; y: number } {
+        return { x: this.anchorX, y: this.anchorY };
     }
 }
 

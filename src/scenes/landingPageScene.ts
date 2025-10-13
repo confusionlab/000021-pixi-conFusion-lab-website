@@ -9,7 +9,7 @@ import { getAssetUrl } from '../pipeline/assetUrl';
 import * as PIXI from 'pixi.js';
 import { initSliderControls } from '../dev/sliderControls';
 import { createDynamicBlurMap, type DynamicBlurMapInstance } from '../pixiGraphicComponents/dynamicBlurMap';
-import { LinkCircle, updateLinks, lineLinkCircles } from '../pixiGraphicComponents/linkCircle';
+import { LinkCircle, updateLinks, lineLinkCircles, type LinkCirclePhysicsConfig } from '../pixiGraphicComponents/linkCircle';
 import { createText, type TextUtilityInstance } from '../pixiGraphicComponents/textUtility';
 import { createVideoSprite, type VideoSpriteInstance } from '../pixiGraphicComponents/videoSprite';
 import { queueOverlayUpdate } from '../pipeline/htmlOverlayManager';
@@ -146,21 +146,32 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // ===== CREATE LINK CIRCLES =====
     // Create LinkCircles
-    // CircleManifesto starts at full size but positioned at center
-    const circleManifesto = new LinkCircle(0, 0, circleManifestoRadius, 0xffffff, unlinkThreshold, 'Manifesto'); // Position at (0,0) relative to parent
-    const circleCursor = new LinkCircle(circleCursorPosition.x, circleCursorPosition.y, circleCursorRadius, 0xffffff, unlinkThreshold, 'Cursor');
     
-    // Additional circles
+    // CircleManifesto with physics config for pull behavior
+    const circleManifestoPhysicsConfig: LinkCirclePhysicsConfig = {
+        followStrength: 0.15,
+        maxOffset: 60,
+        acceleration: 0.08,
+        damping: 0.85,
+        returnForce: 0.05,
+        returnDamping: 0.9
+    };
+    const circleManifesto = new LinkCircle(
+        circleManifestoPosition.x,
+        circleManifestoPosition.y,
+        circleManifestoRadius,
+        0xffffff,
+        unlinkThreshold,
+        'Manifesto',
+        circleManifestoPhysicsConfig
+    );
+    
+    // Other circles without physics (stay in fixed positions)
+    const circleCursor = new LinkCircle(circleCursorPosition.x, circleCursorPosition.y, circleCursorRadius, 0xffffff, unlinkThreshold, 'Cursor');
     const circleProjects = new LinkCircle(circleProjectsPosition.x, circleProjectsPosition.y, circleProjectsRadius, 0xffffff, unlinkThreshold, 'Projects');
     const circleExperiment = new LinkCircle(circleExperimentPosition.x, circleExperimentPosition.y, circleExperimentRadius, 0xffffff, unlinkThreshold, 'Experiment');
     const circleJournal = new LinkCircle(circleJournalPosition.x, circleJournalPosition.y, circleJournalRadius, 0xffffff, unlinkThreshold, 'Journal');
     const circleCollaborate = new LinkCircle(circleCollaboratePosition.x, circleCollaboratePosition.y, circleCollaborateRadius, 0xffffff, unlinkThreshold, 'Collaborate');
-    
-    // Create a parent container for circleManifesto that will be animated
-    const circleManifestoParent = new PIXI.Container();
-    circleManifestoParent.x = circleManifestoPosition.x;
-    circleManifestoParent.y = circleManifestoPosition.y;
-    circleManifestoParent.addChild(circleManifesto);
     
     // Enable interactive mode on circleManifesto and add click handler
     circleManifesto.enableInteractive();
@@ -263,9 +274,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             const angle = Math.PI / 4; // 45 degrees
             const radiusWithPadding = dashState.radius + cornerTextPadding;
             
-            // Calculate position in Pixi space (account for parent container position)
-            const pixiX = circleManifestoParent.x + circleManifesto.x + circleManifesto.body.x + radiusWithPadding * Math.cos(angle);
-            const pixiY = circleManifestoParent.y + circleManifesto.y + circleManifesto.body.y + radiusWithPadding * Math.sin(angle);
+            // Calculate position in Pixi space
+            const pixiX = circleManifesto.x + circleManifesto.body.x + radiusWithPadding * Math.cos(angle);
+            const pixiY = circleManifesto.y + circleManifesto.body.y + radiusWithPadding * Math.sin(angle);
             
             // Convert to viewport coordinates
             const viewportPos = {
@@ -302,9 +313,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             const strokeWidthViewport = 1.5 * pixiToViewportScale;
             dashedCircleElement.setAttribute('stroke-width', strokeWidthViewport.toString());
             
-            // Update position (account for parent container position)
-            const pixiX = circleManifestoParent.x + circleManifesto.x + circleManifesto.body.x;
-            const pixiY = circleManifestoParent.y + circleManifesto.y + circleManifesto.body.y;
+            // Update position
+            const pixiX = circleManifesto.x + circleManifesto.body.x;
+            const pixiY = circleManifesto.y + circleManifesto.body.y;
             
             const viewportPos = {
                 x: (pixiX / app.renderer.width) * window.innerWidth,
@@ -754,20 +765,6 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // ===== ANIMATION AND INTERACTION =====
     
-    // CircleManifesto follow parameters (slight movement towards cursor with momentum when linked)
-    const circleManifestoFollowStrength = 0.15;  // How much circleManifesto follows the cursor (0 = none, 1 = full follow)
-    const circleManifestoMaxOffset = 60;         // Maximum distance circleManifesto can move from center
-    const circleManifestoAcceleration = 0.08;    // How quickly circleManifesto accelerates towards target
-    const circleManifestoDamping = 0.85;         // Velocity damping (lower = more friction, 1 = no friction)
-    
-    // CircleManifesto return to center physics (when not linked)
-    // Physics active as soon as circleManifesto spawns (works during entrance animation)
-    // Return force: 0.05, damping: 0.9
-    
-    // CircleManifesto physics state (velocity for momentum/inertia)
-    let circleManifestoVelocityX = 0;
-    let circleManifestoVelocityY = 0;
-    
     // Track previous animation stage to detect changes
     let prevAnimationStage = engine.getAnimationStage();
     
@@ -811,14 +808,11 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             // Trigger circleManifesto entrance immediately
             circleManifestoActivated = true;
             
-            // Position circleManifestoParent at center (already at center position)
-            // circleManifestoParent is already positioned at circleManifestoPosition
-            
             // Set initial scale to 0 (invisible)
             circleManifesto.scale.set(0, 0);
             
-            // Add circleManifestoParent (with circleManifesto as child) to the scene
-            container.addChild(circleManifestoParent);
+            // Add circleManifesto to the scene
+            container.addChild(circleManifesto);
             
             // Mark as spawned - interactions are now allowed
             circleManifestoSpawned = true;
@@ -864,76 +858,17 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             pulledIntensity: 40,
         });
         
-        // Check if circleManifesto is linked to any circle
-        const isLinked = circleManifesto.linked.size > 0;
-        
-        // --- CircleManifesto Movement: Follow Cursor When Linked ---
-        // Make circleManifesto follow cursor slightly while staying near center (only when linked)
-        // Using physics-based movement with velocity for momentum/inertia
-        // Only runs after circleManifesto has been spawned (after 2-second delay)
-        
-        if (circleManifesto.parent !== null && circleManifestoSpawned) {
-            if (isLinked && mouse.x !== undefined && mouse.y !== undefined) {
-                // Calculate target offset from center to cursor
-                const targetOffsetX = (mouse.x - circleManifestoPosition.x) * circleManifestoFollowStrength;
-                const targetOffsetY = (mouse.y - circleManifestoPosition.y) * circleManifestoFollowStrength;
-                
-                // Clamp the target offset to maximum distance
-                const targetOffsetDistance = Math.sqrt(targetOffsetX * targetOffsetX + targetOffsetY * targetOffsetY);
-                let clampedTargetX, clampedTargetY;
-                if (targetOffsetDistance > circleManifestoMaxOffset) {
-                    const scale = circleManifestoMaxOffset / targetOffsetDistance;
-                    clampedTargetX = targetOffsetX * scale; // Relative to parent (which is at circleManifestoPosition)
-                    clampedTargetY = targetOffsetY * scale;
-                } else {
-                    clampedTargetX = targetOffsetX; // Relative to parent
-                    clampedTargetY = targetOffsetY;
-                }
-                
-                // Calculate force towards target position (spring-like)
-                const forceX = (clampedTargetX - circleManifesto.x) * circleManifestoAcceleration;
-                const forceY = (clampedTargetY - circleManifesto.y) * circleManifestoAcceleration;
-                
-                // Apply force to velocity (acceleration)
-                circleManifestoVelocityX += forceX;
-                circleManifestoVelocityY += forceY;
-                
-                // Apply damping to velocity (friction)
-                circleManifestoVelocityX *= circleManifestoDamping;
-                circleManifestoVelocityY *= circleManifestoDamping;
-                
-                // Apply velocity to position
-                circleManifesto.x += circleManifestoVelocityX;
-                circleManifesto.y += circleManifestoVelocityY;
-            } else {
-                // When not linked, smoothly return to (0,0) relative to parent with physics
-                const returnForce = 0.05;
-                const damping = 0.9;
-                
-                const returnForceX = (0 - circleManifesto.x) * returnForce;
-                const returnForceY = (0 - circleManifesto.y) * returnForce;
-                
-                circleManifestoVelocityX += returnForceX;
-                circleManifestoVelocityY += returnForceY;
-                
-                // Apply damping
-                circleManifestoVelocityX *= damping;
-                circleManifestoVelocityY *= damping;
-                
-                circleManifesto.x += circleManifestoVelocityX;
-                circleManifesto.y += circleManifestoVelocityY;
-            }
+        // --- CircleManifesto Physics Update ---
+        // Update physics for circleManifesto (if physics enabled and spawned)
+        if (circleManifestoSpawned && mouse.x !== undefined && mouse.y !== undefined) {
+            circleManifesto.updatePhysics(mouse.x, mouse.y);
         }
         
         // --- Stage 1 Only: Dashed Circle & Corner Text Animation ---
         
         // Calculate distance between circleManifesto and circleCursor
-        // Calculate global position of circleManifesto (parent + local position)
-        const circleManifestoGlobalX = circleManifestoParent.x + circleManifesto.x;
-        const circleManifestoGlobalY = circleManifestoParent.y + circleManifesto.y;
-        
-        const dx = circleCursor.x - circleManifestoGlobalX;
-        const dy = circleCursor.y - circleManifestoGlobalY;
+        const dx = circleCursor.x - circleManifesto.x;
+        const dy = circleCursor.y - circleManifesto.y;
         const distance = Math.sqrt(dx * dx + dy * dy);
         const isWithinRadius = distance < circleManifesto.radius;
         
