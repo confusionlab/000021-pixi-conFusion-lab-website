@@ -148,10 +148,18 @@ export function cssToRenderer(
 ): { x: number; y: number } {
     const canvas = app.view as HTMLCanvasElement;
     const rect = canvas.getBoundingClientRect();
+    // Guard against zero-sized rects while canvas is hidden (display: none) prior to reveal
+    if (!rect.width || !rect.height || !isFinite(rect.width) || !isFinite(rect.height)) {
+        return { x: app.renderer.width / 2, y: app.renderer.height / 2 };
+    }
     const scaleX = app.renderer.width / rect.width;
     const scaleY = app.renderer.height / rect.height;
     const x = (cssX - rect.left) * scaleX;
     const y = (cssY - rect.top) * scaleY;
+    // Guard against invalid mappings (e.g., due to transient layout)
+    if (!isFinite(x) || !isFinite(y)) {
+        return { x: app.renderer.width / 2, y: app.renderer.height / 2 };
+    }
     return { x, y };
 }
 
