@@ -946,13 +946,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             // Animate all circle overlays to "out" state
             circleOverlays.forEach((overlay, circle) => {
                 if (overlay.wasInsideRadius) {
-                    // Use circle's current radius (accounts for hover growth)
-                    const circleRadius = circle.radius;
-                    
                     gsap.to(overlay.dashState, {
                         dashLength: dashedCircleConfig.dashLengthOut,
                         gapLength: dashedCircleConfig.gapLengthOut,
-                        radius: circleRadius + dashedCircleConfig.radiusOutOffset,
                         duration: dashedCircleConfig.animationDuration,
                     ease: "power2.in",
                         onUpdate: overlay.updateFn
@@ -1113,8 +1109,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             // Get circle's current radius (accounts for hover growth)
             const circleRadius = circle.radius;
             
-            const radiusOut = circleRadius + dashedCircleConfig.radiusOutOffset;
-            const radiusIn = circleRadius + dashedCircleConfig.radiusInOffset;
+            // Always sync dashed circle radius to current circle radius + constant offset
+            overlay.dashState.radius = circleRadius + dashedCircleConfig.radiusInOffset;
             
             // Calculate distance between circle and circleCursor
             const dx = circleCursor.x - circle.x;
@@ -1125,16 +1121,13 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             // Update HTML overlay positions every frame
             if (currentAnimationStage === 1 && circle.parent !== null) {
                 requestAnimationFrame(overlay.updateFn);
-        }
         
         // Animate dash pattern and corner text when entering/exiting the radius
-            if (currentAnimationStage === 1 && circle.parent !== null) {
                 if (isWithinRadius && !overlay.wasInsideRadius) {
                 // Just entered the radius - animate to "in" state
                     gsap.to(overlay.dashState, {
                         dashLength: dashedCircleConfig.dashLengthIn,
                         gapLength: dashedCircleConfig.gapLengthIn,
-                    radius: radiusIn,
                         duration: dashedCircleConfig.animationDuration,
                     ease: "power2.out",
                         onUpdate: () => { requestAnimationFrame(overlay.updateFn); }
@@ -1147,7 +1140,6 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                     gsap.to(overlay.dashState, {
                         dashLength: dashedCircleConfig.dashLengthOut,
                         gapLength: dashedCircleConfig.gapLengthOut,
-                    radius: radiusOut,
                         duration: dashedCircleConfig.animationDuration,
                     ease: "power2.in",
                         onUpdate: () => { requestAnimationFrame(overlay.updateFn); }
@@ -1155,13 +1147,6 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                     // Fade out corner text
                     overlay.cornerTextElement.style.opacity = '0';
                     overlay.wasInsideRadius = false;
-                } else {
-                    // Update radius continuously when not animating (to track hover growth)
-                    const targetRadius = overlay.wasInsideRadius ? radiusIn : radiusOut;
-                    if (Math.abs(overlay.dashState.radius - targetRadius) > 0.5) {
-                        overlay.dashState.radius = targetRadius;
-                        requestAnimationFrame(overlay.updateFn);
-                    }
                 }
             }
         });
