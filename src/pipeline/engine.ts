@@ -71,10 +71,12 @@ export class Engine {
     private sceneConfig: SceneConfig;
     // HTML overlay manager for full-resolution overlays
     private htmlOverlayManager: HtmlOverlayManagerContext;
+    private hasShownFirstFrame: boolean; // Hide canvas until first proper frame is rendered
 
     constructor(mountContainer?: HTMLElement, maxRenderDimension: number = DEFAULT_MAX_RENDER_DIMENSION, sceneConfig?: Partial<SceneConfig>) {
         console.log('🚀 Engine constructor called', { mountContainer, maxRenderDimension, __DEV__ });
         this.maxRenderDimension = maxRenderDimension;
+        this.hasShownFirstFrame = false;
 
         // Apply scene configuration with centralized defaults
         const config: SceneConfig = { ...DEFAULT_SCENE_CONFIG, ...sceneConfig } as SceneConfig;
@@ -211,7 +213,8 @@ export class Engine {
         // Set CSS size to fill parent container while keeping internal resolution capped for performance
         canvas.style.width = '100%';
         canvas.style.height = '100%';
-        canvas.style.display = 'block';
+        // Hide canvas initially to prevent flash until first proper frame is ready
+        canvas.style.display = 'none';
         canvas.style.position = 'absolute';
         canvas.style.top = '0';
         canvas.style.left = '0';
@@ -634,6 +637,14 @@ export class Engine {
                 if (compositeTexture) {
                     this.finalOutputSprite.texture = compositeTexture;
                 }
+            }
+            // Reveal the canvas after the first full frame has been produced
+            if (!this.hasShownFirstFrame) {
+                const canvas = this.app.view as HTMLCanvasElement;
+                if (canvas && canvas.style) {
+                    canvas.style.display = 'block';
+                }
+                this.hasShownFirstFrame = true;
             }
             
             this.animationFrameId = requestAnimationFrame(tick);
