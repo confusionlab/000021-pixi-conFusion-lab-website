@@ -29,20 +29,21 @@ declare const __DEV__: boolean;
  *   3. CircleProjects (delay: 0.6s)
  *   4. CircleExperiment (delay: 0.9s)
  *   5. CircleJournal (delay: 1.2s)
- *   6. CircleCollaborate (delay: 1.5s)
+ *   6. CircleCollaborate (delay: 1.5s) - marks initialAnimationComplete when done
+ * - During entrance animation: NO hover, NO linking, NO dashed circles (disabled until initialAnimationComplete)
  * - CircleCursor follows cursor (no physics, no floating, has black shading 1.5x radius, can only link to 1 circle at a time)
  * - Additional circles with physics: circleManifesto, circleProjects, circleExperiment, circleJournal, circleCollaborate
  * - All circles with physics follow cursor when linked with momentum (shared physics config)
  * - All circles with physics have gentle floating animation (liquid-like drift within floatingConfig.radius)
  * - Floating uses random-walk with spring physics for organic motion, each circle picks new random targets
  * - Targets change every 2-4 seconds, smooth spring physics prevents jerky motion
- * - All 5 circles with physics grow on hover to circleGrowthRadius (80px, 0.3s grow, 1.2s shrink)
+ * - All 5 circles with physics grow on hover to circleGrowthRadius (80px, 0.3s grow, 1.2s shrink) - ONLY after initialAnimationComplete
  * - When hovered: anchor relocates to current position, all velocities reset to zero
  * - While hovered: floating paused, return-to-anchor disabled, pulling physics still works
  * - On hover out: floating state syncs to current position before resuming (prevents snap)
- * - GSAP animation and physics both active during entrance (can interact while animating)
  * 
  * STAGE 1 (Circle Interaction Phase):
+ * - REQUIRES: initialAnimationComplete = true (after all circles finish entrance animation)
  * - All 5 circles with physics have dashed circle overlays and corner text "(click)"
  * - Dashed circles always track current circle radius + constant offset (20px)
  * - Dashed circles animate in/out when cursor enters/exits each circle's radius (dash pattern changes only)
@@ -55,9 +56,9 @@ declare const __DEV__: boolean;
  * - When hovered: anchor updates to current position, physics/floating velocity reset to zero
  * - While hovered: floating paused, return-to-anchor disabled, but pulling physics still works
  * - On hover out: floating state syncs to current position, then resumes (no snap/glitch)
- * - Hover growth continues to work for all 5 circles with physics
- * - Physics-based movement works immediately
- * - Click on circleManifesto advances to Stage 2 (after animation completes)
+ * - Hover growth works for all 5 circles with physics (guarded by initialAnimationComplete)
+ * - Linking works for all circles (guarded by initialAnimationComplete)
+ * - Click on circleManifesto advances to Stage 2 (guarded by initialAnimationComplete)
  * 
  * STAGE 2 (Cursor System Phase):
  * - All circles animate to scale 0 (disappear)
@@ -156,7 +157,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // CircleManifesto activation parameters
     let circleManifestoActivated = false; // Track if circleManifesto has been activated
     let circleManifestoSpawned = false; // Track if circleManifesto has been spawned (after 2-second delay)
-    let circleManifestoInitialAnimationComplete = false; // Track if initial entrance animation is complete
+    let initialAnimationComplete = false; // Track if initial entrance animation is complete
     
     // ===== VIDEO SETUP =====
     // Create video sprite using the reusable component (hidden until stage 2)
@@ -248,6 +249,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         circle.enableInteractive();
         
         circle.on('pointerover', () => {
+            // Don't allow hover until initial animation is complete
+            if (!initialAnimationComplete) return;
+            
             // Mark as hovered first (stops physics from running this frame)
             circleHoverStates.set(circle, true);
             
@@ -274,6 +278,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         });
         
         circle.on('pointerout', () => {
+            // Don't allow hover out until initial animation is complete
+            if (!initialAnimationComplete) return;
+            
             // Sync floating state to current position before resuming
             const floatingState = floatingStates.get(circle);
             if (floatingState) {
@@ -310,7 +317,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Add click handler to circleManifesto (in addition to hover)
     circleManifesto.on('pointerdown', (event: PIXI.FederatedPointerEvent) => {
         // Only allow click after initial entrance animation is complete
-        if (!circleManifestoInitialAnimationComplete) {
+        if (!initialAnimationComplete) {
             console.log('🎬 Circle Manifesto click ignored - initial animation still in progress');
             return;
         }
@@ -402,7 +409,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             delay: 1.5,
             onComplete: () => {
                 // Mark animation complete when the last circle finishes
-                circleManifestoInitialAnimationComplete = true;
+                initialAnimationComplete = true;
                 console.log('🎬 All circle entrance animations complete');
             }
         });
@@ -1083,12 +1090,14 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             circleCursor.y = mouse.y;
         }
         
-        // Update link circles to detect links/unlinks
-        lineLinkCircles(container, {
-            waistWidth: width,
-            fillColor: 0xffffff,
-            pulledIntensity: 40,
-        });
+        // Update link circles to detect links/unlinks (only after animation is complete)
+        if (initialAnimationComplete) {
+            lineLinkCircles(container, {
+                waistWidth: width,
+                fillColor: 0xffffff,
+                pulledIntensity: 40,
+            });
+        }
         
         // --- Physics Update for All Circles with Physics Enabled ---
         // Update physics for all circles with physics config
@@ -1185,7 +1194,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             const isWithinRadius = distance < circle.radius;
             
             // Update HTML overlay positions every frame
-            if (currentAnimationStage === 1 && circle.parent !== null) {
+            if (currentAnimationStage === 1 && circle.parent !== null && initialAnimationComplete) {
                 requestAnimationFrame(overlay.updateFn);
         
         // Animate dash pattern and corner text when entering/exiting the radius
