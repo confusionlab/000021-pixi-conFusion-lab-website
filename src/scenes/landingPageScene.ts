@@ -791,50 +791,53 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 });
                 
                 // Check if cursor is already inside any circles and trigger hover manually
-                const mouse = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
-                if (mouse.x !== undefined && mouse.y !== undefined) {
-                    const circlesToCheck = [
-                        { circle: circleManifesto, originalRadius: circleManifestoRadius },
-                        { circle: circleProjects, originalRadius: circleProjectsRadius },
-                        { circle: circleExperiment, originalRadius: circleExperimentRadius },
-                        { circle: circleJournal, originalRadius: circleJournalRadius },
-                        { circle: circleCollaborate, originalRadius: circleCollaborateRadius }
-                    ];
-                    
-                    circlesToCheck.forEach(({ circle, originalRadius }) => {
-                        const dx = mouse.x - circle.x;
-                        const dy = mouse.y - circle.y;
-                        const distance = Math.sqrt(dx * dx + dy * dy);
-                        if (distance < circle.radius) {
-                            // Cursor is inside this circle - manually trigger hover growth
-                            console.log(`🎬 Cursor already inside ${circle.id}, triggering hover`);
-                            
-                            // Mark as hovered
-                            circleHoverStates.set(circle, true);
-                            
-                            // Update anchor to current position and reset physics velocity
-                            circle.setAnchor(circle.x, circle.y, true);
-                            
-                            // Get floating state and sync its current position to match anchor
-                            const floatingState = floatingStates.get(circle);
-                            if (floatingState) {
-                                floatingState.currentX = 0;
-                                floatingState.currentY = 0;
-                                floatingState.velocityX = 0;
-                                floatingState.velocityY = 0;
-                            }
-                            
-                            // Trigger hover growth animation
-                            gsap.to(circle, {
-                                radius: circleGrowthRadius,
-                                duration: 0.3,
-                                ease: "power2.out",
-                                onUpdate: () => {
-                                    circle.setRadius(circle.radius);
+                // Only do this AFTER real pointer movement (avoid default center hover)
+                if (cursorCircleAnimated) {
+                    const mouse = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
+                    if (mouse.x !== undefined && mouse.y !== undefined) {
+                        const circlesToCheck = [
+                            { circle: circleManifesto, originalRadius: circleManifestoRadius },
+                            { circle: circleProjects, originalRadius: circleProjectsRadius },
+                            { circle: circleExperiment, originalRadius: circleExperimentRadius },
+                            { circle: circleJournal, originalRadius: circleJournalRadius },
+                            { circle: circleCollaborate, originalRadius: circleCollaborateRadius }
+                        ];
+                        
+                        circlesToCheck.forEach(({ circle, originalRadius }) => {
+                            const dx = mouse.x - circle.x;
+                            const dy = mouse.y - circle.y;
+                            const distance = Math.sqrt(dx * dx + dy * dy);
+                            if (distance < circle.radius) {
+                                // Cursor is inside this circle - manually trigger hover growth
+                                console.log(`🎬 Cursor already inside ${circle.id}, triggering hover`);
+                                
+                                // Mark as hovered
+                                circleHoverStates.set(circle, true);
+                                
+                                // Update anchor to current position and reset physics velocity
+                                circle.setAnchor(circle.x, circle.y, true);
+                                
+                                // Get floating state and sync its current position to match anchor
+                                const floatingState = floatingStates.get(circle);
+                                if (floatingState) {
+                                    floatingState.currentX = 0;
+                                    floatingState.currentY = 0;
+                                    floatingState.velocityX = 0;
+                                    floatingState.velocityY = 0;
                                 }
-                            });
-                        }
-                    });
+                                
+                                // Trigger hover growth animation
+                                gsap.to(circle, {
+                                    radius: circleGrowthRadius,
+                                    duration: 0.3,
+                                    ease: "power2.out",
+                                    onUpdate: () => {
+                                        circle.setRadius(circle.radius);
+                                    }
+                                });
+                            }
+                        });
+                    }
                 }
             }
         });
