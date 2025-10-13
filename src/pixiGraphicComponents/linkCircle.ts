@@ -58,6 +58,12 @@ export class LinkCircle extends PIXI.Graphics {
      * Reference to the shading circle graphics object.
      */
     public shadingCircle?: PIXI.Graphics;
+    /**
+     * Optional limit on how many circles can be linked simultaneously.
+     * When limit is reached and a new link is attempted, the oldest link is removed.
+     * Default: undefined (unlimited links)
+     */
+    public maxSimultaneousLinks?: number;
     
     // Physics properties
     /** Optional physics configuration */
@@ -228,6 +234,26 @@ export class LinkCircle extends PIXI.Graphics {
         if (!areLinked) {
             // Link if touching or overlapping (edgeDistance <= 0)
             if (edgeDistance <= 0) {
+                // Check maxSimultaneousLinks limit before adding new link
+                if (this.maxSimultaneousLinks !== undefined && this.linked.size >= this.maxSimultaneousLinks) {
+                    // At limit - remove the oldest (first) link
+                    const oldestLink = Array.from(this.linked)[0];
+                    if (oldestLink) {
+                        this.linked.delete(oldestLink);
+                        oldestLink.linked.delete(this);
+                    }
+                }
+                
+                // Also check the other circle's limit
+                if (other.maxSimultaneousLinks !== undefined && other.linked.size >= other.maxSimultaneousLinks) {
+                    // At limit - remove the oldest (first) link
+                    const oldestLink = Array.from(other.linked)[0];
+                    if (oldestLink) {
+                        other.linked.delete(oldestLink);
+                        oldestLink.linked.delete(other);
+                    }
+                }
+                
                 this.linked.add(other);
                 other.linked.add(this);
             }

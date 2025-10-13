@@ -231,6 +231,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Add black shading to circleCursor
     circleCursor.addShading(1.5, 0x000000); // 1.5x radius, black color
     
+    // Limit circleCursor to only link to one circle at a time
+    circleCursor.maxSimultaneousLinks = 1;
+    
     // ===== SETUP HOVER GROWTH FOR ALL 5 CIRCLES =====
     // Helper function to add hover growth behavior to a circle
     const addHoverGrowth = (circle: LinkCircle, originalRadius: number) => {
