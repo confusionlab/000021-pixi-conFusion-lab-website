@@ -23,13 +23,13 @@ declare const __DEV__: boolean;
  * This scene progresses through multiple animation stages:
  * 
  * STAGE 0 (Initial State):
- * - All 6 circles grow from scale 0 to 1 with 0.3s stagger (duration: 3s, power2.inOut easing)
+ * - 5 circles grow from scale 0 to 1 with 0.3s stagger (duration: 3s, power2.inOut easing)
  *   1. CircleManifesto (delay: 0s)
- *   2. CircleCursor (delay: 0.3s)
- *   3. CircleProjects (delay: 0.6s)
- *   4. CircleExperiment (delay: 0.9s)
- *   5. CircleJournal (delay: 1.2s)
- *   6. CircleCollaborate (delay: 1.5s) - marks initialAnimationComplete when done
+ *   2. CircleProjects (delay: 0.6s)
+ *   3. CircleExperiment (delay: 0.9s)
+ *   4. CircleJournal (delay: 1.2s)
+ *   5. CircleCollaborate (delay: 1.5s) - marks initialAnimationComplete when done
+ * - CircleCursor starts at scale 0 and animates in (0.6s) on first mouse movement detection
  * - During entrance animation: NO hover, NO linking, NO dashed circles (disabled until initialAnimationComplete)
  * - CircleCursor follows cursor (no physics, no floating, has black shading 1.5x radius, can only link to 1 circle at a time)
  * - Additional circles with physics: circleManifesto, circleProjects, circleExperiment, circleJournal, circleCollaborate
@@ -163,6 +163,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     let circleManifestoActivated = false; // Track if circleManifesto has been activated
     let circleManifestoSpawned = false; // Track if circleManifesto has been spawned (after 2-second delay)
     let initialAnimationComplete = false; // Track if initial entrance animation is complete
+    let cursorCircleAnimated = false; // Track if cursor circle has been animated in
     
     // ===== VIDEO SETUP =====
     // Create video sprite using the reusable component (hidden until stage 2)
@@ -722,7 +723,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     container.addChild(circleCollaborate);
     
     // ===== CIRCLE ENTRANCE ANIMATIONS =====
-    // Animate all 6 circles to scale 1 (grow from center) with 0.3s stagger
+    // Animate 5 circles to scale 1 (grow from center) with 0.3s stagger
+    // CircleCursor animates in separately on first mouse movement
     // Total animation sequence: 1.5s of staggers + 3s duration = completes at 4.5s
     
     let circlesAnimationStarted = false;
@@ -742,14 +744,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             delay: 0
         });
         
-        // Circle 2: CircleCursor (delay: 0.3s)
-        gsap.to(circleCursor.scale, {
-            x: 1,
-            y: 1,
-            duration: 3.0,
-            ease: "power2.inOut",
-            delay: 0.3
-        });
+        // CircleCursor is not animated here - it will animate in on first mouse movement
         
         // Circle 3: CircleProjects (delay: 0.6s)
         gsap.to(circleProjects.scale, {
@@ -1379,6 +1374,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // Cursor active flag
     let cursorSystemActive = false;
+    // Track last mouse position to detect real movement before animating cursor circle
+    let lastMouseX: number | undefined = undefined;
+    let lastMouseY: number | undefined = undefined;
     
     // Update function for cursor circle (instant following)
     const updateCursorPosition = () => {
@@ -1491,10 +1489,35 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         // Update dynamic blur map with mouse position
         dynamicBlurMap.updateDynamicBlurMap(mouse.x, mouse.y);
         
-        // Make circleCursor follow mouse cursor
+        // Make circleCursor follow mouse cursor, but only animate in on actual movement
         if (mouse.x !== undefined && mouse.y !== undefined) {
-            circleCursor.x = mouse.x;
-            circleCursor.y = mouse.y;
+            // Detect movement only after we have a previous sample
+            const hasPrev = lastMouseX !== undefined && lastMouseY !== undefined;
+            const moved = hasPrev && (Math.abs(mouse.x - (lastMouseX as number)) > 0.5 || Math.abs(mouse.y - (lastMouseY as number)) > 0.5);
+
+            if (!cursorCircleAnimated) {
+                if (moved) {
+                    // Position at current mouse, then animate in
+                    circleCursor.x = mouse.x;
+                    circleCursor.y = mouse.y;
+                    cursorCircleAnimated = true;
+                    console.log('🎬 First mouse movement detected - animating cursor circle in at pointer');
+                    gsap.to(circleCursor.scale, {
+                        x: 1,
+                        y: 1,
+                        duration: 0.6,
+                        ease: "power2.out"
+                    });
+                }
+            } else {
+                // Already visible: follow mouse normally
+                circleCursor.x = mouse.x;
+                circleCursor.y = mouse.y;
+            }
+
+            // Update last sample
+            lastMouseX = mouse.x;
+            lastMouseY = mouse.y;
         }
         
         // Update link circles to detect links/unlinks (only after animation is complete)
