@@ -72,6 +72,7 @@ export class Engine {
     // HTML overlay manager for full-resolution overlays
     private htmlOverlayManager: HtmlOverlayManagerContext;
     private hasShownFirstFrame: boolean; // Hide canvas until first proper frame is rendered
+    private framesSinceCompositeReady?: number; // Stabilization counter for production reveal
 
     constructor(mountContainer?: HTMLElement, maxRenderDimension: number = DEFAULT_MAX_RENDER_DIMENSION, sceneConfig?: Partial<SceneConfig>) {
         console.log('🚀 Engine constructor called', { mountContainer, maxRenderDimension, __DEV__ });
@@ -94,6 +95,7 @@ export class Engine {
             width: capped.width,
             height: capped.height,
             backgroundColor: config.backgroundColor,
+            backgroundAlpha: __DEV__ ? 1 : 0,
             resolution: 1, // Force pixel density to 1 for consistency
             autoDensity: false, // Disable auto density to maintain consistent sizing
             powerPreference: config.powerPreference,
@@ -205,20 +207,18 @@ export class Engine {
         // Add the PIXI canvas to the container div
         const canvas = this.app.view as HTMLCanvasElement;
         canvas.id = 'pixi-canvas';
-        const containerEl = mountContainer || document.getElementById('canvas-container');
-        if (containerEl) {
-            containerEl.appendChild(canvas);
-        }
-
-        // Set CSS size to fill parent container while keeping internal resolution capped for performance
+        // Set CSS size and hide BEFORE appending to avoid any flash with stylesheet defaults
         canvas.style.width = '100%';
         canvas.style.height = '100%';
-        // Hide canvas initially to prevent flash until first proper frame is ready
         canvas.style.display = 'none';
         canvas.style.position = 'absolute';
         canvas.style.top = '0';
         canvas.style.left = '0';
         canvas.style.zIndex = '1000'; // Above Rive canvases for debugging
+        const containerEl = mountContainer || document.getElementById('canvas-container');
+        if (containerEl) {
+            containerEl.appendChild(canvas);
+        }
         
         // Optimize canvas rendering for sharp text and graphics
         // Use smooth scaling for better quality when canvas is scaled
@@ -441,8 +441,12 @@ export class Engine {
         if (this.pixiGraphic.overlayContainer) {
             this.pixiGraphic.overlayContainer.zIndex = 10000; // Top z-index
             this.pixiGraphic.overlayContainer.sortableChildren = true;
-            this.app.stage.addChild(this.pixiGraphic.overlayContainer);
-            console.log('🎭 Overlay container added to stage at z-index:', this.pixiGraphic.overlayContainer.zIndex);
+            if (__DEV__) {
+                this.app.stage.addChild(this.pixiGraphic.overlayContainer);
+                console.log('🎭 Overlay container added to stage at z-index (dev):', this.pixiGraphic.overlayContainer.zIndex);
+            } else {
+                console.log('🎭 Overlay container prepared (will attach at reveal in production)');
+            }
         }
 
         if (!__DEV__) {
@@ -458,8 +462,9 @@ export class Engine {
             this.finalOutputSprite.x = 0;
             this.finalOutputSprite.y = 0;
             this.finalOutputSprite.interactive = false; // Disable interactivity for RT sprite
-            this.app.stage.addChild(this.finalOutputSprite);
-            console.log('🎭 Production output sprite created');
+            // Defer stage attachment until reveal to avoid flashes
+            console.log('🎭 Production output sprite created (will attach at reveal)');
+            this.framesSinceCompositeReady = 0;
         }
 
         // Handle page unload for cleanup
@@ -527,12 +532,17 @@ export class Engine {
                 const sceneContainer = createScene(this.app, this.inputManager, this);
                 setSceneContainer(this.pixiGraphic, sceneContainer);
 
-                // Attach scene container to app stage at bottom z-index
-                this.app.stage.addChild(sceneContainer);
-                sceneContainer.zIndex = -1000; // Bottom layer
-                sceneContainer.x = 0;
-                sceneContainer.y = 0;
-                console.log('🎬 Scene container attached to app stage at z-index:', sceneContainer.zIndex);
+                // In development, attach to stage for easier inspection; in production, render to textures only
+                if (__DEV__) {
+                    this.app.stage.addChild(sceneContainer);
+                    sceneContainer.zIndex = -1000; // Bottom layer
+                    sceneContainer.x = 0;
+                    sceneContainer.y = 0;
+                    console.log('🎬 Scene container attached to app stage at z-index:', sceneContainer.zIndex);
+                } else {
+                    // Ensure not attached in production to avoid any flash before composite is ready
+                    console.log('🎬 Scene container set (not attached to stage in production)');
+                }
             } else {
                 console.log('🎬 No createScenePixiContainer provided - using empty container');
                 // Create custom class for better dev tools visibility
@@ -544,10 +554,14 @@ export class Engine {
                 }
                 const emptyContainer = new EmptySceneContainer();
                 setSceneContainer(this.pixiGraphic, emptyContainer);
-                this.app.stage.addChild(emptyContainer);
-                emptyContainer.zIndex = -1000; // Bottom layer
-                emptyContainer.x = 0;
-                emptyContainer.y = 0;
+                if (__DEV__) {
+                    this.app.stage.addChild(emptyContainer);
+                    emptyContainer.zIndex = -1000; // Bottom layer
+                    emptyContainer.x = 0;
+                    emptyContainer.y = 0;
+                } else {
+                    console.log('🎬 Empty scene container created (not attached to stage in production)');
+                }
             }
         } catch (error) {
             console.error('🎬 Error creating scene container:', error);
@@ -560,10 +574,14 @@ export class Engine {
             }
             const fallbackContainer = new FallbackSceneContainer();
             setSceneContainer(this.pixiGraphic, fallbackContainer);
-            this.app.stage.addChild(fallbackContainer);
-            fallbackContainer.zIndex = -1000; // Bottom layer
-            fallbackContainer.x = 0;
-            fallbackContainer.y = 0;
+            if (__DEV__) {
+                this.app.stage.addChild(fallbackContainer);
+                fallbackContainer.zIndex = -1000; // Bottom layer
+                fallbackContainer.x = 0;
+                fallbackContainer.y = 0;
+            } else {
+                console.log('🎬 Fallback scene container created (not attached to stage in production)');
+            }
         }
 
         // Do initial render of scene container to populate Pixi render textures
@@ -636,6 +654,10 @@ export class Engine {
                 const compositeTexture = this.pipeline.getResource('rtComposite');
                 if (compositeTexture) {
                     this.finalOutputSprite.texture = compositeTexture;
+                    // Count frames after composite texture assignment for stability
+                    if (typeof this.framesSinceCompositeReady === 'number') {
+                        this.framesSinceCompositeReady++;
+                    }
                 }
             }
             // Reveal the canvas only when safe:
@@ -647,11 +669,27 @@ export class Engine {
                     shouldReveal = true;
                 } else {
                     const tex = this.finalOutputSprite?.texture as PIXI.Texture | undefined;
-                    if (tex && tex.width > 0 && tex.height > 0) {
-                        shouldReveal = true;
-                    }
+                    // Require texture to be valid and a couple frames of stability
+                    const hasValidTex = !!(tex && tex.width > 0 && tex.height > 0);
+                    const stable = (this.framesSinceCompositeReady ?? 0) >= 2;
+                    if (hasValidTex && stable) shouldReveal = true;
                 }
                 if (shouldReveal) {
+                    // Attach production-only stage elements and force a render BEFORE showing canvas
+                    if (!__DEV__) {
+                        if (this.finalOutputSprite && !this.finalOutputSprite.parent) {
+                            this.app.stage.addChild(this.finalOutputSprite);
+                        }
+                        if (this.pixiGraphic.overlayContainer && !this.pixiGraphic.overlayContainer.parent) {
+                            this.app.stage.addChild(this.pixiGraphic.overlayContainer);
+                        }
+                        // Ensure first visible frame already contains the composite
+                        try {
+                            this.app.renderer.render(this.app.stage);
+                        } catch (e) {
+                            console.warn('⚠️ Failed to pre-render before reveal', e);
+                        }
+                    }
                     const canvas = this.app.view as HTMLCanvasElement;
                     if (canvas && canvas.style) {
                         canvas.style.display = 'block';
