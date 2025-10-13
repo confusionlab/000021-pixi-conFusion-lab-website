@@ -11,7 +11,6 @@ import { initSliderControls } from '../dev/sliderControls';
 import { createDynamicBlurMap, type DynamicBlurMapInstance } from '../pixiGraphicComponents/dynamicBlurMap';
 import { LinkCircle, updateLinks, lineLinkCircles } from '../pixiGraphicComponents/linkCircle';
 import { createText, type TextUtilityInstance } from '../pixiGraphicComponents/textUtility';
-import { createLinedLabel, type LinedLabelInstance } from '../pixiGraphicComponents/linedLabel';
 import { createVideoSprite, type VideoSpriteInstance } from '../pixiGraphicComponents/videoSprite';
 import { queueOverlayUpdate } from '../pipeline/htmlOverlayManager';
 import { gsap } from 'gsap';
@@ -24,23 +23,22 @@ declare const __DEV__: boolean;
  * This scene progresses through multiple animation stages:
  * 
  * STAGE 0 (Initial State):
- * - CircleB follows cursor
+ * - CircleCursor follows cursor
  * - When cursor moves >150px from center, trigger 4 second delay
  * - After 4s: Calculate furthest edge from cursor position at that moment
- * - CircleA appears at that edge and animates to center (duration: 3s, power2.out easing)
+ * - CircleManifesto appears at that edge and animates to center (duration: 3s, power2.out easing)
  * - GSAP animation and physics both active during entrance (can interact while animating)
  * 
  * STAGE 1 (Circle Interaction Phase):
- * - Dashed circle overlay animates on circleA when cursor enters radius (after circleA spawns at 4s mark)
+ * - Dashed circle overlay animates on circleManifesto when cursor enters radius (after circleManifesto spawns at 4s mark)
  * - Corner text "(click)" fades in/out with dashed circle (after spawn)
- * - Lined label "add some confusion" follows circleB and toggles visibility (after spawn)
- * - CircleA and CircleB can link/connect (after spawn)
- * - CircleA follows cursor when linked with momentum (after spawn, even during entrance animation)
+ * - CircleManifesto and CircleCursor can link/connect (after spawn)
+ * - CircleManifesto follows cursor when linked with momentum (after spawn, even during entrance animation)
  * - Physics-based movement works immediately after spawn
- * - Click on circleA advances to Stage 2 (after animation completes)
+ * - Click on circleManifesto advances to Stage 2 (after animation completes)
  * 
  * STAGE 2 (Cursor System Phase):
- * - CircleA and CircleB animate to scale 0 (disappear)
+ * - CircleManifesto and CircleCursor animate to scale 0 (disappear)
  * - Custom cursor system activates with physics
  * - Webflow interaction triggered to show landing text
  * 
@@ -58,17 +56,17 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Customize these values to create your landing page scene
     
     // LinkCircle demo parameters (from linkCircleDemoScene)
-    const circleARadius = 120; // radius for circle A (final size)
-    const circleAPosition = { x: centerX, y: centerY };
-    const circleBRadius = 25; // radius for circle B
-    const circleBPosition = { x: centerX + 500, y: centerY }; // initial position for circle B
+    const circleManifestoRadius = 120; // radius for manifesto circle (final size)
+    const circleManifestoPosition = { x: centerX, y: centerY };
+    const circleCursorRadius = 25; // radius for cursor circle
+    const circleCursorPosition = { x: centerX + 500, y: centerY }; // initial position for cursor circle
     const width = 8; // waist width
     const unlinkThreshold = 200;
     
-    // CircleA activation parameters
-    let circleAActivated = false; // Track if circleA has been activated
-    let circleASpawned = false; // Track if circleA has been spawned (after 2-second delay)
-    let circleAInitialAnimationComplete = false; // Track if initial entrance animation is complete
+    // CircleManifesto activation parameters
+    let circleManifestoActivated = false; // Track if circleManifesto has been activated
+    let circleManifestoSpawned = false; // Track if circleManifesto has been spawned (after 2-second delay)
+    let circleManifestoInitialAnimationComplete = false; // Track if initial entrance animation is complete
     
     // ===== VIDEO SETUP =====
     // Create video sprite using the reusable component (hidden until stage 2)
@@ -119,33 +117,33 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // ===== CREATE LINK CIRCLES =====
     // Create two LinkCircles (from linkCircleDemoScene)
-    // CircleA starts at full size but positioned at furthest edge from cursor
-    const circleA = new LinkCircle(0, 0, circleARadius, 0xffffff, unlinkThreshold, 'A'); // Position at (0,0) relative to parent
-    const circleB = new LinkCircle(circleBPosition.x, circleBPosition.y, circleBRadius, 0xffffff, unlinkThreshold, 'B');
+    // CircleManifesto starts at full size but positioned at furthest edge from cursor
+    const circleManifesto = new LinkCircle(0, 0, circleManifestoRadius, 0xffffff, unlinkThreshold, 'Manifesto'); // Position at (0,0) relative to parent
+    const circleCursor = new LinkCircle(circleCursorPosition.x, circleCursorPosition.y, circleCursorRadius, 0xffffff, unlinkThreshold, 'Cursor');
     
-    // Create a parent container for circleA that will be animated
-    const circleAParent = new PIXI.Container();
-    circleAParent.x = circleAPosition.x;
-    circleAParent.y = circleAPosition.y;
-    circleAParent.addChild(circleA);
+    // Create a parent container for circleManifesto that will be animated
+    const circleManifestoParent = new PIXI.Container();
+    circleManifestoParent.x = circleManifestoPosition.x;
+    circleManifestoParent.y = circleManifestoPosition.y;
+    circleManifestoParent.addChild(circleManifesto);
     
-    // Enable interactive mode on circleA and add click handler
-    circleA.enableInteractive();
-    circleA.on('pointerdown', (event: PIXI.FederatedPointerEvent) => {
+    // Enable interactive mode on circleManifesto and add click handler
+    circleManifesto.enableInteractive();
+    circleManifesto.on('pointerdown', (event: PIXI.FederatedPointerEvent) => {
         // Only allow click after initial entrance animation is complete
-        if (!circleAInitialAnimationComplete) {
-            console.log('🎬 Circle A click ignored - initial animation still in progress');
+        if (!circleManifestoInitialAnimationComplete) {
+            console.log('🎬 Circle Manifesto click ignored - initial animation still in progress');
             return;
         }
-        console.log('🎬 Circle A clicked - advancing animation stage');
+        console.log('🎬 Circle Manifesto clicked - advancing animation stage');
         engine.setAnimationStage(engine.getAnimationStage() + 1);
         // Stop propagation so the click doesn't bubble up
         event.stopPropagation();
     });
     
-    // Add circleB immediately, but circleA will be added later when activated
-    container.addChild(circleB);
-    // Don't add circleA yet - it will be added when the animation starts
+    // Add circleCursor immediately, but circleManifesto will be added later when activated
+    container.addChild(circleCursor);
+    // Don't add circleManifesto yet - it will be added when the animation starts
     
     // ===== CREATE GRAPHICS =====
     // Add your fluid graphics here
@@ -156,7 +154,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Get the HTML overlay manager from the engine (full resolution rendering)
     const htmlOverlay = engine.getHtmlOverlayManager();
     
-    // Also get the Pixi overlay container for components that still need it (like linedLabel and paragraphs)
+    // Also get the Pixi overlay container for components that still need it (like paragraphs)
     const overlayContainer = engine.getOverlayContainer();
     
     if (!overlayContainer) {
@@ -184,8 +182,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     htmlOverlay.overlayElement.appendChild(svgContainer);
     
     // Configurable dash circle parameters for in/out states
-    const radiusOut = circleARadius * 1.2;  // Radius when outside (smaller)
-    const radiusIn = circleARadius * 1.6;   // Radius when inside (bigger)
+    const radiusOut = circleManifestoRadius * 1.2;  // Radius when outside (smaller)
+    const radiusIn = circleManifestoRadius * 1.6;   // Radius when inside (bigger)
     const dashLengthOut = 0;   // Dash length when outside (invisible)
     const gapLengthOut = 30;   // Gap length when outside
     const dashLengthIn = 12;   // Dash length when inside (visible)
@@ -227,8 +225,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             const radiusWithPadding = dashState.radius + cornerTextPadding;
             
             // Calculate position in Pixi space (account for parent container position)
-            const pixiX = circleAParent.x + circleA.x + circleA.body.x + radiusWithPadding * Math.cos(angle);
-            const pixiY = circleAParent.y + circleA.y + circleA.body.y + radiusWithPadding * Math.sin(angle);
+            const pixiX = circleManifestoParent.x + circleManifesto.x + circleManifesto.body.x + radiusWithPadding * Math.cos(angle);
+            const pixiY = circleManifestoParent.y + circleManifesto.y + circleManifesto.body.y + radiusWithPadding * Math.sin(angle);
             
             // Convert to viewport coordinates
             const viewportPos = {
@@ -266,8 +264,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             dashedCircleElement.setAttribute('stroke-width', strokeWidthViewport.toString());
             
             // Update position (account for parent container position)
-            const pixiX = circleAParent.x + circleA.x + circleA.body.x;
-            const pixiY = circleAParent.y + circleA.y + circleA.body.y;
+            const pixiX = circleManifestoParent.x + circleManifesto.x + circleManifesto.body.x;
+            const pixiY = circleManifestoParent.y + circleManifesto.y + circleManifesto.body.y;
             
             const viewportPos = {
                 x: (pixiX / app.renderer.width) * window.innerWidth,
@@ -307,32 +305,6 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // // Add the overlay text utility container to the overlay container
     // overlayContainer.addChild(overlayTextUtility.container);
-    
-    // ===== CREATE LINED LABEL =====
-    // Create a lined label pointing to the center of the overlay circle
-    const linedLabel = createLinedLabel({
-        htmlOverlayManager: htmlOverlay,  // Pass HTML overlay manager for crisp text
-        x: 0,  // Position to the right of center
-        y: 0,    // At vertical center
-        text: 'add some confusion',
-        // directionX and directionY are optional starting directions (will auto-flip with autoDirection)
-        directionX: 'left',
-        directionY: 'up',
-        autoDirection: true,  // Automatically flip direction if label goes off-screen
-        rendererWidth: app.renderer.width,
-        rendererHeight: app.renderer.height,
-        lineColor: 0x000000,
-        lineWidth: 1,
-        lineAlpha: 1.0,
-        fontSize: 16,
-        fontFamily: 'IBMPlexMono-Regular-smallsubset, monospace',
-        textColor: '#000000'
-    });
-    
-    // Add the lined label to the overlay container
-    if (overlayContainer) {
-        overlayContainer.addChild(linedLabel.container);
-    }
     
     // ===== CREATE PARAGRAPH IMAGES (HTML-BASED) =====
     // Load and display paragraph images with random positioning animation
@@ -743,32 +715,22 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // ===== ANIMATION AND INTERACTION =====
     
-    // Circle A follow parameters (slight movement towards cursor with momentum when linked)
-    const circleAFollowStrength = 0.15;  // How much circleA follows the cursor (0 = none, 1 = full follow)
-    const circleAMaxOffset = 60;         // Maximum distance circleA can move from center
-    const circleAAcceleration = 0.08;    // How quickly circleA accelerates towards target
-    const circleADamping = 0.85;         // Velocity damping (lower = more friction, 1 = no friction)
+    // CircleManifesto follow parameters (slight movement towards cursor with momentum when linked)
+    const circleManifestoFollowStrength = 0.15;  // How much circleManifesto follows the cursor (0 = none, 1 = full follow)
+    const circleManifestoMaxOffset = 60;         // Maximum distance circleManifesto can move from center
+    const circleManifestoAcceleration = 0.08;    // How quickly circleManifesto accelerates towards target
+    const circleManifestoDamping = 0.85;         // Velocity damping (lower = more friction, 1 = no friction)
     
-    // Circle A return to center physics (when not linked)
-    // Physics active as soon as circleA spawns (works during entrance animation)
+    // CircleManifesto return to center physics (when not linked)
+    // Physics active as soon as circleManifesto spawns (works during entrance animation)
     // Return force: 0.05, damping: 0.9
     
-    // Circle A physics state (velocity for momentum/inertia)
-    let circleAVelocityX = 0;
-    let circleAVelocityY = 0;
-    
-    // Track label visibility state to avoid unnecessary toggles
-    let isLabelVisible = true;
-    let skipAutoDirectionFrames = 0; // Skip autoDirection for N frames after manual direction change
+    // CircleManifesto physics state (velocity for momentum/inertia)
+    let circleManifestoVelocityX = 0;
+    let circleManifestoVelocityY = 0;
     
     // Track previous animation stage to detect changes
     let prevAnimationStage = engine.getAnimationStage();
-    
-    // Initialize label visibility based on animation stage
-    if (prevAnimationStage !== 1) {
-        linedLabel.toggleVisibility(false);
-        isLabelVisible = false;
-    }
     
     // ===== MAIN UPDATE LOOP =====
     const updateFrame = () => {
@@ -795,12 +757,6 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             
             // Fade out corner text (HTML)
             cornerTextElement.style.opacity = '0';
-            
-            // Hide label
-            if (isLabelVisible) {
-                linedLabel.toggleVisibility(false);
-                isLabelVisible = false;
-            }
         }
         
         prevAnimationStage = currentAnimationStage;
@@ -808,50 +764,50 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         
         
         // ===================================================================
-        // STAGE 0: INITIAL STATE - CircleA Activation
+        // STAGE 0: INITIAL STATE - CircleManifesto Activation
         // ===================================================================
-        // After 2s delay, circleA appears at furthest edge from cursor and animates to center
+        // After 2s delay, circleManifesto appears at furthest edge from cursor and animates to center
         
-        if (!circleAActivated && mouse.x !== undefined && mouse.y !== undefined) {
-            // Trigger circleA entrance after 2 second delay
-            circleAActivated = true;
+        if (!circleManifestoActivated && mouse.x !== undefined && mouse.y !== undefined) {
+            // Trigger circleManifesto entrance after 2 second delay
+            circleManifestoActivated = true;
             
             // Schedule the entrance animation with 2 second delay
             // Position and appearance are calculated at the 2 second mark, not now
             gsap.delayedCall(2.0, () => {
                 // Calculate the direction from center to cursor at this moment (2 seconds later)
                 const currentMouse = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
-                const dx = currentMouse.x - circleAPosition.x;
-                const dy = currentMouse.y - circleAPosition.y;
+                const dx = currentMouse.x - circleManifestoPosition.x;
+                const dy = currentMouse.y - circleManifestoPosition.y;
                 const angle = Math.atan2(dy, dx);
                 
-                // Position circleAParent at the opposite edge (furthest from cursor)
+                // Position circleManifestoParent at the opposite edge (furthest from cursor)
                 const edgeDistance = Math.max(app.renderer.width, app.renderer.height) * 0.7;
-                const startX = circleAPosition.x - Math.cos(angle) * edgeDistance;
-                const startY = circleAPosition.y - Math.sin(angle) * edgeDistance;
+                const startX = circleManifestoPosition.x - Math.cos(angle) * edgeDistance;
+                const startY = circleManifestoPosition.y - Math.sin(angle) * edgeDistance;
                 
                 // Set initial position of parent at the edge
-                circleAParent.x = startX;
-                circleAParent.y = startY;
+                circleManifestoParent.x = startX;
+                circleManifestoParent.y = startY;
                 
-                // Add circleAParent (with circleA as child) to the scene now (at 2 second mark)
-                container.addChild(circleAParent);
+                // Add circleManifestoParent (with circleManifesto as child) to the scene now (at 2 second mark)
+                container.addChild(circleManifestoParent);
                 
                 // Mark as spawned - interactions are now allowed
-                circleASpawned = true;
+                circleManifestoSpawned = true;
                 
                 
-                console.log('🎬 CircleA spawned at edge - starting entrance animation and enabling interactions');
+                console.log('🎬 CircleManifesto spawned at edge - starting entrance animation and enabling interactions');
                 
-                // Animate the parent container to center (circleA stays at 0,0 relative to parent)
-                gsap.to(circleAParent, {
-                    x: circleAPosition.x,
-                    y: circleAPosition.y,
+                // Animate the parent container to center (circleManifesto stays at 0,0 relative to parent)
+                gsap.to(circleManifestoParent, {
+                    x: circleManifestoPosition.x,
+                    y: circleManifestoPosition.y,
                     duration: 6.0,
                     ease: "power2.inOut",
                     onComplete: () => {
                         // Mark animation complete when GSAP finishes
-                        circleAInitialAnimationComplete = true;
+                        circleManifestoInitialAnimationComplete = true;
                         console.log('🎬 Initial entrance animation complete');
                     }
                 });
@@ -862,8 +818,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         // ===================================================================
         // STAGE 1: CIRCLE INTERACTION PHASE
         // ===================================================================
-        // CircleA and CircleB interact, with linking, dashed circle overlay,
-        // corner text, and lined label
+        // CircleManifesto and CircleCursor interact, with linking, dashed circle overlay, and corner text
         
         // --- Always Update: Core Systems ---
         // These run regardless of stage (but may be stage-aware internally)
@@ -871,10 +826,10 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         // Update dynamic blur map with mouse position
         dynamicBlurMap.updateDynamicBlurMap(mouse.x, mouse.y);
         
-        // Make circleB follow mouse cursor
+        // Make circleCursor follow mouse cursor
         if (mouse.x !== undefined && mouse.y !== undefined) {
-            circleB.x = mouse.x;
-            circleB.y = mouse.y;
+            circleCursor.x = mouse.x;
+            circleCursor.y = mouse.y;
         }
         
         // Update link circles to detect links/unlinks
@@ -884,26 +839,26 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             pulledIntensity: 40,
         });
         
-        // Check if circleA is linked to any circle
-        const isLinked = circleA.linked.size > 0;
+        // Check if circleManifesto is linked to any circle
+        const isLinked = circleManifesto.linked.size > 0;
         
-        // --- CircleA Movement: Follow Cursor When Linked ---
-        // Make circleA follow cursor slightly while staying near center (only when linked)
+        // --- CircleManifesto Movement: Follow Cursor When Linked ---
+        // Make circleManifesto follow cursor slightly while staying near center (only when linked)
         // Using physics-based movement with velocity for momentum/inertia
-        // Only runs after circleA has been spawned (after 2-second delay)
+        // Only runs after circleManifesto has been spawned (after 2-second delay)
         
-        if (circleA.parent !== null && circleASpawned) {
+        if (circleManifesto.parent !== null && circleManifestoSpawned) {
             if (isLinked && mouse.x !== undefined && mouse.y !== undefined) {
                 // Calculate target offset from center to cursor
-                const targetOffsetX = (mouse.x - circleAPosition.x) * circleAFollowStrength;
-                const targetOffsetY = (mouse.y - circleAPosition.y) * circleAFollowStrength;
+                const targetOffsetX = (mouse.x - circleManifestoPosition.x) * circleManifestoFollowStrength;
+                const targetOffsetY = (mouse.y - circleManifestoPosition.y) * circleManifestoFollowStrength;
                 
                 // Clamp the target offset to maximum distance
                 const targetOffsetDistance = Math.sqrt(targetOffsetX * targetOffsetX + targetOffsetY * targetOffsetY);
                 let clampedTargetX, clampedTargetY;
-                if (targetOffsetDistance > circleAMaxOffset) {
-                    const scale = circleAMaxOffset / targetOffsetDistance;
-                    clampedTargetX = targetOffsetX * scale; // Relative to parent (which is at circleAPosition)
+                if (targetOffsetDistance > circleManifestoMaxOffset) {
+                    const scale = circleManifestoMaxOffset / targetOffsetDistance;
+                    clampedTargetX = targetOffsetX * scale; // Relative to parent (which is at circleManifestoPosition)
                     clampedTargetY = targetOffsetY * scale;
                 } else {
                     clampedTargetX = targetOffsetX; // Relative to parent
@@ -911,78 +866,60 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 }
                 
                 // Calculate force towards target position (spring-like)
-                const forceX = (clampedTargetX - circleA.x) * circleAAcceleration;
-                const forceY = (clampedTargetY - circleA.y) * circleAAcceleration;
+                const forceX = (clampedTargetX - circleManifesto.x) * circleManifestoAcceleration;
+                const forceY = (clampedTargetY - circleManifesto.y) * circleManifestoAcceleration;
                 
                 // Apply force to velocity (acceleration)
-                circleAVelocityX += forceX;
-                circleAVelocityY += forceY;
+                circleManifestoVelocityX += forceX;
+                circleManifestoVelocityY += forceY;
                 
                 // Apply damping to velocity (friction)
-                circleAVelocityX *= circleADamping;
-                circleAVelocityY *= circleADamping;
+                circleManifestoVelocityX *= circleManifestoDamping;
+                circleManifestoVelocityY *= circleManifestoDamping;
                 
                 // Apply velocity to position
-                circleA.x += circleAVelocityX;
-                circleA.y += circleAVelocityY;
+                circleManifesto.x += circleManifestoVelocityX;
+                circleManifesto.y += circleManifestoVelocityY;
             } else {
                 // When not linked, smoothly return to (0,0) relative to parent with physics
                 const returnForce = 0.05;
                 const damping = 0.9;
                 
-                const returnForceX = (0 - circleA.x) * returnForce;
-                const returnForceY = (0 - circleA.y) * returnForce;
+                const returnForceX = (0 - circleManifesto.x) * returnForce;
+                const returnForceY = (0 - circleManifesto.y) * returnForce;
                 
-                circleAVelocityX += returnForceX;
-                circleAVelocityY += returnForceY;
+                circleManifestoVelocityX += returnForceX;
+                circleManifestoVelocityY += returnForceY;
                 
                 // Apply damping
-                circleAVelocityX *= damping;
-                circleAVelocityY *= damping;
+                circleManifestoVelocityX *= damping;
+                circleManifestoVelocityY *= damping;
                 
-                circleA.x += circleAVelocityX;
-                circleA.y += circleAVelocityY;
+                circleManifesto.x += circleManifestoVelocityX;
+                circleManifesto.y += circleManifestoVelocityY;
             }
-        }
-        
-        // --- Stage 1 Only: Lined Label System ---
-        
-        // Update label position (follows circleB)
-        linedLabel.updatePosition(circleB.x+circleB.body.x, circleB.y+circleB.body.y);
-        
-        // Decrement skip counter for auto-direction
-        if (skipAutoDirectionFrames > 0) {
-            skipAutoDirectionFrames--;
-            if (skipAutoDirectionFrames === 0) {
-                console.log('🎯 Re-enabling autoDirection');
-            }
-        }
-        
-        // Update auto-direction when in stage 1, label is visible and skip counter is 0
-        if (currentAnimationStage === 1 && isLabelVisible && skipAutoDirectionFrames <= 0 && mouse.x !== undefined && mouse.y !== undefined) {
-            linedLabel.updateAutoDirection(mouse.x, mouse.y);
         }
         
         // --- Stage 1 Only: Dashed Circle & Corner Text Animation ---
         
-        // Calculate distance between circleA and circleB
-        // Calculate global position of circleA (parent + local position)
-        const circleAGlobalX = circleAParent.x + circleA.x;
-        const circleAGlobalY = circleAParent.y + circleA.y;
+        // Calculate distance between circleManifesto and circleCursor
+        // Calculate global position of circleManifesto (parent + local position)
+        const circleManifestoGlobalX = circleManifestoParent.x + circleManifesto.x;
+        const circleManifestoGlobalY = circleManifestoParent.y + circleManifesto.y;
         
-        const dx = circleB.x - circleAGlobalX;
-        const dy = circleB.y - circleAGlobalY;
+        const dx = circleCursor.x - circleManifestoGlobalX;
+        const dy = circleCursor.y - circleManifestoGlobalY;
         const distance = Math.sqrt(dx * dx + dy * dy);
-        const isWithinRadius = distance < circleA.radius;
+        const isWithinRadius = distance < circleManifesto.radius;
         
-        // Update HTML overlay positions to follow circleA every frame (stage 1 only, after spawn)
-        if (currentAnimationStage === 1 && circleA.parent !== null) {
+        // Update HTML overlay positions to follow circleManifesto every frame (stage 1 only, after spawn)
+        if (currentAnimationStage === 1 && circleManifesto.parent !== null) {
             scheduleHtmlOverlaySyncNextFrame();
         }
         
         // Animate dash pattern and corner text when entering/exiting the radius
-        // Only allow interaction after circleA has been spawned (after 2-second delay)
-        if (currentAnimationStage === 1 && circleA.parent !== null && circleASpawned) {
+        // Only allow interaction after circleManifesto has been spawned (after 2-second delay)
+        if (currentAnimationStage === 1 && circleManifesto.parent !== null && circleManifestoSpawned) {
             if (isWithinRadius && !wasInsideRadius) {
                 // Just entered the radius - animate to "in" state
                 gsap.to(dashState, {
@@ -1012,60 +949,6 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             }
         }
         
-        // --- Stage 1 Only: Label Visibility Toggle ---
-        
-        // Toggle label visibility based on distance from circleA
-        // Only allow interaction after circleA has been spawned (after 2-second delay)
-        if (currentAnimationStage === 1 && circleA.parent !== null && circleASpawned) {
-            if (isWithinRadius && isLabelVisible) {
-                // Circle B is within circle A's radius - hide label
-                linedLabel.toggleVisibility(false);
-                isLabelVisible = false;
-            } else if (!isWithinRadius && !isLabelVisible) {
-                // Circle B is outside circle A's radius - show label
-                
-                // Determine which quadrant circle B is in relative to circle A (use global position)
-                const isRight = circleB.x > circleAGlobalX;
-                const isUp = circleB.y < circleAGlobalY;
-                
-                // Set label direction based on quadrant to point away from center
-                const targetDirectionX = isRight ? 'right' : 'left';
-                const targetDirectionY = isUp ? 'up' : 'down';
-                
-                // Calculate the actual label position
-                const labelGlobalX = circleB.x + circleB.body.x;
-                const labelGlobalY = circleB.y + circleB.body.y;
-                
-                console.log('🎯 Label toggle ON - Quadrant detection:', {
-                    circleBPos: { x: circleB.x, y: circleB.y },
-                    circleAPos: { x: circleAGlobalX, y: circleAGlobalY },
-                    labelPos: { x: labelGlobalX, y: labelGlobalY },
-                    isRight,
-                    isUp,
-                    targetDirectionX,
-                    targetDirectionY
-                });
-                
-                // Force set the direction based on quadrant
-                const success = linedLabel.toggleDirection({
-                    directionX: targetDirectionX,
-                    directionY: targetDirectionY,
-                    globalX: labelGlobalX,
-                    globalY: labelGlobalY,
-                    force: true  // Force the direction even if it would go off-screen
-                });
-                
-                console.log('🎯 toggleDirection result:', success ? 'SUCCESS' : 'BLOCKED');
-                
-                // Prevent autoDirection from overriding this manual change for 1 second
-                skipAutoDirectionFrames = 60;
-                
-                // Show label
-                linedLabel.toggleVisibility(true);
-                isLabelVisible = true;
-            }
-        }
-        
         
         // ===================================================================
         // STAGE 2: CURSOR SYSTEM PHASE
@@ -1091,14 +974,14 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     container.cleanup = cleanup;
     
     // ===== ANIMATION STAGE HANDLER =====
-    // Responds to animationStage changes triggered externally (e.g., clicking circleA)
+    // Responds to animationStage changes triggered externally (e.g., clicking circleManifesto)
     container.updateAnimationStage = (stage: number) => {
         console.log('🎬 Fluid animation stage changed to:', stage);
         
         // ===================================================================
         // STAGE 2 TRANSITION: Circle Interaction → Cursor System
         // ===================================================================
-        // - Animate circleA and circleB to scale 0 (hide them)
+        // - Animate circleManifesto and circleCursor to scale 0 (hide them)
         // - Activate custom cursor system
         // - Trigger Webflow interaction to show landing text
         
@@ -1108,14 +991,14 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             // --- Hide Circle Interaction Elements ---
             
             // Animate both circles to scale 0 using GSAP
-            gsap.to(circleA.scale, {
+            gsap.to(circleManifesto.scale, {
                 x: 0,
                 y: 0,
                 duration: 1.0,
                 ease: "power2.inOut"
             });
             
-            gsap.to(circleB.scale, {
+            gsap.to(circleCursor.scale, {
                 x: 0,
                 y: 0,
                 duration: 1.0,
