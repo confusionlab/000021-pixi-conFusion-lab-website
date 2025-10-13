@@ -27,6 +27,7 @@ declare const __DEV__: boolean;
  * - CircleManifesto grows from center immediately (scale 0 to 1, duration: 3s, power2.inOut easing)
  * - Additional circles with physics: circleProjects, circleExperiment, circleJournal, circleCollaborate
  * - All circles with physics follow cursor when linked with momentum (shared physics config)
+ * - All 5 circles with physics grow on hover to circleGrowthRadius (80px, 0.3s animation)
  * - GSAP animation and physics both active during entrance (can interact while animating)
  * 
  * STAGE 1 (Circle Interaction Phase):
@@ -34,6 +35,7 @@ declare const __DEV__: boolean;
  * - Corner text "(click)" fades in/out with dashed circle (after spawn)
  * - All circles can link/connect with each other
  * - Circles with physics get pulled toward cursor when linked, return to anchor when not linked
+ * - Hover growth continues to work for all 5 circles with physics
  * - Physics-based movement works immediately
  * - Click on circleManifesto advances to Stage 2 (after animation completes)
  * 
@@ -92,6 +94,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     const width = 8; // waist width
     const unlinkThreshold = 100;
+    
+    // Circle hover growth parameters
+    const circleGrowthRadius = 80; // Target radius when hovering
     
     // CircleManifesto activation parameters
     let circleManifestoActivated = false; // Track if circleManifesto has been activated
@@ -174,8 +179,44 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const circleJournal = new LinkCircle(circleJournalPosition.x, circleJournalPosition.y, circleJournalRadius, 0xffffff, unlinkThreshold, 'Journal', circleManifestoPhysicsConfig);
     const circleCollaborate = new LinkCircle(circleCollaboratePosition.x, circleCollaboratePosition.y, circleCollaborateRadius, 0xffffff, unlinkThreshold, 'Collaborate', circleManifestoPhysicsConfig);
     
-    // Enable interactive mode on circleManifesto and add click handler
-    circleManifesto.enableInteractive();
+    // ===== SETUP HOVER GROWTH FOR ALL 5 CIRCLES =====
+    // Helper function to add hover growth behavior to a circle
+    const addHoverGrowth = (circle: LinkCircle, originalRadius: number) => {
+        const growthScale = circleGrowthRadius / originalRadius;
+        
+        circle.enableInteractive();
+        
+        circle.on('pointerover', () => {
+            gsap.to(circle, {
+                radius: circleGrowthRadius,
+                duration: 0.3,
+                ease: "power2.out",
+                onUpdate: () => {
+                    circle.setRadius(circle.radius);
+                }
+            });
+        });
+        
+        circle.on('pointerout', () => {
+            gsap.to(circle, {
+                radius: originalRadius,
+                duration: 0.3,
+                ease: "power2.out",
+                onUpdate: () => {
+                    circle.setRadius(circle.radius);
+                }
+            });
+        });
+    };
+    
+    // Add hover growth to all 5 circles with physics
+    addHoverGrowth(circleManifesto, circleManifestoRadius);
+    addHoverGrowth(circleProjects, circleProjectsRadius);
+    addHoverGrowth(circleExperiment, circleExperimentRadius);
+    addHoverGrowth(circleJournal, circleJournalRadius);
+    addHoverGrowth(circleCollaborate, circleCollaborateRadius);
+    
+    // Add click handler to circleManifesto (in addition to hover)
     circleManifesto.on('pointerdown', (event: PIXI.FederatedPointerEvent) => {
         // Only allow click after initial entrance animation is complete
         if (!circleManifestoInitialAnimationComplete) {
