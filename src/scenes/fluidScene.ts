@@ -43,7 +43,7 @@ declare const __DEV__: boolean;
  */
 function createScene(app: PIXI.Application, inputManager: InputManagerContext, engine: Engine): SceneContainer {
     console.log('🎬 Creating fluid scene with renderer size:', app.renderer.width, 'x', app.renderer.height);
-    const container = createTaggedContainer('fluid-scene');
+    const container = createTaggedContainer('fluid-non-rive-scene');
     
     // Get renderer center for positioning
     const centerX = app.renderer.width / 2;
