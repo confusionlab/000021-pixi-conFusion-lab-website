@@ -319,6 +319,34 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Track if manifesto is animating to center
     let manifestoAnimatingToCenter = false;
     
+    // Track if any circle is animating out
+    let circlesAnimatingOut = false;
+    
+    // Track if overlays should be active (for dashed circles and corner text)
+    let overlaysActive = true;
+    
+    // Reusable function to disable overlays (dashed circles and corner text)
+    const disableOverlays = () => {
+        overlaysActive = false;
+        
+        // Animate all circle overlays to "out" state
+        circleOverlays.forEach((overlay) => {
+            if (overlay.wasInsideRadius) {
+                gsap.to(overlay.dashState, {
+                    dashLength: dashedCircleConfig.dashLengthOut,
+                    gapLength: dashedCircleConfig.gapLengthOut,
+                    duration: dashedCircleConfig.animationDuration,
+                    ease: "power2.in",
+                    onUpdate: overlay.updateFn
+                });
+                overlay.wasInsideRadius = false;
+            }
+            
+            // Fade out corner text
+            overlay.cornerTextElement.style.opacity = '0';
+        });
+    };
+    
     // Add click handler to circleManifesto (in addition to hover)
     circleManifesto.on('pointerdown', (event: PIXI.FederatedPointerEvent) => {
         // Only allow click after initial entrance animation is complete
@@ -328,8 +356,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         }
         
         // Prevent multiple clicks while animating
-        if (manifestoAnimatingToCenter) {
-            console.log('🎬 Circle Manifesto click ignored - already animating to center');
+        if (manifestoAnimatingToCenter || circlesAnimatingOut) {
+            console.log('🎬 Circle Manifesto click ignored - already animating');
             return;
         }
         
@@ -355,6 +383,88 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             }
         });
     });
+    
+    // Helper function to animate all circles out (without advancing to stage 2)
+    const animateAllCirclesOut = () => {
+        console.log('🎬 Animating all circles to scale 0');
+        
+        // Disable overlays (dashed circles and corner text)
+        disableOverlays();
+        
+        gsap.to(circleManifesto.scale, {
+            x: 0,
+            y: 0,
+            duration: 1.0,
+            ease: "power2.inOut"
+        });
+        
+        gsap.to(circleCursor.scale, {
+            x: 0,
+            y: 0,
+            duration: 1.0,
+            ease: "power2.inOut"
+        });
+        
+        gsap.to(circleProjects.scale, {
+            x: 0,
+            y: 0,
+            duration: 1.0,
+            ease: "power2.inOut"
+        });
+        
+        gsap.to(circleExperiment.scale, {
+            x: 0,
+            y: 0,
+            duration: 1.0,
+            ease: "power2.inOut"
+        });
+        
+        gsap.to(circleJournal.scale, {
+            x: 0,
+            y: 0,
+            duration: 1.0,
+            ease: "power2.inOut"
+        });
+        
+        gsap.to(circleCollaborate.scale, {
+            x: 0,
+            y: 0,
+            duration: 1.0,
+            ease: "power2.inOut"
+        });
+    };
+    
+    // Helper function to add click handler to non-manifesto circles
+    const addNonManifestoClickHandler = (circle: LinkCircle, circleName: string) => {
+        circle.on('pointerdown', (event: PIXI.FederatedPointerEvent) => {
+            // Only allow click after initial entrance animation is complete
+            if (!initialAnimationComplete) {
+                console.log(`🎬 ${circleName} click ignored - initial animation still in progress`);
+                return;
+            }
+            
+            // Prevent multiple clicks while animating
+            if (manifestoAnimatingToCenter || circlesAnimatingOut) {
+                console.log(`🎬 ${circleName} click ignored - already animating`);
+                return;
+            }
+            
+            circlesAnimatingOut = true;
+            console.log(`🎬 ${circleName} clicked - animating all circles out`);
+            
+            // Stop propagation so the click doesn't bubble up
+            event.stopPropagation();
+            
+            // Animate all circles to scale 0 (without advancing to stage 2)
+            animateAllCirclesOut();
+        });
+    };
+    
+    // Add click handlers to all non-manifesto circles
+    addNonManifestoClickHandler(circleProjects, 'Circle Projects');
+    addNonManifestoClickHandler(circleExperiment, 'Circle Experiment');
+    addNonManifestoClickHandler(circleJournal, 'Circle Journal');
+    addNonManifestoClickHandler(circleCollaborate, 'Circle Collaborate');
     
     // Set initial scale to 0 for all circles
     circleManifesto.scale.set(0, 0);
@@ -1122,22 +1232,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         
         // Handle stage transitions (cleanup when leaving stage 1)
         if (animationStageChanged && currentAnimationStage !== 1) {
-            // Animate all circle overlays to "out" state
-            circleOverlays.forEach((overlay, circle) => {
-                if (overlay.wasInsideRadius) {
-                    gsap.to(overlay.dashState, {
-                        dashLength: dashedCircleConfig.dashLengthOut,
-                        gapLength: dashedCircleConfig.gapLengthOut,
-                        duration: dashedCircleConfig.animationDuration,
-                    ease: "power2.in",
-                        onUpdate: overlay.updateFn
-                    });
-                    overlay.wasInsideRadius = false;
-                }
-                
-                // Fade out corner text when leaving stage 1
-                overlay.cornerTextElement.style.opacity = '0';
-            });
+            // Disable overlays when leaving stage 1
+            disableOverlays();
         }
         
         prevAnimationStage = currentAnimationStage;
@@ -1276,8 +1372,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         const distance = Math.sqrt(dx * dx + dy * dy);
             const isWithinRadius = distance < circle.radius;
             
-            // Update HTML overlay positions every frame
-            if (currentAnimationStage === 1 && circle.parent !== null && initialAnimationComplete) {
+            // Update HTML overlay positions every frame (only if overlays are active)
+            if (overlaysActive && circle.parent !== null && initialAnimationComplete) {
                 requestAnimationFrame(overlay.updateFn);
         
         // Animate dash pattern when entering/exiting the radius
