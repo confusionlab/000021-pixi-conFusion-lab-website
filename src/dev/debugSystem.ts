@@ -61,6 +61,10 @@ export function initializeDebugSystem(
     ctx.debugBackground.x = 0;
     ctx.debugBackground.y = 0;
     ctx.debugBackground.zIndex = -500; // Between scene container (-1000) and debug sprite (0)
+    try {
+        (ctx.debugBackground as any).eventMode = 'none';
+        (ctx.debugBackground as any).interactiveChildren = false;
+    } catch {}
     app.stage.addChild(ctx.debugBackground);
 
     // Create debug sprite with custom class for better dev tools visibility
@@ -74,6 +78,10 @@ export function initializeDebugSystem(
     ctx.debugSprite.x = 0;
     ctx.debugSprite.y = 0;
     ctx.debugSprite.zIndex = 0; // Above debug background
+    try {
+        (ctx.debugSprite as any).eventMode = 'none';
+        (ctx.debugSprite as any).interactiveChildren = false;
+    } catch {}
     app.stage.addChild(ctx.debugSprite);
 
     // Setup keyboard event handler
