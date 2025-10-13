@@ -23,7 +23,7 @@ declare const __DEV__: boolean;
  * This scene progresses through multiple animation stages:
  * 
  * STAGE 0 (Initial State):
- * - CircleCursor follows cursor (no physics, no floating)
+ * - CircleCursor follows cursor (no physics, no floating, has black shading 1.5x radius)
  * - CircleManifesto grows from center immediately (scale 0 to 1, duration: 3s, power2.inOut easing)
  * - Additional circles with physics: circleProjects, circleExperiment, circleJournal, circleCollaborate
  * - All circles with physics follow cursor when linked with momentum (shared physics config)
@@ -224,6 +224,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const circleExperiment = new LinkCircle(circleExperimentPosition.x, circleExperimentPosition.y, circleExperimentRadius, 0xffffff, unlinkThreshold, 'Experiment', circleManifestoPhysicsConfig);
     const circleJournal = new LinkCircle(circleJournalPosition.x, circleJournalPosition.y, circleJournalRadius, 0xffffff, unlinkThreshold, 'Journal', circleManifestoPhysicsConfig);
     const circleCollaborate = new LinkCircle(circleCollaboratePosition.x, circleCollaboratePosition.y, circleCollaborateRadius, 0xffffff, unlinkThreshold, 'Collaborate', circleManifestoPhysicsConfig);
+    
+    // Add black shading to circleCursor
+    circleCursor.addShading(1.5, 0x000000); // 1.5x radius, black color
     
     // ===== SETUP HOVER GROWTH FOR ALL 5 CIRCLES =====
     // Helper function to add hover growth behavior to a circle
