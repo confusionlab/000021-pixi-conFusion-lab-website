@@ -30,9 +30,10 @@ declare const __DEV__: boolean;
  * - All circles with physics have gentle floating animation (liquid-like drift within floatingConfig.radius)
  * - Floating uses random-walk with spring physics for organic motion, each circle picks new random targets
  * - Targets change every 2-4 seconds, smooth spring physics prevents jerky motion
- * - All 5 circles with physics grow on hover to circleGrowthRadius (80px, 0.3s animation)
+ * - All 5 circles with physics grow on hover to circleGrowthRadius (80px, 0.3s grow, 0.9s shrink)
  * - When hovered: anchor relocates to current position, all velocities reset to zero
  * - While hovered: floating paused, return-to-anchor disabled, pulling physics still works
+ * - Shrink animation 3x slower than grow for gentler exit effect
  * - GSAP animation and physics both active during entrance (can interact while animating)
  * 
  * STAGE 1 (Circle Interaction Phase):
@@ -113,7 +114,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // Circle floating animation parameters
     const floatingConfig = {
-        radius: 140,           // Maximum distance to float from anchor (in pixels)
+        radius: 40,           // Maximum distance to float from anchor (in pixels)
         speed: 0.02,           // Speed multiplier for floating motion (lower = slower)
         smoothness: 50    }
     
@@ -264,13 +265,25 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         });
         
         circle.on('pointerout', () => {
+            // Sync floating state to current position before resuming
+            const floatingState = floatingStates.get(circle);
+            if (floatingState) {
+                const anchor = circle.getAnchor();
+                // Set floating's current position to where the circle currently is (relative to anchor)
+                floatingState.currentX = circle.x - anchor.x;
+                floatingState.currentY = circle.y - anchor.y;
+                // Keep velocities at zero for smooth resume
+                floatingState.velocityX = 0;
+                floatingState.velocityY = 0;
+            }
+            
             // Mark as not hovered (resumes floating animation from current position)
             circleHoverStates.set(circle, false);
             
             gsap.to(circle, {
                 radius: originalRadius,
-                duration: 0.3,
-                ease: "power2.out",
+                duration: 0.6, // 3x slower than grow (0.3 * 3)
+                ease: "power2.inOut",
                 onUpdate: () => {
                     circle.setRadius(circle.radius);
                 }
