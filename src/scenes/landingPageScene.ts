@@ -519,7 +519,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         gapLengthIn: 20,             // Gap length when inside
         strokeWidth: 1.5,            // SVG stroke width
         strokeColor: '#000000',      // SVG stroke color
-        cornerTextPadding: 30,       // Distance from circle edge to text
+        cornerTextPadding: 10,       // Distance from circle edge to text
         cornerText: '(click)',       // Text to display
         fontSize: '16px',            // Font size for corner text
         fontFamily: '"EB Garamond", serif',
@@ -571,8 +571,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         cornerTextElement.style.color = dashedCircleConfig.textColor;
     cornerTextElement.style.pointerEvents = 'none';
     cornerTextElement.style.whiteSpace = 'pre';
-    cornerTextElement.style.opacity = '0'; // Hidden initially
-        cornerTextElement.style.transition = 'opacity 0.4s';
+    cornerTextElement.style.opacity = '1'; // Always visible
     
     htmlOverlay.overlayElement.appendChild(cornerTextElement);
     
@@ -1127,9 +1126,6 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                     });
                     overlay.wasInsideRadius = false;
                 }
-                
-                // Fade out corner text
-                overlay.cornerTextElement.style.opacity = '0';
             });
         }
         
@@ -1273,7 +1269,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             if (currentAnimationStage === 1 && circle.parent !== null && initialAnimationComplete) {
                 requestAnimationFrame(overlay.updateFn);
         
-        // Animate dash pattern and corner text when entering/exiting the radius
+        // Animate dash pattern when entering/exiting the radius
                 if (isWithinRadius && !overlay.wasInsideRadius) {
                 // Just entered the radius - animate to "in" state
                     gsap.to(overlay.dashState, {
@@ -1283,8 +1279,6 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                     ease: "power2.out",
                         onUpdate: () => { requestAnimationFrame(overlay.updateFn); }
                     });
-                    // Fade in corner text
-                    overlay.cornerTextElement.style.opacity = '1';
                     overlay.wasInsideRadius = true;
                 } else if (!isWithinRadius && overlay.wasInsideRadius) {
                 // Just exited the radius - animate to "out" state
@@ -1295,8 +1289,6 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                     ease: "power2.in",
                         onUpdate: () => { requestAnimationFrame(overlay.updateFn); }
                     });
-                    // Fade out corner text
-                    overlay.cornerTextElement.style.opacity = '0';
                     overlay.wasInsideRadius = false;
                 }
             }
