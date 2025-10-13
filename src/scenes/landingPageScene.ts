@@ -30,10 +30,10 @@ declare const __DEV__: boolean;
  * - All circles with physics have gentle floating animation (liquid-like drift within floatingConfig.radius)
  * - Floating uses random-walk with spring physics for organic motion, each circle picks new random targets
  * - Targets change every 2-4 seconds, smooth spring physics prevents jerky motion
- * - All 5 circles with physics grow on hover to circleGrowthRadius (80px, 0.3s grow, 0.9s shrink)
+ * - All 5 circles with physics grow on hover to circleGrowthRadius (80px, 0.3s grow, 1.2s shrink)
  * - When hovered: anchor relocates to current position, all velocities reset to zero
  * - While hovered: floating paused, return-to-anchor disabled, pulling physics still works
- * - Shrink animation 3x slower than grow for gentler exit effect
+ * - On hover out: floating state syncs to current position before resuming (prevents snap)
  * - GSAP animation and physics both active during entrance (can interact while animating)
  * 
  * STAGE 1 (Circle Interaction Phase):
@@ -48,7 +48,7 @@ declare const __DEV__: boolean;
  * - Floating animation continues (gentle liquid-like drift around anchor position)
  * - When hovered: anchor updates to current position, physics/floating velocity reset to zero
  * - While hovered: floating paused, return-to-anchor disabled, but pulling physics still works
- * - On hover out: floating resumes from paused position (seamless continuation)
+ * - On hover out: floating state syncs to current position, then resumes (no snap/glitch)
  * - Hover growth continues to work for all 5 circles with physics
  * - Physics-based movement works immediately
  * - Click on circleManifesto advances to Stage 2 (after animation completes)
