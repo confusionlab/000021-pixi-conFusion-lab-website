@@ -25,18 +25,19 @@ declare const __DEV__: boolean;
  * STAGE 0 (Initial State):
  * - CircleCursor follows cursor
  * - CircleManifesto grows from center immediately (scale 0 to 1, duration: 3s, power2.inOut easing)
+ * - Additional circles: circleProjects, circleExperiment, circleJournal, circleCollaborate
  * - GSAP animation and physics both active during entrance (can interact while animating)
  * 
  * STAGE 1 (Circle Interaction Phase):
  * - Dashed circle overlay animates on circleManifesto when cursor enters radius (after circleManifesto spawns)
  * - Corner text "(click)" fades in/out with dashed circle (after spawn)
- * - CircleManifesto and CircleCursor can link/connect (after spawn)
+ * - All circles can link/connect with each other (after spawn)
  * - CircleManifesto follows cursor when linked with momentum (after spawn, even during entrance animation)
  * - Physics-based movement works immediately after spawn
  * - Click on circleManifesto advances to Stage 2 (after animation completes)
  * 
  * STAGE 2 (Cursor System Phase):
- * - CircleManifesto and CircleCursor animate to scale 0 (disappear)
+ * - All circles animate to scale 0 (disappear)
  * - Custom cursor system activates with physics
  * - Webflow interaction triggered to show landing text
  * 
@@ -58,8 +59,38 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const circleManifestoPosition = { x: centerX, y: centerY };
     const circleCursorRadius = 25; // radius for cursor circle
     const circleCursorPosition = { x: centerX + 500, y: centerY }; // initial position for cursor circle
+    
+    // Additional circles with percentage-based positioning (0,0 = top left, 1,1 = bottom right)
+    const circleProjectsRadius = 40;
+    const circleProjectsPositionPercent = { x: 0, y: 0 }; // To be edited
+    const circleProjectsPosition = { 
+        x: circleProjectsPositionPercent.x * app.renderer.width, 
+        y: circleProjectsPositionPercent.y * app.renderer.height 
+    };
+    
+    const circleExperimentRadius = 40;
+    const circleExperimentPositionPercent = { x: 0, y: 0 }; // To be edited
+    const circleExperimentPosition = { 
+        x: circleExperimentPositionPercent.x * app.renderer.width, 
+        y: circleExperimentPositionPercent.y * app.renderer.height 
+    };
+    
+    const circleJournalRadius = 40;
+    const circleJournalPositionPercent = { x: 0, y: 0 }; // To be edited
+    const circleJournalPosition = { 
+        x: circleJournalPositionPercent.x * app.renderer.width, 
+        y: circleJournalPositionPercent.y * app.renderer.height 
+    };
+    
+    const circleCollaborateRadius = 40;
+    const circleCollaboratePositionPercent = { x: 0, y: 0 }; // To be edited
+    const circleCollaboratePosition = { 
+        x: circleCollaboratePositionPercent.x * app.renderer.width, 
+        y: circleCollaboratePositionPercent.y * app.renderer.height 
+    };
+    
     const width = 8; // waist width
-    const unlinkThreshold = 200;
+    const unlinkThreshold = 100;
     
     // CircleManifesto activation parameters
     let circleManifestoActivated = false; // Track if circleManifesto has been activated
@@ -114,10 +145,16 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     container.addChild(dynamicBlurMap.container);
     
     // ===== CREATE LINK CIRCLES =====
-    // Create two LinkCircles (from linkCircleDemoScene)
-    // CircleManifesto starts at full size but positioned at furthest edge from cursor
+    // Create LinkCircles
+    // CircleManifesto starts at full size but positioned at center
     const circleManifesto = new LinkCircle(0, 0, circleManifestoRadius, 0xffffff, unlinkThreshold, 'Manifesto'); // Position at (0,0) relative to parent
     const circleCursor = new LinkCircle(circleCursorPosition.x, circleCursorPosition.y, circleCursorRadius, 0xffffff, unlinkThreshold, 'Cursor');
+    
+    // Additional circles
+    const circleProjects = new LinkCircle(circleProjectsPosition.x, circleProjectsPosition.y, circleProjectsRadius, 0xffffff, unlinkThreshold, 'Projects');
+    const circleExperiment = new LinkCircle(circleExperimentPosition.x, circleExperimentPosition.y, circleExperimentRadius, 0xffffff, unlinkThreshold, 'Experiment');
+    const circleJournal = new LinkCircle(circleJournalPosition.x, circleJournalPosition.y, circleJournalRadius, 0xffffff, unlinkThreshold, 'Journal');
+    const circleCollaborate = new LinkCircle(circleCollaboratePosition.x, circleCollaboratePosition.y, circleCollaborateRadius, 0xffffff, unlinkThreshold, 'Collaborate');
     
     // Create a parent container for circleManifesto that will be animated
     const circleManifestoParent = new PIXI.Container();
@@ -139,8 +176,12 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         event.stopPropagation();
     });
     
-    // Add circleCursor immediately, but circleManifesto will be added later when activated
+    // Add circles to container
     container.addChild(circleCursor);
+    container.addChild(circleProjects);
+    container.addChild(circleExperiment);
+    container.addChild(circleJournal);
+    container.addChild(circleCollaborate);
     // Don't add circleManifesto yet - it will be added when the animation starts
     
     // ===== CREATE GRAPHICS =====
@@ -965,7 +1006,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         // ===================================================================
         // STAGE 2 TRANSITION: Circle Interaction → Cursor System
         // ===================================================================
-        // - Animate circleManifesto and circleCursor to scale 0 (hide them)
+        // - Animate all circles to scale 0 (hide them)
         // - Activate custom cursor system
         // - Trigger Webflow interaction to show landing text
         
@@ -974,7 +1015,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             
             // --- Hide Circle Interaction Elements ---
             
-            // Animate both circles to scale 0 using GSAP
+            // Animate all circles to scale 0 using GSAP
             gsap.to(circleManifesto.scale, {
                 x: 0,
                 y: 0,
@@ -983,6 +1024,34 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             });
             
             gsap.to(circleCursor.scale, {
+                x: 0,
+                y: 0,
+                duration: 1.0,
+                ease: "power2.inOut"
+            });
+            
+            gsap.to(circleProjects.scale, {
+                x: 0,
+                y: 0,
+                duration: 1.0,
+                ease: "power2.inOut"
+            });
+            
+            gsap.to(circleExperiment.scale, {
+                x: 0,
+                y: 0,
+                duration: 1.0,
+                ease: "power2.inOut"
+            });
+            
+            gsap.to(circleJournal.scale, {
+                x: 0,
+                y: 0,
+                duration: 1.0,
+                ease: "power2.inOut"
+            });
+            
+            gsap.to(circleCollaborate.scale, {
                 x: 0,
                 y: 0,
                 duration: 1.0,
