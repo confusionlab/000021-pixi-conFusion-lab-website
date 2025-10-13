@@ -441,6 +441,11 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 initialAnimationComplete = true;
                 console.log('🎬 All circle entrance animations complete');
                 
+                // Fade in all corner text elements
+                circleOverlays.forEach((overlay) => {
+                    overlay.cornerTextElement.style.opacity = '1';
+                });
+                
                 // Check if cursor is already inside any circles and trigger hover manually
                 const mouse = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
                 if (mouse.x !== undefined && mouse.y !== undefined) {
@@ -571,7 +576,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         cornerTextElement.style.color = dashedCircleConfig.textColor;
     cornerTextElement.style.pointerEvents = 'none';
     cornerTextElement.style.whiteSpace = 'pre';
-    cornerTextElement.style.opacity = '1'; // Always visible
+    cornerTextElement.style.opacity = '0'; // Hidden initially, will fade in after loading
+    cornerTextElement.style.transition = 'opacity 0.8s';
     
     htmlOverlay.overlayElement.appendChild(cornerTextElement);
     
@@ -1126,6 +1132,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                     });
                     overlay.wasInsideRadius = false;
                 }
+                
+                // Fade out corner text when leaving stage 1
+                overlay.cornerTextElement.style.opacity = '0';
             });
         }
         
