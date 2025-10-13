@@ -31,7 +31,8 @@ declare const __DEV__: boolean;
  * - Floating uses random-walk with spring physics for organic motion, each circle picks new random targets
  * - Targets change every 2-4 seconds, smooth spring physics prevents jerky motion
  * - All 5 circles with physics grow on hover to circleGrowthRadius (80px, 0.3s animation)
- * - Floating animation pauses when hovered, resumes from current position when hover ends
+ * - When hovered: anchor relocates to current position, all velocities reset to zero
+ * - While hovered: floating paused, return-to-anchor disabled, pulling physics still works
  * - GSAP animation and physics both active during entrance (can interact while animating)
  * 
  * STAGE 1 (Circle Interaction Phase):
@@ -44,8 +45,9 @@ declare const __DEV__: boolean;
  * - All circles can link/connect with each other
  * - Circles with physics get pulled toward cursor when linked, return to anchor when not linked
  * - Floating animation continues (gentle liquid-like drift around anchor position)
- * - Both floating and physics pause when circle is hovered (circle freezes in place)
- * - On hover out, both resume from current position (seamless continuation)
+ * - When hovered: anchor updates to current position, physics/floating velocity reset to zero
+ * - While hovered: floating paused, return-to-anchor disabled, but pulling physics still works
+ * - On hover out: floating resumes from paused position (seamless continuation)
  * - Hover growth continues to work for all 5 circles with physics
  * - Physics-based movement works immediately
  * - Click on circleManifesto advances to Stage 2 (after animation completes)
@@ -111,7 +113,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // Circle floating animation parameters
     const floatingConfig = {
-        radius: 40,           // Maximum distance to float from anchor (in pixels)
+        radius: 140,           // Maximum distance to float from anchor (in pixels)
         speed: 0.02,           // Speed multiplier for floating motion (lower = slower)
         smoothness: 50    }
     
@@ -236,8 +238,20 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         circle.enableInteractive();
         
         circle.on('pointerover', () => {
-            // Mark as hovered (pauses floating animation)
+            // Mark as hovered first (stops physics from running this frame)
             circleHoverStates.set(circle, true);
+            
+            // Update anchor to current position and reset physics velocity
+            circle.setAnchor(circle.x, circle.y, true);
+            
+            // Get floating state and sync its current position to match anchor
+            const floatingState = floatingStates.get(circle);
+            if (floatingState) {
+                floatingState.currentX = 0; // Relative to new anchor (which is now at circle.x, circle.y)
+                floatingState.currentY = 0;
+                floatingState.velocityX = 0; // Reset velocity
+                floatingState.velocityY = 0;
+            }
             
             gsap.to(circle, {
                 radius: circleGrowthRadius,
@@ -1002,26 +1016,20 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         });
         
         // --- Physics Update for All Circles with Physics Enabled ---
-        // Update physics for all circles with physics config (skip if hovered)
+        // Update physics for all circles with physics config
+        // When hovered, skip return-to-anchor but keep pulling physics active
         if (mouse.x !== undefined && mouse.y !== undefined) {
-            // CircleManifesto (only after spawned, skip if hovered)
-            if (circleManifestoSpawned && !circleHoverStates.get(circleManifesto)) {
-                circleManifesto.updatePhysics(mouse.x, mouse.y);
+            // CircleManifesto (only after spawned)
+            if (circleManifestoSpawned) {
+                const isHovered = circleHoverStates.get(circleManifesto) || false;
+                circleManifesto.updatePhysics(mouse.x, mouse.y, { skipReturnToAnchor: isHovered });
             }
             
-            // Other circles with physics (skip if hovered)
-            if (!circleHoverStates.get(circleProjects)) {
-                circleProjects.updatePhysics(mouse.x, mouse.y);
-            }
-            if (!circleHoverStates.get(circleExperiment)) {
-                circleExperiment.updatePhysics(mouse.x, mouse.y);
-            }
-            if (!circleHoverStates.get(circleJournal)) {
-                circleJournal.updatePhysics(mouse.x, mouse.y);
-            }
-            if (!circleHoverStates.get(circleCollaborate)) {
-                circleCollaborate.updatePhysics(mouse.x, mouse.y);
-            }
+            // Other circles with physics
+            circleProjects.updatePhysics(mouse.x, mouse.y, { skipReturnToAnchor: circleHoverStates.get(circleProjects) || false });
+            circleExperiment.updatePhysics(mouse.x, mouse.y, { skipReturnToAnchor: circleHoverStates.get(circleExperiment) || false });
+            circleJournal.updatePhysics(mouse.x, mouse.y, { skipReturnToAnchor: circleHoverStates.get(circleJournal) || false });
+            circleCollaborate.updatePhysics(mouse.x, mouse.y, { skipReturnToAnchor: circleHoverStates.get(circleCollaborate) || false });
         }
         
         // --- Floating Animation for All Circles (Except CircleCursor) ---

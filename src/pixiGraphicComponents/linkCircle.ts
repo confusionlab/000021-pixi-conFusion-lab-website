@@ -247,8 +247,10 @@ export class LinkCircle extends PIXI.Graphics {
      * Call this every frame for circles with physics enabled.
      * @param mouseX - Optional mouse X position for follow behavior
      * @param mouseY - Optional mouse Y position for follow behavior
+     * @param options - Optional configuration for physics behavior
+     * @param options.skipReturnToAnchor - If true, skips return-to-anchor when not linked (useful for hover states)
      */
-    public updatePhysics(mouseX?: number, mouseY?: number): void {
+    public updatePhysics(mouseX?: number, mouseY?: number, options?: { skipReturnToAnchor?: boolean }): void {
         // Skip if no physics config
         if (!this.physicsConfig) return;
 
@@ -294,8 +296,8 @@ export class LinkCircle extends PIXI.Graphics {
             // Apply velocity to position
             this.x += this.velocityX;
             this.y += this.velocityY;
-        } else {
-            // When not linked, smoothly return to anchor with physics
+        } else if (!options?.skipReturnToAnchor) {
+            // When not linked, smoothly return to anchor with physics (unless skipReturnToAnchor is true)
             const returnForceX = (this.anchorX - this.x) * returnForce;
             const returnForceY = (this.anchorY - this.y) * returnForce;
 
@@ -313,10 +315,16 @@ export class LinkCircle extends PIXI.Graphics {
 
     /**
      * Set the anchor position (the position the circle returns to when not linked).
+     * @param resetVelocity - If true, resets velocity to zero (useful when repositioning anchor)
      */
-    public setAnchor(x: number, y: number): void {
+    public setAnchor(x: number, y: number, resetVelocity: boolean = false): void {
         this.anchorX = x;
         this.anchorY = y;
+        
+        if (resetVelocity) {
+            this.velocityX = 0;
+            this.velocityY = 0;
+        }
     }
 
     /**
