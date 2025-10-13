@@ -103,6 +103,11 @@ export class Engine {
         
         // Enable z-index sorting on the stage so children render in correct order
         this.app.stage.sortableChildren = true;
+        // Ensure stage participates in event system for pointerover/out and hit-testing
+        try {
+            (this.app.stage as any).eventMode = 'static';
+            (this.app.stage as any).hitArea = new PIXI.Rectangle(0, 0, this.app.renderer.width, this.app.renderer.height);
+        } catch { }
 
         // Initialize PixiJS devtools (now enabled in both dev and production)
         // Delay initialization to ensure renderer is fully ready
@@ -441,6 +446,7 @@ export class Engine {
         if (this.pixiGraphic.overlayContainer) {
             this.pixiGraphic.overlayContainer.zIndex = 10000; // Top z-index
             this.pixiGraphic.overlayContainer.sortableChildren = true;
+            try { (this.pixiGraphic.overlayContainer as any).eventMode = 'none'; } catch { }
             if (__DEV__) {
                 this.app.stage.addChild(this.pixiGraphic.overlayContainer);
                 console.log('🎭 Overlay container added to stage at z-index (dev):', this.pixiGraphic.overlayContainer.zIndex);
@@ -462,6 +468,7 @@ export class Engine {
             this.finalOutputSprite.x = 0;
             this.finalOutputSprite.y = 0;
             this.finalOutputSprite.interactive = false; // Disable interactivity for RT sprite
+            try { (this.finalOutputSprite as any).eventMode = 'none'; } catch { }
             // Defer stage attachment until reveal to avoid flashes
             console.log('🎭 Production output sprite created (will attach at reveal)');
             this.framesSinceCompositeReady = 0;
