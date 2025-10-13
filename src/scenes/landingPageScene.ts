@@ -647,11 +647,11 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     };
     
     // Create overlays for all 5 circles with physics
-    const circleManifestoOverlay = createCircleOverlay(circleManifesto, circleManifestoRadius, 'fig.1\nConfusion Lab\nManifesto');
-    const circleProjectsOverlay = createCircleOverlay(circleProjects, circleProjectsRadius, 'fig.2\nProjects');
-    const circleExperimentOverlay = createCircleOverlay(circleExperiment, circleExperimentRadius, 'fig.3\nExperiments');
-    const circleJournalOverlay = createCircleOverlay(circleJournal, circleJournalRadius, 'fig.4\nJournals');
-    const circleCollaborateOverlay = createCircleOverlay(circleCollaborate, circleCollaborateRadius, 'fig.5\nCollaborate');
+    const circleManifestoOverlay = createCircleOverlay(circleManifesto, circleManifestoRadius, '<i>fig.1</i>\n<b>Confusion Lab\nManifesto</b>');
+    const circleProjectsOverlay = createCircleOverlay(circleProjects, circleProjectsRadius, '<i>fig.2</i>\n<b>Projects</b>');
+    const circleExperimentOverlay = createCircleOverlay(circleExperiment, circleExperimentRadius, '<i>fig.3</i>\n<b>Experiments</b>');
+    const circleJournalOverlay = createCircleOverlay(circleJournal, circleJournalRadius, '<i>fig.4</i>\n<b>Journals</b>');
+    const circleCollaborateOverlay = createCircleOverlay(circleCollaborate, circleCollaborateRadius, '<i>fig.5</i>\n<b>Collaborate</b>');
     
     // Store in map for easy access
     circleOverlays.set(circleManifesto, circleManifestoOverlay);
