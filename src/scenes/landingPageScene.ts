@@ -504,7 +504,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     });
     
     // Helper function to animate all circles out (without advancing to stage 2)
-    const animateAllCirclesOut = () => {
+    const animateAllCirclesOut = (navigateToUrl?: string) => {
         console.log('🎬 Animating all circles to scale 0');
         
         // Disable overlays (dashed circles and corner text)
@@ -549,12 +549,19 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             x: 0,
             y: 0,
             duration: 1.0,
-            ease: "power2.inOut"
+            ease: "power2.inOut",
+            onComplete: () => {
+                // Navigate to URL after animation completes (if provided)
+                if (navigateToUrl) {
+                    console.log('🎬 Navigating to:', navigateToUrl);
+                    window.location.href = navigateToUrl;
+                }
+            }
         });
     };
     
     // Helper function to add click handler to non-manifesto circles
-    const addNonManifestoClickHandler = (circle: LinkCircle, circleName: string) => {
+    const addNonManifestoClickHandler = (circle: LinkCircle, circleName: string, navigateToUrl: string) => {
         const pressState = {
             isPressed: false,
             originalScaleX: 1,
@@ -628,7 +635,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 });
                 
                 // Animate all circles to scale 0 (without advancing to stage 2)
-                animateAllCirclesOut();
+                animateAllCirclesOut(navigateToUrl);
             } else {
                 // Outside radius - just restore scale
                 gsap.killTweensOf(circle.scale);
@@ -693,10 +700,10 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     };
     
     // Add click handlers to all non-manifesto circles
-    addNonManifestoClickHandler(circleProjects, 'Circle Projects');
-    addNonManifestoClickHandler(circleExperiment, 'Circle Experiment');
-    addNonManifestoClickHandler(circleJournal, 'Circle Journal');
-    addNonManifestoClickHandler(circleCollaborate, 'Circle Collaborate');
+    addNonManifestoClickHandler(circleProjects, 'Circle Projects', 'https://www.confusionlab.com/projects');
+    addNonManifestoClickHandler(circleExperiment, 'Circle Experiment', 'https://www.confusionlab.com/experiments');
+    addNonManifestoClickHandler(circleJournal, 'Circle Journal', 'https://www.confusionlab.com/jounrals');
+    addNonManifestoClickHandler(circleCollaborate, 'Circle Collaborate', 'https://www.confusionlab.com/collaborate');
     
     // Set initial scale to 0 for all circles
     circleManifesto.scale.set(0, 0);
