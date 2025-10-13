@@ -522,7 +522,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         cornerTextPadding: 30,       // Distance from circle edge to text
         cornerText: '(click)',       // Text to display
         fontSize: '16px',            // Font size for corner text
-        fontFamily: 'IBMPlexMono-Regular-smallsubset, monospace',
+        fontFamily: '"EB Garamond", serif',
         textColor: '#000000',        // Text color
         animationDuration: 0.6,      // Animation duration in seconds
     };
@@ -541,7 +541,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const circleOverlays = new Map<LinkCircle, CircleOverlay>();
     
     // Helper function to create dashed circle and corner text for a circle
-    const createCircleOverlay = (circle: LinkCircle, circleRadius: number): CircleOverlay => {
+    const createCircleOverlay = (circle: LinkCircle, circleRadius: number, cornerText: string): CircleOverlay => {
     const svgNS = 'http://www.w3.org/2000/svg';
         
         // Create SVG container for dashed circle
@@ -564,13 +564,13 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
         // Create corner text element
     const cornerTextElement = document.createElement('div');
-        cornerTextElement.textContent = dashedCircleConfig.cornerText;
+        cornerTextElement.innerHTML = cornerText.replace(/\n/g, '<br>');
     cornerTextElement.style.position = 'absolute';
         cornerTextElement.style.fontFamily = dashedCircleConfig.fontFamily;
         cornerTextElement.style.fontSize = dashedCircleConfig.fontSize;
         cornerTextElement.style.color = dashedCircleConfig.textColor;
     cornerTextElement.style.pointerEvents = 'none';
-    cornerTextElement.style.whiteSpace = 'nowrap';
+    cornerTextElement.style.whiteSpace = 'pre';
     cornerTextElement.style.opacity = '0'; // Hidden initially
         cornerTextElement.style.transition = 'opacity 0.4s';
     
@@ -648,11 +648,11 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     };
     
     // Create overlays for all 5 circles with physics
-    const circleManifestoOverlay = createCircleOverlay(circleManifesto, circleManifestoRadius);
-    const circleProjectsOverlay = createCircleOverlay(circleProjects, circleProjectsRadius);
-    const circleExperimentOverlay = createCircleOverlay(circleExperiment, circleExperimentRadius);
-    const circleJournalOverlay = createCircleOverlay(circleJournal, circleJournalRadius);
-    const circleCollaborateOverlay = createCircleOverlay(circleCollaborate, circleCollaborateRadius);
+    const circleManifestoOverlay = createCircleOverlay(circleManifesto, circleManifestoRadius, 'fig.1\nConfusion Lab\nManifesto');
+    const circleProjectsOverlay = createCircleOverlay(circleProjects, circleProjectsRadius, 'fig.2\nProjects');
+    const circleExperimentOverlay = createCircleOverlay(circleExperiment, circleExperimentRadius, 'fig.3\nExperiments');
+    const circleJournalOverlay = createCircleOverlay(circleJournal, circleJournalRadius, 'fig.4\nJournals');
+    const circleCollaborateOverlay = createCircleOverlay(circleCollaborate, circleCollaborateRadius, 'fig.5\nCollaborate');
     
     // Store in map for easy access
     circleOverlays.set(circleManifesto, circleManifestoOverlay);
