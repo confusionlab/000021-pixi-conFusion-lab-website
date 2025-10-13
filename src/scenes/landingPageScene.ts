@@ -750,7 +750,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             y: 1,
             duration: 3.0,
             ease: "power2.inOut",
-            delay: 1.0
+            delay: 0.3
         });
         
         // CircleCursor is not animated here - it will animate in on first mouse movement
@@ -761,7 +761,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             y: 1,
             duration: 3.0,
             ease: "power2.inOut",
-            delay: 1.6
+            delay: 0.9
         });
         
         // Circle 4: CircleExperiment (delay: 1.9s)
@@ -770,7 +770,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             y: 1,
             duration: 3.0,
             ease: "power2.inOut",
-            delay: 1.9
+            delay: 1.2
         });
         
         // Circle 5: CircleJournal (delay: 2.2s)
@@ -779,7 +779,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             y: 1,
             duration: 3.0,
             ease: "power2.inOut",
-            delay: 2.2
+            delay: 1.5
         });
         
         // Circle 6: CircleCollaborate (delay: 2.5s)
@@ -788,7 +788,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             y: 1,
             duration: 3.0,
             ease: "power2.inOut",
-            delay: 2.5,
+            delay: 1.8,
             onComplete: () => {
                 // Mark animation complete when the last circle finishes
                 initialAnimationComplete = true;
@@ -1023,7 +1023,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         gsap.to(overlay.cornerTextElement, {
             opacity: 1,
             duration: 3.0,
-            delay: 3.5,
+            delay: 2.5,
             ease: "power2.inOut"
         });
     });
@@ -1639,11 +1639,11 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         const distance = Math.sqrt(dx * dx + dy * dy);
             const isWithinRadius = distance < circle.radius;
             
-            // Update HTML overlay positions every frame (only if overlays are active)
+            // Always update HTML overlay positions every frame (for text tracking)
+            requestAnimationFrame(overlay.updateFn);
+            
+            // Animate dash pattern when entering/exiting the radius (only after animation complete)
             if (overlaysActive && circle.parent !== null && initialAnimationComplete) {
-                requestAnimationFrame(overlay.updateFn);
-        
-        // Animate dash pattern when entering/exiting the radius
                 if (isWithinRadius && !overlay.wasInsideRadius) {
                 // Just entered the radius - animate to "in" state
                     // Kill any in-progress tweens to prevent conflicts
