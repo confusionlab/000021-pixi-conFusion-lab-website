@@ -23,9 +23,15 @@ declare const __DEV__: boolean;
  * This scene progresses through multiple animation stages:
  * 
  * STAGE 0 (Initial State):
- * - CircleCursor follows cursor (no physics, no floating, has black shading 1.5x radius)
- * - CircleManifesto grows from center immediately (scale 0 to 1, duration: 3s, power2.inOut easing)
- * - Additional circles with physics: circleProjects, circleExperiment, circleJournal, circleCollaborate
+ * - All 6 circles grow from scale 0 to 1 with 0.3s stagger (duration: 3s, power2.inOut easing)
+ *   1. CircleManifesto (delay: 0s)
+ *   2. CircleCursor (delay: 0.3s)
+ *   3. CircleProjects (delay: 0.6s)
+ *   4. CircleExperiment (delay: 0.9s)
+ *   5. CircleJournal (delay: 1.2s)
+ *   6. CircleCollaborate (delay: 1.5s)
+ * - CircleCursor follows cursor (no physics, no floating, has black shading 1.5x radius, can only link to 1 circle at a time)
+ * - Additional circles with physics: circleManifesto, circleProjects, circleExperiment, circleJournal, circleCollaborate
  * - All circles with physics follow cursor when linked with momentum (shared physics config)
  * - All circles with physics have gentle floating animation (liquid-like drift within floatingConfig.radius)
  * - Floating uses random-walk with spring physics for organic motion, each circle picks new random targets
@@ -38,12 +44,12 @@ declare const __DEV__: boolean;
  * 
  * STAGE 1 (Circle Interaction Phase):
  * - All 5 circles with physics have dashed circle overlays and corner text "(click)"
- * - Dashed circles use current circle radius + offset (consistent with hover growth)
- * - Dashed circles grow by radiusInOffset (20px) when cursor enters circle's radius
- * - Dashed circles animate in/out when cursor enters/exits each circle's radius
+ * - Dashed circles always track current circle radius + constant offset (20px)
+ * - Dashed circles animate in/out when cursor enters/exits each circle's radius (dash pattern changes only)
  * - Corner text fades in/out with dashed circle animation
  * - All dashed circles and corner text share same configuration (dashedCircleConfig)
  * - All circles can link/connect with each other
+ * - CircleCursor can only link to one circle at a time (maxSimultaneousLinks: 1)
  * - Circles with physics get pulled toward cursor when linked, return to anchor when not linked
  * - Floating animation continues (gentle liquid-like drift around anchor position)
  * - When hovered: anchor updates to current position, physics/floating velocity reset to zero
@@ -314,13 +320,93 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         event.stopPropagation();
     });
     
+    // Set initial scale to 0 for all circles
+    circleManifesto.scale.set(0, 0);
+    circleCursor.scale.set(0, 0);
+    circleProjects.scale.set(0, 0);
+    circleExperiment.scale.set(0, 0);
+    circleJournal.scale.set(0, 0);
+    circleCollaborate.scale.set(0, 0);
+    
     // Add circles to container
+    container.addChild(circleManifesto);
     container.addChild(circleCursor);
     container.addChild(circleProjects);
     container.addChild(circleExperiment);
     container.addChild(circleJournal);
     container.addChild(circleCollaborate);
-    // Don't add circleManifesto yet - it will be added when the animation starts
+    
+    // ===== CIRCLE ENTRANCE ANIMATIONS =====
+    // Animate all 6 circles to scale 1 (grow from center) with 0.3s stagger
+    // Total animation sequence: 1.5s of staggers + 3s duration = completes at 4.5s
+    
+    let circlesAnimationStarted = false;
+    const startCirclesAnimation = () => {
+        if (circlesAnimationStarted) return;
+        circlesAnimationStarted = true;
+        circleManifestoSpawned = true; // Mark as spawned so interactions work
+        
+        console.log('🎬 Starting all circle entrance animations with 0.3s stagger');
+        
+        // Circle 1: CircleManifesto (delay: 0s)
+        gsap.to(circleManifesto.scale, {
+            x: 1,
+            y: 1,
+            duration: 3.0,
+            ease: "power2.inOut",
+            delay: 0
+        });
+        
+        // Circle 2: CircleCursor (delay: 0.3s)
+        gsap.to(circleCursor.scale, {
+            x: 1,
+            y: 1,
+            duration: 3.0,
+            ease: "power2.inOut",
+            delay: 0.3
+        });
+        
+        // Circle 3: CircleProjects (delay: 0.6s)
+        gsap.to(circleProjects.scale, {
+            x: 1,
+            y: 1,
+            duration: 3.0,
+            ease: "power2.inOut",
+            delay: 0.6
+        });
+        
+        // Circle 4: CircleExperiment (delay: 0.9s)
+        gsap.to(circleExperiment.scale, {
+            x: 1,
+            y: 1,
+            duration: 3.0,
+            ease: "power2.inOut",
+            delay: 0.9
+        });
+        
+        // Circle 5: CircleJournal (delay: 1.2s)
+        gsap.to(circleJournal.scale, {
+            x: 1,
+            y: 1,
+            duration: 3.0,
+            ease: "power2.inOut",
+            delay: 1.2
+        });
+        
+        // Circle 6: CircleCollaborate (delay: 1.5s)
+        gsap.to(circleCollaborate.scale, {
+            x: 1,
+            y: 1,
+            duration: 3.0,
+            ease: "power2.inOut",
+            delay: 1.5,
+            onComplete: () => {
+                // Mark animation complete when the last circle finishes
+                circleManifestoInitialAnimationComplete = true;
+                console.log('🎬 All circle entrance animations complete');
+            }
+        });
+    };
     
     // ===== CREATE GRAPHICS =====
     // Add your fluid graphics here
@@ -969,37 +1055,14 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         
         
         // ===================================================================
-        // STAGE 0: INITIAL STATE - CircleManifesto Activation
+        // STAGE 0: INITIAL STATE - Circle Entrance Animation
         // ===================================================================
-        // CircleManifesto grows from center immediately
+        // All circles grow from center with stagger
         
         if (!circleManifestoActivated && mouse.x !== undefined && mouse.y !== undefined) {
-            // Trigger circleManifesto entrance immediately
+            // Trigger all circle entrance animations
             circleManifestoActivated = true;
-            
-            // Set initial scale to 0 (invisible)
-            circleManifesto.scale.set(0, 0);
-            
-            // Add circleManifesto to the scene
-            container.addChild(circleManifesto);
-                
-                // Mark as spawned - interactions are now allowed
-            circleManifestoSpawned = true;
-            
-            console.log('🎬 CircleManifesto spawned at center - starting grow animation and enabling interactions');
-            
-            // Animate the circle to scale 1 (grow from center)
-            gsap.to(circleManifesto.scale, {
-                x: 1,
-                y: 1,
-                duration: 3.0,
-                    ease: "power2.inOut",
-                    onComplete: () => {
-                        // Mark animation complete when GSAP finishes
-                    circleManifestoInitialAnimationComplete = true;
-                        console.log('🎬 Initial entrance animation complete');
-                    }
-            });
+            startCirclesAnimation();
         }
         
         
