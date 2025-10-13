@@ -1642,6 +1642,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         // Animate dash pattern when entering/exiting the radius
                 if (isWithinRadius && !overlay.wasInsideRadius) {
                 // Just entered the radius - animate to "in" state
+                    // Kill any in-progress tweens to prevent conflicts
+                    gsap.killTweensOf(overlay.dashState);
                     gsap.to(overlay.dashState, {
                         dashLength: dashedCircleConfig.dashLengthIn,
                         gapLength: dashedCircleConfig.gapLengthIn,
@@ -1652,6 +1654,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                     overlay.wasInsideRadius = true;
                 } else if (!isWithinRadius && overlay.wasInsideRadius) {
                 // Just exited the radius - animate to "out" state
+                    // Kill any in-progress tweens to prevent conflicts
+                    gsap.killTweensOf(overlay.dashState);
                     gsap.to(overlay.dashState, {
                         dashLength: dashedCircleConfig.dashLengthOut,
                         gapLength: dashedCircleConfig.gapLengthOut,
