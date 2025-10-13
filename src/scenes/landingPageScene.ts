@@ -742,62 +742,57 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         circlesAnimationStarted = true;
         circleManifestoSpawned = true; // Mark as spawned so interactions work
         
-        console.log('🎬 Starting all circle entrance animations with 0.3s stagger');
+        console.log('🎬 Starting all circle entrance animations with 1s base delay + 0.3s stagger');
         
-        // Circle 1: CircleManifesto (delay: 0s)
+        // Circle 1: CircleManifesto (delay: 1s)
         gsap.to(circleManifesto.scale, {
             x: 1,
             y: 1,
             duration: 3.0,
             ease: "power2.inOut",
-            delay: 0
+            delay: 1.0
         });
         
         // CircleCursor is not animated here - it will animate in on first mouse movement
         
-        // Circle 3: CircleProjects (delay: 0.6s)
+        // Circle 3: CircleProjects (delay: 1.6s)
         gsap.to(circleProjects.scale, {
             x: 1,
             y: 1,
             duration: 3.0,
             ease: "power2.inOut",
-            delay: 0.6
+            delay: 1.6
         });
         
-        // Circle 4: CircleExperiment (delay: 0.9s)
+        // Circle 4: CircleExperiment (delay: 1.9s)
         gsap.to(circleExperiment.scale, {
             x: 1,
             y: 1,
             duration: 3.0,
             ease: "power2.inOut",
-            delay: 0.9
+            delay: 1.9
         });
         
-        // Circle 5: CircleJournal (delay: 1.2s)
+        // Circle 5: CircleJournal (delay: 2.2s)
         gsap.to(circleJournal.scale, {
             x: 1,
             y: 1,
             duration: 3.0,
             ease: "power2.inOut",
-            delay: 1.2
+            delay: 2.2
         });
         
-        // Circle 6: CircleCollaborate (delay: 1.5s)
+        // Circle 6: CircleCollaborate (delay: 2.5s)
         gsap.to(circleCollaborate.scale, {
             x: 1,
             y: 1,
             duration: 3.0,
             ease: "power2.inOut",
-            delay: 1.5,
+            delay: 2.5,
             onComplete: () => {
                 // Mark animation complete when the last circle finishes
                 initialAnimationComplete = true;
                 console.log('🎬 All circle entrance animations complete');
-                
-                // Fade in all corner text elements
-                circleOverlays.forEach((overlay) => {
-                    overlay.cornerTextElement.style.opacity = '1';
-                });
                 
                 // Check if cursor is already inside any circles and trigger hover manually
                 // Only do this AFTER real pointer movement (avoid default center hover)
@@ -932,8 +927,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         cornerTextElement.style.color = dashedCircleConfig.textColor;
     cornerTextElement.style.pointerEvents = 'none';
     cornerTextElement.style.whiteSpace = 'pre';
-    cornerTextElement.style.opacity = '0'; // Hidden initially, will fade in after loading
-    cornerTextElement.style.transition = 'opacity 1.0s';
+    cornerTextElement.style.opacity = '0'; // Hidden initially, will fade in via GSAP
     
     htmlOverlay.overlayElement.appendChild(cornerTextElement);
     
@@ -1023,6 +1017,16 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     circleOverlays.set(circleExperiment, circleExperimentOverlay);
     circleOverlays.set(circleJournal, circleJournalOverlay);
     circleOverlays.set(circleCollaborate, circleCollaborateOverlay);
+    
+    // Animate corner text fade-in with 3.5s delay and 1s duration (starts early, before circles finish)
+    circleOverlays.forEach((overlay) => {
+        gsap.to(overlay.cornerTextElement, {
+            opacity: 1,
+            duration: 3.0,
+            delay: 3.5,
+            ease: "power2.inOut"
+        });
+    });
     
     // Initialize floating states for all circles with physics (except circleCursor)
     floatingStates.set(circleManifesto, createFloatingState());
