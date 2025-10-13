@@ -1140,7 +1140,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                     gsap.to(overlay.dashState, {
                         dashLength: dashedCircleConfig.dashLengthOut,
                         gapLength: dashedCircleConfig.gapLengthOut,
-                        duration: dashedCircleConfig.animationDuration,
+                        duration: dashedCircleConfig.animationDuration/2,
                     ease: "power2.in",
                         onUpdate: () => { requestAnimationFrame(overlay.updateFn); }
                     });
