@@ -23,17 +23,18 @@ declare const __DEV__: boolean;
  * This scene progresses through multiple animation stages:
  * 
  * STAGE 0 (Initial State):
- * - CircleCursor follows cursor
+ * - CircleCursor follows cursor (no physics)
  * - CircleManifesto grows from center immediately (scale 0 to 1, duration: 3s, power2.inOut easing)
- * - Additional circles: circleProjects, circleExperiment, circleJournal, circleCollaborate
+ * - Additional circles with physics: circleProjects, circleExperiment, circleJournal, circleCollaborate
+ * - All circles with physics follow cursor when linked with momentum (shared physics config)
  * - GSAP animation and physics both active during entrance (can interact while animating)
  * 
  * STAGE 1 (Circle Interaction Phase):
  * - Dashed circle overlay animates on circleManifesto when cursor enters radius (after circleManifesto spawns)
  * - Corner text "(click)" fades in/out with dashed circle (after spawn)
- * - All circles can link/connect with each other (after spawn)
- * - CircleManifesto follows cursor when linked with momentum (after spawn, even during entrance animation)
- * - Physics-based movement works immediately after spawn
+ * - All circles can link/connect with each other
+ * - Circles with physics get pulled toward cursor when linked, return to anchor when not linked
+ * - Physics-based movement works immediately
  * - Click on circleManifesto advances to Stage 2 (after animation completes)
  * 
  * STAGE 2 (Cursor System Phase):
@@ -166,12 +167,12 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         circleManifestoPhysicsConfig
     );
     
-    // Other circles without physics (stay in fixed positions)
+    // Other circles - circleCursor without physics, the rest with shared physics config
     const circleCursor = new LinkCircle(circleCursorPosition.x, circleCursorPosition.y, circleCursorRadius, 0xffffff, unlinkThreshold, 'Cursor');
-    const circleProjects = new LinkCircle(circleProjectsPosition.x, circleProjectsPosition.y, circleProjectsRadius, 0xffffff, unlinkThreshold, 'Projects');
-    const circleExperiment = new LinkCircle(circleExperimentPosition.x, circleExperimentPosition.y, circleExperimentRadius, 0xffffff, unlinkThreshold, 'Experiment');
-    const circleJournal = new LinkCircle(circleJournalPosition.x, circleJournalPosition.y, circleJournalRadius, 0xffffff, unlinkThreshold, 'Journal');
-    const circleCollaborate = new LinkCircle(circleCollaboratePosition.x, circleCollaboratePosition.y, circleCollaborateRadius, 0xffffff, unlinkThreshold, 'Collaborate');
+    const circleProjects = new LinkCircle(circleProjectsPosition.x, circleProjectsPosition.y, circleProjectsRadius, 0xffffff, unlinkThreshold, 'Projects', circleManifestoPhysicsConfig);
+    const circleExperiment = new LinkCircle(circleExperimentPosition.x, circleExperimentPosition.y, circleExperimentRadius, 0xffffff, unlinkThreshold, 'Experiment', circleManifestoPhysicsConfig);
+    const circleJournal = new LinkCircle(circleJournalPosition.x, circleJournalPosition.y, circleJournalRadius, 0xffffff, unlinkThreshold, 'Journal', circleManifestoPhysicsConfig);
+    const circleCollaborate = new LinkCircle(circleCollaboratePosition.x, circleCollaboratePosition.y, circleCollaborateRadius, 0xffffff, unlinkThreshold, 'Collaborate', circleManifestoPhysicsConfig);
     
     // Enable interactive mode on circleManifesto and add click handler
     circleManifesto.enableInteractive();
@@ -858,10 +859,19 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             pulledIntensity: 40,
         });
         
-        // --- CircleManifesto Physics Update ---
-        // Update physics for circleManifesto (if physics enabled and spawned)
-        if (circleManifestoSpawned && mouse.x !== undefined && mouse.y !== undefined) {
-            circleManifesto.updatePhysics(mouse.x, mouse.y);
+        // --- Physics Update for All Circles with Physics Enabled ---
+        // Update physics for all circles with physics config
+        if (mouse.x !== undefined && mouse.y !== undefined) {
+            // CircleManifesto (only after spawned)
+            if (circleManifestoSpawned) {
+                circleManifesto.updatePhysics(mouse.x, mouse.y);
+            }
+            
+            // Other circles with physics (always update)
+            circleProjects.updatePhysics(mouse.x, mouse.y);
+            circleExperiment.updatePhysics(mouse.x, mouse.y);
+            circleJournal.updatePhysics(mouse.x, mouse.y);
+            circleCollaborate.updatePhysics(mouse.x, mouse.y);
         }
         
         // --- Stage 1 Only: Dashed Circle & Corner Text Animation ---
