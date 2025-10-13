@@ -23,22 +23,26 @@ declare const __DEV__: boolean;
  * This scene progresses through multiple animation stages:
  * 
  * STAGE 0 (Initial State):
- * - CircleCursor follows cursor (no physics)
+ * - CircleCursor follows cursor (no physics, no floating)
  * - CircleManifesto grows from center immediately (scale 0 to 1, duration: 3s, power2.inOut easing)
  * - Additional circles with physics: circleProjects, circleExperiment, circleJournal, circleCollaborate
  * - All circles with physics follow cursor when linked with momentum (shared physics config)
+ * - All circles with physics have gentle floating animation (liquid-like drift within floatingConfig.radius)
+ * - Floating uses random-walk with spring physics for organic motion, each circle picks new random targets
+ * - Targets change every 2-4 seconds, smooth spring physics prevents jerky motion
  * - All 5 circles with physics grow on hover to circleGrowthRadius (80px, 0.3s animation)
  * - GSAP animation and physics both active during entrance (can interact while animating)
  * 
  * STAGE 1 (Circle Interaction Phase):
  * - All 5 circles with physics have dashed circle overlays and corner text "(click)"
  * - Dashed circles use current circle radius + offset (consistent with hover growth)
- * - Dashed circles grow by radiusInOffset (50px) when cursor enters circle's radius
+ * - Dashed circles grow by radiusInOffset (20px) when cursor enters circle's radius
  * - Dashed circles animate in/out when cursor enters/exits each circle's radius
  * - Corner text fades in/out with dashed circle animation
  * - All dashed circles and corner text share same configuration (dashedCircleConfig)
  * - All circles can link/connect with each other
  * - Circles with physics get pulled toward cursor when linked, return to anchor when not linked
+ * - Floating animation continues (gentle liquid-like drift around anchor position)
  * - Hover growth continues to work for all 5 circles with physics
  * - Physics-based movement works immediately
  * - Click on circleManifesto advances to Stage 2 (after animation completes)
@@ -101,6 +105,38 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // Circle hover growth parameters
     const circleGrowthRadius = 80; // Target radius when hovering
+    
+    // Circle floating animation parameters
+    const floatingConfig = {
+        radius: 30,           // Maximum distance to float from anchor (in pixels)
+        speed: 0.02,           // Speed multiplier for floating motion (lower = slower)
+        smoothness: 50    }
+    
+    // Floating animation state for each circle
+    interface FloatingState {
+        targetX: number;        // Current target X offset
+        targetY: number;        // Current target Y offset
+        currentX: number;       // Current X offset (smoothed)
+        currentY: number;       // Current Y offset (smoothed)
+        velocityX: number;      // Velocity for X
+        velocityY: number;      // Velocity for Y
+        changeTimer: number;    // Time until next target change
+        changeInterval: number; // How often to change targets
+    }
+    
+    const floatingStates = new Map<LinkCircle, FloatingState>();
+    
+    // Helper to create unique floating state for each circle
+    const createFloatingState = (): FloatingState => ({
+        targetX: (Math.random() - 0.5) * 2 * floatingConfig.radius,
+        targetY: (Math.random() - 0.5) * 2 * floatingConfig.radius,
+        currentX: 0,
+        currentY: 0,
+        velocityX: 0,
+        velocityY: 0,
+        changeTimer: Math.random() * 3,
+        changeInterval: 2 + Math.random() * 2, // 2-4 seconds between target changes
+    });
     
     // CircleManifesto activation parameters
     let circleManifestoActivated = false; // Track if circleManifesto has been activated
@@ -410,6 +446,13 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     circleOverlays.set(circleExperiment, circleExperimentOverlay);
     circleOverlays.set(circleJournal, circleJournalOverlay);
     circleOverlays.set(circleCollaborate, circleCollaborateOverlay);
+    
+    // Initialize floating states for all circles with physics (except circleCursor)
+    floatingStates.set(circleManifesto, createFloatingState());
+    floatingStates.set(circleProjects, createFloatingState());
+    floatingStates.set(circleExperiment, createFloatingState());
+    floatingStates.set(circleJournal, createFloatingState());
+    floatingStates.set(circleCollaborate, createFloatingState());
     
     // ===== CREATE OVERLAY TEXT =====
     // // Create "confusion lab" text for the overlay
@@ -862,7 +905,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                         gapLength: dashedCircleConfig.gapLengthOut,
                         radius: circleRadius + dashedCircleConfig.radiusOutOffset,
                         duration: dashedCircleConfig.animationDuration,
-                        ease: "power2.in",
+                    ease: "power2.in",
                         onUpdate: overlay.updateFn
                     });
                     overlay.wasInsideRadius = false;
@@ -951,6 +994,56 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             circleCollaborate.updatePhysics(mouse.x, mouse.y);
         }
         
+        // --- Floating Animation for All Circles (Except CircleCursor) ---
+        // Apply gentle floating motion to circles with floating states (organic random-walk)
+        floatingStates.forEach((state, circle) => {
+            // Skip if circle not in scene yet
+            if (circle === circleManifesto && !circleManifestoSpawned) {
+                return;
+            }
+            
+            const deltaTime = 0.016; // Assume ~60fps (16ms per frame)
+            
+            // Update timer and pick new random target when timer expires
+            state.changeTimer -= deltaTime;
+            if (state.changeTimer <= 0) {
+                // Pick a new random target within the floating radius
+                const angle = Math.random() * Math.PI * 2;
+                const distance = Math.random() * floatingConfig.radius;
+                
+                state.targetX = Math.cos(angle) * distance;
+                state.targetY = Math.sin(angle) * distance;
+                
+                // Reset timer with some randomness
+                state.changeTimer = state.changeInterval + (Math.random() - 0.5);
+            }
+            
+            // Calculate force toward target (spring physics)
+            const dx = state.targetX - state.currentX;
+            const dy = state.targetY - state.currentY;
+            
+            // Apply spring force with smoothness factor
+            const springForce = floatingConfig.speed / floatingConfig.smoothness;
+            state.velocityX += dx * springForce;
+            state.velocityY += dy * springForce;
+            
+            // Apply damping (higher smoothness = more damping = smoother motion)
+            const damping = 1.0 - (0.1 / floatingConfig.smoothness);
+            state.velocityX *= damping;
+            state.velocityY *= damping;
+            
+            // Update current position with velocity
+            state.currentX += state.velocityX;
+            state.currentY += state.velocityY;
+            
+            // Get anchor position and apply floating offset
+            const anchor = circle.getAnchor();
+            
+            // Set circle position (anchor + floating offset)
+            circle.x = anchor.x + state.currentX;
+            circle.y = anchor.y + state.currentY;
+        });
+        
         // --- Stage 1 Only: Dashed Circle & Corner Text Animation ---
         // Update overlays for all circles and check cursor proximity
         
@@ -975,31 +1068,31 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             // Update HTML overlay positions every frame
             if (currentAnimationStage === 1 && circle.parent !== null) {
                 requestAnimationFrame(overlay.updateFn);
-            }
-            
-            // Animate dash pattern and corner text when entering/exiting the radius
+        }
+        
+        // Animate dash pattern and corner text when entering/exiting the radius
             if (currentAnimationStage === 1 && circle.parent !== null) {
                 if (isWithinRadius && !overlay.wasInsideRadius) {
-                    // Just entered the radius - animate to "in" state
+                // Just entered the radius - animate to "in" state
                     gsap.to(overlay.dashState, {
                         dashLength: dashedCircleConfig.dashLengthIn,
                         gapLength: dashedCircleConfig.gapLengthIn,
-                        radius: radiusIn,
+                    radius: radiusIn,
                         duration: dashedCircleConfig.animationDuration,
-                        ease: "power2.out",
+                    ease: "power2.out",
                         onUpdate: () => { requestAnimationFrame(overlay.updateFn); }
                     });
                     // Fade in corner text
                     overlay.cornerTextElement.style.opacity = '1';
                     overlay.wasInsideRadius = true;
                 } else if (!isWithinRadius && overlay.wasInsideRadius) {
-                    // Just exited the radius - animate to "out" state
+                // Just exited the radius - animate to "out" state
                     gsap.to(overlay.dashState, {
                         dashLength: dashedCircleConfig.dashLengthOut,
                         gapLength: dashedCircleConfig.gapLengthOut,
-                        radius: radiusOut,
+                    radius: radiusOut,
                         duration: dashedCircleConfig.animationDuration,
-                        ease: "power2.in",
+                    ease: "power2.in",
                         onUpdate: () => { requestAnimationFrame(overlay.updateFn); }
                     });
                     // Fade out corner text
