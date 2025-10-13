@@ -31,6 +31,7 @@ declare const __DEV__: boolean;
  * - Floating uses random-walk with spring physics for organic motion, each circle picks new random targets
  * - Targets change every 2-4 seconds, smooth spring physics prevents jerky motion
  * - All 5 circles with physics grow on hover to circleGrowthRadius (80px, 0.3s animation)
+ * - Floating animation pauses when hovered, resumes from current position when hover ends
  * - GSAP animation and physics both active during entrance (can interact while animating)
  * 
  * STAGE 1 (Circle Interaction Phase):
@@ -43,6 +44,8 @@ declare const __DEV__: boolean;
  * - All circles can link/connect with each other
  * - Circles with physics get pulled toward cursor when linked, return to anchor when not linked
  * - Floating animation continues (gentle liquid-like drift around anchor position)
+ * - Both floating and physics pause when circle is hovered (circle freezes in place)
+ * - On hover out, both resume from current position (seamless continuation)
  * - Hover growth continues to work for all 5 circles with physics
  * - Physics-based movement works immediately
  * - Click on circleManifesto advances to Stage 2 (after animation completes)
@@ -108,7 +111,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // Circle floating animation parameters
     const floatingConfig = {
-        radius: 30,           // Maximum distance to float from anchor (in pixels)
+        radius: 40,           // Maximum distance to float from anchor (in pixels)
         speed: 0.02,           // Speed multiplier for floating motion (lower = slower)
         smoothness: 50    }
     
@@ -137,6 +140,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         changeTimer: Math.random() * 3,
         changeInterval: 2 + Math.random() * 2, // 2-4 seconds between target changes
     });
+    
+    // Track hover state for each circle (to pause floating)
+    const circleHoverStates = new Map<LinkCircle, boolean>();
     
     // CircleManifesto activation parameters
     let circleManifestoActivated = false; // Track if circleManifesto has been activated
@@ -227,6 +233,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         circle.enableInteractive();
         
         circle.on('pointerover', () => {
+            // Mark as hovered (pauses floating animation)
+            circleHoverStates.set(circle, true);
+            
             gsap.to(circle, {
                 radius: circleGrowthRadius,
                 duration: 0.3,
@@ -238,6 +247,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         });
         
         circle.on('pointerout', () => {
+            // Mark as not hovered (resumes floating animation from current position)
+            circleHoverStates.set(circle, false);
+            
             gsap.to(circle, {
                 radius: originalRadius,
                 duration: 0.3,
@@ -453,6 +465,13 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     floatingStates.set(circleExperiment, createFloatingState());
     floatingStates.set(circleJournal, createFloatingState());
     floatingStates.set(circleCollaborate, createFloatingState());
+    
+    // Initialize hover states (all start as not hovered)
+    circleHoverStates.set(circleManifesto, false);
+    circleHoverStates.set(circleProjects, false);
+    circleHoverStates.set(circleExperiment, false);
+    circleHoverStates.set(circleJournal, false);
+    circleHoverStates.set(circleCollaborate, false);
     
     // ===== CREATE OVERLAY TEXT =====
     // // Create "confusion lab" text for the overlay
@@ -980,18 +999,26 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         });
         
         // --- Physics Update for All Circles with Physics Enabled ---
-        // Update physics for all circles with physics config
+        // Update physics for all circles with physics config (skip if hovered)
         if (mouse.x !== undefined && mouse.y !== undefined) {
-            // CircleManifesto (only after spawned)
-            if (circleManifestoSpawned) {
+            // CircleManifesto (only after spawned, skip if hovered)
+            if (circleManifestoSpawned && !circleHoverStates.get(circleManifesto)) {
                 circleManifesto.updatePhysics(mouse.x, mouse.y);
             }
             
-            // Other circles with physics (always update)
-            circleProjects.updatePhysics(mouse.x, mouse.y);
-            circleExperiment.updatePhysics(mouse.x, mouse.y);
-            circleJournal.updatePhysics(mouse.x, mouse.y);
-            circleCollaborate.updatePhysics(mouse.x, mouse.y);
+            // Other circles with physics (skip if hovered)
+            if (!circleHoverStates.get(circleProjects)) {
+                circleProjects.updatePhysics(mouse.x, mouse.y);
+            }
+            if (!circleHoverStates.get(circleExperiment)) {
+                circleExperiment.updatePhysics(mouse.x, mouse.y);
+            }
+            if (!circleHoverStates.get(circleJournal)) {
+                circleJournal.updatePhysics(mouse.x, mouse.y);
+            }
+            if (!circleHoverStates.get(circleCollaborate)) {
+                circleCollaborate.updatePhysics(mouse.x, mouse.y);
+            }
         }
         
         // --- Floating Animation for All Circles (Except CircleCursor) ---
@@ -1000,6 +1027,12 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             // Skip if circle not in scene yet
             if (circle === circleManifesto && !circleManifestoSpawned) {
                 return;
+            }
+            
+            // Skip if circle is hovered (pause floating animation)
+            const isHovered = circleHoverStates.get(circle) || false;
+            if (isHovered) {
+                return; // Floating paused - maintains current position
             }
             
             const deltaTime = 0.016; // Assume ~60fps (16ms per frame)
