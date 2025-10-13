@@ -348,6 +348,13 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     };
     
     // Add click handler to circleManifesto (in addition to hover)
+    let manifestoPressState = {
+        isPressed: false,
+        originalScaleX: 1,
+        originalScaleY: 1,
+        pressRadius: 0
+    };
+    
     circleManifesto.on('pointerdown', (event: PIXI.FederatedPointerEvent) => {
         // Only allow click after initial entrance animation is complete
         if (!initialAnimationComplete) {
@@ -361,11 +368,55 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             return;
         }
         
+        // Stop propagation so the click doesn't bubble up
+        event.stopPropagation();
+        
+        // Store current state
+        manifestoPressState.isPressed = true;
+        manifestoPressState.originalScaleX = circleManifesto.scale.x;
+        manifestoPressState.originalScaleY = circleManifesto.scale.y;
+        manifestoPressState.pressRadius = circleManifesto.radius;
+        
+        // Scale down to 90% (10% smaller)
+        gsap.to(circleManifesto.scale, {
+            x: manifestoPressState.originalScaleX * 0.9,
+            y: manifestoPressState.originalScaleY * 0.9,
+            duration: 0.1,
+            ease: "power2.out"
+        });
+    });
+    
+    circleManifesto.on('pointerup', (event: PIXI.FederatedPointerEvent) => {
+        if (!manifestoPressState.isPressed) return;
+        
+        // Check if pointer is still within the initial radius
+        const dx = event.global.x - circleManifesto.x;
+        const dy = event.global.y - circleManifesto.y;
+        const distance = Math.sqrt(dx * dx + dy * dy);
+        
+        // Convert to renderer coordinates
+        const mouse = cssToRenderer(app, event.global.x, event.global.y);
+        const circleDx = mouse.x - circleManifesto.x;
+        const circleDy = mouse.y - circleManifesto.y;
+        const circleDistance = Math.sqrt(circleDx * circleDx + circleDy * circleDy);
+        
+        manifestoPressState.isPressed = false;
+        
+        if (circleDistance <= manifestoPressState.pressRadius) {
+            // Valid click - restore scale and execute action
         manifestoAnimatingToCenter = true;
         console.log('🎬 Circle Manifesto clicked - animating to center');
         
-        // Stop propagation so the click doesn't bubble up
+            // Stop propagation
         event.stopPropagation();
+            
+            // Restore scale first
+            gsap.to(circleManifesto.scale, {
+                x: manifestoPressState.originalScaleX,
+                y: manifestoPressState.originalScaleY,
+                duration: 0.1,
+                ease: "power2.out"
+            });
         
         // Animate manifesto to center position
         const centerX = app.renderer.width / 2;
@@ -382,6 +433,37 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 engine.setAnimationStage(engine.getAnimationStage() + 1);
             }
         });
+        } else {
+            // Outside radius - just restore scale
+            gsap.to(circleManifesto.scale, {
+                x: manifestoPressState.originalScaleX,
+                y: manifestoPressState.originalScaleY,
+                duration: 0.1,
+                ease: "power2.out"
+            });
+        }
+    });
+    
+    circleManifesto.on('pointermove', (event: PIXI.FederatedPointerEvent) => {
+        if (!manifestoPressState.isPressed) return;
+        
+        // Check if pointer moved outside the circle's current radius
+        const mouse = cssToRenderer(app, event.global.x, event.global.y);
+        const dx = mouse.x - circleManifesto.x;
+        const dy = mouse.y - circleManifesto.y;
+        const distance = Math.sqrt(dx * dx + dy * dy);
+        
+        // Use current circle radius, not the press radius
+        if (distance > circleManifesto.radius) {
+            // Moved outside - restore scale and cancel press
+            manifestoPressState.isPressed = false;
+            gsap.to(circleManifesto.scale, {
+                x: manifestoPressState.originalScaleX,
+                y: manifestoPressState.originalScaleY,
+                duration: 0.1,
+                ease: "power2.out"
+            });
+        }
     });
     
     // Helper function to animate all circles out (without advancing to stage 2)
@@ -436,6 +518,13 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // Helper function to add click handler to non-manifesto circles
     const addNonManifestoClickHandler = (circle: LinkCircle, circleName: string) => {
+        const pressState = {
+            isPressed: false,
+            originalScaleX: 1,
+            originalScaleY: 1,
+            pressRadius: 0
+        };
+        
         circle.on('pointerdown', (event: PIXI.FederatedPointerEvent) => {
             // Only allow click after initial entrance animation is complete
             if (!initialAnimationComplete) {
@@ -449,14 +538,84 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 return;
             }
             
-            circlesAnimatingOut = true;
-            console.log(`🎬 ${circleName} clicked - animating all circles out`);
-            
             // Stop propagation so the click doesn't bubble up
             event.stopPropagation();
             
-            // Animate all circles to scale 0 (without advancing to stage 2)
-            animateAllCirclesOut();
+            // Store current state
+            pressState.isPressed = true;
+            pressState.originalScaleX = circle.scale.x;
+            pressState.originalScaleY = circle.scale.y;
+            pressState.pressRadius = circle.radius;
+            
+            // Scale down to 90% (10% smaller)
+            gsap.to(circle.scale, {
+                x: pressState.originalScaleX * 0.9,
+                y: pressState.originalScaleY * 0.9,
+                duration: 0.1,
+                ease: "power2.out"
+            });
+        });
+        
+        circle.on('pointerup', (event: PIXI.FederatedPointerEvent) => {
+            if (!pressState.isPressed) return;
+            
+            // Convert to renderer coordinates
+            const mouse = cssToRenderer(app, event.global.x, event.global.y);
+            const dx = mouse.x - circle.x;
+            const dy = mouse.y - circle.y;
+            const distance = Math.sqrt(dx * dx + dy * dy);
+            
+            pressState.isPressed = false;
+            
+            if (distance <= pressState.pressRadius) {
+                // Valid click - execute action
+                circlesAnimatingOut = true;
+                console.log(`🎬 ${circleName} clicked - animating all circles out`);
+                
+                // Stop propagation
+                event.stopPropagation();
+                
+                // Restore scale first
+                gsap.to(circle.scale, {
+                    x: pressState.originalScaleX,
+                    y: pressState.originalScaleY,
+                    duration: 0.1,
+                    ease: "power2.out"
+                });
+                
+                // Animate all circles to scale 0 (without advancing to stage 2)
+                animateAllCirclesOut();
+            } else {
+                // Outside radius - just restore scale
+                gsap.to(circle.scale, {
+                    x: pressState.originalScaleX,
+                    y: pressState.originalScaleY,
+                    duration: 0.1,
+                    ease: "power2.out"
+                });
+            }
+        });
+        
+        circle.on('pointermove', (event: PIXI.FederatedPointerEvent) => {
+            if (!pressState.isPressed) return;
+            
+            // Check if pointer moved outside the circle's current radius
+            const mouse = cssToRenderer(app, event.global.x, event.global.y);
+            const dx = mouse.x - circle.x;
+            const dy = mouse.y - circle.y;
+            const distance = Math.sqrt(dx * dx + dy * dy);
+            
+            // Use current circle radius, not the press radius
+            if (distance > circle.radius) {
+                // Moved outside - restore scale and cancel press
+                pressState.isPressed = false;
+                gsap.to(circle.scale, {
+                    x: pressState.originalScaleX,
+                    y: pressState.originalScaleY,
+                    duration: 0.1,
+                    ease: "power2.out"
+                });
+            }
         });
     };
     
