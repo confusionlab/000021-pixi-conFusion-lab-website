@@ -638,13 +638,26 @@ export class Engine {
                     this.finalOutputSprite.texture = compositeTexture;
                 }
             }
-            // Reveal the canvas after the first full frame has been produced
+            // Reveal the canvas only when safe:
+            // - In dev: after first frame
+            // - In production: after finalOutputSprite has a composite texture
             if (!this.hasShownFirstFrame) {
-                const canvas = this.app.view as HTMLCanvasElement;
-                if (canvas && canvas.style) {
-                    canvas.style.display = 'block';
+                let shouldReveal = false;
+                if (__DEV__) {
+                    shouldReveal = true;
+                } else {
+                    const tex = this.finalOutputSprite?.texture as PIXI.Texture | undefined;
+                    if (tex && tex.width > 0 && tex.height > 0) {
+                        shouldReveal = true;
+                    }
                 }
-                this.hasShownFirstFrame = true;
+                if (shouldReveal) {
+                    const canvas = this.app.view as HTMLCanvasElement;
+                    if (canvas && canvas.style) {
+                        canvas.style.display = 'block';
+                    }
+                    this.hasShownFirstFrame = true;
+                }
             }
             
             this.animationFrameId = requestAnimationFrame(tick);
