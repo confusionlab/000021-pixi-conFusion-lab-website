@@ -156,6 +156,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Track hover state for each circle (to pause floating)
     const circleHoverStates = new Map<LinkCircle, boolean>();
     
+    // Track press state for each circle (to prevent hover during press)
+    const circlePressStates = new Map<LinkCircle, boolean>();
+    
     // CircleManifesto activation parameters
     let circleManifestoActivated = false; // Track if circleManifesto has been activated
     let circleManifestoSpawned = false; // Track if circleManifesto has been spawned (after 2-second delay)
@@ -232,6 +235,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // Other circles - circleCursor without physics, the rest with shared physics config
     const circleCursor = new LinkCircle(circleCursorPosition.x, circleCursorPosition.y, circleCursorRadius, 0xffffff, unlinkThreshold, 'Cursor');
+    circleCursor.eventMode = 'none'; // Disable pointer events on cursor circle so it doesn't block other circles
     const circleProjects = new LinkCircle(circleProjectsPosition.x, circleProjectsPosition.y, circleProjectsRadius, 0xffffff, unlinkThreshold, 'Projects', circleManifestoPhysicsConfig);
     const circleExperiment = new LinkCircle(circleExperimentPosition.x, circleExperimentPosition.y, circleExperimentRadius, 0xffffff, unlinkThreshold, 'Experiment', circleManifestoPhysicsConfig);
     const circleJournal = new LinkCircle(circleJournalPosition.x, circleJournalPosition.y, circleJournalRadius, 0xffffff, unlinkThreshold, 'Journal', circleManifestoPhysicsConfig);
@@ -253,6 +257,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         circle.on('pointerover', () => {
             // Don't allow hover until initial animation is complete
             if (!initialAnimationComplete) return;
+            
+            // Don't allow hover during press
+            if (circlePressStates.get(circle)) return;
             
             // Mark as hovered first (stops physics from running this frame)
             circleHoverStates.set(circle, true);
@@ -371,6 +378,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         // Stop propagation so the click doesn't bubble up
         event.stopPropagation();
         
+        // Mark circle as being pressed (prevents hover)
+        circlePressStates.set(circleManifesto, true);
+        
         // Store current state
         manifestoPressState.isPressed = true;
         manifestoPressState.originalScaleX = circleManifesto.scale.x;
@@ -389,18 +399,14 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     circleManifesto.on('pointerup', (event: PIXI.FederatedPointerEvent) => {
         if (!manifestoPressState.isPressed) return;
         
-        // Check if pointer is still within the initial radius
-        const dx = event.global.x - circleManifesto.x;
-        const dy = event.global.y - circleManifesto.y;
-        const distance = Math.sqrt(dx * dx + dy * dy);
-        
-        // Convert to renderer coordinates
-        const mouse = cssToRenderer(app, event.global.x, event.global.y);
-        const circleDx = mouse.x - circleManifesto.x;
-        const circleDy = mouse.y - circleManifesto.y;
+        // Convert pointer to container-local coordinates
+        const local = container.toLocal(new PIXI.Point(event.global.x, event.global.y));
+        const circleDx = local.x - circleManifesto.x;
+        const circleDy = local.y - circleManifesto.y;
         const circleDistance = Math.sqrt(circleDx * circleDx + circleDy * circleDy);
         
         manifestoPressState.isPressed = false;
+        circlePressStates.set(circleManifesto, false);
         
         if (circleDistance <= manifestoPressState.pressRadius) {
             // Valid click - restore scale and execute action
@@ -447,16 +453,17 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     circleManifesto.on('pointermove', (event: PIXI.FederatedPointerEvent) => {
         if (!manifestoPressState.isPressed) return;
         
-        // Check if pointer moved outside the circle's current radius
-        const mouse = cssToRenderer(app, event.global.x, event.global.y);
-        const dx = mouse.x - circleManifesto.x;
-        const dy = mouse.y - circleManifesto.y;
+        // Check if pointer moved outside the circle's current radius (use container-local coords)
+        const local = container.toLocal(new PIXI.Point(event.global.x, event.global.y));
+        const dx = local.x - circleManifesto.x;
+        const dy = local.y - circleManifesto.y;
         const distance = Math.sqrt(dx * dx + dy * dy);
         
         // Use current circle radius, not the press radius
         if (distance > circleManifesto.radius) {
             // Moved outside - restore scale and cancel press
             manifestoPressState.isPressed = false;
+            circlePressStates.set(circleManifesto, false);
             gsap.to(circleManifesto.scale, {
                 x: manifestoPressState.originalScaleX,
                 y: manifestoPressState.originalScaleY,
@@ -541,6 +548,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             // Stop propagation so the click doesn't bubble up
             event.stopPropagation();
             
+            // Mark circle as being pressed (prevents hover)
+            circlePressStates.set(circle, true);
+            
             // Store current state
             pressState.isPressed = true;
             pressState.originalScaleX = circle.scale.x;
@@ -559,13 +569,14 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         circle.on('pointerup', (event: PIXI.FederatedPointerEvent) => {
             if (!pressState.isPressed) return;
             
-            // Convert to renderer coordinates
-            const mouse = cssToRenderer(app, event.global.x, event.global.y);
-            const dx = mouse.x - circle.x;
-            const dy = mouse.y - circle.y;
+            // Convert to container-local coordinates
+            const local = container.toLocal(new PIXI.Point(event.global.x, event.global.y));
+            const dx = local.x - circle.x;
+            const dy = local.y - circle.y;
             const distance = Math.sqrt(dx * dx + dy * dy);
             
             pressState.isPressed = false;
+            circlePressStates.set(circle, false);
             
             if (distance <= pressState.pressRadius) {
                 // Valid click - execute action
@@ -599,16 +610,17 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         circle.on('pointermove', (event: PIXI.FederatedPointerEvent) => {
             if (!pressState.isPressed) return;
             
-            // Check if pointer moved outside the circle's current radius
-            const mouse = cssToRenderer(app, event.global.x, event.global.y);
-            const dx = mouse.x - circle.x;
-            const dy = mouse.y - circle.y;
+            // Check if pointer moved outside the circle's current radius (use container-local coords)
+            const local = container.toLocal(new PIXI.Point(event.global.x, event.global.y));
+            const dx = local.x - circle.x;
+            const dy = local.y - circle.y;
             const distance = Math.sqrt(dx * dx + dy * dy);
             
             // Use current circle radius, not the press radius
             if (distance > circle.radius) {
                 // Moved outside - restore scale and cancel press
                 pressState.isPressed = false;
+                circlePressStates.set(circle, false);
                 gsap.to(circle.scale, {
                     x: pressState.originalScaleX,
                     y: pressState.originalScaleY,
@@ -951,23 +963,12 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     circleHoverStates.set(circleJournal, false);
     circleHoverStates.set(circleCollaborate, false);
     
-    // ===== CREATE OVERLAY TEXT =====
-    // // Create "confusion lab" text for the overlay
-    // const overlayTextUtility = createText({
-    //     text: 'confusion lab',
-    //     fontFamily: 'IBMPlexMono-Regular-smallsubset, monospace',
-    //     fontSize: 24,
-    //     fill: 0x000000, // Black text
-        
-    //     fontWeight: 'normal',
-    //     x: 0,
-    //     y: 0,
-    //     anchorX: 0.5,
-    //     anchorY: 0.5,
-    // });
-    
-    // // Add the overlay text utility container to the overlay container
-    // overlayContainer.addChild(overlayTextUtility.container);
+    // Initialize press states (all start as not pressed)
+    circlePressStates.set(circleManifesto, false);
+    circlePressStates.set(circleProjects, false);
+    circlePressStates.set(circleExperiment, false);
+    circlePressStates.set(circleJournal, false);
+    circlePressStates.set(circleCollaborate, false);
     
     // ===== CREATE PARAGRAPH IMAGES (HTML-BASED) =====
     // Load and display paragraph images with random positioning animation
