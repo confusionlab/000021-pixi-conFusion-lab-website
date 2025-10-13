@@ -387,6 +387,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         manifestoPressState.originalScaleY = circleManifesto.scale.y;
         manifestoPressState.pressRadius = circleManifesto.radius;
         
+        // Ensure no conflicting scale tweens
+        gsap.killTweensOf(circleManifesto.scale);
         // Scale down to 90% (10% smaller)
         gsap.to(circleManifesto.scale, {
             x: manifestoPressState.originalScaleX * 0.9,
@@ -417,6 +419,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         event.stopPropagation();
             
             // Restore scale first
+            gsap.killTweensOf(circleManifesto.scale);
             gsap.to(circleManifesto.scale, {
                 x: manifestoPressState.originalScaleX,
                 y: manifestoPressState.originalScaleY,
@@ -441,6 +444,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         });
         } else {
             // Outside radius - just restore scale
+            gsap.killTweensOf(circleManifesto.scale);
             gsap.to(circleManifesto.scale, {
                 x: manifestoPressState.originalScaleX,
                 y: manifestoPressState.originalScaleY,
@@ -448,6 +452,32 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 ease: "power2.out"
             });
         }
+    });
+
+    // Cancel press if pointer released outside or leaves the circle
+    circleManifesto.on('pointerupoutside', () => {
+        if (!manifestoPressState.isPressed) return;
+        manifestoPressState.isPressed = false;
+        circlePressStates.set(circleManifesto, false);
+        gsap.killTweensOf(circleManifesto.scale);
+        gsap.to(circleManifesto.scale, {
+            x: manifestoPressState.originalScaleX,
+            y: manifestoPressState.originalScaleY,
+            duration: 0.1,
+            ease: "power2.out"
+        });
+    });
+    circleManifesto.on('pointerout', () => {
+        if (!manifestoPressState.isPressed) return;
+        manifestoPressState.isPressed = false;
+        circlePressStates.set(circleManifesto, false);
+        gsap.killTweensOf(circleManifesto.scale);
+        gsap.to(circleManifesto.scale, {
+            x: manifestoPressState.originalScaleX,
+            y: manifestoPressState.originalScaleY,
+            duration: 0.1,
+            ease: "power2.out"
+        });
     });
     
     circleManifesto.on('pointermove', (event: PIXI.FederatedPointerEvent) => {
@@ -557,6 +587,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             pressState.originalScaleY = circle.scale.y;
             pressState.pressRadius = circle.radius;
             
+            // Ensure no conflicting scale tweens
+            gsap.killTweensOf(circle.scale);
             // Scale down to 90% (10% smaller)
             gsap.to(circle.scale, {
                 x: pressState.originalScaleX * 0.9,
@@ -587,6 +619,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 event.stopPropagation();
                 
                 // Restore scale first
+                gsap.killTweensOf(circle.scale);
                 gsap.to(circle.scale, {
                     x: pressState.originalScaleX,
                     y: pressState.originalScaleY,
@@ -598,6 +631,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 animateAllCirclesOut();
             } else {
                 // Outside radius - just restore scale
+                gsap.killTweensOf(circle.scale);
                 gsap.to(circle.scale, {
                     x: pressState.originalScaleX,
                     y: pressState.originalScaleY,
@@ -621,6 +655,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 // Moved outside - restore scale and cancel press
                 pressState.isPressed = false;
                 circlePressStates.set(circle, false);
+                gsap.killTweensOf(circle.scale);
                 gsap.to(circle.scale, {
                     x: pressState.originalScaleX,
                     y: pressState.originalScaleY,
@@ -628,6 +663,32 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                     ease: "power2.out"
                 });
             }
+        });
+
+        // Also handle leaving or releasing outside
+        circle.on('pointerupoutside', () => {
+            if (!pressState.isPressed) return;
+            pressState.isPressed = false;
+            circlePressStates.set(circle, false);
+            gsap.killTweensOf(circle.scale);
+            gsap.to(circle.scale, {
+                x: pressState.originalScaleX,
+                y: pressState.originalScaleY,
+                duration: 0.1,
+                ease: "power2.out"
+            });
+        });
+        circle.on('pointerout', () => {
+            if (!pressState.isPressed) return;
+            pressState.isPressed = false;
+            circlePressStates.set(circle, false);
+            gsap.killTweensOf(circle.scale);
+            gsap.to(circle.scale, {
+                x: pressState.originalScaleX,
+                y: pressState.originalScaleY,
+                duration: 0.1,
+                ease: "power2.out"
+            });
         });
     };
     
