@@ -58,10 +58,12 @@ declare const __DEV__: boolean;
  * - On hover out: floating state syncs to current position, then resumes (no snap/glitch)
  * - Hover growth works for all 5 circles with physics (guarded by initialAnimationComplete)
  * - Linking works for all circles (guarded by initialAnimationComplete)
- * - Click on circleManifesto advances to Stage 2 (guarded by initialAnimationComplete)
+ * - Click on circleManifesto animates it to center (0.5s, power2.inOut), then advances to Stage 2
  * 
  * STAGE 2 (Cursor System Phase):
- * - All circles animate to scale 0 (disappear)
+ * - CircleManifesto moves to center (already completed from click handler, 0.5s)
+ * - Video shows and starts playing immediately
+ * - All circles animate to scale 0 simultaneously (disappear, 1s duration)
  * - Custom cursor system activates with physics
  * - Webflow interaction triggered to show landing text
  * 
@@ -314,6 +316,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     addHoverGrowth(circleJournal, circleJournalRadius);
     addHoverGrowth(circleCollaborate, circleCollaborateRadius);
     
+    // Track if manifesto is animating to center
+    let manifestoAnimatingToCenter = false;
+    
     // Add click handler to circleManifesto (in addition to hover)
     circleManifesto.on('pointerdown', (event: PIXI.FederatedPointerEvent) => {
         // Only allow click after initial entrance animation is complete
@@ -321,10 +326,34 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             console.log('🎬 Circle Manifesto click ignored - initial animation still in progress');
             return;
         }
-        console.log('🎬 Circle Manifesto clicked - advancing animation stage');
-        engine.setAnimationStage(engine.getAnimationStage() + 1);
+        
+        // Prevent multiple clicks while animating
+        if (manifestoAnimatingToCenter) {
+            console.log('🎬 Circle Manifesto click ignored - already animating to center');
+            return;
+        }
+        
+        manifestoAnimatingToCenter = true;
+        console.log('🎬 Circle Manifesto clicked - animating to center');
+        
         // Stop propagation so the click doesn't bubble up
         event.stopPropagation();
+        
+        // Animate manifesto to center position
+        const centerX = app.renderer.width / 2;
+        const centerY = app.renderer.height / 2;
+        
+        gsap.to(circleManifesto, {
+            x: centerX,
+            y: centerY,
+            duration: 0.5,
+            ease: "power2.inOut",
+            onComplete: () => {
+                console.log('🎬 Circle Manifesto reached center - advancing to stage 2');
+                // Now advance to stage 2
+                engine.setAnimationStage(engine.getAnimationStage() + 1);
+            }
+        });
     });
     
     // Set initial scale to 0 for all circles
@@ -1305,12 +1334,20 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         // ===================================================================
         // STAGE 2 TRANSITION: Circle Interaction → Cursor System
         // ===================================================================
-        // - Animate all circles to scale 0 (hide them)
+        // - CircleManifesto has already moved to center (from click handler, 0.5s)
+        // - Video shows and starts playing immediately
+        // - Animate all circles to scale 0 simultaneously (hide them, 1s duration)
         // - Activate custom cursor system
         // - Trigger Webflow interaction to show landing text
         
         if (stage === 2) {
             console.log('🎬 Transitioning to Stage 2: Cursor System');
+            
+            // --- Show and Play Video (starts immediately as circles begin shrinking) ---
+            
+            console.log('🎬 Showing and playing video');
+            video.show();
+            video.play();
             
             // --- Hide Circle Interaction Elements ---
             
@@ -1368,12 +1405,6 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             if (paragraphAnimationIntervals.length === 0) {
                 startParagraphAnimation();
             }
-            
-            // --- Show and Play Video ---
-            
-            console.log('🎬 Showing and playing video');
-            video.show();
-            video.play();
             
             // --- Activate Cursor System ---
             
