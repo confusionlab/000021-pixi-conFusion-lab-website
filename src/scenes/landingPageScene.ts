@@ -62,28 +62,28 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // Additional circles with percentage-based positioning (0,0 = top left, 1,1 = bottom right)
     const circleProjectsRadius = 40;
-    const circleProjectsPositionPercent = { x: 0, y: 0 }; // To be edited
+    const circleProjectsPositionPercent = { x: 0.2, y: 0.2 }; // To be edited
     const circleProjectsPosition = { 
         x: circleProjectsPositionPercent.x * app.renderer.width, 
         y: circleProjectsPositionPercent.y * app.renderer.height 
     };
     
     const circleExperimentRadius = 40;
-    const circleExperimentPositionPercent = { x: 0, y: 0 }; // To be edited
+    const circleExperimentPositionPercent = { x: 0.7, y: 0.15 }; // To be edited
     const circleExperimentPosition = { 
         x: circleExperimentPositionPercent.x * app.renderer.width, 
         y: circleExperimentPositionPercent.y * app.renderer.height 
     };
     
     const circleJournalRadius = 40;
-    const circleJournalPositionPercent = { x: 0, y: 0 }; // To be edited
+    const circleJournalPositionPercent = { x: 0.2, y: 0.7 }; // To be edited
     const circleJournalPosition = { 
         x: circleJournalPositionPercent.x * app.renderer.width, 
         y: circleJournalPositionPercent.y * app.renderer.height 
     };
     
     const circleCollaborateRadius = 40;
-    const circleCollaboratePositionPercent = { x: 0, y: 0 }; // To be edited
+    const circleCollaboratePositionPercent = { x: 0.85, y: 0.8 }; // To be edited
     const circleCollaboratePosition = { 
         x: circleCollaboratePositionPercent.x * app.renderer.width, 
         y: circleCollaboratePositionPercent.y * app.renderer.height 
