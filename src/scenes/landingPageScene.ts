@@ -73,6 +73,24 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     console.log('🎬 Creating landing page scene with renderer size:', app.renderer.width, 'x', app.renderer.height);
     const container = createTaggedContainer('landing-page-scene');
     
+    // ===== PREFETCH NAVIGATION LINKS =====
+    // Prefetch pages that users might navigate to for faster load times
+    const prefetchUrls = [
+        'https://www.confusionlab.com/projects',
+        'https://www.confusionlab.com/experiments',
+        'https://www.confusionlab.com/jounrals',
+        'https://www.confusionlab.com/collaborate'
+    ];
+    
+    prefetchUrls.forEach(url => {
+        const link = document.createElement('link');
+        link.rel = 'prefetch';
+        link.href = url;
+        link.as = 'document';
+        document.head.appendChild(link);
+    });
+    console.log('🔗 Prefetching navigation links:', prefetchUrls);
+    
     // Get renderer center for positioning
     const centerX = app.renderer.width / 2;
     const centerY = app.renderer.height / 2;
