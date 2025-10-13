@@ -524,7 +524,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         gapLengthIn: 20,             // Gap length when inside
         strokeWidth: 1.5,            // SVG stroke width
         strokeColor: '#000000',      // SVG stroke color
-        cornerTextPadding: 10,       // Distance from circle edge to text
+        cornerTextPadding: 0,       // Distance from circle edge to text
         cornerText: '(click)',       // Text to display
         fontSize: '16px',            // Font size for corner text
         fontFamily: '"EB Garamond", serif',
@@ -577,7 +577,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     cornerTextElement.style.pointerEvents = 'none';
     cornerTextElement.style.whiteSpace = 'pre';
     cornerTextElement.style.opacity = '0'; // Hidden initially, will fade in after loading
-    cornerTextElement.style.transition = 'opacity 0.8s';
+    cornerTextElement.style.transition = 'opacity 1.0s';
     
     htmlOverlay.overlayElement.appendChild(cornerTextElement);
     
@@ -622,12 +622,14 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             svgContainer.style.left = `${viewportPos.x}px`;
             svgContainer.style.top = `${viewportPos.y}px`;
                 
-                // Update corner text position
-                const angle = Math.PI / 4; // 45 degrees (bottom-right)
-                const radiusWithPadding = dashState.radius + dashedCircleConfig.cornerTextPadding;
+                // Update corner text position (dynamic based on circle radius)
+                // Position is at radius distance right and down from center, plus padding
+                const currentCircleRadius = circle.radius;
+                const textOffsetDistance = currentCircleRadius + dashedCircleConfig.cornerTextPadding;
                 
-                const textPixiX = circle.x + circle.body.x + radiusWithPadding * Math.cos(angle);
-                const textPixiY = circle.y + circle.body.y + radiusWithPadding * Math.sin(angle);
+                // Position at bottom-right (radius right, radius down from center)
+                const textPixiX = circle.x + circle.body.x + textOffsetDistance;
+                const textPixiY = circle.y + circle.body.y + textOffsetDistance;
                 
                 const textViewportPos = {
                     x: (textPixiX / app.renderer.width) * window.innerWidth,
