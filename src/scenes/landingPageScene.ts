@@ -114,7 +114,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // Circle floating animation parameters
     const floatingConfig = {
-        radius: 40,           // Maximum distance to float from anchor (in pixels)
+        radius: 30,           // Maximum distance to float from anchor (in pixels)
         speed: 0.02,           // Speed multiplier for floating motion (lower = slower)
         smoothness: 50    }
     
