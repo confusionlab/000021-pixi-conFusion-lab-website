@@ -24,13 +24,11 @@ declare const __DEV__: boolean;
  * 
  * STAGE 0 (Initial State):
  * - CircleCursor follows cursor
- * - When cursor moves >150px from center, trigger 4 second delay
- * - After 4s: Calculate furthest edge from cursor position at that moment
- * - CircleManifesto appears at that edge and animates to center (duration: 3s, power2.out easing)
+ * - CircleManifesto grows from center immediately (scale 0 to 1, duration: 3s, power2.inOut easing)
  * - GSAP animation and physics both active during entrance (can interact while animating)
  * 
  * STAGE 1 (Circle Interaction Phase):
- * - Dashed circle overlay animates on circleManifesto when cursor enters radius (after circleManifesto spawns at 4s mark)
+ * - Dashed circle overlay animates on circleManifesto when cursor enters radius (after circleManifesto spawns)
  * - Corner text "(click)" fades in/out with dashed circle (after spawn)
  * - CircleManifesto and CircleCursor can link/connect (after spawn)
  * - CircleManifesto follows cursor when linked with momentum (after spawn, even during entrance animation)
@@ -56,7 +54,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Customize these values to create your landing page scene
     
     // LinkCircle demo parameters (from linkCircleDemoScene)
-    const circleManifestoRadius = 120; // radius for manifesto circle (final size)
+    const circleManifestoRadius = 60; // radius for manifesto circle (final size)
     const circleManifestoPosition = { x: centerX, y: centerY };
     const circleCursorRadius = 25; // radius for cursor circle
     const circleCursorPosition = { x: centerX + 500, y: centerY }; // initial position for cursor circle
@@ -766,51 +764,37 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         // ===================================================================
         // STAGE 0: INITIAL STATE - CircleManifesto Activation
         // ===================================================================
-        // After 2s delay, circleManifesto appears at furthest edge from cursor and animates to center
+        // CircleManifesto grows from center immediately
         
         if (!circleManifestoActivated && mouse.x !== undefined && mouse.y !== undefined) {
-            // Trigger circleManifesto entrance after 2 second delay
+            // Trigger circleManifesto entrance immediately
             circleManifestoActivated = true;
             
-            // Schedule the entrance animation with 2 second delay
-            // Position and appearance are calculated at the 2 second mark, not now
-            gsap.delayedCall(2.0, () => {
-                // Calculate the direction from center to cursor at this moment (2 seconds later)
-                const currentMouse = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
-                const dx = currentMouse.x - circleManifestoPosition.x;
-                const dy = currentMouse.y - circleManifestoPosition.y;
-                const angle = Math.atan2(dy, dx);
-                
-                // Position circleManifestoParent at the opposite edge (furthest from cursor)
-                const edgeDistance = Math.max(app.renderer.width, app.renderer.height) * 0.7;
-                const startX = circleManifestoPosition.x - Math.cos(angle) * edgeDistance;
-                const startY = circleManifestoPosition.y - Math.sin(angle) * edgeDistance;
-                
-                // Set initial position of parent at the edge
-                circleManifestoParent.x = startX;
-                circleManifestoParent.y = startY;
-                
-                // Add circleManifestoParent (with circleManifesto as child) to the scene now (at 2 second mark)
-                container.addChild(circleManifestoParent);
-                
-                // Mark as spawned - interactions are now allowed
-                circleManifestoSpawned = true;
-                
-                
-                console.log('🎬 CircleManifesto spawned at edge - starting entrance animation and enabling interactions');
-                
-                // Animate the parent container to center (circleManifesto stays at 0,0 relative to parent)
-                gsap.to(circleManifestoParent, {
-                    x: circleManifestoPosition.x,
-                    y: circleManifestoPosition.y,
-                    duration: 6.0,
-                    ease: "power2.inOut",
-                    onComplete: () => {
-                        // Mark animation complete when GSAP finishes
-                        circleManifestoInitialAnimationComplete = true;
-                        console.log('🎬 Initial entrance animation complete');
-                    }
-                });
+            // Position circleManifestoParent at center (already at center position)
+            // circleManifestoParent is already positioned at circleManifestoPosition
+            
+            // Set initial scale to 0 (invisible)
+            circleManifesto.scale.set(0, 0);
+            
+            // Add circleManifestoParent (with circleManifesto as child) to the scene
+            container.addChild(circleManifestoParent);
+            
+            // Mark as spawned - interactions are now allowed
+            circleManifestoSpawned = true;
+            
+            console.log('🎬 CircleManifesto spawned at center - starting grow animation and enabling interactions');
+            
+            // Animate the circle to scale 1 (grow from center)
+            gsap.to(circleManifesto.scale, {
+                x: 1,
+                y: 1,
+                duration: 3.0,
+                ease: "power2.inOut",
+                onComplete: () => {
+                    // Mark animation complete when GSAP finishes
+                    circleManifestoInitialAnimationComplete = true;
+                    console.log('🎬 Initial entrance animation complete');
+                }
             });
         }
         
