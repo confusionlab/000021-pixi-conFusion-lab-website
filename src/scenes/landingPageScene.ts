@@ -164,6 +164,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     let circleManifestoSpawned = false; // Track if circleManifesto has been spawned (after 2-second delay)
     let initialAnimationComplete = false; // Track if initial entrance animation is complete
     let cursorCircleAnimated = false; // Track if cursor circle has been animated in
+    let cursorCircleDelayPassed = false; // Track if the 2.5s delay for cursor circle has passed
     
     // ===== VIDEO SETUP =====
     // Create video sprite using the reusable component (hidden until stage 2)
@@ -1018,7 +1019,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     circleOverlays.set(circleJournal, circleJournalOverlay);
     circleOverlays.set(circleCollaborate, circleCollaborateOverlay);
     
-    // Animate corner text fade-in with 3.5s delay and 1s duration (starts early, before circles finish)
+    // Animate corner text fade-in with 2.5s delay and 3s duration (starts early, before circles finish)
     circleOverlays.forEach((overlay) => {
         gsap.to(overlay.cornerTextElement, {
             opacity: 1,
@@ -1027,6 +1028,12 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             ease: "power2.inOut"
         });
     });
+    
+    // Set cursor circle delay flag after 3s (same as text fade-in)
+    setTimeout(() => {
+        cursorCircleDelayPassed = true;
+        console.log('🎬 Cursor circle delay passed - waiting for mouse movement');
+    }, 3000);
     
     // Initialize floating states for all circles with physics (except circleCursor)
     floatingStates.set(circleManifesto, createFloatingState());
@@ -1505,19 +1512,20 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         // Update dynamic blur map with mouse position
         dynamicBlurMap.updateDynamicBlurMap(mouse.x, mouse.y);
         
-        // Make circleCursor follow mouse cursor, but only animate in on actual movement
+        // Make circleCursor follow mouse cursor, but only animate in after delay AND actual movement
         if (mouse.x !== undefined && mouse.y !== undefined) {
             // Detect movement only after we have a previous sample
             const hasPrev = lastMouseX !== undefined && lastMouseY !== undefined;
             const moved = hasPrev && (Math.abs(mouse.x - (lastMouseX as number)) > 0.5 || Math.abs(mouse.y - (lastMouseY as number)) > 0.5);
 
             if (!cursorCircleAnimated) {
-                if (moved) {
+                // Require BOTH conditions: delay passed AND mouse moved
+                if (cursorCircleDelayPassed && moved) {
                     // Position at current mouse, then animate in
             circleCursor.x = mouse.x;
             circleCursor.y = mouse.y;
                     cursorCircleAnimated = true;
-                    console.log('🎬 First mouse movement detected - animating cursor circle in at pointer');
+                    console.log('🎬 Delay passed + mouse movement detected - animating cursor circle in');
                     gsap.to(circleCursor.scale, {
                         x: 1,
                         y: 1,
