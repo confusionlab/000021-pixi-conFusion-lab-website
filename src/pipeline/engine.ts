@@ -532,17 +532,12 @@ export class Engine {
                 const sceneContainer = createScene(this.app, this.inputManager, this);
                 setSceneContainer(this.pixiGraphic, sceneContainer);
 
-                // In development, attach to stage for easier inspection; in production, render to textures only
-                if (__DEV__) {
-                    this.app.stage.addChild(sceneContainer);
-                    sceneContainer.zIndex = -1000; // Bottom layer
-                    sceneContainer.x = 0;
-                    sceneContainer.y = 0;
-                    console.log('🎬 Scene container attached to app stage at z-index:', sceneContainer.zIndex);
-                } else {
-                    // Ensure not attached in production to avoid any flash before composite is ready
-                    console.log('🎬 Scene container set (not attached to stage in production)');
-                }
+                // Attach scene container to stage (safe even in production as canvas stays hidden until reveal)
+                this.app.stage.addChild(sceneContainer);
+                sceneContainer.zIndex = -1000; // Bottom layer
+                sceneContainer.x = 0;
+                sceneContainer.y = 0;
+                console.log('🎬 Scene container attached to app stage at z-index:', sceneContainer.zIndex);
             } else {
                 console.log('🎬 No createScenePixiContainer provided - using empty container');
                 // Create custom class for better dev tools visibility
@@ -554,14 +549,10 @@ export class Engine {
                 }
                 const emptyContainer = new EmptySceneContainer();
                 setSceneContainer(this.pixiGraphic, emptyContainer);
-                if (__DEV__) {
-                    this.app.stage.addChild(emptyContainer);
-                    emptyContainer.zIndex = -1000; // Bottom layer
-                    emptyContainer.x = 0;
-                    emptyContainer.y = 0;
-                } else {
-                    console.log('🎬 Empty scene container created (not attached to stage in production)');
-                }
+                this.app.stage.addChild(emptyContainer);
+                emptyContainer.zIndex = -1000; // Bottom layer
+                emptyContainer.x = 0;
+                emptyContainer.y = 0;
             }
         } catch (error) {
             console.error('🎬 Error creating scene container:', error);
@@ -574,14 +565,10 @@ export class Engine {
             }
             const fallbackContainer = new FallbackSceneContainer();
             setSceneContainer(this.pixiGraphic, fallbackContainer);
-            if (__DEV__) {
-                this.app.stage.addChild(fallbackContainer);
-                fallbackContainer.zIndex = -1000; // Bottom layer
-                fallbackContainer.x = 0;
-                fallbackContainer.y = 0;
-            } else {
-                console.log('🎬 Fallback scene container created (not attached to stage in production)');
-            }
+            this.app.stage.addChild(fallbackContainer);
+            fallbackContainer.zIndex = -1000; // Bottom layer
+            fallbackContainer.x = 0;
+            fallbackContainer.y = 0;
         }
 
         // Do initial render of scene container to populate Pixi render textures
