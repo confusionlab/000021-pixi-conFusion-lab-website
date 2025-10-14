@@ -38,7 +38,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Customize these values to create your landing page scene
     
     // Procedural circle generation parameters
-    const numberOfCircles = 6; // Default number of circles to generate
+    const numberOfCircles = 7; // Default number of circles to generate
     const circleRadius = 30; // Base radius for all circles
     const centerCircleRadius = 25; // radius for center circle
     const ringRadius = 300; // Radius of the ring to arrange circles on
@@ -139,7 +139,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Shared physics config for all circles
     const sharedPhysicsConfig: LinkCirclePhysicsConfig = {
         followStrength: 0.15,
-        maxOffset: 60,
+        maxOffset: 96, // 60 * 1.6 = 96
         acceleration: 0.08,
         damping: 0.85,
         returnForce: 0.05,
@@ -753,7 +753,7 @@ blobMatteFeather: 0.01,
     antialiasingSharpenStrength: DEFAULT_SCENE_CONFIG.antialiasingSharpenStrength,
     
     // Blurred pass params (adds film grain and blur)
-    blurredStrength: DEFAULT_SCENE_CONFIG.blurredStrength,
+    blurredStrength: 20,
     blurredQuality: DEFAULT_SCENE_CONFIG.blurredQuality,
     blurredNoiseGrain: DEFAULT_SCENE_CONFIG.blurredNoiseGrain,
     blurredGrainSize: DEFAULT_SCENE_CONFIG.blurredGrainSize,
