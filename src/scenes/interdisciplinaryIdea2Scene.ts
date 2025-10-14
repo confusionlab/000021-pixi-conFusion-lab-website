@@ -107,10 +107,22 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         const runOnce = () => {
             if (!state || state.cancelled) return;
             // Start/end in container-local space using visual centers (body offsets)
-            const startX = source.x + source.body.x;
-            const startY = source.y + source.body.y;
-            const targetX = centerCircle.x + centerCircle.body.x;
-            const targetY = centerCircle.y + centerCircle.body.y;
+            const sourceVisX = source.x + source.body.x;
+            const sourceVisY = source.y + source.body.y;
+            const centerVisX = centerCircle.x + centerCircle.body.x;
+            const centerVisY = centerCircle.y + centerCircle.body.y;
+
+            // Start at the circumference point furthest from the center circle
+            let dirX = sourceVisX - centerVisX;
+            let dirY = sourceVisY - centerVisY;
+            const dirLen = Math.sqrt(dirX * dirX + dirY * dirY) || 1;
+            dirX /= dirLen;
+            dirY /= dirLen;
+            const startX = sourceVisX + dirX * source.radius;
+            const startY = sourceVisY + dirY * source.radius;
+
+            const targetX = centerVisX;
+            const targetY = centerVisY;
             const dx = targetX - startX;
             const dy = targetY - startY;
             const dist = Math.sqrt(dx * dx + dy * dy) || 1;
@@ -221,9 +233,6 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // ===== CREATE LINK CIRCLES =====
     // Center circle with physics (gently follows cursor)
     const centerCircle = new LinkCircle(centerX, centerY, centerCircleRadius, 0xffffff, unlinkThreshold, 'Center', sharedPhysicsConfig);
-    
-    // Add black shading to center circle
-    centerCircle.addShading(1.5, 0x000000); // 1.5x radius, black color
     
     // Generate circles
     for (let i = 0; i < numberOfCircles; i++) {
