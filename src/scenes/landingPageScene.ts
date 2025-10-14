@@ -854,12 +854,20 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     container.addChild(circleCollaborate);
     
     // ===== CUSTOM SHADING SYSTEM =====
+    // Create instant cursor shading circle (always follows cursor, no delay)
+    const instantCursorShading = createTaggedGraphics('shading');
+    instantCursorShading.beginFill(0x000000); // Black
+    instantCursorShading.drawCircle(0, 0, circleCursorRadius*2); // Same size as cursor
+    instantCursorShading.endFill();
+    instantCursorShading.alpha = 1.0; // 100% opacity
+    container.addChild(instantCursorShading);
+    
     // Create custom shading circle that follows cursor normally, animates to hovered circles
     const customShadingCircle = createTaggedGraphics('shading');
     customShadingCircle.beginFill(0x1e2321); // rgba(30, 35, 33)
     customShadingCircle.drawCircle(0, 0, circleCursorRadius * 2.0); // 2x cursor radius
     customShadingCircle.endFill();
-    customShadingCircle.alpha = 0.8; // 80% opacity
+    customShadingCircle.alpha = 0.6; 
     container.addChild(customShadingCircle);
     
     // Track current target for shading circle
@@ -898,6 +906,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     };
     
     // Set initial position to cursor
+    instantCursorShading.x = circleCursor.x + circleCursor.body.x;
+    instantCursorShading.y = circleCursor.y + circleCursor.body.y;
     customShadingCircle.x = circleCursor.x + circleCursor.body.x;
     customShadingCircle.y = circleCursor.y + circleCursor.body.y;
     
@@ -1710,6 +1720,10 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 circleCursor.y = mouse.y;
             }
 
+            // Update instant cursor shading (always follows cursor with no delay)
+            instantCursorShading.x = circleCursor.x + circleCursor.body.x;
+            instantCursorShading.y = circleCursor.y + circleCursor.body.y;
+            
             // Smoothly move custom shading circle toward target (hovered circle or cursor) with per-frame lerp
             const targetX = (shadingTarget ? shadingTarget.x + shadingTarget.body.x : circleCursor.x + circleCursor.body.x);
             const targetY = (shadingTarget ? shadingTarget.y + shadingTarget.body.y : circleCursor.y + circleCursor.body.y);
@@ -2067,7 +2081,7 @@ blobMatteFeather: 0.01,
     compositeFps: DEFAULT_SCENE_CONFIG.compositeFps,
     
     // Shading post params (ink-bleed effect)
-    shadingBlurRadius: 24,
+    shadingBlurRadius: 36,
     shadingBackgroundColor: DEFAULT_SCENE_CONFIG.shadingBackgroundColor,
     shadingBlurQuality: DEFAULT_SCENE_CONFIG.shadingBlurQuality,
     // Ink-bleed parameters
