@@ -89,7 +89,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const circlePressStates = new Map<LinkCircle, boolean>();
     
     // Shading pulse state for hovered circles (supports multiple pulses)
-    type Pulse = { graphic: PIXI.Graphics; tween?: gsap.core.Tween };
+    type Pulse = { graphic: PIXI.Graphics; tween?: gsap.core.Tween; firstRun: boolean };
     type ShadingPulseState = { cancelled: boolean; pulses: Pulse[] };
     const shadingPulseStates = new Map<LinkCircle, ShadingPulseState>();
     
@@ -131,32 +131,40 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         const runOnce = (pulse: Pulse, phaseDelay: number) => {
             if (!state || state.cancelled) return;
 
-            // Positions in container-local space using visual centers (body offsets)
-            const sourceVisX = source.x + source.body.x;
-            const sourceVisY = source.y + source.body.y;
-            const centerVisX = centerCircle.x + centerCircle.body.x;
-            const centerVisY = centerCircle.y + centerCircle.body.y;
+            // Use GLOBAL positions to ensure correct start/end on first loop, then map to container-local
+            const sourceGlobal = (source.body as any)?.getGlobalPosition ? (source.body as any).getGlobalPosition() : source.getGlobalPosition();
+            const centerGlobal = (centerCircle.body as any)?.getGlobalPosition ? (centerCircle.body as any).getGlobalPosition() : centerCircle.getGlobalPosition();
 
-            // Start at the circumference point furthest from the center circle
-            let dirX = sourceVisX - centerVisX;
-            let dirY = sourceVisY - centerVisY;
+            // Direction from center to source (normalized)
+            let dirX = sourceGlobal.x - centerGlobal.x;
+            let dirY = sourceGlobal.y - centerGlobal.y;
             const dirLen = Math.sqrt(dirX * dirX + dirY * dirY) || 1;
             dirX /= dirLen;
             dirY /= dirLen;
-            const startX = sourceVisX + dirX * source.radius;
-            const startY = sourceVisY + dirY * source.radius;
 
-            // End at the circumference point of the center circle farthest from the source
-            const targetX = centerVisX - dirX * centerCircle.radius;
-            const targetY = centerVisY - dirY * centerCircle.radius;
+            // Use growth radius for the first loop, then live radius for subsequent loops
+            const effectiveSourceRadius = pulse.firstRun ? circleGrowthRadius : source.radius;
+
+            // WORLD start at source circumference farthest from center; WORLD end at center circumference farthest from source
+            const startWorld = new PIXI.Point(sourceGlobal.x + dirX * effectiveSourceRadius, sourceGlobal.y + dirY * effectiveSourceRadius);
+            const targetWorld = new PIXI.Point(centerGlobal.x - dirX * centerCircle.radius, centerGlobal.y - dirY * centerCircle.radius);
+
+            // Convert WORLD -> container-local for drawing
+            const startLocal = container.toLocal(startWorld);
+            const targetLocal = container.toLocal(targetWorld);
+
+            const startX = startLocal.x;
+            const startY = startLocal.y;
+            const targetX = targetLocal.x;
+            const targetY = targetLocal.y;
             const dx = targetX - startX;
             const dy = targetY - startY;
             const dist = Math.sqrt(dx * dx + dy * dy) || 1;
 
-            // Redraw circle to current source radius
+            // Redraw circle to effective source radius
             pulse.graphic.clear();
             pulse.graphic.beginFill(0x000000);
-            pulse.graphic.drawCircle(0, 0, source.radius);
+            pulse.graphic.drawCircle(0, 0, effectiveSourceRadius);
             pulse.graphic.endFill();
             pulse.graphic.position.set(startX, startY);
             pulse.graphic.alpha = 0;
@@ -183,6 +191,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                     if (state.cancelled) {
                         cleanupPulse(state, pulse);
                     } else {
+                        // Subsequent runs use live radius
+                        pulse.firstRun = false;
                         runOnce(pulse, 0);
                     }
                 }
@@ -194,7 +204,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             const graphic = createTaggedGraphics('shading');
             graphic.alpha = 0;
             container.addChild(graphic);
-            const pulse: Pulse = { graphic };
+            const pulse: Pulse = { graphic, firstRun: true };
             state.pulses.push(pulse);
             const phase = i / pulseConfig.count; // evenly spaced [0,1)
             runOnce(pulse, phase);
