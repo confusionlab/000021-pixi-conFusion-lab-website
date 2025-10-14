@@ -110,6 +110,23 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         state = { cancelled: false, pulses: [] };
         shadingPulseStates.set(source, state);
 
+        const cleanupPulse = (st: ShadingPulseState, pulse: Pulse) => {
+            if (pulse.tween) pulse.tween.kill();
+            if (pulse.graphic.parent) pulse.graphic.parent.removeChild(pulse.graphic);
+            pulse.graphic.destroy();
+            const idx = st.pulses.indexOf(pulse);
+            if (idx >= 0) st.pulses.splice(idx, 1);
+            if (st.pulses.length === 0) {
+                // Remove state entry when all pulses are cleaned
+                for (const [k, v] of shadingPulseStates.entries()) {
+                    if (v === st) {
+                        shadingPulseStates.delete(k);
+                        break;
+                    }
+                }
+            }
+        };
+
         // Helper to run one pulse instance (looping) with optional initial phase delay (fraction of duration)
         const runOnce = (pulse: Pulse, phaseDelay: number) => {
             if (!state || state.cancelled) return;
@@ -162,7 +179,12 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                     else pulse.graphic.alpha = 1;
                 },
                 onComplete: () => {
-                    if (state && !state.cancelled) runOnce(pulse, 0);
+                    if (!state) return;
+                    if (state.cancelled) {
+                        cleanupPulse(state, pulse);
+                    } else {
+                        runOnce(pulse, 0);
+                    }
                 }
             });
         };
@@ -183,12 +205,19 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         const state = shadingPulseStates.get(source);
         if (!state) return;
         state.cancelled = true;
-        for (const pulse of state.pulses) {
-            if (pulse.tween) pulse.tween.kill();
-            if (pulse.graphic.parent) pulse.graphic.parent.removeChild(pulse.graphic);
-            pulse.graphic.destroy();
+        // Cancel pulses that haven't started; let active ones finish and clean themselves
+        for (const pulse of [...state.pulses]) {
+            const tween = pulse.tween;
+            const started = !!tween && ((typeof tween.progress === 'function' && tween.progress() > 0) || (typeof (tween as any).isActive === 'function' && (tween as any).isActive()));
+            if (!started) {
+                if (tween) tween.kill();
+                if (pulse.graphic.parent) pulse.graphic.parent.removeChild(pulse.graphic);
+                pulse.graphic.destroy();
+                const idx = state.pulses.indexOf(pulse);
+                if (idx >= 0) state.pulses.splice(idx, 1);
+            }
         }
-        shadingPulseStates.delete(source);
+        if (state.pulses.length === 0) shadingPulseStates.delete(source);
     };
     
     // Scene state tracking
