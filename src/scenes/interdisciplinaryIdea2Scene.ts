@@ -90,7 +90,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // Shading pulse state for hovered circles (supports multiple pulses)
     type Pulse = { graphic: PIXI.Graphics; tween?: gsap.core.Tween; firstRun: boolean };
-    type ShadingPulseState = { cancelled: boolean; pulses: Pulse[] };
+    type ShadingPulseState = { cancelled: boolean; pulses: Pulse[]; colorIndex: number };
     const shadingPulseStates = new Map<LinkCircle, ShadingPulseState>();
     
     // Generalized pulse configuration
@@ -98,7 +98,12 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         count: 2,                 // number of simultaneous pulses (evenly phase-shifted)
         speedPxPerSec: 200,       // travel speed
         fadeInEndT: 0.2,          // opacity ramp up end (0-1)
-        fadeOutStartT: 0.8        // opacity ramp down start (0-1)
+        fadeOutStartT: 0.8,       // opacity ramp down start (0-1)
+        colors: [                 // pulse colors cycled in order
+            0x0062ff,
+            0xff0000,
+            0x00ff15
+        ]
     };
     
     const startShadingPulse = (source: LinkCircle) => {
@@ -107,7 +112,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             state.cancelled = false;
             return;
         }
-        state = { cancelled: false, pulses: [] };
+        state = { cancelled: false, pulses: [], colorIndex: 0 };
         shadingPulseStates.set(source, state);
 
         const cleanupPulse = (st: ShadingPulseState, pulse: Pulse) => {
@@ -161,9 +166,13 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             const dy = targetY - startY;
             const dist = Math.sqrt(dx * dx + dy * dy) || 1;
 
-            // Redraw circle to effective source radius
+            // Redraw circle to effective source radius with current color
             pulse.graphic.clear();
-            pulse.graphic.beginFill(0x000000);
+            const colorArray = pulseConfig.colors && pulseConfig.colors.length > 0 ? pulseConfig.colors : [0x000000];
+            const currentColor = colorArray[state.colorIndex % colorArray.length];
+            // Advance shared color index for this circle for the next pulse iteration
+            state.colorIndex = (state.colorIndex + 1) % colorArray.length;
+            pulse.graphic.beginFill(currentColor);
             pulse.graphic.drawCircle(0, 0, effectiveSourceRadius);
             pulse.graphic.endFill();
             pulse.graphic.position.set(startX, startY);
