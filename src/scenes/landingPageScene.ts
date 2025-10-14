@@ -995,6 +995,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         cornerTextPadding: 0,       // Distance from circle edge to text
         cornerText: '(click)',       // Text to display
         fontSize: '16px',            // Font size for corner text
+        lineHeight: '1.2',           // Line height for corner text (1.2x)
         fontFamily: '"EB Garamond", serif',
         textColor: '#000000',        // Text color
         animationDuration: 0.6,      // Animation duration in seconds
@@ -1041,6 +1042,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     cornerTextElement.style.position = 'absolute';
         cornerTextElement.style.fontFamily = dashedCircleConfig.fontFamily;
         cornerTextElement.style.fontSize = dashedCircleConfig.fontSize;
+        cornerTextElement.style.lineHeight = dashedCircleConfig.lineHeight;
         cornerTextElement.style.color = dashedCircleConfig.textColor;
     cornerTextElement.style.pointerEvents = 'none';
     cornerTextElement.style.whiteSpace = 'pre';
