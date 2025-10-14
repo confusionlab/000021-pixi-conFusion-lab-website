@@ -444,6 +444,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             // Stop propagation
             event.stopPropagation();
             
+            // Disable overlays (dashed circles and corner text)
+            disableOverlays();
+            
             // Disable hover and floating for this circle
             circleHoverStates.set(circleManifesto, false);
             
@@ -1855,14 +1858,17 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             
             // --- Show Paragraphs ---
             
-            console.log('📄 Showing paragraphs');
-            paragraphElements.forEach((paragraph) => {
-                paragraph.element.style.opacity = '1';
-            });
+            console.log('📄 Paragraphs will appear and animate after 11s delay');
             
-            // Start paragraph animation if not already started
+            // Show paragraphs and start animation after 11 second delay
             if (paragraphAnimationIntervals.length === 0) {
-                startParagraphAnimation();
+                gsap.delayedCall(11, () => {
+                    console.log('📄 Showing paragraphs and starting animation');
+                    paragraphElements.forEach((paragraph) => {
+                        paragraph.element.style.opacity = '1';
+                    });
+                    startParagraphAnimation();
+                });
             }
             
             // --- Activate Cursor System ---
