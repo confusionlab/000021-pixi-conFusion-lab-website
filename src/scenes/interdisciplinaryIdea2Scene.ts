@@ -48,7 +48,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const minWidthReachThreshold = 0;
     
     // Circle hover growth parameters
-    const circleGrowthRadius = 40; // Target radius when hovering
+    const circleGrowthRadius = 60; // Target radius when hovering
     
     // Circle floating animation parameters
     const floatingConfig = {
@@ -87,6 +87,78 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // Track press state for each circle (to prevent hover during press)
     const circlePressStates = new Map<LinkCircle, boolean>();
+    
+    // Shading pulse state for hovered circles
+    type ShadingPulseState = { graphic: PIXI.Graphics; cancelled: boolean; tween?: gsap.core.Tween };
+    const shadingPulseStates = new Map<LinkCircle, ShadingPulseState>();
+    
+    const startShadingPulse = (source: LinkCircle) => {
+        let state = shadingPulseStates.get(source);
+        if (state) {
+            state.cancelled = false;
+            return;
+        }
+        const graphic = createTaggedGraphics('shading');
+        graphic.alpha = 0;
+        container.addChild(graphic);
+        state = { graphic, cancelled: false };
+        shadingPulseStates.set(source, state);
+        
+        const runOnce = () => {
+            if (!state || state.cancelled) return;
+            // Start/end in container-local space using visual centers (body offsets)
+            const startX = source.x + source.body.x;
+            const startY = source.y + source.body.y;
+            const targetX = centerCircle.x + centerCircle.body.x;
+            const targetY = centerCircle.y + centerCircle.body.y;
+            const dx = targetX - startX;
+            const dy = targetY - startY;
+            const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+            
+            // Redraw circle to current source radius
+            state!.graphic.clear();
+            state!.graphic.beginFill(0x000000);
+            state!.graphic.drawCircle(0, 0, source.radius);
+            state!.graphic.endFill();
+            state!.graphic.position.set(startX, startY);
+            state!.graphic.alpha = 0;
+            
+            // Speed-based duration (px/sec)
+            const speedPxPerSec = 300;
+            const duration = dist / speedPxPerSec;
+            const progress = { t: 0 };
+            state!.tween = gsap.to(progress, {
+                t: 1,
+                duration,
+                ease: 'linear',
+                onUpdate: () => {
+                    const t = progress.t;
+                    state!.graphic.x = startX + dx * t;
+                    state!.graphic.y = startY + dy * t;
+                    // Opacity profile: 0-20% fade in, 20-80% hold, 80-100% fade out
+                    if (t <= 0.4) state!.graphic.alpha = t / 0.4;
+                    else if (t >= 0.6) state!.graphic.alpha = (1 - t) / 0.4;
+                    else state!.graphic.alpha = 1;
+                },
+                onComplete: () => {
+                    if (state && !state.cancelled) {
+                        runOnce();
+                    }
+                }
+            });
+        };
+        runOnce();
+    };
+    
+    const stopShadingPulse = (source: LinkCircle) => {
+        const state = shadingPulseStates.get(source);
+        if (!state) return;
+        state.cancelled = true;
+        if (state.tween) state.tween.kill();
+        if (state.graphic.parent) state.graphic.parent.removeChild(state.graphic);
+        state.graphic.destroy();
+        shadingPulseStates.delete(source);
+    };
     
     // Scene state tracking
     let circleManifestoActivated = false; // Track if scene has been activated
@@ -221,6 +293,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                     circle.setRadius(circle.radius);
                 }
             });
+            
+            // Start shading pulse towards center while hovered
+            startShadingPulse(circle);
         });
         
         circle.on('pointerout', () => {
@@ -250,6 +325,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                     circle.setRadius(circle.radius);
                 }
             });
+            
+            // Stop shading pulse when hover ends
+            stopShadingPulse(circle);
         });
     };
     
