@@ -1696,13 +1696,13 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             const targetY = (shadingTarget ? shadingTarget.y + shadingTarget.body.y : circleCursor.y + circleCursor.body.y);
             const targetRadius = shadingTarget ? shadingTarget.radius * 1.5 : circleCursorRadius * 2.0;
 
-            // Position smoothing
-            const positionLerp = 0.2; // 0..1, higher = faster
+            // Position smoothing - instant (1.0) when following cursor, slow (0.05) when transitioning to/from circles
+            const positionLerp = shadingTarget ? 0.05 : 1.0; // 0..1, higher = faster
             customShadingCircle.x += (targetX - customShadingCircle.x) * positionLerp;
             customShadingCircle.y += (targetY - customShadingCircle.y) * positionLerp;
 
-            // Radius smoothing
-            const radiusLerp = 0.2;
+            // Radius smoothing - instant (1.0) when following cursor, slow (0.05) when transitioning to/from circles
+            const radiusLerp = shadingTarget ? 0.05 : 1.0;
             shadingCurrentRadius += (targetRadius - shadingCurrentRadius) * radiusLerp;
             
             // Redraw only if radius changed meaningfully
