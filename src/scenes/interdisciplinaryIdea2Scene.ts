@@ -105,20 +105,22 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Customize these values to create your landing page scene
     
     // Procedural circle generation parameters
-    const numberOfCircles = 10; // Default number of circles to generate
+    const numberOfCircles = 6; // Default number of circles to generate
     const circleRadius = 30; // Base radius for all circles
     const circleCursorRadius = 25; // radius for cursor circle
     const circleCursorPosition = { x: centerX + 500, y: centerY }; // initial position for cursor circle
+    const ringRadius = 300; // Radius of the ring to arrange circles on
     
-    const width = 8; // waist width
-    const unlinkThreshold = 300;
+    const width = 6; // waist width
+    const unlinkThreshold = 1000;
+    const minWidthReachThreshold = 0;
     
     // Circle hover growth parameters
     const circleGrowthRadius = 80; // Target radius when hovering
     
     // Circle floating animation parameters
     const floatingConfig = {
-        radius: 200,           // Maximum distance to float from anchor (in pixels)
+        radius: 30,           // Maximum distance to float from anchor (in pixels)
         speed: 0.02,           // Speed multiplier for floating motion (lower = slower)
         smoothness: 50    }
     
@@ -217,27 +219,16 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     circleCursor.addShading(1.5, 0x000000); // 1.5x radius, black color
     
     // ===== PROCEDURAL CIRCLE GENERATION =====
-    // Generate N circles with random distributed positions
+    // Generate N circles arranged in a ring pattern
     
-    // Helper function to generate evenly distributed positions with some randomness
+    // Helper function to generate evenly distributed positions in a ring pattern
     const generateCirclePosition = (index: number, total: number): { x: number; y: number } => {
-        // Use golden angle for spiral distribution
-        const goldenAngle = Math.PI * (3 - Math.sqrt(5)); // ~137.5 degrees
-        const angle = index * goldenAngle;
-        
-        // Radius grows with index (spiral outward from center)
-        const maxRadius = Math.min(app.renderer.width, app.renderer.height) * 0.4;
-        const radius = Math.sqrt(index / total) * maxRadius;
-        
-        // Add some randomness to make it less perfect
-        const randomOffset = {
-            x: (Math.random() - 0.5) * 100,
-            y: (Math.random() - 0.5) * 100
-        };
+        // Distribute circles evenly around a ring
+        const angle = (index / total) * Math.PI * 2; // Full circle distribution
         
         return {
-            x: centerX + Math.cos(angle) * radius + randomOffset.x,
-            y: centerY + Math.sin(angle) * radius + randomOffset.y
+            x: centerX + Math.cos(angle) * ringRadius,
+            y: centerY + Math.sin(angle) * ringRadius
         };
     };
     
@@ -1572,10 +1563,22 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         
         // Update link circles to detect links/unlinks (only after animation is complete)
         if (initialAnimationComplete) {
+            // Force all procedural circles to link with cursor circle
+            if (cursorCircleAnimated) {
+                proceduralCircles.forEach(({ circle }) => {
+                    // Force bidirectional link if not already linked
+                    if (!circle.linked.has(circleCursor)) {
+                        circle.linked.add(circleCursor);
+                        circleCursor.linked.add(circle);
+                    }
+                });
+            }
+            
             lineLinkCircles(container, {
                 waistWidth: width,
                 fillColor: 0xffffff,
                 pulledIntensity: 40,
+                minWidthReachThreshold: minWidthReachThreshold
             });
         }
         
