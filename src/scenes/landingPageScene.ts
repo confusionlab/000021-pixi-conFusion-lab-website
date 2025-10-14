@@ -58,16 +58,22 @@ declare const __DEV__: boolean;
  * - On hover out: floating state syncs to current position, then resumes (no snap/glitch)
  * - Hover growth works for all 5 circles with physics (guarded by initialAnimationComplete)
  * - Linking works for all circles (guarded by initialAnimationComplete)
- * - Click on circleManifesto animates it to center and target radius to match video (0.5s, power2.inOut), then advances to Stage 2
+ * - Click on circleManifesto:
+ *   - Disables all overlays (dashed circles and corner text fade out)
+ *   - Animates circleManifesto to center and target radius to match video (0.5s, power2.inOut)
+ *   - All other circles immediately start animating to scale 0 (1.0s duration)
+ *   - After manifesto animation completes, advances to Stage 2
  * 
  * STAGE 2 (Cursor System Phase):
  * - CircleManifesto animation completes (position to center, scale to 1.0, radius to match video circle - 0.5s total)
- * - Stage 2 triggers ONLY after all click animations complete
+ * - Stage 2 triggers ONLY after manifesto click animation completes
  * - Video shows and starts playing
  * - CircleManifesto is already at target size (141px radius in 1512x982 video, scaled to screen)
- * - All other circles animate to scale 0 simultaneously (disappear, 1s duration)
+ * - CircleManifesto animates to scale 0 and is removed from scene (1.0s duration)
+ * - Other circles already animating out (started on click)
  * - Custom cursor system activates with physics
  * - Webflow interaction triggered to show landing text
+ * - Paragraphs become visible and start animating after 11s delay
  * 
  * ================================================
  */
@@ -486,6 +492,43 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             
             console.log('🎬 Video scale:', videoScale.toFixed(3), 
                        '| Target circle radius:', targetCircleRadius.toFixed(1));
+            
+            // Animate all other circles out immediately (start right away)
+            console.log('🎬 Animating other circles to scale 0');
+            gsap.to(circleCursor.scale, {
+                x: 0,
+                y: 0,
+                duration: 1.0,
+                ease: "power2.inOut"
+            });
+            
+            gsap.to(circleProjects.scale, {
+                x: 0,
+                y: 0,
+                duration: 1.0,
+                ease: "power2.inOut"
+            });
+            
+            gsap.to(circleExperiment.scale, {
+                x: 0,
+                y: 0,
+                duration: 1.0,
+                ease: "power2.inOut"
+            });
+            
+            gsap.to(circleJournal.scale, {
+                x: 0,
+                y: 0,
+                duration: 1.0,
+                ease: "power2.inOut"
+            });
+            
+            gsap.to(circleCollaborate.scale, {
+                x: 0,
+                y: 0,
+                duration: 1.0,
+                ease: "power2.inOut"
+            });
             
             // Create a timeline to ensure ALL animations complete before advancing to stage 2
             const manifestoTimeline = gsap.timeline({
@@ -1792,10 +1835,12 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         // ===================================================================
         // - This stage only triggers AFTER circleManifesto click animation completes (0.5s)
         // - At this point, circleManifesto is at center position with scale 1.0 and target radius (matching video)
+        // - Other circles already animating out (started on click, 1s duration)
         // - Now show video and start playing
-        // - Animate all other circles to scale 0 simultaneously (hide them, 1s duration)
+        // - Animate circleManifesto to scale 0 and remove it (1s duration)
         // - Activate custom cursor system
         // - Trigger Webflow interaction to show landing text
+        // - Paragraphs appear and animate after 11s delay
         
         if (stage === 2) {
             console.log('🎬 Transitioning to Stage 2: Cursor System');
@@ -1808,6 +1853,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             video.play();
             
             // --- Animate Circle Interaction Elements ---
+            // Note: Other circles already started animating out on click
             
             // Animate manifesto circle out and remove it after animation completes
             gsap.to(circleManifesto.scale, {
@@ -1819,41 +1865,6 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                     console.log('🎬 Removing circleManifesto from scene');
                     container.removeChild(circleManifesto);
                 }
-            });
-            
-            gsap.to(circleCursor.scale, {
-                x: 0,
-                y: 0,
-                duration: 1.0,
-                ease: "power2.inOut"
-            });
-            
-            gsap.to(circleProjects.scale, {
-                x: 0,
-                y: 0,
-                duration: 1.0,
-                ease: "power2.inOut"
-            });
-            
-            gsap.to(circleExperiment.scale, {
-                x: 0,
-                y: 0,
-                duration: 1.0,
-                ease: "power2.inOut"
-            });
-            
-            gsap.to(circleJournal.scale, {
-                x: 0,
-                y: 0,
-                duration: 1.0,
-                ease: "power2.inOut"
-            });
-            
-            gsap.to(circleCollaborate.scale, {
-                x: 0,
-                y: 0,
-                duration: 1.0,
-                ease: "power2.inOut"
             });
             
             // --- Show Paragraphs ---
