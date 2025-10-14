@@ -48,7 +48,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const minWidthReachThreshold = 0;
     
     // Circle hover growth parameters
-    const circleGrowthRadius = 80; // Target radius when hovering
+    const circleGrowthRadius = 40; // Target radius when hovering
     
     // Circle floating animation parameters
     const floatingConfig = {
@@ -261,7 +261,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Add hover growth to center circle
     addHoverGrowth(centerCircle, centerCircleRadius, false);
     
-    // Track if overlays should be active (for dashed circles and corner text)
+    // Track if overlays should be active (for corner text)
     let overlaysActive = true;
     
     
@@ -373,121 +373,50 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         console.warn('⚠️ Overlay container not available from engine');
     }
 
-    // ===== REUSABLE DASHED CIRCLE & CORNER TEXT SYSTEM =====
+    // ===== CORNER TEXT SYSTEM =====
     
-    // Configuration for dashed circles and corner text (shared by all circles)
-    const dashedCircleConfig = {
-        radiusOutOffset: 0,          // Offset from circle radius when outside (default: same as circle)
-        radiusInOffset: 20,          // Offset from circle radius when inside (growth amount)
-        dashLengthOut: 0,            // Dash length when outside (invisible)
-        gapLengthOut: 30,            // Gap length when outside
-        dashLengthIn: 12,            // Dash length when inside (visible)
-        gapLengthIn: 20,             // Gap length when inside
-        strokeWidth: 1.5,            // SVG stroke width
-        strokeColor: '#000000',      // SVG stroke color
+    // Configuration for corner text (shared by all circles)
+    const cornerTextConfig = {
         cornerTextPadding: 0,       // Distance from circle edge to text
         cornerText: '(click)',       // Text to display
         fontSize: '16px',            // Font size for corner text
         lineHeight: '1.2',           // Line height for corner text (1.2x)
         fontFamily: '"EB Garamond", serif',
         textColor: '#000000',        // Text color
-        animationDuration: 0.6,      // Animation duration in seconds
     };
     
     // Interface for circle overlay data
     interface CircleOverlay {
-        svgContainer: SVGSVGElement;
-        dashedCircleElement: SVGCircleElement;
         cornerTextElement: HTMLDivElement;
-        dashState: { dashLength: number; gapLength: number; radius: number };
-        wasInsideRadius: boolean;
         updateFn: () => void;
     }
     
     // Storage for all circle overlays
     const circleOverlays = new Map<LinkCircle, CircleOverlay>();
     
-    // Helper function to create dashed circle and corner text for a circle
+    // Helper function to create corner text for a circle
     const createCircleOverlay = (circle: LinkCircle, circleRadius: number, cornerText: string): CircleOverlay => {
-    const svgNS = 'http://www.w3.org/2000/svg';
-        
-        // Create SVG container for dashed circle
-    const svgContainer = document.createElementNS(svgNS, 'svg');
-    svgContainer.style.position = 'absolute';
-    svgContainer.style.pointerEvents = 'none';
-    svgContainer.style.overflow = 'visible';
-    svgContainer.setAttribute('width', '1');
-    svgContainer.setAttribute('height', '1');
-    
-    const dashedCircleElement = document.createElementNS(svgNS, 'circle');
-    dashedCircleElement.setAttribute('cx', '0');
-    dashedCircleElement.setAttribute('cy', '0');
-    dashedCircleElement.setAttribute('fill', 'none');
-        dashedCircleElement.setAttribute('stroke', dashedCircleConfig.strokeColor);
-        dashedCircleElement.setAttribute('stroke-width', dashedCircleConfig.strokeWidth.toString());
-    
-    svgContainer.appendChild(dashedCircleElement);
-    htmlOverlay.overlayElement.appendChild(svgContainer);
-    
         // Create corner text element
-    const cornerTextElement = document.createElement('div');
+        const cornerTextElement = document.createElement('div');
         cornerTextElement.innerHTML = cornerText.replace(/\n/g, '<br>');
-    cornerTextElement.style.position = 'absolute';
-        cornerTextElement.style.fontFamily = dashedCircleConfig.fontFamily;
-        cornerTextElement.style.fontSize = dashedCircleConfig.fontSize;
-        cornerTextElement.style.lineHeight = dashedCircleConfig.lineHeight;
-        cornerTextElement.style.color = dashedCircleConfig.textColor;
-    cornerTextElement.style.pointerEvents = 'none';
-    cornerTextElement.style.whiteSpace = 'pre';
-    cornerTextElement.style.opacity = '0'; // Hidden initially, will fade in via GSAP
-    
-    htmlOverlay.overlayElement.appendChild(cornerTextElement);
-    
-        // Initialize dash state
-        const radiusOut = circleRadius + dashedCircleConfig.radiusOutOffset;
-        const radiusIn = circleRadius + dashedCircleConfig.radiusInOffset;
-        const dashState = {
-            dashLength: dashedCircleConfig.dashLengthOut,
-            gapLength: dashedCircleConfig.gapLengthOut,
-            radius: radiusOut
-        };
+        cornerTextElement.style.position = 'absolute';
+        cornerTextElement.style.fontFamily = cornerTextConfig.fontFamily;
+        cornerTextElement.style.fontSize = cornerTextConfig.fontSize;
+        cornerTextElement.style.lineHeight = cornerTextConfig.lineHeight;
+        cornerTextElement.style.color = cornerTextConfig.textColor;
+        cornerTextElement.style.pointerEvents = 'none';
+        cornerTextElement.style.whiteSpace = 'pre';
+        cornerTextElement.style.opacity = '0'; // Hidden initially, will fade in via GSAP
+        
+        htmlOverlay.overlayElement.appendChild(cornerTextElement);
         
         // Update function for this circle's overlay
         const updateFn = () => {
-        queueOverlayUpdate(htmlOverlay, () => {
-            const pixiToViewportScale = window.innerWidth / app.renderer.width;
-            const radiusViewport = dashState.radius * pixiToViewportScale;
-            
-                // Update SVG circle
-            dashedCircleElement.setAttribute('r', radiusViewport.toString());
-            
-            const dashLengthViewport = dashState.dashLength * pixiToViewportScale;
-            const gapLengthViewport = dashState.gapLength * pixiToViewportScale;
-            const dashArray = dashLengthViewport > 0 
-                ? `${dashLengthViewport} ${gapLengthViewport}`
-                    : '0 1000';
-            
-            dashedCircleElement.setAttribute('stroke-dasharray', dashArray);
-            
-                const strokeWidthViewport = dashedCircleConfig.strokeWidth * pixiToViewportScale;
-            dashedCircleElement.setAttribute('stroke-width', strokeWidthViewport.toString());
-            
-                // Update SVG position
-                const pixiX = circle.x + circle.body.x;
-                const pixiY = circle.y + circle.body.y;
-            
-            const viewportPos = {
-                x: (pixiX / app.renderer.width) * window.innerWidth,
-                y: (pixiY / app.renderer.height) * window.innerHeight
-            };
-            
-            svgContainer.style.left = `${viewportPos.x}px`;
-            svgContainer.style.top = `${viewportPos.y}px`;
-                
+            queueOverlayUpdate(htmlOverlay, () => {
                 // Update corner text position (dynamic based on circle radius)
                 // Position is at radius distance right and down from center, plus padding
                 const currentCircleRadius = circle.radius;
-                const textOffsetDistance = currentCircleRadius + dashedCircleConfig.cornerTextPadding;
+                const textOffsetDistance = currentCircleRadius + cornerTextConfig.cornerTextPadding;
                 
                 // Position at bottom-right (radius right, radius down from center)
                 const textPixiX = circle.x + circle.body.x + textOffsetDistance;
@@ -500,18 +429,14 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 
                 cornerTextElement.style.left = `${textViewportPos.x}px`;
                 cornerTextElement.style.top = `${textViewportPos.y}px`;
-        });
-    };
+            });
+        };
 
-    // Initial update
+        // Initial update
         updateFn();
         
         return {
-            svgContainer,
-            dashedCircleElement,
             cornerTextElement,
-            dashState,
-            wasInsideRadius: false,
             updateFn
         };
     };
@@ -646,49 +571,10 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             circle.y = anchor.y + state.currentY;
         });
         
-        // Update overlays for all circles and check cursor proximity
+        // Update overlays for all circles (text positioning only)
         circleOverlays.forEach((overlay, circle) => {
-            // Get circle's current radius (accounts for hover growth)
-            const circleRadius = circle.radius;
-            
-            // Always sync dashed circle radius to current circle radius + constant offset
-            overlay.dashState.radius = circleRadius + dashedCircleConfig.radiusInOffset;
-            
-            // Calculate distance between circle and mouse cursor
-            const dx = mouse.x - circle.x;
-            const dy = mouse.y - circle.y;
-        const distance = Math.sqrt(dx * dx + dy * dy);
-            const isWithinRadius = distance < circle.radius;
-            
             // Always update HTML overlay positions every frame (for text tracking)
             requestAnimationFrame(overlay.updateFn);
-            
-            // Animate dash pattern when entering/exiting the radius (only after animation complete)
-            if (overlaysActive && circle.parent !== null && initialAnimationComplete) {
-                if (isWithinRadius && !overlay.wasInsideRadius) {
-                // Just entered the radius - animate to "in" state
-                    gsap.killTweensOf(overlay.dashState);
-                    gsap.to(overlay.dashState, {
-                        dashLength: dashedCircleConfig.dashLengthIn,
-                        gapLength: dashedCircleConfig.gapLengthIn,
-                        duration: dashedCircleConfig.animationDuration,
-                    ease: "power2.out",
-                        onUpdate: () => { requestAnimationFrame(overlay.updateFn); }
-                    });
-                    overlay.wasInsideRadius = true;
-                } else if (!isWithinRadius && overlay.wasInsideRadius) {
-                // Just exited the radius - animate to "out" state
-                    gsap.killTweensOf(overlay.dashState);
-                    gsap.to(overlay.dashState, {
-                        dashLength: dashedCircleConfig.dashLengthOut,
-                        gapLength: dashedCircleConfig.gapLengthOut,
-                        duration: dashedCircleConfig.animationDuration/2,
-                    ease: "power2.in",
-                        onUpdate: () => { requestAnimationFrame(overlay.updateFn); }
-                    });
-                    overlay.wasInsideRadius = false;
-                }
-            }
         });
     };
     
@@ -779,8 +665,15 @@ blobMatteFeather: 0.01,
     shadingBlurBeforeWarp: DEFAULT_SCENE_CONFIG.shadingBlurBeforeWarp,
     // Cloud gradient background parameters
     shadingUseCloudBackground: DEFAULT_SCENE_CONFIG.shadingUseCloudBackground,
-    shadingCloudColors: DEFAULT_SCENE_CONFIG.shadingCloudColors,
-    shadingCloudScale: DEFAULT_SCENE_CONFIG.shadingCloudScale,
+    shadingCloudColors: [
+		new PIXI.Color('rgb(30, 35, 33)').toNumber(),
+		new PIXI.Color('rgb(111, 119, 115)').toNumber(),
+		new PIXI.Color('rgb(186, 196, 189)').toNumber(),
+		new PIXI.Color('rgb(175, 188, 179)').toNumber(),
+		new PIXI.Color('rgb(176, 187, 189)').toNumber(),
+		new PIXI.Color('rgb(212,221,223)').toNumber()
+	],
+        shadingCloudScale: DEFAULT_SCENE_CONFIG.shadingCloudScale,
     shadingCloudContrast: DEFAULT_SCENE_CONFIG.shadingCloudContrast,
     shadingCloudWarpStrength: DEFAULT_SCENE_CONFIG.shadingCloudWarpStrength,
     shadingCloudOctaves: DEFAULT_SCENE_CONFIG.shadingCloudOctaves,
