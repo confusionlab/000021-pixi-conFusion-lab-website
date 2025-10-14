@@ -90,21 +90,33 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // Shading pulse state for hovered circles (supports multiple pulses)
     type Pulse = { graphic: PIXI.Graphics; tween?: gsap.core.Tween; firstRun: boolean };
-    type ShadingPulseState = { cancelled: boolean; pulses: Pulse[]; colorIndex: number };
+    type ShadingPulseState = { cancelled: boolean; pulses: Pulse[]; colorIndex: number; palette: number[] };
     const shadingPulseStates = new Map<LinkCircle, ShadingPulseState>();
     
     // Generalized pulse configuration
     const pulseConfig = {
-        count: 2,                 // number of simultaneous pulses (evenly phase-shifted)
+        count: 10,                 // number of simultaneous pulses (evenly phase-shifted)
         speedPxPerSec: 200,       // travel speed
         fadeInEndT: 0.2,          // opacity ramp up end (0-1)
         fadeOutStartT: 0.8,       // opacity ramp down start (0-1)
-        colors: [                 // pulse colors cycled in order
-            0x0062ff,
-            0xff0000,
-            0x00ff15
-        ]
+        colorSets: [
+            [                 // pulse colors cycled in order
+                new PIXI.Color('rgb(161, 118, 184)').toNumber(),
+                new PIXI.Color('rgb(219, 133, 176)').toNumber(),
+                new PIXI.Color('rgb(146, 98, 136)').toNumber(),
+                new PIXI.Color('rgb(109, 105, 187)').toNumber()
+            ],
+            [                 // pulse colors cycled in order
+                new PIXI.Color('rgb(119, 184, 118)').toNumber(),
+                new PIXI.Color('rgb(133, 219, 142)').toNumber(),
+                new PIXI.Color('rgb(98, 146, 124)').toNumber(),
+                new PIXI.Color('rgb(105, 158, 187)').toNumber()
+            ],
+        ] as number[][] // optional: per-circle palettes; loops if fewer than circles
     };
+
+    // Assign a stable palette index per circle
+    const circlePaletteIndexMap = new Map<LinkCircle, number>();
     
     const startShadingPulse = (source: LinkCircle) => {
         let state = shadingPulseStates.get(source);
@@ -112,7 +124,13 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             state.cancelled = false;
             return;
         }
-        state = { cancelled: false, pulses: [], colorIndex: 0 };
+        // Select palette for this circle: prefer colorSets; fallback to single colors array; default black
+        const sets = (pulseConfig.colorSets && pulseConfig.colorSets.length > 0)
+            ? pulseConfig.colorSets
+            : [[0x000000]];
+        const circleIdx = circlePaletteIndexMap.get(source) ?? 0;
+        const palette = sets[circleIdx % sets.length];
+        state = { cancelled: false, pulses: [], colorIndex: 0, palette };
         shadingPulseStates.set(source, state);
 
         const cleanupPulse = (st: ShadingPulseState, pulse: Pulse) => {
@@ -168,10 +186,10 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
 
             // Redraw circle to effective source radius with current color
             pulse.graphic.clear();
-            const colorArray = pulseConfig.colors && pulseConfig.colors.length > 0 ? pulseConfig.colors : [0x000000];
-            const currentColor = colorArray[state.colorIndex % colorArray.length];
+            const paletteArr = state.palette && state.palette.length > 0 ? state.palette : [0x000000];
+            const currentColor = paletteArr[state.colorIndex % paletteArr.length];
             // Advance shared color index for this circle for the next pulse iteration
-            state.colorIndex = (state.colorIndex + 1) % colorArray.length;
+            state.colorIndex = (state.colorIndex + 1) % paletteArr.length;
             pulse.graphic.beginFill(currentColor);
             pulse.graphic.drawCircle(0, 0, effectiveSourceRadius);
             pulse.graphic.endFill();
@@ -407,12 +425,14 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         });
     };
     
-    // Add hover growth to all procedural circles
+    // Add hover growth to all procedural circles and assign palette index per circle
     proceduralCircles.forEach(({ circle, originalRadius }, index) => {
+        circlePaletteIndexMap.set(circle, index);
         addHoverGrowth(circle, originalRadius, index === 0); // First circle is main circle
     });
     
-    // Add hover growth to center circle
+    // Add hover growth to center circle (assign palette index as last)
+    circlePaletteIndexMap.set(centerCircle, proceduralCircles.length);
     addHoverGrowth(centerCircle, centerCircleRadius, false);
     
     // Track if overlays should be active (for corner text)
