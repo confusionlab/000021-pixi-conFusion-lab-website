@@ -109,7 +109,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // LinkCircle demo parameters (from linkCircleDemoScene)
     const circleManifestoRadius = 60; // radius for manifesto circle (final size)
     const circleManifestoPosition = { x: centerX, y: centerY };
-    const circleCursorRadius = 25; // radius for cursor circle
+    const circleCursorRadius = 20; // radius for cursor circle (80% of original size)
     const circleCursorPosition = { x: centerX + 500, y: centerY }; // initial position for cursor circle
     
     // Additional circles with percentage-based positioning (0,0 = top left, 1,1 = bottom right)
@@ -269,8 +269,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const circleJournal = new LinkCircle(circleJournalPosition.x, circleJournalPosition.y, circleJournalRadius, 0xffffff, unlinkThreshold, 'Journal', circleManifestoPhysicsConfig);
     const circleCollaborate = new LinkCircle(circleCollaboratePosition.x, circleCollaboratePosition.y, circleCollaborateRadius, 0xffffff, unlinkThreshold, 'Collaborate', circleManifestoPhysicsConfig);
     
-    // Add black shading to circleCursor
-    circleCursor.addShading(1.5, 0x000000); // 1.5x radius, black color
+    // Remove shading from circleCursor (using custom shading system instead)
     
     // Limit circleCursor to only link to one circle at a time
     circleCursor.maxSimultaneousLinks = 1;
@@ -307,6 +306,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 floatingState.velocityY = 0;
             }
             
+            // Animate custom shading circle to this circle
+            animateShadingToCircle(circle);
+            
             gsap.to(circle, {
                 radius: circleGrowthRadius,
                 duration: 0.3,
@@ -335,6 +337,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             
             // Mark as not hovered (resumes floating animation from current position)
             circleHoverStates.set(circle, false);
+            
+            // Animate custom shading circle back to cursor
+            animateShadingToCursor();
             
             gsap.to(circle, {
                 radius: originalRadius,
@@ -847,6 +852,75 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     container.addChild(circleExperiment);
     container.addChild(circleJournal);
     container.addChild(circleCollaborate);
+    
+    // ===== CUSTOM SHADING SYSTEM =====
+    // Create custom shading circle that follows cursor normally, animates to hovered circles
+    const customShadingCircle = createTaggedGraphics('shading');
+    customShadingCircle.beginFill(0x1e2321); // rgba(30, 35, 33)
+    customShadingCircle.drawCircle(0, 0, circleCursorRadius * 1.5); // 1.5x cursor radius
+    customShadingCircle.endFill();
+    customShadingCircle.alpha = 0.8; // 80% opacity
+    container.addChild(customShadingCircle);
+    
+    // Track current target for shading circle
+    let shadingTarget: LinkCircle | null = null;
+    let shadingAnimating = false;
+    
+    // Function to animate shading circle to a target circle
+    const animateShadingToCircle = (targetCircle: LinkCircle) => {
+        if (shadingAnimating) return;
+        shadingAnimating = true;
+        shadingTarget = targetCircle;
+        
+        const targetRadius = targetCircle.radius * 1.5; // 1.5x target circle radius
+        
+        gsap.to(customShadingCircle, {
+            x: targetCircle.x + targetCircle.body.x,
+            y: targetCircle.y + targetCircle.body.y,
+            duration: 0.3,
+            ease: "power2.out",
+            onUpdate: () => {
+                // Update radius during animation to match target circle's current radius
+                const currentRadius = targetCircle.radius * 1.5;
+                customShadingCircle.clear();
+                customShadingCircle.beginFill(0x1e2321);
+                customShadingCircle.drawCircle(0, 0, currentRadius);
+                customShadingCircle.endFill();
+            },
+            onComplete: () => {
+                shadingAnimating = false;
+            }
+        });
+    };
+    
+    // Function to animate shading circle back to cursor
+    const animateShadingToCursor = () => {
+        if (shadingAnimating) return;
+        shadingAnimating = true;
+        shadingTarget = null;
+        
+        gsap.to(customShadingCircle, {
+            x: circleCursor.x + circleCursor.body.x,
+            y: circleCursor.y + circleCursor.body.y,
+            duration: 0.3,
+            ease: "power2.out",
+            onUpdate: () => {
+                // Update radius during animation to match cursor circle's radius
+                const currentRadius = circleCursorRadius * 1.5;
+                customShadingCircle.clear();
+                customShadingCircle.beginFill(0x1e2321);
+                customShadingCircle.drawCircle(0, 0, currentRadius);
+                customShadingCircle.endFill();
+            },
+            onComplete: () => {
+                shadingAnimating = false;
+            }
+        });
+    };
+    
+    // Set initial position to cursor
+    customShadingCircle.x = circleCursor.x + circleCursor.body.x;
+    customShadingCircle.y = circleCursor.y + circleCursor.body.y;
     
     // ===== CIRCLE ENTRANCE ANIMATIONS =====
     // Animate 5 circles to scale 1 (grow from center) with 0.3s stagger
@@ -1459,7 +1533,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // ===== CREATE CURSOR SYSTEM (from cursorScene) =====
     // Circle radius variables
-    const cursorCircleRadius = 7;
+    const cursorCircleRadius = 6; // 80% of original size (rounded from 5.6)
     const physicsCircleRadius = 12;
     
     // Line thickness variable
@@ -1655,6 +1729,27 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 // Already visible: follow mouse normally
                 circleCursor.x = mouse.x;
                 circleCursor.y = mouse.y;
+            }
+
+            // Update custom shading circle to follow cursor when not targeting a hovered circle
+            if (!shadingTarget && !shadingAnimating) {
+                customShadingCircle.x = circleCursor.x + circleCursor.body.x;
+                customShadingCircle.y = circleCursor.y + circleCursor.body.y;
+                // Update radius to match cursor circle's current radius
+                const currentRadius = circleCursorRadius * 1.5;
+                customShadingCircle.clear();
+                customShadingCircle.beginFill(0x1e2321);
+                customShadingCircle.drawCircle(0, 0, currentRadius);
+                customShadingCircle.endFill();
+            } else if (shadingTarget && !shadingAnimating) {
+                // Update shading circle to match target circle's current position and radius
+                customShadingCircle.x = shadingTarget.x + shadingTarget.body.x;
+                customShadingCircle.y = shadingTarget.y + shadingTarget.body.y;
+                const currentRadius = shadingTarget.radius * 1.5;
+                customShadingCircle.clear();
+                customShadingCircle.beginFill(0x1e2321);
+                customShadingCircle.drawCircle(0, 0, currentRadius);
+                customShadingCircle.endFill();
             }
 
             // Update last sample
@@ -1993,7 +2088,7 @@ blobMatteFeather: 0.01,
     compositeFps: DEFAULT_SCENE_CONFIG.compositeFps,
     
     // Shading post params (ink-bleed effect)
-    shadingBlurRadius: DEFAULT_SCENE_CONFIG.shadingBlurRadius,
+    shadingBlurRadius: 24,
     shadingBackgroundColor: DEFAULT_SCENE_CONFIG.shadingBackgroundColor,
     shadingBlurQuality: DEFAULT_SCENE_CONFIG.shadingBlurQuality,
     // Ink-bleed parameters
@@ -2003,7 +2098,14 @@ blobMatteFeather: 0.01,
     shadingBlurBeforeWarp: DEFAULT_SCENE_CONFIG.shadingBlurBeforeWarp,
     // Cloud gradient background parameters
     shadingUseCloudBackground: DEFAULT_SCENE_CONFIG.shadingUseCloudBackground,
-    shadingCloudColors: DEFAULT_SCENE_CONFIG.shadingCloudColors,
+    shadingCloudColors: [
+		new PIXI.Color('rgb(30, 35, 33)').toNumber(),
+		new PIXI.Color('rgb(111, 119, 115)').toNumber(),
+		new PIXI.Color('rgb(186, 196, 189)').toNumber(),
+		new PIXI.Color('rgb(175, 188, 179)').toNumber(),
+		new PIXI.Color('rgb(176, 187, 189)').toNumber(),
+		new PIXI.Color('rgb(212,221,223)').toNumber()
+	],
     shadingCloudScale: DEFAULT_SCENE_CONFIG.shadingCloudScale,
     shadingCloudContrast: DEFAULT_SCENE_CONFIG.shadingCloudContrast,
     shadingCloudWarpStrength: DEFAULT_SCENE_CONFIG.shadingCloudWarpStrength,
