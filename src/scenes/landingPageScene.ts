@@ -61,9 +61,11 @@ declare const __DEV__: boolean;
  * - Click on circleManifesto animates it to center (0.5s, power2.inOut), then advances to Stage 2
  * 
  * STAGE 2 (Cursor System Phase):
- * - CircleManifesto moves to center (already completed from click handler, 0.5s)
- * - Video shows and starts playing immediately
- * - All circles animate to scale 0 simultaneously (disappear, 1s duration)
+ * - CircleManifesto animation completes (position to center, scale to 1.0, radius to base - 0.5s total)
+ * - Stage 2 triggers ONLY after all click animations complete
+ * - Video shows and starts playing
+ * - CircleManifesto scales from 1.0 to match the circle in the video (141px radius in 1512x982 video, 1.0s)
+ * - All other circles animate to scale 0 simultaneously (disappear, 1s duration)
  * - Custom cursor system activates with physics
  * - Webflow interaction triggered to show landing text
  * 
@@ -281,6 +283,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             // Don't allow hover during press
             if (circlePressStates.get(circle)) return;
             
+            // Don't allow hover for manifesto when it's animating to center
+            if (circle === circleManifesto && manifestoAnimatingToCenter) return;
+            
             // Mark as hovered first (stops physics from running this frame)
             circleHoverStates.set(circle, true);
             
@@ -431,37 +436,67 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         circlePressStates.set(circleManifesto, false);
         
         if (circleDistance <= manifestoPressState.pressRadius) {
-            // Valid click - restore scale and execute action
-        manifestoAnimatingToCenter = true;
-        console.log('🎬 Circle Manifesto clicked - animating to center');
-        
-            // Stop propagation
-        event.stopPropagation();
+            // Valid click - start animation to center
+            manifestoAnimatingToCenter = true;
+            console.log('🎬 Circle Manifesto clicked - animating to center from:', 
+                       `x=${circleManifesto.x.toFixed(1)}, y=${circleManifesto.y.toFixed(1)}, scale=${circleManifesto.scale.x.toFixed(2)}`);
             
-            // Restore scale first
-            gsap.killTweensOf(circleManifesto.scale);
-            gsap.to(circleManifesto.scale, {
-                x: manifestoPressState.originalScaleX,
-                y: manifestoPressState.originalScaleY,
-                duration: 0.1,
-                ease: "power2.out"
-            });
-        
-        // Animate manifesto to center position
-        const centerX = app.renderer.width / 2;
-        const centerY = app.renderer.height / 2;
-        
-        gsap.to(circleManifesto, {
-            x: centerX,
-            y: centerY,
-            duration: 0.5,
-            ease: "power2.inOut",
-            onComplete: () => {
-                console.log('🎬 Circle Manifesto reached center - advancing to stage 2');
-                // Now advance to stage 2
-                engine.setAnimationStage(engine.getAnimationStage() + 1);
+            // Stop propagation
+            event.stopPropagation();
+            
+            // Disable hover and floating for this circle
+            circleHoverStates.set(circleManifesto, false);
+            
+            // Lock anchor at current position (prevents physics from moving it)
+            circleManifesto.setAnchor(circleManifesto.x, circleManifesto.y, true);
+            
+            // Reset floating state to prevent drift
+            const floatingState = floatingStates.get(circleManifesto);
+            if (floatingState) {
+                floatingState.currentX = 0;
+                floatingState.currentY = 0;
+                floatingState.velocityX = 0;
+                floatingState.velocityY = 0;
             }
-        });
+            
+            // Kill all existing animations (position, scale, radius)
+            gsap.killTweensOf(circleManifesto);
+            gsap.killTweensOf(circleManifesto.scale);
+            
+            // Calculate center position
+            const centerX = app.renderer.width / 2;
+            const centerY = app.renderer.height / 2;
+            
+            // Create a timeline to ensure ALL animations complete before advancing to stage 2
+            const manifestoTimeline = gsap.timeline({
+                onComplete: () => {
+                    console.log('🎬 Circle Manifesto animation complete - advancing to stage 2');
+                    // Only advance to stage 2 after ALL animations are complete
+                    engine.setAnimationStage(engine.getAnimationStage() + 1);
+                }
+            });
+            
+            // Add all animations to timeline (they run in parallel with same duration)
+            // Position animation
+            manifestoTimeline.to(circleManifesto, {
+                x: centerX,
+                y: centerY,
+                radius: circleManifestoRadius,
+                duration: 0.5,
+                ease: "power2.inOut",
+                onUpdate: () => {
+                    circleManifesto.setRadius(circleManifesto.radius);
+                }
+            }, 0); // Start at time 0
+            
+            // Scale animation (back to 1.0, removing any hover growth)
+            manifestoTimeline.to(circleManifesto.scale, {
+                x: 1,
+                y: 1,
+                duration: 0.5,
+                ease: "power2.inOut"
+            }, 0); // Start at time 0 (parallel with position)
+            
         } else {
             // Outside radius - just restore scale
             gsap.killTweensOf(circleManifesto.scale);
@@ -1575,8 +1610,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         // Update physics for all circles with physics config
         // When hovered, skip return-to-anchor but keep pulling physics active
         if (mouse.x !== undefined && mouse.y !== undefined) {
-            // CircleManifesto (only after spawned)
-            if (circleManifestoSpawned) {
+            // CircleManifesto (only after spawned, and not animating to center)
+            if (circleManifestoSpawned && !manifestoAnimatingToCenter) {
                 const isHovered = circleHoverStates.get(circleManifesto) || false;
                 circleManifesto.updatePhysics(mouse.x, mouse.y, { skipReturnToAnchor: isHovered });
             }
@@ -1594,6 +1629,11 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             // Skip if circle not in scene yet
             if (circle === circleManifesto && !circleManifestoSpawned) {
                 return;
+            }
+            
+            // Skip if manifesto is animating to center
+            if (circle === circleManifesto && manifestoAnimatingToCenter) {
+                return; // No floating during transition to center
             }
             
             // Skip if circle is hovered (pause floating animation)
@@ -1730,14 +1770,35 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         // ===================================================================
         // STAGE 2 TRANSITION: Circle Interaction → Cursor System
         // ===================================================================
-        // - CircleManifesto has already moved to center (from click handler, 0.5s)
-        // - Video shows and starts playing immediately
-        // - Animate all circles to scale 0 simultaneously (hide them, 1s duration)
+        // - This stage only triggers AFTER circleManifesto click animation completes (0.5s)
+        // - At this point, circleManifesto is at center position with scale 1.0 and base radius
+        // - Now show video and start playing
+        // - Scale circleManifesto from 1.0 to match the circle in the video (1.0s)
+        // - Animate all other circles to scale 0 simultaneously (hide them, 1s duration)
         // - Activate custom cursor system
         // - Trigger Webflow interaction to show landing text
         
         if (stage === 2) {
             console.log('🎬 Transitioning to Stage 2: Cursor System');
+            
+            // --- Calculate Circle Manifesto Target Scale ---
+            // Match the circle in the video (141px radius in 1512x982 video)
+            const videoWidth = 1512;
+            const videoHeight = 982;
+            const videoCircleRadius = 141;
+            
+            // Calculate video scale factor (cover mode = max scale to fill screen)
+            const videoScaleX = app.renderer.width / videoWidth;
+            const videoScaleY = app.renderer.height / videoHeight;
+            const videoScale = Math.max(videoScaleX, videoScaleY);
+            
+            // Calculate target scale for circleManifesto to match video circle
+            const targetCircleRadius = videoCircleRadius * videoScale;
+            const manifestoTargetScale = targetCircleRadius / circleManifestoRadius;
+            
+            console.log('🎬 Video scale:', videoScale.toFixed(3), 
+                       '| Video circle radius:', targetCircleRadius.toFixed(1),
+                       '| Manifesto target scale:', manifestoTargetScale.toFixed(3));
             
             // --- Show and Play Video (starts immediately as circles begin shrinking) ---
             
@@ -1745,12 +1806,13 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             video.show();
             video.play();
             
-            // --- Hide Circle Interaction Elements ---
+            // --- Animate Circle Interaction Elements ---
             
-            // Animate all circles to scale 0 using GSAP
+            // Animate circleManifesto from scale 1.0 (from click animation) to match video circle size
+            // Note: Click animation completes before stage 2 triggers, so circle is at center with scale 1.0
             gsap.to(circleManifesto.scale, {
-                x: 0,
-                y: 0,
+                x: manifestoTargetScale,
+                y: manifestoTargetScale,
                 duration: 1.0,
                 ease: "power2.inOut"
             });
