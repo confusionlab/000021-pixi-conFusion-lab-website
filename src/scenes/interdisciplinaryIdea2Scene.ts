@@ -23,16 +23,14 @@ declare const __DEV__: boolean;
  * This scene progresses through multiple animation stages:
  * 
  * STAGE 0 (Initial State):
- * - 5 circles grow from scale 0 to 1 with 0.3s stagger (duration: 3s, power2.inOut easing)
- *   1. CircleManifesto (delay: 0s)
- *   2. CircleProjects (delay: 0.6s)
- *   3. CircleExperiment (delay: 0.9s)
- *   4. CircleJournal (delay: 1.2s)
- *   5. CircleCollaborate (delay: 1.5s) - marks initialAnimationComplete when done
+ * - N procedural circles grow from scale 0 to 1 with 0.3s stagger (duration: 3s, power2.inOut easing)
+ *   - Default: 10 circles (configurable via numberOfCircles parameter)
+ *   - Each circle delayed by index * 0.3s
+ *   - Last circle marks initialAnimationComplete when done
  * - CircleCursor starts at scale 0 and animates in (0.6s) on first mouse movement detection
  * - During entrance animation: NO hover, NO linking, NO dashed circles (disabled until initialAnimationComplete)
- * - CircleCursor follows cursor (no physics, no floating, has black shading 1.5x radius, can only link to 1 circle at a time)
- * - Additional circles with physics: circleManifesto, circleProjects, circleExperiment, circleJournal, circleCollaborate
+ * - CircleCursor follows cursor (no physics, no floating, has black shading 1.5x radius, can link to multiple circles)
+ * - Additional circles with physics: all procedural circles have physics, floating, hover growth, and dashed overlays
  * - All circles with physics follow cursor when linked with momentum (shared physics config)
  * - All circles with physics have gentle floating animation (liquid-like drift within floatingConfig.radius)
  * - Floating uses random-walk with spring physics for organic motion, each circle picks new random targets
@@ -44,32 +42,32 @@ declare const __DEV__: boolean;
  * 
  * STAGE 1 (Circle Interaction Phase):
  * - REQUIRES: initialAnimationComplete = true (after all circles finish entrance animation)
- * - All 5 circles with physics have dashed circle overlays and corner text "(click)"
+ * - All procedural circles have dashed circle overlays and corner text "(click)"
  * - Dashed circles always track current circle radius + constant offset (20px)
  * - Dashed circles animate in/out when cursor enters/exits each circle's radius (dash pattern changes only)
  * - Corner text fades in/out with dashed circle animation
  * - All dashed circles and corner text share same configuration (dashedCircleConfig)
  * - All circles can link/connect with each other
- * - CircleCursor can only link to one circle at a time (maxSimultaneousLinks: 1)
+ * - CircleCursor can link to multiple circles simultaneously
  * - Circles with physics get pulled toward cursor when linked, return to anchor when not linked
  * - Floating animation continues (gentle liquid-like drift around anchor position)
  * - When hovered: anchor updates to current position, physics/floating velocity reset to zero
  * - While hovered: floating paused, return-to-anchor disabled, but pulling physics still works
  * - On hover out: floating state syncs to current position, then resumes (no snap/glitch)
- * - Hover growth works for all 5 circles with physics (guarded by initialAnimationComplete)
+ * - Hover growth works for all procedural circles (guarded by initialAnimationComplete)
  * - Linking works for all circles (guarded by initialAnimationComplete)
- * - Click on circleManifesto:
+ * - Click on main circle (first procedural circle):
  *   - Disables all overlays (dashed circles and corner text fade out)
- *   - Animates circleManifesto to center and target radius to match video (0.5s, power2.inOut)
+ *   - Animates main circle to center and target radius to match video (0.5s, power2.inOut)
  *   - All other circles immediately start animating to scale 0 (1.0s duration)
- *   - After manifesto animation completes, advances to Stage 2
+ *   - After main circle animation completes, advances to Stage 2
  * 
  * STAGE 2 (Cursor System Phase):
- * - CircleManifesto animation completes (position to center, scale to 1.0, radius to match video circle - 0.5s total)
- * - Stage 2 triggers ONLY after manifesto click animation completes
+ * - Main circle animation completes (position to center, scale to 1.0, radius to match video circle - 0.5s total)
+ * - Stage 2 triggers ONLY after main circle click animation completes
  * - Video shows and starts playing
- * - CircleManifesto is already at target size (141px radius in 1512x982 video, scaled to screen)
- * - CircleManifesto animates to scale 0 and is removed from scene (1.0s duration)
+ * - Main circle is already at target size (141px radius in 1512x982 video, scaled to screen)
+ * - Main circle animates to scale 0 and is removed from scene (1.0s duration)
  * - Other circles already animating out (started on click)
  * - Custom cursor system activates with physics
  * - Webflow interaction triggered to show landing text
@@ -106,43 +104,14 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // ===== SCENE PARAMETERS =====
     // Customize these values to create your landing page scene
     
-    // LinkCircle demo parameters (from linkCircleDemoScene)
-    const circleManifestoRadius = 60; // radius for manifesto circle (final size)
-    const circleManifestoPosition = { x: centerX, y: centerY };
+    // Procedural circle generation parameters
+    const numberOfCircles = 10; // Default number of circles to generate
+    const circleRadius = 30; // Base radius for all circles
     const circleCursorRadius = 25; // radius for cursor circle
     const circleCursorPosition = { x: centerX + 500, y: centerY }; // initial position for cursor circle
     
-    // Additional circles with percentage-based positioning (0,0 = top left, 1,1 = bottom right)
-    const circleProjectsRadius = 40;
-    const circleProjectsPositionPercent = { x: 0.2, y: 0.2 }; // To be edited
-    const circleProjectsPosition = { 
-        x: circleProjectsPositionPercent.x * app.renderer.width, 
-        y: circleProjectsPositionPercent.y * app.renderer.height 
-    };
-    
-    const circleExperimentRadius = 40;
-    const circleExperimentPositionPercent = { x: 0.7, y: 0.15 }; // To be edited
-    const circleExperimentPosition = { 
-        x: circleExperimentPositionPercent.x * app.renderer.width, 
-        y: circleExperimentPositionPercent.y * app.renderer.height 
-    };
-    
-    const circleJournalRadius = 40;
-    const circleJournalPositionPercent = { x: 0.2, y: 0.7 }; // To be edited
-    const circleJournalPosition = { 
-        x: circleJournalPositionPercent.x * app.renderer.width, 
-        y: circleJournalPositionPercent.y * app.renderer.height 
-    };
-    
-    const circleCollaborateRadius = 40;
-    const circleCollaboratePositionPercent = { x: 0.8, y: 0.8 }; // To be edited
-    const circleCollaboratePosition = { 
-        x: circleCollaboratePositionPercent.x * app.renderer.width, 
-        y: circleCollaboratePositionPercent.y * app.renderer.height 
-    };
-    
     const width = 8; // waist width
-    const unlinkThreshold = 200;
+    const unlinkThreshold = 300;
     
     // Circle hover growth parameters
     const circleGrowthRadius = 80; // Target radius when hovering
@@ -240,10 +209,51 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     container.addChild(dynamicBlurMap.container);
     
     // ===== CREATE LINK CIRCLES =====
-    // Create LinkCircles
+    // CircleCursor without physics (follows mouse directly)
+    const circleCursor = new LinkCircle(circleCursorPosition.x, circleCursorPosition.y, circleCursorRadius, 0xffffff, unlinkThreshold, 'Cursor');
+    circleCursor.eventMode = 'none'; // Disable pointer events on cursor circle so it doesn't block other circles
     
-    // CircleManifesto with physics config for pull behavior
-    const circleManifestoPhysicsConfig: LinkCirclePhysicsConfig = {
+    // Add black shading to circleCursor
+    circleCursor.addShading(1.5, 0x000000); // 1.5x radius, black color
+    
+    // ===== PROCEDURAL CIRCLE GENERATION =====
+    // Generate N circles with random distributed positions
+    
+    // Helper function to generate evenly distributed positions with some randomness
+    const generateCirclePosition = (index: number, total: number): { x: number; y: number } => {
+        // Use golden angle for spiral distribution
+        const goldenAngle = Math.PI * (3 - Math.sqrt(5)); // ~137.5 degrees
+        const angle = index * goldenAngle;
+        
+        // Radius grows with index (spiral outward from center)
+        const maxRadius = Math.min(app.renderer.width, app.renderer.height) * 0.4;
+        const radius = Math.sqrt(index / total) * maxRadius;
+        
+        // Add some randomness to make it less perfect
+        const randomOffset = {
+            x: (Math.random() - 0.5) * 100,
+            y: (Math.random() - 0.5) * 100
+        };
+        
+        return {
+            x: centerX + Math.cos(angle) * radius + randomOffset.x,
+            y: centerY + Math.sin(angle) * radius + randomOffset.y
+        };
+    };
+    
+    // Interface for procedural circle data
+    interface ProceduralCircle {
+        circle: LinkCircle;
+        originalRadius: number;
+        label: string;
+        url?: string;
+    }
+    
+    // Array to store all procedural circles
+    const proceduralCircles: ProceduralCircle[] = [];
+    
+    // Shared physics config for all circles
+    const sharedPhysicsConfig: LinkCirclePhysicsConfig = {
         followStrength: 0.15,
         maxOffset: 60,
         acceleration: 0.08,
@@ -251,33 +261,41 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         returnForce: 0.05,
         returnDamping: 0.9
     };
-    const circleManifesto = new LinkCircle(
-        circleManifestoPosition.x,
-        circleManifestoPosition.y,
-        circleManifestoRadius,
-        0xffffff,
-        unlinkThreshold,
-        'Manifesto',
-        circleManifestoPhysicsConfig
-    );
     
-    // Other circles - circleCursor without physics, the rest with shared physics config
-    const circleCursor = new LinkCircle(circleCursorPosition.x, circleCursorPosition.y, circleCursorRadius, 0xffffff, unlinkThreshold, 'Cursor');
-    circleCursor.eventMode = 'none'; // Disable pointer events on cursor circle so it doesn't block other circles
-    const circleProjects = new LinkCircle(circleProjectsPosition.x, circleProjectsPosition.y, circleProjectsRadius, 0xffffff, unlinkThreshold, 'Projects', circleManifestoPhysicsConfig);
-    const circleExperiment = new LinkCircle(circleExperimentPosition.x, circleExperimentPosition.y, circleExperimentRadius, 0xffffff, unlinkThreshold, 'Experiment', circleManifestoPhysicsConfig);
-    const circleJournal = new LinkCircle(circleJournalPosition.x, circleJournalPosition.y, circleJournalRadius, 0xffffff, unlinkThreshold, 'Journal', circleManifestoPhysicsConfig);
-    const circleCollaborate = new LinkCircle(circleCollaboratePosition.x, circleCollaboratePosition.y, circleCollaborateRadius, 0xffffff, unlinkThreshold, 'Collaborate', circleManifestoPhysicsConfig);
+    // Generate circles
+    for (let i = 0; i < numberOfCircles; i++) {
+        const position = generateCirclePosition(i, numberOfCircles);
+        const circle = new LinkCircle(
+            position.x,
+            position.y,
+            circleRadius,
+            0xffffff,
+            unlinkThreshold,
+            `Circle${i}`,
+            sharedPhysicsConfig
+        );
+        
+        // Set initial scale to 0 for entrance animation
+        circle.scale.set(0, 0);
+        
+        proceduralCircles.push({
+            circle,
+            originalRadius: circleRadius,
+            label: `<i>fig.${i + 1}</i>\n<b>Circle ${i + 1}</b>`
+        });
+    }
     
-    // Add black shading to circleCursor
-    circleCursor.addShading(1.5, 0x000000); // 1.5x radius, black color
+    // First circle is special - it triggers the main animation (like manifesto)
+    const mainCircle = proceduralCircles[0];
     
-    // Limit circleCursor to only link to one circle at a time
-    circleCursor.maxSimultaneousLinks = 1;
+    // Add all circles to container
+    proceduralCircles.forEach(({ circle }) => {
+        container.addChild(circle);
+    });
     
-    // ===== SETUP HOVER GROWTH FOR ALL 5 CIRCLES =====
+    // ===== SETUP HOVER GROWTH FOR ALL CIRCLES =====
     // Helper function to add hover growth behavior to a circle
-    const addHoverGrowth = (circle: LinkCircle, originalRadius: number) => {
+    const addHoverGrowth = (circle: LinkCircle, originalRadius: number, isMainCircle: boolean = false) => {
         const growthScale = circleGrowthRadius / originalRadius;
         
         circle.enableInteractive();
@@ -289,8 +307,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             // Don't allow hover during press
             if (circlePressStates.get(circle)) return;
             
-            // Don't allow hover for manifesto when it's animating to center
-            if (circle === circleManifesto && manifestoAnimatingToCenter) return;
+            // Don't allow hover for main circle when it's animating to center
+            if (isMainCircle && manifestoAnimatingToCenter) return;
             
             // Mark as hovered first (stops physics from running this frame)
             circleHoverStates.set(circle, true);
@@ -347,12 +365,10 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         });
     };
     
-    // Add hover growth to all 5 circles with physics
-    addHoverGrowth(circleManifesto, circleManifestoRadius);
-    addHoverGrowth(circleProjects, circleProjectsRadius);
-    addHoverGrowth(circleExperiment, circleExperimentRadius);
-    addHoverGrowth(circleJournal, circleJournalRadius);
-    addHoverGrowth(circleCollaborate, circleCollaborateRadius);
+    // Add hover growth to all procedural circles
+    proceduralCircles.forEach(({ circle, originalRadius }, index) => {
+        addHoverGrowth(circle, originalRadius, index === 0); // First circle is main circle
+    });
     
     // Track if manifesto is animating to center
     let manifestoAnimatingToCenter = false;
@@ -385,7 +401,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         });
     };
     
-    // Add click handler to circleManifesto (in addition to hover)
+    // Add click handler to main circle (in addition to hover)
     let manifestoPressState = {
         isPressed: false,
         originalScaleX: 1,
@@ -393,7 +409,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         pressRadius: 0
     };
     
-    circleManifesto.on('pointerdown', (event: PIXI.FederatedPointerEvent) => {
+    mainCircle.circle.on('pointerdown', (event: PIXI.FederatedPointerEvent) => {
         // Only allow click after initial entrance animation is complete
         if (!initialAnimationComplete) {
             console.log('🎬 Circle Manifesto click ignored - initial animation still in progress');
@@ -410,18 +426,18 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         event.stopPropagation();
         
         // Mark circle as being pressed (prevents hover)
-        circlePressStates.set(circleManifesto, true);
+        circlePressStates.set(mainCircle.circle, true);
         
         // Store current state
         manifestoPressState.isPressed = true;
-        manifestoPressState.originalScaleX = circleManifesto.scale.x;
-        manifestoPressState.originalScaleY = circleManifesto.scale.y;
-        manifestoPressState.pressRadius = circleManifesto.radius;
+        manifestoPressState.originalScaleX = mainCircle.circle.scale.x;
+        manifestoPressState.originalScaleY = mainCircle.circle.scale.y;
+        manifestoPressState.pressRadius = mainCircle.circle.radius;
         
         // Ensure no conflicting scale tweens
-        gsap.killTweensOf(circleManifesto.scale);
+        gsap.killTweensOf(mainCircle.circle.scale);
         // Scale down to 90% (10% smaller)
-        gsap.to(circleManifesto.scale, {
+        gsap.to(mainCircle.circle.scale, {
             x: manifestoPressState.originalScaleX * 0.9,
             y: manifestoPressState.originalScaleY * 0.9,
             duration: 0.1,
@@ -429,23 +445,23 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         });
     });
     
-    circleManifesto.on('pointerup', (event: PIXI.FederatedPointerEvent) => {
+    mainCircle.circle.on('pointerup', (event: PIXI.FederatedPointerEvent) => {
         if (!manifestoPressState.isPressed) return;
         
         // Convert pointer to container-local coordinates
         const local = container.toLocal(new PIXI.Point(event.global.x, event.global.y));
-        const circleDx = local.x - circleManifesto.x;
-        const circleDy = local.y - circleManifesto.y;
+        const circleDx = local.x - mainCircle.circle.x;
+        const circleDy = local.y - mainCircle.circle.y;
         const circleDistance = Math.sqrt(circleDx * circleDx + circleDy * circleDy);
         
         manifestoPressState.isPressed = false;
-        circlePressStates.set(circleManifesto, false);
+        circlePressStates.set(mainCircle.circle, false);
         
         if (circleDistance <= manifestoPressState.pressRadius) {
             // Valid click - start animation to center
             manifestoAnimatingToCenter = true;
-            console.log('🎬 Circle Manifesto clicked - animating to center from:', 
-                       `x=${circleManifesto.x.toFixed(1)}, y=${circleManifesto.y.toFixed(1)}, scale=${circleManifesto.scale.x.toFixed(2)}`);
+            console.log('🎬 Main Circle clicked - animating to center from:', 
+                       `x=${mainCircle.circle.x.toFixed(1)}, y=${mainCircle.circle.y.toFixed(1)}, scale=${mainCircle.circle.scale.x.toFixed(2)}`);
             
             // Stop propagation
             event.stopPropagation();
@@ -454,13 +470,13 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             disableOverlays();
             
             // Disable hover and floating for this circle
-            circleHoverStates.set(circleManifesto, false);
+            circleHoverStates.set(mainCircle.circle, false);
             
             // Lock anchor at current position (prevents physics from moving it)
-            circleManifesto.setAnchor(circleManifesto.x, circleManifesto.y, true);
+            mainCircle.circle.setAnchor(mainCircle.circle.x, mainCircle.circle.y, true);
             
             // Reset floating state to prevent drift
-            const floatingState = floatingStates.get(circleManifesto);
+            const floatingState = floatingStates.get(mainCircle.circle);
             if (floatingState) {
                 floatingState.currentX = 0;
                 floatingState.currentY = 0;
@@ -469,8 +485,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             }
             
             // Kill all existing animations (position, scale, radius)
-            gsap.killTweensOf(circleManifesto);
-            gsap.killTweensOf(circleManifesto.scale);
+            gsap.killTweensOf(mainCircle.circle);
+            gsap.killTweensOf(mainCircle.circle.scale);
             
             // Calculate center position
             const centerX = app.renderer.width / 2;
@@ -502,32 +518,16 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 ease: "power2.inOut"
             });
             
-            gsap.to(circleProjects.scale, {
-                x: 0,
-                y: 0,
-                duration: 1.0,
-                ease: "power2.inOut"
-            });
-            
-            gsap.to(circleExperiment.scale, {
-                x: 0,
-                y: 0,
-                duration: 1.0,
-                ease: "power2.inOut"
-            });
-            
-            gsap.to(circleJournal.scale, {
-                x: 0,
-                y: 0,
-                duration: 1.0,
-                ease: "power2.inOut"
-            });
-            
-            gsap.to(circleCollaborate.scale, {
-                x: 0,
-                y: 0,
-                duration: 1.0,
-                ease: "power2.inOut"
+            // Animate all procedural circles except main circle to scale 0
+            proceduralCircles.forEach(({ circle }, index) => {
+                if (index !== 0) { // Skip main circle (index 0)
+                    gsap.to(circle.scale, {
+                        x: 0,
+                        y: 0,
+                        duration: 1.0,
+                        ease: "power2.inOut"
+                    });
+                }
             });
             
             // Create a timeline to ensure ALL animations complete before advancing to stage 2
@@ -541,19 +541,19 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             
             // Add all animations to timeline (they run in parallel with same duration)
             // Position and radius animation - animate to center and target radius
-            manifestoTimeline.to(circleManifesto, {
+            manifestoTimeline.to(mainCircle.circle, {
                 x: centerX,
                 y: centerY,
                 radius: targetCircleRadius,
                 duration: 0.5,
                 ease: "power2.inOut",
                 onUpdate: () => {
-                    circleManifesto.setRadius(circleManifesto.radius);
+                    mainCircle.circle.setRadius(mainCircle.circle.radius);
                 }
             }, 0); // Start at time 0
             
             // Scale animation (back to 1.0, removing any hover growth)
-            manifestoTimeline.to(circleManifesto.scale, {
+            manifestoTimeline.to(mainCircle.circle.scale, {
                 x: 1,
                 y: 1,
                 duration: 0.5,
@@ -562,8 +562,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             
         } else {
             // Outside radius - just restore scale
-            gsap.killTweensOf(circleManifesto.scale);
-            gsap.to(circleManifesto.scale, {
+            gsap.killTweensOf(mainCircle.circle.scale);
+            gsap.to(mainCircle.circle.scale, {
                 x: manifestoPressState.originalScaleX,
                 y: manifestoPressState.originalScaleY,
                 duration: 0.1,
@@ -573,24 +573,24 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     });
 
     // Cancel press if pointer released outside or leaves the circle
-    circleManifesto.on('pointerupoutside', () => {
+    mainCircle.circle.on('pointerupoutside', () => {
         if (!manifestoPressState.isPressed) return;
         manifestoPressState.isPressed = false;
-        circlePressStates.set(circleManifesto, false);
-        gsap.killTweensOf(circleManifesto.scale);
-        gsap.to(circleManifesto.scale, {
+        circlePressStates.set(mainCircle.circle, false);
+        gsap.killTweensOf(mainCircle.circle.scale);
+        gsap.to(mainCircle.circle.scale, {
             x: manifestoPressState.originalScaleX,
             y: manifestoPressState.originalScaleY,
             duration: 0.1,
             ease: "power2.out"
         });
     });
-    circleManifesto.on('pointerout', () => {
+    mainCircle.circle.on('pointerout', () => {
         if (!manifestoPressState.isPressed) return;
         manifestoPressState.isPressed = false;
-        circlePressStates.set(circleManifesto, false);
-        gsap.killTweensOf(circleManifesto.scale);
-        gsap.to(circleManifesto.scale, {
+        circlePressStates.set(mainCircle.circle, false);
+        gsap.killTweensOf(mainCircle.circle.scale);
+        gsap.to(mainCircle.circle.scale, {
             x: manifestoPressState.originalScaleX,
             y: manifestoPressState.originalScaleY,
             duration: 0.1,
@@ -598,21 +598,21 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         });
     });
     
-    circleManifesto.on('pointermove', (event: PIXI.FederatedPointerEvent) => {
+    mainCircle.circle.on('pointermove', (event: PIXI.FederatedPointerEvent) => {
         if (!manifestoPressState.isPressed) return;
         
         // Check if pointer moved outside the circle's current radius (use container-local coords)
         const local = container.toLocal(new PIXI.Point(event.global.x, event.global.y));
-        const dx = local.x - circleManifesto.x;
-        const dy = local.y - circleManifesto.y;
+        const dx = local.x - mainCircle.circle.x;
+        const dy = local.y - mainCircle.circle.y;
         const distance = Math.sqrt(dx * dx + dy * dy);
         
         // Use current circle radius, not the press radius
-        if (distance > circleManifesto.radius) {
+        if (distance > mainCircle.circle.radius) {
             // Moved outside - restore scale and cancel press
             manifestoPressState.isPressed = false;
-            circlePressStates.set(circleManifesto, false);
-            gsap.to(circleManifesto.scale, {
+            circlePressStates.set(mainCircle.circle, false);
+            gsap.to(mainCircle.circle.scale, {
                 x: manifestoPressState.originalScaleX,
                 y: manifestoPressState.originalScaleY,
                 duration: 0.1,
@@ -628,13 +628,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         // Disable overlays (dashed circles and corner text)
         disableOverlays();
         
-        gsap.to(circleManifesto.scale, {
-            x: 0,
-            y: 0,
-            duration: 1.0,
-            ease: "power2.inOut"
-        });
-        
+        // Animate cursor circle out
         gsap.to(circleCursor.scale, {
             x: 0,
             y: 0,
@@ -642,48 +636,31 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             ease: "power2.inOut"
         });
         
-        gsap.to(circleProjects.scale, {
-            x: 0,
-            y: 0,
-            duration: 1.0,
-            ease: "power2.inOut"
-        });
-        
-        gsap.to(circleExperiment.scale, {
-            x: 0,
-            y: 0,
-            duration: 1.0,
-            ease: "power2.inOut"
-        });
-        
-        gsap.to(circleJournal.scale, {
-            x: 0,
-            y: 0,
-            duration: 1.0,
-            ease: "power2.inOut"
-        });
-        
-        gsap.to(circleCollaborate.scale, {
-            x: 0,
-            y: 0,
-            duration: 1.0,
-            ease: "power2.inOut",
-            onComplete: () => {
-                // Navigate to URL after animation completes (if provided)
-                if (navigateToUrl) {
-                    try {
-                        // Hide Pixi canvas before navigating
-                        const pixiCanvas = app.view as HTMLCanvasElement | undefined;
-                        if (pixiCanvas && pixiCanvas.style) {
-                            pixiCanvas.style.display = 'none';
+        // Animate all procedural circles out
+        proceduralCircles.forEach(({ circle }, index) => {
+            const isLast = index === proceduralCircles.length - 1;
+            gsap.to(circle.scale, {
+                x: 0,
+                y: 0,
+                duration: 1.0,
+                ease: "power2.inOut",
+                onComplete: isLast ? () => {
+                    // Navigate to URL after animation completes (if provided)
+                    if (navigateToUrl) {
+                        try {
+                            // Hide Pixi canvas before navigating
+                            const pixiCanvas = app.view as HTMLCanvasElement | undefined;
+                            if (pixiCanvas && pixiCanvas.style) {
+                                pixiCanvas.style.display = 'none';
+                            }
+                        } catch (e) {
+                            console.warn('⚠️ Failed to hide Pixi canvas before navigation', e);
                         }
-                    } catch (e) {
-                        console.warn('⚠️ Failed to hide Pixi canvas before navigation', e);
+                        console.log('🎬 Navigating to:', navigateToUrl);
+                        window.location.href = navigateToUrl;
                     }
-                    console.log('🎬 Navigating to:', navigateToUrl);
-                    window.location.href = navigateToUrl;
-                }
-            }
+                } : undefined
+            });
         });
     };
     
@@ -826,27 +803,20 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         });
     };
     
-    // Add click handlers to all non-manifesto circles
-    addNonManifestoClickHandler(circleProjects, 'Circle Projects', 'https://www.confusionlab.com/projects');
-    addNonManifestoClickHandler(circleExperiment, 'Circle Experiment', 'https://www.confusionlab.com/experiments');
-    addNonManifestoClickHandler(circleJournal, 'Circle Journal', 'https://www.confusionlab.com/jounrals');
-    addNonManifestoClickHandler(circleCollaborate, 'Circle Collaborate', 'https://www.confusionlab.com/collaborate');
+    // Add click handlers to all non-main circles (optional - for navigation)
+    // For this test, we'll just skip adding navigation click handlers
+    // If needed, you can add them like:
+    // proceduralCircles.forEach(({ circle }, index) => {
+    //     if (index !== 0) {
+    //         addNonManifestoClickHandler(circle, `Circle ${index}`, `https://example.com/page${index}`);
+    //     }
+    // });
     
-    // Set initial scale to 0 for all circles
-    circleManifesto.scale.set(0, 0);
+    // Set initial scale to 0 for cursor circle (procedural circles already set in generation)
     circleCursor.scale.set(0, 0);
-    circleProjects.scale.set(0, 0);
-    circleExperiment.scale.set(0, 0);
-    circleJournal.scale.set(0, 0);
-    circleCollaborate.scale.set(0, 0);
     
-    // Add circles to container
-    container.addChild(circleManifesto);
+    // Add cursor circle to container (procedural circles already added)
     container.addChild(circleCursor);
-    container.addChild(circleProjects);
-    container.addChild(circleExperiment);
-    container.addChild(circleJournal);
-    container.addChild(circleCollaborate);
     
     // ===== CIRCLE ENTRANCE ANIMATIONS =====
     // Animate 5 circles to scale 1 (grow from center) with 0.3s stagger
@@ -859,108 +829,68 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         circlesAnimationStarted = true;
         circleManifestoSpawned = true; // Mark as spawned so interactions work
         
-        console.log('🎬 Starting all circle entrance animations with 1s base delay + 0.3s stagger');
+        console.log(`🎬 Starting all ${proceduralCircles.length} circle entrance animations with 0.3s stagger`);
         
-        // Circle 1: CircleManifesto (delay: 1s)
-        gsap.to(circleManifesto.scale, {
-            x: 1,
-            y: 1,
-            duration: 3.0,
-            ease: "power2.inOut",
-            delay: 0.3
-        });
+        // Animate all procedural circles with stagger
+        const staggerDelay = 0.3;
+        const animationDuration = 3.0;
         
-        // CircleCursor is not animated here - it will animate in on first mouse movement
-        
-        // Circle 3: CircleProjects (delay: 1.6s)
-        gsap.to(circleProjects.scale, {
-            x: 1,
-            y: 1,
-            duration: 3.0,
-            ease: "power2.inOut",
-            delay: 0.9
-        });
-        
-        // Circle 4: CircleExperiment (delay: 1.9s)
-        gsap.to(circleExperiment.scale, {
-            x: 1,
-            y: 1,
-            duration: 3.0,
-            ease: "power2.inOut",
-            delay: 1.2
-        });
-        
-        // Circle 5: CircleJournal (delay: 2.2s)
-        gsap.to(circleJournal.scale, {
-            x: 1,
-            y: 1,
-            duration: 3.0,
-            ease: "power2.inOut",
-            delay: 1.5
-        });
-        
-        // Circle 6: CircleCollaborate (delay: 2.5s)
-        gsap.to(circleCollaborate.scale, {
-            x: 1,
-            y: 1,
-            duration: 3.0,
-            ease: "power2.inOut",
-            delay: 1.8,
-            onComplete: () => {
-                // Mark animation complete when the last circle finishes
-                initialAnimationComplete = true;
-                console.log('🎬 All circle entrance animations complete');
-                
-                // Check if cursor is already inside any circles and trigger hover manually
-                // Only do this AFTER real pointer movement (avoid default center hover)
-                if (cursorCircleAnimated) {
-                const mouse = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
-                if (mouse.x !== undefined && mouse.y !== undefined) {
-                    const circlesToCheck = [
-                        { circle: circleManifesto, originalRadius: circleManifestoRadius },
-                        { circle: circleProjects, originalRadius: circleProjectsRadius },
-                        { circle: circleExperiment, originalRadius: circleExperimentRadius },
-                        { circle: circleJournal, originalRadius: circleJournalRadius },
-                        { circle: circleCollaborate, originalRadius: circleCollaborateRadius }
-                    ];
+        proceduralCircles.forEach(({ circle }, index) => {
+            const isLast = index === proceduralCircles.length - 1;
+            gsap.to(circle.scale, {
+                x: 1,
+                y: 1,
+                duration: animationDuration,
+                ease: "power2.inOut",
+                delay: 0.3 + (index * staggerDelay),
+                onComplete: isLast ? () => {
+                    // Mark animation complete when the last circle finishes
+                    initialAnimationComplete = true;
+                    console.log('🎬 All circle entrance animations complete');
                     
-                    circlesToCheck.forEach(({ circle, originalRadius }) => {
-                        const dx = mouse.x - circle.x;
-                        const dy = mouse.y - circle.y;
-                        const distance = Math.sqrt(dx * dx + dy * dy);
-                        if (distance < circle.radius) {
-                            // Cursor is inside this circle - manually trigger hover growth
-                            console.log(`🎬 Cursor already inside ${circle.id}, triggering hover`);
-                            
-                            // Mark as hovered
-                            circleHoverStates.set(circle, true);
-                            
-                            // Update anchor to current position and reset physics velocity
-                            circle.setAnchor(circle.x, circle.y, true);
-                            
-                            // Get floating state and sync its current position to match anchor
-                            const floatingState = floatingStates.get(circle);
-                            if (floatingState) {
-                                floatingState.currentX = 0;
-                                floatingState.currentY = 0;
-                                floatingState.velocityX = 0;
-                                floatingState.velocityY = 0;
-                            }
-                            
-                            // Trigger hover growth animation
-                            gsap.to(circle, {
-                                radius: circleGrowthRadius,
-                                duration: 0.3,
-                                ease: "power2.out",
-                                onUpdate: () => {
-                                    circle.setRadius(circle.radius);
+                    // Check if cursor is already inside any circles and trigger hover manually
+                    // Only do this AFTER real pointer movement (avoid default center hover)
+                    if (cursorCircleAnimated) {
+                        const mouse = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
+                        if (mouse.x !== undefined && mouse.y !== undefined) {
+                            proceduralCircles.forEach(({ circle, originalRadius }) => {
+                                const dx = mouse.x - circle.x;
+                                const dy = mouse.y - circle.y;
+                                const distance = Math.sqrt(dx * dx + dy * dy);
+                                if (distance < circle.radius) {
+                                    // Cursor is inside this circle - manually trigger hover growth
+                                    console.log(`🎬 Cursor already inside ${circle.id}, triggering hover`);
+                                    
+                                    // Mark as hovered
+                                    circleHoverStates.set(circle, true);
+                                    
+                                    // Update anchor to current position and reset physics velocity
+                                    circle.setAnchor(circle.x, circle.y, true);
+                                    
+                                    // Get floating state and sync its current position to match anchor
+                                    const floatingState = floatingStates.get(circle);
+                                    if (floatingState) {
+                                        floatingState.currentX = 0;
+                                        floatingState.currentY = 0;
+                                        floatingState.velocityX = 0;
+                                        floatingState.velocityY = 0;
+                                    }
+                                    
+                                    // Trigger hover growth animation
+                                    gsap.to(circle, {
+                                        radius: circleGrowthRadius,
+                                        duration: 0.3,
+                                        ease: "power2.out",
+                                        onUpdate: () => {
+                                            circle.setRadius(circle.radius);
+                                        }
+                                    });
                                 }
                             });
                         }
-                    });
                     }
-                }
-            }
+                } : undefined
+            });
         });
     };
     
@@ -1123,19 +1053,11 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         };
     };
     
-    // Create overlays for all 5 circles with physics
-    const circleManifestoOverlay = createCircleOverlay(circleManifesto, circleManifestoRadius, '<i>fig.1</i>\n<b>Confusion Lab\nManifesto</b>');
-    const circleProjectsOverlay = createCircleOverlay(circleProjects, circleProjectsRadius, '<i>fig.2</i>\n<b>Projects</b>');
-    const circleExperimentOverlay = createCircleOverlay(circleExperiment, circleExperimentRadius, '<i>fig.3</i>\n<b>Experiments</b>');
-    const circleJournalOverlay = createCircleOverlay(circleJournal, circleJournalRadius, '<i>fig.4</i>\n<b>Journals</b>');
-    const circleCollaborateOverlay = createCircleOverlay(circleCollaborate, circleCollaborateRadius, '<i>fig.5</i>\n<b>Collaborate</b>');
-    
-    // Store in map for easy access
-    circleOverlays.set(circleManifesto, circleManifestoOverlay);
-    circleOverlays.set(circleProjects, circleProjectsOverlay);
-    circleOverlays.set(circleExperiment, circleExperimentOverlay);
-    circleOverlays.set(circleJournal, circleJournalOverlay);
-    circleOverlays.set(circleCollaborate, circleCollaborateOverlay);
+    // Create overlays for all procedural circles
+    proceduralCircles.forEach(({ circle, originalRadius, label }) => {
+        const overlay = createCircleOverlay(circle, originalRadius, label);
+        circleOverlays.set(circle, overlay);
+    });
     
     // Animate corner text fade-in with 2.5s delay and 3s duration (starts early, before circles finish)
     circleOverlays.forEach((overlay) => {
@@ -1153,26 +1075,12 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         console.log('🎬 Cursor circle delay passed - waiting for mouse movement');
     }, 3000);
     
-    // Initialize floating states for all circles with physics (except circleCursor)
-    floatingStates.set(circleManifesto, createFloatingState());
-    floatingStates.set(circleProjects, createFloatingState());
-    floatingStates.set(circleExperiment, createFloatingState());
-    floatingStates.set(circleJournal, createFloatingState());
-    floatingStates.set(circleCollaborate, createFloatingState());
-    
-    // Initialize hover states (all start as not hovered)
-    circleHoverStates.set(circleManifesto, false);
-    circleHoverStates.set(circleProjects, false);
-    circleHoverStates.set(circleExperiment, false);
-    circleHoverStates.set(circleJournal, false);
-    circleHoverStates.set(circleCollaborate, false);
-    
-    // Initialize press states (all start as not pressed)
-    circlePressStates.set(circleManifesto, false);
-    circlePressStates.set(circleProjects, false);
-    circlePressStates.set(circleExperiment, false);
-    circlePressStates.set(circleJournal, false);
-    circlePressStates.set(circleCollaborate, false);
+    // Initialize floating states, hover states, and press states for all procedural circles
+    proceduralCircles.forEach(({ circle }) => {
+        floatingStates.set(circle, createFloatingState());
+        circleHoverStates.set(circle, false);
+        circlePressStates.set(circle, false);
+    });
     
     // ===== CREATE PARAGRAPH IMAGES (HTML-BASED) =====
     // Load and display paragraph images with random positioning animation
@@ -1675,29 +1583,27 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         // Update physics for all circles with physics config
         // When hovered, skip return-to-anchor but keep pulling physics active
         if (mouse.x !== undefined && mouse.y !== undefined) {
-            // CircleManifesto (only after spawned, and not animating to center)
-            if (circleManifestoSpawned && !manifestoAnimatingToCenter) {
-                const isHovered = circleHoverStates.get(circleManifesto) || false;
-                circleManifesto.updatePhysics(mouse.x, mouse.y, { skipReturnToAnchor: isHovered });
-            }
-            
-            // Other circles with physics
-            circleProjects.updatePhysics(mouse.x, mouse.y, { skipReturnToAnchor: circleHoverStates.get(circleProjects) || false });
-            circleExperiment.updatePhysics(mouse.x, mouse.y, { skipReturnToAnchor: circleHoverStates.get(circleExperiment) || false });
-            circleJournal.updatePhysics(mouse.x, mouse.y, { skipReturnToAnchor: circleHoverStates.get(circleJournal) || false });
-            circleCollaborate.updatePhysics(mouse.x, mouse.y, { skipReturnToAnchor: circleHoverStates.get(circleCollaborate) || false });
+            proceduralCircles.forEach(({ circle }, index) => {
+                // Skip main circle if not spawned yet or if animating to center
+                if (index === 0) {
+                    if (!circleManifestoSpawned || manifestoAnimatingToCenter) return;
+                }
+                
+                const isHovered = circleHoverStates.get(circle) || false;
+                circle.updatePhysics(mouse.x, mouse.y, { skipReturnToAnchor: isHovered });
+            });
         }
         
         // --- Floating Animation for All Circles (Except CircleCursor) ---
         // Apply gentle floating motion to circles with floating states (organic random-walk)
         floatingStates.forEach((state, circle) => {
-            // Skip if circle not in scene yet
-            if (circle === circleManifesto && !circleManifestoSpawned) {
+            // Skip if main circle (index 0) not in scene yet
+            if (circle === mainCircle.circle && !circleManifestoSpawned) {
                 return;
             }
             
-            // Skip if manifesto is animating to center
-            if (circle === circleManifesto && manifestoAnimatingToCenter) {
+            // Skip if main circle is animating to center
+            if (circle === mainCircle.circle && manifestoAnimatingToCenter) {
                 return; // No floating during transition to center
             }
             
@@ -1753,8 +1659,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         // Update overlays for all circles and check cursor proximity
         
         circleOverlays.forEach((overlay, circle) => {
-            // Skip circleManifesto if not spawned yet
-            if (circle === circleManifesto && !circleManifestoSpawned) {
+            // Skip main circle if not spawned yet
+            if (circle === mainCircle.circle && !circleManifestoSpawned) {
                 return;
             }
             
@@ -1857,15 +1763,15 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             // --- Animate Circle Interaction Elements ---
             // Note: Other circles already started animating out on click
             
-            // Animate manifesto circle out and remove it after animation completes
-            gsap.to(circleManifesto.scale, {
+            // Animate main circle out and remove it after animation completes
+            gsap.to(mainCircle.circle.scale, {
                 x: 0,
                 y: 0,
                 duration: 1.0,
                 ease: "power2.inOut",
                 onComplete: () => {
-                    console.log('🎬 Removing circleManifesto from scene');
-                    container.removeChild(circleManifesto);
+                    console.log('🎬 Removing main circle from scene');
+                    container.removeChild(mainCircle.circle);
                 }
             });
             
