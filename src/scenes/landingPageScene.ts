@@ -58,13 +58,13 @@ declare const __DEV__: boolean;
  * - On hover out: floating state syncs to current position, then resumes (no snap/glitch)
  * - Hover growth works for all 5 circles with physics (guarded by initialAnimationComplete)
  * - Linking works for all circles (guarded by initialAnimationComplete)
- * - Click on circleManifesto animates it to center (0.5s, power2.inOut), then advances to Stage 2
+ * - Click on circleManifesto animates it to center and target radius to match video (0.5s, power2.inOut), then advances to Stage 2
  * 
  * STAGE 2 (Cursor System Phase):
- * - CircleManifesto animation completes (position to center, scale to 1.0, radius to base - 0.5s total)
+ * - CircleManifesto animation completes (position to center, scale to 1.0, radius to match video circle - 0.5s total)
  * - Stage 2 triggers ONLY after all click animations complete
  * - Video shows and starts playing
- * - CircleManifesto scales from 1.0 to match the circle in the video (141px radius in 1512x982 video, 1.0s)
+ * - CircleManifesto is already at target size (141px radius in 1512x982 video, scaled to screen)
  * - All other circles animate to scale 0 simultaneously (disappear, 1s duration)
  * - Custom cursor system activates with physics
  * - Webflow interaction triggered to show landing text
@@ -467,6 +467,23 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             const centerX = app.renderer.width / 2;
             const centerY = app.renderer.height / 2;
             
+            // --- Calculate Circle Manifesto Target Scale ---
+            // Match the circle in the video (141px radius in 1512x982 video)
+            const videoWidth = 1512;
+            const videoHeight = 982;
+            const videoCircleRadius = 141;
+            
+            // Calculate video scale factor (cover mode = max scale to fill screen)
+            const videoScaleX = app.renderer.width / videoWidth;
+            const videoScaleY = app.renderer.height / videoHeight;
+            const videoScale = Math.max(videoScaleX, videoScaleY);
+            
+            // Calculate target radius for circleManifesto to match video circle
+            const targetCircleRadius = videoCircleRadius * videoScale;
+            
+            console.log('🎬 Video scale:', videoScale.toFixed(3), 
+                       '| Target circle radius:', targetCircleRadius.toFixed(1));
+            
             // Create a timeline to ensure ALL animations complete before advancing to stage 2
             const manifestoTimeline = gsap.timeline({
                 onComplete: () => {
@@ -477,11 +494,11 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             });
             
             // Add all animations to timeline (they run in parallel with same duration)
-            // Position animation
+            // Position and radius animation - animate to center and target radius
             manifestoTimeline.to(circleManifesto, {
                 x: centerX,
                 y: centerY,
-                radius: circleManifestoRadius,
+                radius: targetCircleRadius,
                 duration: 0.5,
                 ease: "power2.inOut",
                 onUpdate: () => {
@@ -1771,9 +1788,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         // STAGE 2 TRANSITION: Circle Interaction → Cursor System
         // ===================================================================
         // - This stage only triggers AFTER circleManifesto click animation completes (0.5s)
-        // - At this point, circleManifesto is at center position with scale 1.0 and base radius
+        // - At this point, circleManifesto is at center position with scale 1.0 and target radius (matching video)
         // - Now show video and start playing
-        // - Scale circleManifesto from 1.0 to match the circle in the video (1.0s)
         // - Animate all other circles to scale 0 simultaneously (hide them, 1s duration)
         // - Activate custom cursor system
         // - Trigger Webflow interaction to show landing text
@@ -1781,26 +1797,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         if (stage === 2) {
             console.log('🎬 Transitioning to Stage 2: Cursor System');
             
-            // --- Calculate Circle Manifesto Target Scale ---
-            // Match the circle in the video (141px radius in 1512x982 video)
-            const videoWidth = 1512;
-            const videoHeight = 982;
-            const videoCircleRadius = 141;
-            
-            // Calculate video scale factor (cover mode = max scale to fill screen)
-            const videoScaleX = app.renderer.width / videoWidth;
-            const videoScaleY = app.renderer.height / videoHeight;
-            const videoScale = Math.max(videoScaleX, videoScaleY);
-            
-            // Calculate target scale for circleManifesto to match video circle
-            const targetCircleRadius = videoCircleRadius * videoScale;
-            const manifestoTargetScale = targetCircleRadius / circleManifestoRadius;
-            
-            console.log('🎬 Video scale:', videoScale.toFixed(3), 
-                       '| Video circle radius:', targetCircleRadius.toFixed(1),
-                       '| Manifesto target scale:', manifestoTargetScale.toFixed(3));
-            
             // --- Show and Play Video (starts immediately as circles begin shrinking) ---
+            // Note: circleManifesto is already at target radius from click animation
             
             console.log('🎬 Showing and playing video');
             video.show();
@@ -1808,13 +1806,16 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             
             // --- Animate Circle Interaction Elements ---
             
-            // Animate circleManifesto from scale 1.0 (from click animation) to match video circle size
-            // Note: Click animation completes before stage 2 triggers, so circle is at center with scale 1.0
+            // Animate manifesto circle out and remove it after animation completes
             gsap.to(circleManifesto.scale, {
-                x: manifestoTargetScale,
-                y: manifestoTargetScale,
+                x: 0,
+                y: 0,
                 duration: 1.0,
-                ease: "power2.inOut"
+                ease: "power2.inOut",
+                onComplete: () => {
+                    console.log('🎬 Removing circleManifesto from scene');
+                    container.removeChild(circleManifesto);
+                }
             });
             
             gsap.to(circleCursor.scale, {
