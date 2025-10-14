@@ -88,9 +88,18 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Track press state for each circle (to prevent hover during press)
     const circlePressStates = new Map<LinkCircle, boolean>();
     
-    // Shading pulse state for hovered circles
-    type ShadingPulseState = { graphic: PIXI.Graphics; cancelled: boolean; tween?: gsap.core.Tween };
+    // Shading pulse state for hovered circles (supports multiple pulses)
+    type Pulse = { graphic: PIXI.Graphics; tween?: gsap.core.Tween };
+    type ShadingPulseState = { cancelled: boolean; pulses: Pulse[] };
     const shadingPulseStates = new Map<LinkCircle, ShadingPulseState>();
+    
+    // Generalized pulse configuration
+    const pulseConfig = {
+        count: 2,                 // number of simultaneous pulses (evenly phase-shifted)
+        speedPxPerSec: 200,       // travel speed
+        fadeInEndT: 0.2,          // opacity ramp up end (0-1)
+        fadeOutStartT: 0.8        // opacity ramp down start (0-1)
+    };
     
     const startShadingPulse = (source: LinkCircle) => {
         let state = shadingPulseStates.get(source);
@@ -98,15 +107,14 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             state.cancelled = false;
             return;
         }
-        const graphic = createTaggedGraphics('shading');
-        graphic.alpha = 0;
-        container.addChild(graphic);
-        state = { graphic, cancelled: false };
+        state = { cancelled: false, pulses: [] };
         shadingPulseStates.set(source, state);
-        
-        const runOnce = () => {
+
+        // Helper to run one pulse instance (looping) with optional initial phase delay (fraction of duration)
+        const runOnce = (pulse: Pulse, phaseDelay: number) => {
             if (!state || state.cancelled) return;
-            // Start/end in container-local space using visual centers (body offsets)
+
+            // Positions in container-local space using visual centers (body offsets)
             const sourceVisX = source.x + source.body.x;
             const sourceVisY = source.y + source.body.y;
             const centerVisX = centerCircle.x + centerCircle.body.x;
@@ -121,54 +129,65 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             const startX = sourceVisX + dirX * source.radius;
             const startY = sourceVisY + dirY * source.radius;
 
-            const targetX = centerVisX;
-            const targetY = centerVisY;
+            // End at the circumference point of the center circle farthest from the source
+            const targetX = centerVisX - dirX * centerCircle.radius;
+            const targetY = centerVisY - dirY * centerCircle.radius;
             const dx = targetX - startX;
             const dy = targetY - startY;
             const dist = Math.sqrt(dx * dx + dy * dy) || 1;
-            
+
             // Redraw circle to current source radius
-            state!.graphic.clear();
-            state!.graphic.beginFill(0x000000);
-            state!.graphic.drawCircle(0, 0, source.radius);
-            state!.graphic.endFill();
-            state!.graphic.position.set(startX, startY);
-            state!.graphic.alpha = 0;
-            
+            pulse.graphic.clear();
+            pulse.graphic.beginFill(0x000000);
+            pulse.graphic.drawCircle(0, 0, source.radius);
+            pulse.graphic.endFill();
+            pulse.graphic.position.set(startX, startY);
+            pulse.graphic.alpha = 0;
+
             // Speed-based duration (px/sec)
-            const speedPxPerSec = 300;
-            const duration = dist / speedPxPerSec;
+            const duration = dist / pulseConfig.speedPxPerSec;
             const progress = { t: 0 };
-            state!.tween = gsap.to(progress, {
+            pulse.tween = gsap.to(progress, {
                 t: 1,
                 duration,
                 ease: 'linear',
+                delay: phaseDelay * duration,
                 onUpdate: () => {
                     const t = progress.t;
-                    state!.graphic.x = startX + dx * t;
-                    state!.graphic.y = startY + dy * t;
+                    pulse.graphic.x = startX + dx * t;
+                    pulse.graphic.y = startY + dy * t;
                     // Opacity profile: 0-20% fade in, 20-80% hold, 80-100% fade out
-                    if (t <= 0.4) state!.graphic.alpha = t / 0.4;
-                    else if (t >= 0.6) state!.graphic.alpha = (1 - t) / 0.4;
-                    else state!.graphic.alpha = 1;
+                    if (t <= pulseConfig.fadeInEndT) pulse.graphic.alpha = t / pulseConfig.fadeInEndT;
+                    else if (t >= pulseConfig.fadeOutStartT) pulse.graphic.alpha = (1 - t) / (1 - pulseConfig.fadeOutStartT);
+                    else pulse.graphic.alpha = 1;
                 },
                 onComplete: () => {
-                    if (state && !state.cancelled) {
-                        runOnce();
-                    }
+                    if (state && !state.cancelled) runOnce(pulse, 0);
                 }
             });
         };
-        runOnce();
+
+        // Create N phase-shifted pulses
+        for (let i = 0; i < pulseConfig.count; i++) {
+            const graphic = createTaggedGraphics('shading');
+            graphic.alpha = 0;
+            container.addChild(graphic);
+            const pulse: Pulse = { graphic };
+            state.pulses.push(pulse);
+            const phase = i / pulseConfig.count; // evenly spaced [0,1)
+            runOnce(pulse, phase);
+        }
     };
     
     const stopShadingPulse = (source: LinkCircle) => {
         const state = shadingPulseStates.get(source);
         if (!state) return;
         state.cancelled = true;
-        if (state.tween) state.tween.kill();
-        if (state.graphic.parent) state.graphic.parent.removeChild(state.graphic);
-        state.graphic.destroy();
+        for (const pulse of state.pulses) {
+            if (pulse.tween) pulse.tween.kill();
+            if (pulse.graphic.parent) pulse.graphic.parent.removeChild(pulse.graphic);
+            pulse.graphic.destroy();
+        }
         shadingPulseStates.delete(source);
     };
     
