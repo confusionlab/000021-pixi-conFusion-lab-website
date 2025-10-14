@@ -135,7 +135,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     };
     
     const circleCollaborateRadius = 40;
-    const circleCollaboratePositionPercent = { x: 0.85, y: 0.8 }; // To be edited
+    const circleCollaboratePositionPercent = { x: 0.8, y: 0.8 }; // To be edited
     const circleCollaboratePosition = { 
         x: circleCollaboratePositionPercent.x * app.renderer.width, 
         y: circleCollaboratePositionPercent.y * app.renderer.height 
