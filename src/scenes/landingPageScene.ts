@@ -863,19 +863,38 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     container.addChild(customShadingCircle);
     
     // Track current target for shading circle
+    const shadingHoverLerpSpeed = 0.2; // Lerp speed when hovering or transitioning (0-1, lower = slower/smoother)
     let shadingTarget: LinkCircle | null = null;
     let shadingCurrentRadius = circleCursorRadius * 2.0; // 2x cursor radius
+    let shadingLerpValue = { value: 1.0 }; // Use object for GSAP animation
     
     // Function to animate shading circle to a target circle
     const animateShadingToCircle = (targetCircle: LinkCircle) => {
         // Set target; per-frame lerp will handle smooth motion
         shadingTarget = targetCircle;
+        
+        // Kill any ongoing lerp animations
+        gsap.killTweensOf(shadingLerpValue);
+        
+        // Instantly set lerp to slow speed when entering hover
+        shadingLerpValue.value = shadingHoverLerpSpeed;
     };
     
     // Function to animate shading circle back to cursor
     const animateShadingToCursor = () => {
         // Clear target; per-frame lerp will handle smooth motion back to cursor
         shadingTarget = null;
+        
+        // Kill any ongoing lerp animations
+        gsap.killTweensOf(shadingLerpValue);
+        
+        // Stay at 0.05 for 0.5s, then ramp to 1.0 over 0.5s
+        gsap.to(shadingLerpValue, {
+            value: 1.0,
+            duration: 0.2,
+            delay: 0.2,
+            ease: "power2.out"
+        });
     };
     
     // Set initial position to cursor
@@ -1696,13 +1715,13 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             const targetY = (shadingTarget ? shadingTarget.y + shadingTarget.body.y : circleCursor.y + circleCursor.body.y);
             const targetRadius = shadingTarget ? shadingTarget.radius * 1.5 : circleCursorRadius * 2.0;
 
-            // Position smoothing - instant (1.0) when following cursor, slow (0.05) when transitioning to/from circles
-            const positionLerp = shadingTarget ? 0.05 : 1.0; // 0..1, higher = faster
+            // Position smoothing - use animated lerp value
+            const positionLerp = shadingLerpValue.value; // Animated by GSAP
             customShadingCircle.x += (targetX - customShadingCircle.x) * positionLerp;
             customShadingCircle.y += (targetY - customShadingCircle.y) * positionLerp;
 
-            // Radius smoothing - instant (1.0) when following cursor, slow (0.05) when transitioning to/from circles
-            const radiusLerp = shadingTarget ? 0.05 : 1.0;
+            // Radius smoothing - use same animated lerp value
+            const radiusLerp = shadingLerpValue.value;
             shadingCurrentRadius += (targetRadius - shadingCurrentRadius) * radiusLerp;
             
             // Redraw only if radius changed meaningfully
