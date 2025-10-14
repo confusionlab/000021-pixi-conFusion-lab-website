@@ -860,6 +860,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     instantCursorShading.drawCircle(0, 0, circleCursorRadius*2); // Same size as cursor
     instantCursorShading.endFill();
     instantCursorShading.alpha = 1.0; // 100% opacity
+    instantCursorShading.eventMode = 'none'; // Disable pointer events
     container.addChild(instantCursorShading);
     
     // Create custom shading circle that follows cursor normally, animates to hovered circles
@@ -868,6 +869,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     customShadingCircle.drawCircle(0, 0, circleCursorRadius * 2.0); // 2x cursor radius
     customShadingCircle.endFill();
     customShadingCircle.alpha = 0.6; 
+    customShadingCircle.eventMode = 'none'; // Disable pointer events
     container.addChild(customShadingCircle);
     
     // Track current target for shading circle
@@ -1729,13 +1731,13 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             const targetY = (shadingTarget ? shadingTarget.y + shadingTarget.body.y : circleCursor.y + circleCursor.body.y);
             const targetRadius = shadingTarget ? shadingTarget.radius * 1.5 : circleCursorRadius * 2.0;
 
-            // Position smoothing - use animated lerp value
-            const positionLerp = shadingLerpValue.value; // Animated by GSAP
+            // Position smoothing - use hover lerp when targeting a circle, otherwise use animated lerp value
+            const positionLerp = shadingTarget ? shadingHoverLerpSpeed : shadingLerpValue.value;
             customShadingCircle.x += (targetX - customShadingCircle.x) * positionLerp;
             customShadingCircle.y += (targetY - customShadingCircle.y) * positionLerp;
 
-            // Radius smoothing - use same animated lerp value
-            const radiusLerp = shadingLerpValue.value;
+            // Radius smoothing - use hover lerp when targeting a circle, otherwise use animated lerp value
+            const radiusLerp = shadingTarget ? shadingHoverLerpSpeed : shadingLerpValue.value;
             shadingCurrentRadius += (targetRadius - shadingCurrentRadius) * radiusLerp;
             
             // Redraw only if radius changed meaningfully
