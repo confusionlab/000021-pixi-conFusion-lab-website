@@ -111,14 +111,6 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Add the dynamic blur map container to the scene
     container.addChild(dynamicBlurMap.container);
     
-    // ===== CREATE LINK CIRCLES =====
-    // Center circle without physics (stationary at screen center)
-    const centerCircle = new LinkCircle(centerX, centerY, centerCircleRadius, 0xffffff, unlinkThreshold, 'Center');
-    centerCircle.eventMode = 'none'; // Disable pointer events on center circle so it doesn't block other circles
-    
-    // Add black shading to center circle
-    centerCircle.addShading(1.5, 0x000000); // 1.5x radius, black color
-    
     // ===== PROCEDURAL CIRCLE GENERATION =====
     // Generate N circles arranged in a ring pattern
     
@@ -153,6 +145,13 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         returnForce: 0.05,
         returnDamping: 0.9
     };
+    
+    // ===== CREATE LINK CIRCLES =====
+    // Center circle with physics (gently follows cursor)
+    const centerCircle = new LinkCircle(centerX, centerY, centerCircleRadius, 0xffffff, unlinkThreshold, 'Center', sharedPhysicsConfig);
+    
+    // Add black shading to center circle
+    centerCircle.addShading(1.5, 0x000000); // 1.5x radius, black color
     
     // Generate circles
     for (let i = 0; i < numberOfCircles; i++) {
@@ -258,6 +257,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     proceduralCircles.forEach(({ circle, originalRadius }, index) => {
         addHoverGrowth(circle, originalRadius, index === 0); // First circle is main circle
     });
+    
+    // Add hover growth to center circle
+    addHoverGrowth(centerCircle, centerCircleRadius, false);
     
     // Track if overlays should be active (for dashed circles and corner text)
     let overlaysActive = true;
@@ -520,6 +522,10 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         circleOverlays.set(circle, overlay);
     });
     
+    // Create overlay for center circle
+    const centerCircleOverlay = createCircleOverlay(centerCircle, centerCircleRadius, '<i>fig.center</i>\n<b>Center Circle</b>');
+    circleOverlays.set(centerCircle, centerCircleOverlay);
+    
     // Animate corner text fade-in with 2.5s delay and 3s duration (starts early, before circles finish)
     circleOverlays.forEach((overlay) => {
         gsap.to(overlay.cornerTextElement, {
@@ -536,6 +542,10 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         circleHoverStates.set(circle, false);
         circlePressStates.set(circle, false);
     });
+    
+    // Initialize hover state for center circle (no floating for center circle)
+    circleHoverStates.set(centerCircle, false);
+    circlePressStates.set(centerCircle, false);
     
     
     
@@ -575,10 +585,15 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         
         // Update physics for all circles with physics config
         if (mouse.x !== undefined && mouse.y !== undefined) {
+            // Update physics for procedural circles
             proceduralCircles.forEach(({ circle }) => {
                 const isHovered = circleHoverStates.get(circle) || false;
                 circle.updatePhysics(mouse.x, mouse.y, { skipReturnToAnchor: isHovered });
             });
+            
+            // Update physics for center circle
+            const centerCircleHovered = circleHoverStates.get(centerCircle) || false;
+            centerCircle.updatePhysics(mouse.x, mouse.y, { skipReturnToAnchor: centerCircleHovered });
         }
         
         // Apply floating animation to all circles
