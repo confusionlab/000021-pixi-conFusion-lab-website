@@ -857,14 +857,14 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Create custom shading circle that follows cursor normally, animates to hovered circles
     const customShadingCircle = createTaggedGraphics('shading');
     customShadingCircle.beginFill(0x1e2321); // rgba(30, 35, 33)
-    customShadingCircle.drawCircle(0, 0, circleCursorRadius * 1.5); // 1.5x cursor radius
+    customShadingCircle.drawCircle(0, 0, circleCursorRadius * 2.0); // 2x cursor radius
     customShadingCircle.endFill();
     customShadingCircle.alpha = 0.8; // 80% opacity
     container.addChild(customShadingCircle);
     
     // Track current target for shading circle
     let shadingTarget: LinkCircle | null = null;
-    let shadingCurrentRadius = circleCursorRadius * 1.5;
+    let shadingCurrentRadius = circleCursorRadius * 2.0; // 2x cursor radius
     
     // Function to animate shading circle to a target circle
     const animateShadingToCircle = (targetCircle: LinkCircle) => {
@@ -1694,7 +1694,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             // Smoothly move custom shading circle toward target (hovered circle or cursor) with per-frame lerp
             const targetX = (shadingTarget ? shadingTarget.x + shadingTarget.body.x : circleCursor.x + circleCursor.body.x);
             const targetY = (shadingTarget ? shadingTarget.y + shadingTarget.body.y : circleCursor.y + circleCursor.body.y);
-            const targetRadius = (shadingTarget ? shadingTarget.radius : cursorCircleRadius) * 1.5;
+            const targetRadius = shadingTarget ? shadingTarget.radius * 1.5 : circleCursorRadius * 2.0;
 
             // Position smoothing
             const positionLerp = 0.2; // 0..1, higher = faster
