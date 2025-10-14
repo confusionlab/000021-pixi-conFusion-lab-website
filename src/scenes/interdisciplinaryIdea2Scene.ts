@@ -10,92 +10,25 @@ import * as PIXI from 'pixi.js';
 import { initSliderControls } from '../dev/sliderControls';
 import { createDynamicBlurMap, type DynamicBlurMapInstance } from '../pixiGraphicComponents/dynamicBlurMap';
 import { LinkCircle, updateLinks, lineLinkCircles, type LinkCirclePhysicsConfig } from '../pixiGraphicComponents/linkCircle';
-import { createText, type TextUtilityInstance } from '../pixiGraphicComponents/textUtility';
-import { createVideoSprite, type VideoSpriteInstance } from '../pixiGraphicComponents/videoSprite';
 import { queueOverlayUpdate } from '../pipeline/htmlOverlayManager';
 import { gsap } from 'gsap';
 
 declare const __DEV__: boolean;
 
 /**
- * ===== landing page scene - ANIMATION STAGES OVERVIEW =====
+ * ===== Interdisciplinary Idea 2 Scene =====
  * 
- * This scene progresses through multiple animation stages:
- * 
- * STAGE 0 (Initial State):
- * - N procedural circles grow from scale 0 to 1 with 0.3s stagger (duration: 3s, power2.inOut easing)
- *   - Default: 10 circles (configurable via numberOfCircles parameter)
- *   - Each circle delayed by index * 0.3s
- *   - Last circle marks initialAnimationComplete when done
- * - CircleCursor starts at scale 0 and animates in (0.6s) on first mouse movement detection
- * - During entrance animation: NO hover, NO linking, NO dashed circles (disabled until initialAnimationComplete)
- * - CircleCursor follows cursor (no physics, no floating, has black shading 1.5x radius, can link to multiple circles)
- * - Additional circles with physics: all procedural circles have physics, floating, hover growth, and dashed overlays
- * - All circles with physics follow cursor when linked with momentum (shared physics config)
- * - All circles with physics have gentle floating animation (liquid-like drift within floatingConfig.radius)
- * - Floating uses random-walk with spring physics for organic motion, each circle picks new random targets
- * - Targets change every 2-4 seconds, smooth spring physics prevents jerky motion
- * - All 5 circles with physics grow on hover to circleGrowthRadius (80px, 0.3s grow, 1.2s shrink) - ONLY after initialAnimationComplete
- * - When hovered: anchor relocates to current position, all velocities reset to zero
- * - While hovered: floating paused, return-to-anchor disabled, pulling physics still works
- * - On hover out: floating state syncs to current position before resuming (prevents snap)
- * 
- * STAGE 1 (Circle Interaction Phase):
- * - REQUIRES: initialAnimationComplete = true (after all circles finish entrance animation)
- * - All procedural circles have dashed circle overlays and corner text "(click)"
- * - Dashed circles always track current circle radius + constant offset (20px)
- * - Dashed circles animate in/out when cursor enters/exits each circle's radius (dash pattern changes only)
- * - Corner text fades in/out with dashed circle animation
- * - All dashed circles and corner text share same configuration (dashedCircleConfig)
- * - All circles can link/connect with each other
- * - CircleCursor can link to multiple circles simultaneously
- * - Circles with physics get pulled toward cursor when linked, return to anchor when not linked
- * - Floating animation continues (gentle liquid-like drift around anchor position)
- * - When hovered: anchor updates to current position, physics/floating velocity reset to zero
- * - While hovered: floating paused, return-to-anchor disabled, but pulling physics still works
- * - On hover out: floating state syncs to current position, then resumes (no snap/glitch)
- * - Hover growth works for all procedural circles (guarded by initialAnimationComplete)
- * - Linking works for all circles (guarded by initialAnimationComplete)
- * - Click on main circle (first procedural circle):
- *   - Disables all overlays (dashed circles and corner text fade out)
- *   - Animates main circle to center and target radius to match video (0.5s, power2.inOut)
- *   - All other circles immediately start animating to scale 0 (1.0s duration)
- *   - After main circle animation completes, advances to Stage 2
- * 
- * STAGE 2 (Cursor System Phase):
- * - Main circle animation completes (position to center, scale to 1.0, radius to match video circle - 0.5s total)
- * - Stage 2 triggers ONLY after main circle click animation completes
- * - Video shows and starts playing
- * - Main circle is already at target size (141px radius in 1512x982 video, scaled to screen)
- * - Main circle animates to scale 0 and is removed from scene (1.0s duration)
- * - Other circles already animating out (started on click)
- * - Custom cursor system activates with physics
- * - Webflow interaction triggered to show landing text
- * - Paragraphs become visible and start animating after 11s delay
+ * A simple circle linking scene with:
+ * - Procedural circles arranged in a ring pattern around a center circle
+ * - All circles are linked to the center circle
+ * - Circles have physics, floating animation, and hover growth
+ * - Dashed circle overlays with corner text labels
  * 
  * ================================================
  */
 function createScene(app: PIXI.Application, inputManager: InputManagerContext, engine: Engine): SceneContainer {
-    console.log('🎬 Creating landing page scene with renderer size:', app.renderer.width, 'x', app.renderer.height);
-    const container = createTaggedContainer('landing-page-scene');
-    
-    // ===== PREFETCH NAVIGATION LINKS =====
-    // Prefetch pages that users might navigate to for faster load times
-    const prefetchUrls = [
-        'https://www.confusionlab.com/projects',
-        'https://www.confusionlab.com/experiments',
-        'https://www.confusionlab.com/jounrals',
-        'https://www.confusionlab.com/collaborate'
-    ];
-    
-    prefetchUrls.forEach(url => {
-        const link = document.createElement('link');
-        link.rel = 'prefetch';
-        link.href = url;
-        link.as = 'document';
-        document.head.appendChild(link);
-    });
-    console.log('🔗 Prefetching navigation links:', prefetchUrls);
+    console.log('🎬 Creating interdisciplinary idea 2 scene with renderer size:', app.renderer.width, 'x', app.renderer.height);
+    const container = createTaggedContainer('interdisciplinary-idea-2-scene');
     
     // Get renderer center for positioning
     const centerX = app.renderer.width / 2;
@@ -107,8 +40,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Procedural circle generation parameters
     const numberOfCircles = 6; // Default number of circles to generate
     const circleRadius = 30; // Base radius for all circles
-    const circleCursorRadius = 25; // radius for cursor circle
-    const circleCursorPosition = { x: centerX + 500, y: centerY }; // initial position for cursor circle
+    const centerCircleRadius = 25; // radius for center circle
     const ringRadius = 300; // Radius of the ring to arrange circles on
     
     const width = 6; // waist width
@@ -156,42 +88,11 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Track press state for each circle (to prevent hover during press)
     const circlePressStates = new Map<LinkCircle, boolean>();
     
-    // CircleManifesto activation parameters
-    let circleManifestoActivated = false; // Track if circleManifesto has been activated
-    let circleManifestoSpawned = false; // Track if circleManifesto has been spawned (after 2-second delay)
+    // Scene state tracking
+    let circleManifestoActivated = false; // Track if scene has been activated
+    let circleManifestoSpawned = false; // Track if circles have been spawned
     let initialAnimationComplete = false; // Track if initial entrance animation is complete
-    let cursorCircleAnimated = false; // Track if cursor circle has been animated in
-    let cursorCircleDelayPassed = false; // Track if the 2.5s delay for cursor circle has passed
-    
-    // ===== VIDEO SETUP =====
-    // Create video sprite using the reusable component (hidden until stage 2)
-    const video = createVideoSprite({
-        videoPath: 'video/animation.mp4',
-        x: centerX,
-        y: centerY,
-        fitWidth: app.renderer.width,
-        fitHeight: app.renderer.height,
-        fitMode: 'cover', // Fill entire area (vs 'contain' which fits within bounds)
-        scale: 1,
-        centerAnchor: true,
-        loop: true,
-        muted: true,
-        autoplay: false, // Don't autoplay - will be started at stage 2
-        tag: 'main', // Flows through rtMainPixi -> pipeline
-        onLoaded: (videoEl) => {
-            console.log('🎥 Video ready:', videoEl.videoWidth, 'x', videoEl.videoHeight);
-            // Explicitly pause the video after it loads
-            video.pause();
-        },
-        onError: (error) => {
-            console.error('🎥 Video failed to load:', error);
-        }
-    });
-    
-    // Ensure video is paused and hidden initially
-    video.pause(); // Paused until stage 2
-    video.hide(); // Hidden until stage 2
-    container.addChild(video.sprite);
+    let centerCircleAnimated = false; // Track if center circle has been animated in
     
     // ===== CREATE DYNAMIC BLUR MAP =====
     const dynamicBlurMap: DynamicBlurMapInstance = createDynamicBlurMap({
@@ -211,12 +112,12 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     container.addChild(dynamicBlurMap.container);
     
     // ===== CREATE LINK CIRCLES =====
-    // CircleCursor without physics (follows mouse directly)
-    const circleCursor = new LinkCircle(circleCursorPosition.x, circleCursorPosition.y, circleCursorRadius, 0xffffff, unlinkThreshold, 'Cursor');
-    circleCursor.eventMode = 'none'; // Disable pointer events on cursor circle so it doesn't block other circles
+    // Center circle without physics (stationary at screen center)
+    const centerCircle = new LinkCircle(centerX, centerY, centerCircleRadius, 0xffffff, unlinkThreshold, 'Center');
+    centerCircle.eventMode = 'none'; // Disable pointer events on center circle so it doesn't block other circles
     
-    // Add black shading to circleCursor
-    circleCursor.addShading(1.5, 0x000000); // 1.5x radius, black color
+    // Add black shading to center circle
+    centerCircle.addShading(1.5, 0x000000); // 1.5x radius, black color
     
     // ===== PROCEDURAL CIRCLE GENERATION =====
     // Generate N circles arranged in a ring pattern
@@ -298,9 +199,6 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             // Don't allow hover during press
             if (circlePressStates.get(circle)) return;
             
-            // Don't allow hover for main circle when it's animating to center
-            if (isMainCircle && manifestoAnimatingToCenter) return;
-            
             // Mark as hovered first (stops physics from running this frame)
             circleHoverStates.set(circle, true);
             
@@ -361,458 +259,20 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         addHoverGrowth(circle, originalRadius, index === 0); // First circle is main circle
     });
     
-    // Track if manifesto is animating to center
-    let manifestoAnimatingToCenter = false;
-    
-    // Track if any circle is animating out
-    let circlesAnimatingOut = false;
-    
     // Track if overlays should be active (for dashed circles and corner text)
     let overlaysActive = true;
     
-    // Reusable function to disable overlays (dashed circles and corner text)
-    const disableOverlays = () => {
-        overlaysActive = false;
-        
-        // Animate all circle overlays to "out" state
-        circleOverlays.forEach((overlay) => {
-            if (overlay.wasInsideRadius) {
-                gsap.to(overlay.dashState, {
-                    dashLength: dashedCircleConfig.dashLengthOut,
-                    gapLength: dashedCircleConfig.gapLengthOut,
-                    duration: dashedCircleConfig.animationDuration,
-                    ease: "power2.in",
-                    onUpdate: overlay.updateFn
-                });
-                overlay.wasInsideRadius = false;
-            }
-            
-            // Fade out corner text
-            overlay.cornerTextElement.style.opacity = '0';
-        });
-    };
     
-    // Add click handler to main circle (in addition to hover)
-    let manifestoPressState = {
-        isPressed: false,
-        originalScaleX: 1,
-        originalScaleY: 1,
-        pressRadius: 0
-    };
+    // Set initial scale to 0 for center circle (procedural circles already set in generation)
+    centerCircle.scale.set(0, 0);
     
-    mainCircle.circle.on('pointerdown', (event: PIXI.FederatedPointerEvent) => {
-        // Only allow click after initial entrance animation is complete
-        if (!initialAnimationComplete) {
-            console.log('🎬 Circle Manifesto click ignored - initial animation still in progress');
-            return;
-        }
-        
-        // Prevent multiple clicks while animating
-        if (manifestoAnimatingToCenter || circlesAnimatingOut) {
-            console.log('🎬 Circle Manifesto click ignored - already animating');
-            return;
-        }
-        
-        // Stop propagation so the click doesn't bubble up
-        event.stopPropagation();
-        
-        // Mark circle as being pressed (prevents hover)
-        circlePressStates.set(mainCircle.circle, true);
-        
-        // Store current state
-        manifestoPressState.isPressed = true;
-        manifestoPressState.originalScaleX = mainCircle.circle.scale.x;
-        manifestoPressState.originalScaleY = mainCircle.circle.scale.y;
-        manifestoPressState.pressRadius = mainCircle.circle.radius;
-        
-        // Ensure no conflicting scale tweens
-        gsap.killTweensOf(mainCircle.circle.scale);
-        // Scale down to 90% (10% smaller)
-        gsap.to(mainCircle.circle.scale, {
-            x: manifestoPressState.originalScaleX * 0.9,
-            y: manifestoPressState.originalScaleY * 0.9,
-            duration: 0.1,
-            ease: "power2.out"
-        });
-    });
-    
-    mainCircle.circle.on('pointerup', (event: PIXI.FederatedPointerEvent) => {
-        if (!manifestoPressState.isPressed) return;
-        
-        // Convert pointer to container-local coordinates
-        const local = container.toLocal(new PIXI.Point(event.global.x, event.global.y));
-        const circleDx = local.x - mainCircle.circle.x;
-        const circleDy = local.y - mainCircle.circle.y;
-        const circleDistance = Math.sqrt(circleDx * circleDx + circleDy * circleDy);
-        
-        manifestoPressState.isPressed = false;
-        circlePressStates.set(mainCircle.circle, false);
-        
-        if (circleDistance <= manifestoPressState.pressRadius) {
-            // Valid click - start animation to center
-            manifestoAnimatingToCenter = true;
-            console.log('🎬 Main Circle clicked - animating to center from:', 
-                       `x=${mainCircle.circle.x.toFixed(1)}, y=${mainCircle.circle.y.toFixed(1)}, scale=${mainCircle.circle.scale.x.toFixed(2)}`);
-            
-            // Stop propagation
-            event.stopPropagation();
-            
-            // Disable overlays (dashed circles and corner text)
-            disableOverlays();
-            
-            // Disable hover and floating for this circle
-            circleHoverStates.set(mainCircle.circle, false);
-            
-            // Lock anchor at current position (prevents physics from moving it)
-            mainCircle.circle.setAnchor(mainCircle.circle.x, mainCircle.circle.y, true);
-            
-            // Reset floating state to prevent drift
-            const floatingState = floatingStates.get(mainCircle.circle);
-            if (floatingState) {
-                floatingState.currentX = 0;
-                floatingState.currentY = 0;
-                floatingState.velocityX = 0;
-                floatingState.velocityY = 0;
-            }
-            
-            // Kill all existing animations (position, scale, radius)
-            gsap.killTweensOf(mainCircle.circle);
-            gsap.killTweensOf(mainCircle.circle.scale);
-            
-            // Calculate center position
-            const centerX = app.renderer.width / 2;
-            const centerY = app.renderer.height / 2;
-            
-            // --- Calculate Circle Manifesto Target Scale ---
-            // Match the circle in the video (141px radius in 1512x982 video)
-            const videoWidth = 1512;
-            const videoHeight = 982;
-            const videoCircleRadius = 141;
-            
-            // Calculate video scale factor (cover mode = max scale to fill screen)
-            const videoScaleX = app.renderer.width / videoWidth;
-            const videoScaleY = app.renderer.height / videoHeight;
-            const videoScale = Math.max(videoScaleX, videoScaleY);
-            
-            // Calculate target radius for circleManifesto to match video circle
-            const targetCircleRadius = videoCircleRadius * videoScale;
-            
-            console.log('🎬 Video scale:', videoScale.toFixed(3), 
-                       '| Target circle radius:', targetCircleRadius.toFixed(1));
-            
-            // Animate all other circles out immediately (start right away)
-            console.log('🎬 Animating other circles to scale 0');
-            gsap.to(circleCursor.scale, {
-                x: 0,
-                y: 0,
-                duration: 1.0,
-                ease: "power2.inOut"
-            });
-            
-            // Animate all procedural circles except main circle to scale 0
-            proceduralCircles.forEach(({ circle }, index) => {
-                if (index !== 0) { // Skip main circle (index 0)
-                    gsap.to(circle.scale, {
-                        x: 0,
-                        y: 0,
-                        duration: 1.0,
-                        ease: "power2.inOut"
-                    });
-                }
-            });
-            
-            // Create a timeline to ensure ALL animations complete before advancing to stage 2
-            const manifestoTimeline = gsap.timeline({
-                onComplete: () => {
-                    console.log('🎬 Circle Manifesto animation complete - advancing to stage 2');
-                    // Only advance to stage 2 after ALL animations are complete
-                    engine.setAnimationStage(engine.getAnimationStage() + 1);
-                }
-            });
-            
-            // Add all animations to timeline (they run in parallel with same duration)
-            // Position and radius animation - animate to center and target radius
-            manifestoTimeline.to(mainCircle.circle, {
-                x: centerX,
-                y: centerY,
-                radius: targetCircleRadius,
-                duration: 0.5,
-                ease: "power2.inOut",
-                onUpdate: () => {
-                    mainCircle.circle.setRadius(mainCircle.circle.radius);
-                }
-            }, 0); // Start at time 0
-            
-            // Scale animation (back to 1.0, removing any hover growth)
-            manifestoTimeline.to(mainCircle.circle.scale, {
-                x: 1,
-                y: 1,
-                duration: 0.5,
-                ease: "power2.inOut"
-            }, 0); // Start at time 0 (parallel with position)
-            
-        } else {
-            // Outside radius - just restore scale
-            gsap.killTweensOf(mainCircle.circle.scale);
-            gsap.to(mainCircle.circle.scale, {
-                x: manifestoPressState.originalScaleX,
-                y: manifestoPressState.originalScaleY,
-                duration: 0.1,
-                ease: "power2.out"
-            });
-        }
-    });
-
-    // Cancel press if pointer released outside or leaves the circle
-    mainCircle.circle.on('pointerupoutside', () => {
-        if (!manifestoPressState.isPressed) return;
-        manifestoPressState.isPressed = false;
-        circlePressStates.set(mainCircle.circle, false);
-        gsap.killTweensOf(mainCircle.circle.scale);
-        gsap.to(mainCircle.circle.scale, {
-            x: manifestoPressState.originalScaleX,
-            y: manifestoPressState.originalScaleY,
-            duration: 0.1,
-            ease: "power2.out"
-        });
-    });
-    mainCircle.circle.on('pointerout', () => {
-        if (!manifestoPressState.isPressed) return;
-        manifestoPressState.isPressed = false;
-        circlePressStates.set(mainCircle.circle, false);
-        gsap.killTweensOf(mainCircle.circle.scale);
-        gsap.to(mainCircle.circle.scale, {
-            x: manifestoPressState.originalScaleX,
-            y: manifestoPressState.originalScaleY,
-            duration: 0.1,
-            ease: "power2.out"
-        });
-    });
-    
-    mainCircle.circle.on('pointermove', (event: PIXI.FederatedPointerEvent) => {
-        if (!manifestoPressState.isPressed) return;
-        
-        // Check if pointer moved outside the circle's current radius (use container-local coords)
-        const local = container.toLocal(new PIXI.Point(event.global.x, event.global.y));
-        const dx = local.x - mainCircle.circle.x;
-        const dy = local.y - mainCircle.circle.y;
-        const distance = Math.sqrt(dx * dx + dy * dy);
-        
-        // Use current circle radius, not the press radius
-        if (distance > mainCircle.circle.radius) {
-            // Moved outside - restore scale and cancel press
-            manifestoPressState.isPressed = false;
-            circlePressStates.set(mainCircle.circle, false);
-            gsap.to(mainCircle.circle.scale, {
-                x: manifestoPressState.originalScaleX,
-                y: manifestoPressState.originalScaleY,
-                duration: 0.1,
-                ease: "power2.out"
-            });
-        }
-    });
-    
-    // Helper function to animate all circles out (without advancing to stage 2)
-    const animateAllCirclesOut = (navigateToUrl?: string) => {
-        console.log('🎬 Animating all circles to scale 0');
-        
-        // Disable overlays (dashed circles and corner text)
-        disableOverlays();
-        
-        // Animate cursor circle out
-        gsap.to(circleCursor.scale, {
-            x: 0,
-            y: 0,
-            duration: 1.0,
-            ease: "power2.inOut"
-        });
-        
-        // Animate all procedural circles out
-        proceduralCircles.forEach(({ circle }, index) => {
-            const isLast = index === proceduralCircles.length - 1;
-            gsap.to(circle.scale, {
-                x: 0,
-                y: 0,
-                duration: 1.0,
-                ease: "power2.inOut",
-                onComplete: isLast ? () => {
-                    // Navigate to URL after animation completes (if provided)
-                    if (navigateToUrl) {
-                        try {
-                            // Hide Pixi canvas before navigating
-                            const pixiCanvas = app.view as HTMLCanvasElement | undefined;
-                            if (pixiCanvas && pixiCanvas.style) {
-                                pixiCanvas.style.display = 'none';
-                            }
-                        } catch (e) {
-                            console.warn('⚠️ Failed to hide Pixi canvas before navigation', e);
-                        }
-                        console.log('🎬 Navigating to:', navigateToUrl);
-                        window.location.href = navigateToUrl;
-                    }
-                } : undefined
-            });
-        });
-    };
-    
-    // Helper function to add click handler to non-manifesto circles
-    const addNonManifestoClickHandler = (circle: LinkCircle, circleName: string, navigateToUrl: string) => {
-        const pressState = {
-            isPressed: false,
-            originalScaleX: 1,
-            originalScaleY: 1,
-            pressRadius: 0
-        };
-        
-        circle.on('pointerdown', (event: PIXI.FederatedPointerEvent) => {
-            // Only allow click after initial entrance animation is complete
-            if (!initialAnimationComplete) {
-                console.log(`🎬 ${circleName} click ignored - initial animation still in progress`);
-                return;
-            }
-            
-            // Prevent multiple clicks while animating
-            if (manifestoAnimatingToCenter || circlesAnimatingOut) {
-                console.log(`🎬 ${circleName} click ignored - already animating`);
-                return;
-            }
-            
-            // Stop propagation so the click doesn't bubble up
-            event.stopPropagation();
-            
-            // Mark circle as being pressed (prevents hover)
-            circlePressStates.set(circle, true);
-            
-            // Store current state
-            pressState.isPressed = true;
-            pressState.originalScaleX = circle.scale.x;
-            pressState.originalScaleY = circle.scale.y;
-            pressState.pressRadius = circle.radius;
-            
-            // Ensure no conflicting scale tweens
-            gsap.killTweensOf(circle.scale);
-            // Scale down to 90% (10% smaller)
-            gsap.to(circle.scale, {
-                x: pressState.originalScaleX * 0.9,
-                y: pressState.originalScaleY * 0.9,
-                duration: 0.1,
-                ease: "power2.out"
-            });
-        });
-        
-        circle.on('pointerup', (event: PIXI.FederatedPointerEvent) => {
-            if (!pressState.isPressed) return;
-            
-            // Convert to container-local coordinates
-            const local = container.toLocal(new PIXI.Point(event.global.x, event.global.y));
-            const dx = local.x - circle.x;
-            const dy = local.y - circle.y;
-            const distance = Math.sqrt(dx * dx + dy * dy);
-            
-            pressState.isPressed = false;
-            circlePressStates.set(circle, false);
-            
-            if (distance <= pressState.pressRadius) {
-                // Valid click - execute action
-                circlesAnimatingOut = true;
-                console.log(`🎬 ${circleName} clicked - animating all circles out`);
-                
-                // Stop propagation
-                event.stopPropagation();
-                
-                // Restore scale first
-                gsap.killTweensOf(circle.scale);
-                gsap.to(circle.scale, {
-                    x: pressState.originalScaleX,
-                    y: pressState.originalScaleY,
-                    duration: 0.1,
-                    ease: "power2.out"
-                });
-                
-                // Animate all circles to scale 0 (without advancing to stage 2)
-                animateAllCirclesOut(navigateToUrl);
-            } else {
-                // Outside radius - just restore scale
-                gsap.killTweensOf(circle.scale);
-                gsap.to(circle.scale, {
-                    x: pressState.originalScaleX,
-                    y: pressState.originalScaleY,
-                    duration: 0.1,
-                    ease: "power2.out"
-                });
-            }
-        });
-        
-        circle.on('pointermove', (event: PIXI.FederatedPointerEvent) => {
-            if (!pressState.isPressed) return;
-            
-            // Check if pointer moved outside the circle's current radius (use container-local coords)
-            const local = container.toLocal(new PIXI.Point(event.global.x, event.global.y));
-            const dx = local.x - circle.x;
-            const dy = local.y - circle.y;
-            const distance = Math.sqrt(dx * dx + dy * dy);
-            
-            // Use current circle radius, not the press radius
-            if (distance > circle.radius) {
-                // Moved outside - restore scale and cancel press
-                pressState.isPressed = false;
-                circlePressStates.set(circle, false);
-                gsap.killTweensOf(circle.scale);
-                gsap.to(circle.scale, {
-                    x: pressState.originalScaleX,
-                    y: pressState.originalScaleY,
-                    duration: 0.1,
-                    ease: "power2.out"
-                });
-            }
-        });
-
-        // Also handle leaving or releasing outside
-        circle.on('pointerupoutside', () => {
-            if (!pressState.isPressed) return;
-            pressState.isPressed = false;
-            circlePressStates.set(circle, false);
-            gsap.killTweensOf(circle.scale);
-            gsap.to(circle.scale, {
-                x: pressState.originalScaleX,
-                y: pressState.originalScaleY,
-                duration: 0.1,
-                ease: "power2.out"
-            });
-        });
-        circle.on('pointerout', () => {
-            if (!pressState.isPressed) return;
-            pressState.isPressed = false;
-            circlePressStates.set(circle, false);
-            gsap.killTweensOf(circle.scale);
-            gsap.to(circle.scale, {
-                x: pressState.originalScaleX,
-                y: pressState.originalScaleY,
-                duration: 0.1,
-                ease: "power2.out"
-            });
-        });
-    };
-    
-    // Add click handlers to all non-main circles (optional - for navigation)
-    // For this test, we'll just skip adding navigation click handlers
-    // If needed, you can add them like:
-    // proceduralCircles.forEach(({ circle }, index) => {
-    //     if (index !== 0) {
-    //         addNonManifestoClickHandler(circle, `Circle ${index}`, `https://example.com/page${index}`);
-    //     }
-    // });
-    
-    // Set initial scale to 0 for cursor circle (procedural circles already set in generation)
-    circleCursor.scale.set(0, 0);
-    
-    // Add cursor circle to container (procedural circles already added)
-    container.addChild(circleCursor);
+    // Add center circle to container (procedural circles already added)
+    container.addChild(centerCircle);
     
     // ===== CIRCLE ENTRANCE ANIMATIONS =====
-    // Animate 5 circles to scale 1 (grow from center) with 0.3s stagger
-    // CircleCursor animates in separately on first mouse movement
-    // Total animation sequence: 1.5s of staggers + 3s duration = completes at 4.5s
+    // Animate circles to scale 1 (grow from center) with 0.3s stagger
+    // Center circle animates in with the procedural circles
+    // Total animation sequence: stagger delays + 3s duration
     
     let circlesAnimationStarted = false;
     const startCirclesAnimation = () => {
@@ -825,6 +285,19 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         // Animate all procedural circles with stagger
         const staggerDelay = 0.3;
         const animationDuration = 3.0;
+        
+        // Animate center circle (starts at the beginning)
+        gsap.to(centerCircle.scale, {
+            x: 1,
+            y: 1,
+            duration: animationDuration,
+            ease: "power2.inOut",
+            delay: 0.3,
+            onComplete: () => {
+                centerCircleAnimated = true;
+                console.log('🎬 Center circle animation complete');
+            }
+        });
         
         proceduralCircles.forEach(({ circle }, index) => {
             const isLast = index === proceduralCircles.length - 1;
@@ -840,8 +313,6 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                     console.log('🎬 All circle entrance animations complete');
                     
                     // Check if cursor is already inside any circles and trigger hover manually
-                    // Only do this AFTER real pointer movement (avoid default center hover)
-                    if (cursorCircleAnimated) {
                         const mouse = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
                         if (mouse.x !== undefined && mouse.y !== undefined) {
                             proceduralCircles.forEach(({ circle, originalRadius }) => {
@@ -878,7 +349,6 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                                     });
                                 }
                             });
-                        }
                     }
                 } : undefined
             });
@@ -1060,12 +530,6 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         });
     });
     
-    // Set cursor circle delay flag after 3s (same as text fade-in)
-    setTimeout(() => {
-        cursorCircleDelayPassed = true;
-        console.log('🎬 Cursor circle delay passed - waiting for mouse movement');
-    }, 3000);
-    
     // Initialize floating states, hover states, and press states for all procedural circles
     proceduralCircles.forEach(({ circle }) => {
         floatingStates.set(circle, createFloatingState());
@@ -1073,503 +537,30 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         circlePressStates.set(circle, false);
     });
     
-    // ===== CREATE PARAGRAPH IMAGES (HTML-BASED) =====
-    // Load and display paragraph images with random positioning animation
-    const paragraphImagePaths = [
-        'paragraphs/paragraph-1.png',
-        'paragraphs/paragraph-2.png',
-        'paragraphs/paragraph-3.png',
-        'paragraphs/paragraph-4.png',
-        'paragraphs/paragraph-5.png',
-        'paragraphs/paragraph-6.png'
-    ];
     
-    // Configuration for paragraph animations
-    const paragraphConfig = {
-        changeIntervalSeconds: 1.0, // Base interval for position changes
-        randomTimingVariation: 0.5, // Random variation in seconds (±0.3s means each paragraph changes at slightly different times)
-        padding: -100, // Keep paragraphs this many pixels away from screen edges (in Pixi space)
-        scale: 0.7, // Scale multiplier for paragraph images
-        clusterStrength: 0.3, // 0-1: Probability of clustering near another paragraph (0 = fully random, 1 = always cluster)
-        clusterRadius: 100, // Maximum distance from target paragraph when clustering (in Pixi space)
-        edgeSnapStrength: 0.7, // 0-1: Probability of positioning near screen edges (0 = no edge bias, 1 = always near edges)
-        edgeSnapMargin: 100 // Distance from edge to consider as "near edge" (in Pixi space)
-    };
-    
-    // Interface for paragraph data (position in Pixi space, HTML element, dimensions)
-    interface ParagraphData {
-        element: HTMLImageElement;
-        pixiX: number;
-        pixiY: number;
-        pixiWidth: number;
-        pixiHeight: number;
-        loaded: boolean;
-    }
-    
-    // Array to store paragraph data
-    const paragraphElements: ParagraphData[] = [];
-    
-    // Helper function to sample pixel color from composite texture and determine if background is dark
-    const isBackgroundDark = (pixiX: number, pixiY: number): boolean => {
-        const compositeTexture = engine.getCompositeTexture();
-        if (!compositeTexture) return true; // Default to dark if no texture yet
-        
-        // Get the renderer to extract pixels
-        const pixels = app.renderer.extract.pixels(compositeTexture);
-        
-        // Calculate pixel index (texture coordinates to pixel array index)
-        const width = compositeTexture.width;
-        const height = compositeTexture.height;
-        
-        // Clamp coordinates to texture bounds (samples closest edge if outside)
-        // This ensures paragraphs outside the render area still get proper color
-        const px = Math.floor(Math.max(0, Math.min(width - 1, pixiX)));
-        const py = Math.floor(Math.max(0, Math.min(height - 1, pixiY)));
-        
-        // Get RGBA values (pixels is Uint8Array with RGBA data)
-        const index = (py * width + px) * 4;
-        const r = pixels[index] / 255;
-        const g = pixels[index + 1] / 255;
-        const b = pixels[index + 2] / 255;
-        
-        // Calculate relative luminance (perceptual brightness)
-        // Using sRGB formula: Y = 0.2126*R + 0.7152*G + 0.0722*B
-        const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-        
-        // Return true if dark (luminance below 0.65), false if light
-        // More generous threshold: backgrounds up to 65% brightness are considered "dark" and get white text
-        return luminance < 0.65;
-    };
-    
-    // Helper function to update paragraph color based on background or cluster target
-    const updateParagraphColor = (paragraph: ParagraphData, clusterTarget?: ParagraphData) => {
-        // If clustering near another paragraph, inherit its color
-        if (clusterTarget && clusterTarget.element.style.filter) {
-            paragraph.element.style.filter = clusterTarget.element.style.filter;
-            return;
-        }
-        
-        // Otherwise, determine color based on background
-        const isDark = isBackgroundDark(paragraph.pixiX, paragraph.pixiY);
-        
-        // Use CSS filter for color inversion
-        if (isDark) {
-            // Dark background -> white text (invert to white)
-            paragraph.element.style.filter = 'invert(1) brightness(1)';
-        } else {
-            // Light background -> black text (no inversion)
-            paragraph.element.style.filter = 'invert(0) brightness(1)';
-        }
-    };
-    
-    // Function to get random position within screen bounds (accounting for paragraph size and padding)
-    // Note: Position is centered, so paragraph extends half its size in all directions
-    // Supports clustering and edge snapping: positions can be biased towards other paragraphs or screen edges
-    // Returns: { x, y, clusterTarget?: ParagraphData } (coordinates in Pixi space)
-    const getRandomPosition = (paragraph: ParagraphData): { x: number; y: number; clusterTarget?: ParagraphData } => {
-        const padding = paragraphConfig.padding;
-        const halfWidth = paragraph.pixiWidth / 2;
-        const halfHeight = paragraph.pixiHeight / 2;
-        
-        const minX = padding + halfWidth;
-        const maxX = app.renderer.width - padding - halfWidth;
-        const minY = padding + halfHeight;
-        const maxY = app.renderer.height - padding - halfHeight;
-        
-        // First, check if we should snap to edge (highest priority)
-        const shouldSnapToEdge = Math.random() < paragraphConfig.edgeSnapStrength;
-        
-        if (shouldSnapToEdge) {
-            // Choose a random edge: 0=top, 1=right, 2=bottom, 3=left
-            const edge = Math.floor(Math.random() * 4);
-            const margin = paragraphConfig.edgeSnapMargin;
-            
-            let edgeX: number, edgeY: number;
-            
-            switch (edge) {
-                case 0: // Top edge
-                    edgeX = minX + Math.random() * (maxX - minX);
-                    edgeY = minY + Math.random() * Math.min(margin, maxY - minY);
-                    break;
-                case 1: // Right edge
-                    edgeX = maxX - Math.random() * Math.min(margin, maxX - minX);
-                    edgeY = minY + Math.random() * (maxY - minY);
-                    break;
-                case 2: // Bottom edge
-                    edgeX = minX + Math.random() * (maxX - minX);
-                    edgeY = maxY - Math.random() * Math.min(margin, maxY - minY);
-                    break;
-                case 3: // Left edge
-                default:
-                    edgeX = minX + Math.random() * Math.min(margin, maxX - minX);
-                    edgeY = minY + Math.random() * (maxY - minY);
-                    break;
-            }
-            
-            return { x: edgeX, y: edgeY };
-        }
-        
-        // Second, check if we should cluster near another paragraph
-        const shouldCluster = Math.random() < paragraphConfig.clusterStrength;
-        
-        if (shouldCluster && paragraphElements.length > 0) {
-            // Pick a random other paragraph to cluster near
-            const otherParagraphs = paragraphElements.filter(p => p !== paragraph && p.loaded && p.pixiWidth > 0);
-            
-            if (otherParagraphs.length > 0) {
-                const targetParagraph = otherParagraphs[Math.floor(Math.random() * otherParagraphs.length)];
-                
-                // Generate random offset within cluster radius
-                const angle = Math.random() * Math.PI * 2;
-                const distance = Math.random() * paragraphConfig.clusterRadius;
-                
-                let clusterX = targetParagraph.pixiX + Math.cos(angle) * distance;
-                let clusterY = targetParagraph.pixiY + Math.sin(angle) * distance;
-                
-                // Clamp to screen bounds
-                clusterX = Math.max(minX, Math.min(maxX, clusterX));
-                clusterY = Math.max(minY, Math.min(maxY, clusterY));
-                
-                // Return with cluster target so color can be inherited
-                return { x: clusterX, y: clusterY, clusterTarget: targetParagraph };
-            }
-        }
-        
-        // Default: fully random position
-        return {
-            x: minX + Math.random() * (maxX - minX),
-            y: minY + Math.random() * (maxY - minY)
-        };
-    };
-    
-    // Helper function to update paragraph HTML element position (queued for sync)
-    const updateParagraphPosition = (paragraph: ParagraphData) => {
-        queueOverlayUpdate(htmlOverlay, () => {
-            // Convert Pixi space to viewport space
-            const viewportX = (paragraph.pixiX / app.renderer.width) * window.innerWidth;
-            const viewportY = (paragraph.pixiY / app.renderer.height) * window.innerHeight;
-            
-            // Apply scale to dimensions
-            const viewportScale = (window.innerWidth / app.renderer.width);
-            const scaledWidth = paragraph.pixiWidth * viewportScale;
-            const scaledHeight = paragraph.pixiHeight * viewportScale;
-            
-            // Position is centered, so offset by half width/height
-            paragraph.element.style.left = `${viewportX - scaledWidth / 2}px`;
-            paragraph.element.style.top = `${viewportY - scaledHeight / 2}px`;
-            paragraph.element.style.width = `${scaledWidth}px`;
-            paragraph.element.style.height = `${scaledHeight}px`;
-        });
-    };
-    
-    // Load paragraph images as HTML elements
-    paragraphImagePaths.forEach((path, index) => {
-        // Create HTML img element
-        const imgElement = document.createElement('img');
-        imgElement.src = getAssetUrl(path);
-        imgElement.style.position = 'absolute';
-        imgElement.style.pointerEvents = 'none';
-        imgElement.style.opacity = '0'; // Hidden initially - will be shown at animation stage 2
-        imgElement.style.transition = 'opacity 0.3s';
-        imgElement.style.objectFit = 'contain';
-        
-        // Create paragraph data object
-        const paragraphData: ParagraphData = {
-            element: imgElement,
-            pixiX: 0,
-            pixiY: 0,
-            pixiWidth: 0,
-            pixiHeight: 0,
-            loaded: false
-        };
-        
-        // Wait for image to load to get proper dimensions
-        imgElement.onload = () => {
-            // Calculate dimensions in Pixi space (natural size * scale)
-            paragraphData.pixiWidth = imgElement.naturalWidth * paragraphConfig.scale;
-            paragraphData.pixiHeight = imgElement.naturalHeight * paragraphConfig.scale;
-            paragraphData.loaded = true;
-            
-            console.log(`📄 Paragraph ${index + 1} loaded:`, paragraphData.pixiWidth, 'x', paragraphData.pixiHeight);
-            
-            // Set initial random position (in Pixi space)
-            const positionResult = getRandomPosition(paragraphData);
-            paragraphData.pixiX = positionResult.x;
-            paragraphData.pixiY = positionResult.y;
-            
-            // Update HTML element position
-            updateParagraphPosition(paragraphData);
-            
-            // Update color based on background or cluster target (after position is set)
-            updateParagraphColor(paragraphData, positionResult.clusterTarget);
-        };
-        
-        // Add to HTML overlay
-        htmlOverlay.overlayElement.appendChild(imgElement);
-        
-        // Store reference
-        paragraphElements.push(paragraphData);
-    });
-    
-    // Function to instantly move paragraph to new random position
-    const jumpParagraphToNewPosition = (paragraph: ParagraphData) => {
-        if (!paragraph.loaded) return; // Skip if not loaded yet
-        
-        const positionResult = getRandomPosition(paragraph);
-        paragraph.pixiX = positionResult.x;
-        paragraph.pixiY = positionResult.y;
-        
-        // Update HTML element position
-        updateParagraphPosition(paragraph);
-        
-        // Update color based on new background position or cluster target
-        updateParagraphColor(paragraph, positionResult.clusterTarget);
-    };
-    
-    // Array to store all paragraph animation intervals for cleanup
-    const paragraphAnimationIntervals: number[] = [];
-    
-    const startParagraphAnimation = () => {
-        // Clear any existing intervals
-        paragraphAnimationIntervals.forEach(intervalId => clearInterval(intervalId));
-        paragraphAnimationIntervals.length = 0;
-        
-        // Set up individual interval for each paragraph with random timing
-        paragraphElements.forEach((paragraph, index) => {
-            // Calculate random interval for this paragraph
-            // Base interval ± random variation
-            const randomVariation = (Math.random() - 0.5) * 2 * paragraphConfig.randomTimingVariation;
-            const intervalSeconds = paragraphConfig.changeIntervalSeconds + randomVariation;
-            const intervalMs = Math.max(100, intervalSeconds * 1000); // Minimum 100ms to prevent issues
-            
-            console.log(`📄 Paragraph ${index + 1} interval: ${intervalSeconds.toFixed(3)}s`);
-            
-            // Create interval for this paragraph
-            const intervalId = window.setInterval(() => {
-                jumpParagraphToNewPosition(paragraph);
-            }, intervalMs);
-            
-            paragraphAnimationIntervals.push(intervalId);
-        });
-    };
-    
-    // Note: Paragraph animation is now started in animation stage 2 handler
-    // (previously auto-started after 2 seconds)
-    
-    // ===== CREATE CURSOR SYSTEM (from cursorScene) =====
-    // Circle radius variables
-    const cursorCircleRadius = 7;
-    const physicsCircleRadius = 12;
-    
-    // Line thickness variable
-    const lineThickness = 5;
-    
-    // Shading circle variables
-    const shadingCircleColor = 0x14171c;
-    const shadingCircleSize = 1.5; // Size multiplier relative to cursor circle
-    
-    // Physics variables
-    const springForce = 0.02; // How strong the pull towards cursor is
-    const damping = 0.9; // Damping factor (0-1, closer to 1 = less damping)
-    const maxVelocity = 100; // Maximum velocity to prevent extreme speeds
-    
-    // Create cursor-following circle (instant)
-    const cursorCircle = createTaggedGraphics('main');
-    cursorCircle.beginFill(0xffffff); // White color
-    cursorCircle.drawCircle(0, 0, cursorCircleRadius);
-    cursorCircle.endFill();
-    cursorCircle.visible = false; // Hidden initially, shown at stage 2
-    container.addChild(cursorCircle);
-    
-    // Create shading circle (must be at container level for proper layer rendering)
-    const shadingCircle = createTaggedGraphics('shading');
-    shadingCircle.beginFill(shadingCircleColor);
-    shadingCircle.drawCircle(0, 0, cursorCircleRadius * shadingCircleSize);
-    shadingCircle.endFill();
-    shadingCircle.visible = false; // Hidden initially, shown at stage 2
-    container.addChild(shadingCircle);
-    
-    // Create physics circle (with momentum/inertia)
-    const physicsCircle = createTaggedGraphics('main');
-    physicsCircle.beginFill(0xffffff); // White color
-    physicsCircle.drawCircle(0, 0, physicsCircleRadius);
-    physicsCircle.endFill();
-    physicsCircle.visible = false; // Hidden initially, shown at stage 2
-    container.addChild(physicsCircle);
-    
-    // Create line graphics to connect the circles
-    const connectionLine = createTaggedGraphics('main');
-    connectionLine.lineStyle(lineThickness, 0xffffff, 1); // White line
-    connectionLine.visible = false; // Hidden initially, shown at stage 2
-    container.addChild(connectionLine);
-    
-    // Physics state
-    let physicsVelocity = { x: 0, y: 0 };
-    const initialMouse = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
-    let physicsPosition = { x: initialMouse.x, y: initialMouse.y };
-    
-    // Set initial position of physics circle
-    physicsCircle.x = physicsPosition.x;
-    physicsCircle.y = physicsPosition.y;
-    
-    // Cursor active flag
-    let cursorSystemActive = false;
-    // Track last mouse position to detect real movement before animating cursor circle
-    let lastMouseX: number | undefined = undefined;
-    let lastMouseY: number | undefined = undefined;
-    
-    // Update function for cursor circle (instant following)
-    const updateCursorPosition = () => {
-        if (!cursorSystemActive) return;
-        
-        const mousePos = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
-        cursorCircle.x = mousePos.x;
-        cursorCircle.y = mousePos.y;
-        // Also update shading circle position
-        shadingCircle.x = mousePos.x;
-        shadingCircle.y = mousePos.y;
-    };
-    
-    // Update function for physics circle and connection line
-    const updateCursorPhysics = () => {
-        if (!cursorSystemActive) return;
-        
-        const mousePos = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
-        
-        // Calculate distance and direction to cursor
-        const dx = mousePos.x - physicsPosition.x;
-        const dy = mousePos.y - physicsPosition.y;
-        const distance = Math.sqrt(dx * dx + dy * dy);
-
-        // Avoid division by zero (and NaN) when distance is zero
-        if (distance < 1e-6) {
-            // Still update the connection line for first frame correctness
-            connectionLine.clear();
-            connectionLine.lineStyle(lineThickness, 0xffffff, 1);
-            connectionLine.moveTo(cursorCircle.x, cursorCircle.y);
-            connectionLine.lineTo(physicsPosition.x, physicsPosition.y);
-            // Maintain current physics position/velocity
-            physicsCircle.x = physicsPosition.x;
-            physicsCircle.y = physicsPosition.y;
-            return;
-        }
-        
-        // Calculate spring force (stronger when further away)
-        const forceMultiplier = Math.min(distance * springForce, maxVelocity);
-        const invDist = 1 / distance;
-        const forceX = dx * invDist * forceMultiplier;
-        const forceY = dy * invDist * forceMultiplier;
-        
-        // Apply force to velocity
-        physicsVelocity.x += forceX;
-        physicsVelocity.y += forceY;
-        
-        // Apply damping
-        physicsVelocity.x *= damping;
-        physicsVelocity.y *= damping;
-        
-        // Update position
-        physicsPosition.x += physicsVelocity.x;
-        physicsPosition.y += physicsVelocity.y;
-        
-        // Update physics circle position
-        physicsCircle.x = physicsPosition.x;
-        physicsCircle.y = physicsPosition.y;
-        
-        // Update connection line
-        connectionLine.clear();
-        connectionLine.lineStyle(lineThickness, 0xffffff, 1);
-        connectionLine.moveTo(cursorCircle.x, cursorCircle.y);
-        connectionLine.lineTo(physicsCircle.x, physicsCircle.y);
-    };
-    
-    // ===== ANIMATION AND INTERACTION =====
-    
-    // Track previous animation stage to detect changes
-    let prevAnimationStage = engine.getAnimationStage();
     
     // ===== MAIN UPDATE LOOP =====
     const updateFrame = () => {
-        // ===================================================================
-        // ANIMATION STAGE TRACKING & TRANSITIONS
-        // ===================================================================
-        const currentAnimationStage = engine.getAnimationStage();
-        const animationStageChanged = currentAnimationStage !== prevAnimationStage;
-        
-        // Handle stage transitions (cleanup when leaving stage 1)
-        if (animationStageChanged && currentAnimationStage !== 1) {
-            // Disable overlays when leaving stage 1
-            disableOverlays();
-        }
-        
-        prevAnimationStage = currentAnimationStage;
         const mouse = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
         
-        
-        // ===================================================================
-        // STAGE 0: INITIAL STATE - Circle Entrance Animation
-        // ===================================================================
-        // All circles grow from center with stagger
-        
+        // Trigger circle entrance animations on first mouse movement
         if (!circleManifestoActivated && mouse.x !== undefined && mouse.y !== undefined) {
-            // Trigger all circle entrance animations
             circleManifestoActivated = true;
             startCirclesAnimation();
         }
         
-        
-        // ===================================================================
-        // STAGE 1: CIRCLE INTERACTION PHASE
-        // ===================================================================
-        // CircleManifesto and CircleCursor interact, with linking, dashed circle overlay, and corner text
-        
-        // --- Always Update: Core Systems ---
-        // These run regardless of stage (but may be stage-aware internally)
-        
         // Update dynamic blur map with mouse position
         dynamicBlurMap.updateDynamicBlurMap(mouse.x, mouse.y);
         
-        // Make circleCursor follow mouse cursor, but only animate in after delay AND actual movement
-        if (mouse.x !== undefined && mouse.y !== undefined) {
-            // Detect movement only after we have a previous sample
-            const hasPrev = lastMouseX !== undefined && lastMouseY !== undefined;
-            const moved = hasPrev && (Math.abs(mouse.x - (lastMouseX as number)) > 0.5 || Math.abs(mouse.y - (lastMouseY as number)) > 0.5);
-
-            if (!cursorCircleAnimated) {
-                // Require BOTH conditions: delay passed AND mouse moved
-                if (cursorCircleDelayPassed && moved) {
-                    // Position at current mouse, then animate in
-            circleCursor.x = mouse.x;
-            circleCursor.y = mouse.y;
-                    cursorCircleAnimated = true;
-                    console.log('🎬 Delay passed + mouse movement detected - animating cursor circle in');
-                    gsap.to(circleCursor.scale, {
-                        x: 1,
-                        y: 1,
-                        duration: 0.6,
-                        ease: "power2.out"
-                    });
-                }
-            } else {
-                // Already visible: follow mouse normally
-                circleCursor.x = mouse.x;
-                circleCursor.y = mouse.y;
-            }
-
-            // Update last sample
-            lastMouseX = mouse.x;
-            lastMouseY = mouse.y;
-        }
-        
         // Update link circles to detect links/unlinks (only after animation is complete)
         if (initialAnimationComplete) {
-            // Force all procedural circles to link with cursor circle
-            if (cursorCircleAnimated) {
+            // Force all procedural circles to link with center circle
+            if (centerCircleAnimated) {
                 proceduralCircles.forEach(({ circle }) => {
                     // Force bidirectional link if not already linked
-                    if (!circle.linked.has(circleCursor)) {
-                        circle.linked.add(circleCursor);
-                        circleCursor.linked.add(circle);
+                    if (!circle.linked.has(centerCircle)) {
+                        circle.linked.add(centerCircle);
+                        centerCircle.linked.add(circle);
                     }
                 });
             }
@@ -1582,34 +573,16 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             });
         }
         
-        // --- Physics Update for All Circles with Physics Enabled ---
         // Update physics for all circles with physics config
-        // When hovered, skip return-to-anchor but keep pulling physics active
         if (mouse.x !== undefined && mouse.y !== undefined) {
-            proceduralCircles.forEach(({ circle }, index) => {
-                // Skip main circle if not spawned yet or if animating to center
-                if (index === 0) {
-                    if (!circleManifestoSpawned || manifestoAnimatingToCenter) return;
-                }
-                
+            proceduralCircles.forEach(({ circle }) => {
                 const isHovered = circleHoverStates.get(circle) || false;
                 circle.updatePhysics(mouse.x, mouse.y, { skipReturnToAnchor: isHovered });
             });
         }
         
-        // --- Floating Animation for All Circles (Except CircleCursor) ---
-        // Apply gentle floating motion to circles with floating states (organic random-walk)
+        // Apply floating animation to all circles
         floatingStates.forEach((state, circle) => {
-            // Skip if main circle (index 0) not in scene yet
-            if (circle === mainCircle.circle && !circleManifestoSpawned) {
-                return;
-            }
-            
-            // Skip if main circle is animating to center
-            if (circle === mainCircle.circle && manifestoAnimatingToCenter) {
-                return; // No floating during transition to center
-            }
-            
             // Skip if circle is hovered (pause floating animation)
             const isHovered = circleHoverStates.get(circle) || false;
             if (isHovered) {
@@ -1658,24 +631,17 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             circle.y = anchor.y + state.currentY;
         });
         
-        // --- Stage 1 Only: Dashed Circle & Corner Text Animation ---
         // Update overlays for all circles and check cursor proximity
-        
         circleOverlays.forEach((overlay, circle) => {
-            // Skip main circle if not spawned yet
-            if (circle === mainCircle.circle && !circleManifestoSpawned) {
-                return;
-            }
-            
             // Get circle's current radius (accounts for hover growth)
             const circleRadius = circle.radius;
             
             // Always sync dashed circle radius to current circle radius + constant offset
             overlay.dashState.radius = circleRadius + dashedCircleConfig.radiusInOffset;
             
-            // Calculate distance between circle and circleCursor
-            const dx = circleCursor.x - circle.x;
-            const dy = circleCursor.y - circle.y;
+            // Calculate distance between circle and mouse cursor
+            const dx = mouse.x - circle.x;
+            const dy = mouse.y - circle.y;
         const distance = Math.sqrt(dx * dx + dy * dy);
             const isWithinRadius = distance < circle.radius;
             
@@ -1686,7 +652,6 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             if (overlaysActive && circle.parent !== null && initialAnimationComplete) {
                 if (isWithinRadius && !overlay.wasInsideRadius) {
                 // Just entered the radius - animate to "in" state
-                    // Kill any in-progress tweens to prevent conflicts
                     gsap.killTweensOf(overlay.dashState);
                     gsap.to(overlay.dashState, {
                         dashLength: dashedCircleConfig.dashLengthIn,
@@ -1698,7 +663,6 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                     overlay.wasInsideRadius = true;
                 } else if (!isWithinRadius && overlay.wasInsideRadius) {
                 // Just exited the radius - animate to "out" state
-                    // Kill any in-progress tweens to prevent conflicts
                     gsap.killTweensOf(overlay.dashState);
                     gsap.to(overlay.dashState, {
                         dashLength: dashedCircleConfig.dashLengthOut,
@@ -1711,122 +675,10 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 }
             }
         });
-        
-        
-        // ===================================================================
-        // STAGE 2: CURSOR SYSTEM PHASE
-        // ===================================================================
-        // Custom cursor with physics follows the mouse
-        
-        updateCursorPosition();
-        updateCursorPhysics();
     };
     
     // Store update functions on container for external access
     container.updateBlurMapPosition = updateFrame;
-    
-    // ===== CLEANUP FUNCTION =====
-    // Clean up intervals and resources
-    const cleanup = () => {
-        paragraphAnimationIntervals.forEach(intervalId => clearInterval(intervalId));
-        paragraphAnimationIntervals.length = 0;
-        console.log('📄 Cleaned up all paragraph animation intervals');
-    };
-    
-    // Store cleanup function on container for external access
-    container.cleanup = cleanup;
-    
-    // ===== ANIMATION STAGE HANDLER =====
-    // Responds to animationStage changes triggered externally (e.g., clicking circleManifesto)
-    container.updateAnimationStage = (stage: number) => {
-        console.log('🎬 Fluid animation stage changed to:', stage);
-        
-        // ===================================================================
-        // STAGE 2 TRANSITION: Circle Interaction → Cursor System
-        // ===================================================================
-        // - This stage only triggers AFTER circleManifesto click animation completes (0.5s)
-        // - At this point, circleManifesto is at center position with scale 1.0 and target radius (matching video)
-        // - Other circles already animating out (started on click, 1s duration)
-        // - Now show video and start playing
-        // - Animate circleManifesto to scale 0 and remove it (1s duration)
-        // - Activate custom cursor system
-        // - Trigger Webflow interaction to show landing text
-        // - Paragraphs appear and animate after 11s delay
-        
-        if (stage === 2) {
-            console.log('🎬 Transitioning to Stage 2: Cursor System');
-            
-            // --- Show and Play Video (starts immediately as circles begin shrinking) ---
-            // Note: circleManifesto is already at target radius from click animation
-            
-            console.log('🎬 Showing and playing video');
-            video.show();
-            video.play();
-            
-            // --- Animate Circle Interaction Elements ---
-            // Note: Other circles already started animating out on click
-            
-            // Animate main circle out and remove it after animation completes
-            gsap.to(mainCircle.circle.scale, {
-                x: 0,
-                y: 0,
-                duration: 1.0,
-                ease: "power2.inOut",
-                onComplete: () => {
-                    console.log('🎬 Removing main circle from scene');
-                    container.removeChild(mainCircle.circle);
-                }
-            });
-            
-            // --- Show Paragraphs ---
-            
-            console.log('📄 Paragraphs will appear and animate after 11s delay');
-            
-            // Show paragraphs and start animation after 11 second delay
-            if (paragraphAnimationIntervals.length === 0) {
-                gsap.delayedCall(11, () => {
-                    console.log('📄 Showing paragraphs and starting animation');
-                    paragraphElements.forEach((paragraph) => {
-                        paragraph.element.style.opacity = '1';
-                    });
-                    startParagraphAnimation();
-                });
-            }
-            
-            // --- Activate Cursor System ---
-            
-            console.log('🎬 Activating cursor system');
-            cursorSystemActive = true;
-            
-            // Make all cursor elements visible
-            cursorCircle.visible = true;
-            shadingCircle.visible = true;
-            physicsCircle.visible = true;
-            connectionLine.visible = true;
-            
-            // Reset physics state to current mouse position for smooth start
-            const mousePos = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
-            physicsPosition.x = mousePos.x;
-            physicsPosition.y = mousePos.y;
-            physicsVelocity.x = 0;
-            physicsVelocity.y = 0;
-            
-            // Initialize cursor positions immediately
-            updateCursorPosition();
-            updateCursorPhysics();
-            
-            // --- Trigger External Interactions ---
-            
-            // Trigger Webflow interaction to show landing text
-            const wfIx = (window as any).Webflow?.require("ix3");
-            if (wfIx) {
-                console.log('🎬 Triggering Webflow interaction: show-landing-text');
-                wfIx.emit("show-landing-text");
-            } else {
-                console.warn('🎬 Webflow ix3 not available');
-            }
-        }
-    };
     
     // ===== INITIALIZATION =====
     
@@ -1835,12 +687,12 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // Optional: Add any custom initialization logic here
     
-    console.log('🎬 landing page scene container created with', container.children.length, 'children');
+    console.log('🎬 Interdisciplinary idea 2 scene container created with', container.children.length, 'children');
     return container;
 }
 
 // ===== SCENE CONFIGURATION =====
-// Customize this configuration for your landing page scene's needs
+// Customize this configuration for your interdisciplinary idea 2 scene's needs
 const SCENE_CONFIG: SceneConfig = {
     // Rive and overlay URLs
     riveFileUrl: getAssetUrl('rive/new_landing.riv'),
@@ -1936,7 +788,7 @@ export function initPixiRiveScenes(): void {
     console.log(`🎬 Found ${nodes.length} nodes with data-pixi-rive`);
     nodes.forEach((node) => {
         if (!(node instanceof HTMLElement)) return;
-        console.log('🎬 Mounting landing page scene to node:', node);
+        console.log('🎬 Mounting interdisciplinary idea 2 scene to node:', node);
         mountPixiRive(node, undefined, SCENE_CONFIG);
     });
 }
