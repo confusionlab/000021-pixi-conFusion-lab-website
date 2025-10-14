@@ -864,58 +864,18 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // Track current target for shading circle
     let shadingTarget: LinkCircle | null = null;
-    let shadingAnimating = false;
+    let shadingCurrentRadius = circleCursorRadius * 1.5;
     
     // Function to animate shading circle to a target circle
     const animateShadingToCircle = (targetCircle: LinkCircle) => {
-        if (shadingAnimating) return;
-        shadingAnimating = true;
+        // Set target; per-frame lerp will handle smooth motion
         shadingTarget = targetCircle;
-        
-        const targetRadius = targetCircle.radius * 1.5; // 1.5x target circle radius
-        
-        gsap.to(customShadingCircle, {
-            x: targetCircle.x + targetCircle.body.x,
-            y: targetCircle.y + targetCircle.body.y,
-            duration: 0.3,
-            ease: "power2.out",
-            onUpdate: () => {
-                // Update radius during animation to match target circle's current radius
-                const currentRadius = targetCircle.radius * 1.5;
-                customShadingCircle.clear();
-                customShadingCircle.beginFill(0x1e2321);
-                customShadingCircle.drawCircle(0, 0, currentRadius);
-                customShadingCircle.endFill();
-            },
-            onComplete: () => {
-                shadingAnimating = false;
-            }
-        });
     };
     
     // Function to animate shading circle back to cursor
     const animateShadingToCursor = () => {
-        if (shadingAnimating) return;
-        shadingAnimating = true;
+        // Clear target; per-frame lerp will handle smooth motion back to cursor
         shadingTarget = null;
-        
-        gsap.to(customShadingCircle, {
-            x: circleCursor.x + circleCursor.body.x,
-            y: circleCursor.y + circleCursor.body.y,
-            duration: 0.3,
-            ease: "power2.out",
-            onUpdate: () => {
-                // Update radius during animation to match cursor circle's radius
-                const currentRadius = circleCursorRadius * 1.5;
-                customShadingCircle.clear();
-                customShadingCircle.beginFill(0x1e2321);
-                customShadingCircle.drawCircle(0, 0, currentRadius);
-                customShadingCircle.endFill();
-            },
-            onComplete: () => {
-                shadingAnimating = false;
-            }
-        });
     };
     
     // Set initial position to cursor
@@ -1731,26 +1691,26 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 circleCursor.y = mouse.y;
             }
 
-            // Update custom shading circle to follow cursor when not targeting a hovered circle
-            if (!shadingTarget && !shadingAnimating) {
-                customShadingCircle.x = circleCursor.x + circleCursor.body.x;
-                customShadingCircle.y = circleCursor.y + circleCursor.body.y;
-                // Update radius to match cursor circle's current radius
-                const currentRadius = circleCursorRadius * 1.5;
-                customShadingCircle.clear();
-                customShadingCircle.beginFill(0x1e2321);
-                customShadingCircle.drawCircle(0, 0, currentRadius);
-                customShadingCircle.endFill();
-            } else if (shadingTarget && !shadingAnimating) {
-                // Update shading circle to match target circle's current position and radius
-                customShadingCircle.x = shadingTarget.x + shadingTarget.body.x;
-                customShadingCircle.y = shadingTarget.y + shadingTarget.body.y;
-                const currentRadius = shadingTarget.radius * 1.5;
-                customShadingCircle.clear();
-                customShadingCircle.beginFill(0x1e2321);
-                customShadingCircle.drawCircle(0, 0, currentRadius);
-                customShadingCircle.endFill();
-            }
+            // Smoothly move custom shading circle toward target (hovered circle or cursor) with per-frame lerp
+            const targetX = (shadingTarget ? shadingTarget.x + shadingTarget.body.x : circleCursor.x + circleCursor.body.x);
+            const targetY = (shadingTarget ? shadingTarget.y + shadingTarget.body.y : circleCursor.y + circleCursor.body.y);
+            const targetRadius = (shadingTarget ? shadingTarget.radius : cursorCircleRadius) * 1.5;
+
+            // Position smoothing
+            const positionLerp = 0.2; // 0..1, higher = faster
+            customShadingCircle.x += (targetX - customShadingCircle.x) * positionLerp;
+            customShadingCircle.y += (targetY - customShadingCircle.y) * positionLerp;
+
+            // Radius smoothing
+            const radiusLerp = 0.2;
+            shadingCurrentRadius += (targetRadius - shadingCurrentRadius) * radiusLerp;
+            
+            // Redraw only if radius changed meaningfully
+            customShadingCircle.clear();
+            customShadingCircle.beginFill(0x1e2321);
+            customShadingCircle.drawCircle(0, 0, shadingCurrentRadius);
+            customShadingCircle.endFill();
+            
 
             // Update last sample
             lastMouseX = mouse.x;
