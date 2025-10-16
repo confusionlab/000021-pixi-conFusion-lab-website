@@ -3128,6 +3128,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             gridActive = false;
             console.log('🔵 Grid system deactivated');
             
+            // Reset animation flag so grid can re-animate when returning to Stage 3
+            gridCirclesAnimated = false;
+            
             // Animate grid circles out
             console.log('🔵 Animating grid circles out');
             
