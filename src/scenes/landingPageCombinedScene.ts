@@ -2931,6 +2931,20 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             // Check if coming from Stage 3 (grid is active or was active)
             const comingFromStage3 = gridActive || prevAnimationStage === 3;
             
+            // Animate blur strength to 45 if coming from Stage 3 or 4
+            if (comingFromStage3 || prevAnimationStage === 4) {
+                const blurTarget = { strength: 20 };
+                gsap.to(blurTarget, {
+                    strength: 45,
+                    duration: 1.0,
+                    ease: "power2.inOut",
+                    onUpdate: () => {
+                        engine.updateBlurredParams({ blurStrength: blurTarget.strength });
+                    }
+                });
+                console.log('🎬 Animating blur strength: 20 → 45');
+            }
+            
             if (comingFromStage3) {
                 console.log('🎬 Coming from Stage 3, animating grid out first');
                 
@@ -3110,6 +3124,18 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             // Activate grid system
             gridActive = true;
             console.log('🔵 Grid system activated');
+            
+            // Animate blur strength from 45 to 20
+            const blurTarget = { strength: 45 };
+            gsap.to(blurTarget, {
+                strength: 20,
+                duration: 1.0,
+                ease: "power2.inOut",
+                onUpdate: () => {
+                    engine.updateBlurredParams({ blurStrength: blurTarget.strength });
+                }
+            });
+            console.log('🎬 Animating blur strength: 45 → 20');
             
             // Fade out and hide video (stops rendering cost)
             gsap.to(video.sprite, {
@@ -3326,7 +3352,7 @@ blobMatteFeather: 0.01,
     antialiasingSharpenStrength: DEFAULT_SCENE_CONFIG.antialiasingSharpenStrength,
     
     // Blurred pass params (adds film grain and blur)
-    blurredStrength: DEFAULT_SCENE_CONFIG.blurredStrength,
+    blurredStrength: 45, // Stage 1 & 2: 45, Stage 3 & 4: 20
     blurredQuality: DEFAULT_SCENE_CONFIG.blurredQuality,
     blurredNoiseGrain: DEFAULT_SCENE_CONFIG.blurredNoiseGrain,
     blurredGrainSize: DEFAULT_SCENE_CONFIG.blurredGrainSize,
