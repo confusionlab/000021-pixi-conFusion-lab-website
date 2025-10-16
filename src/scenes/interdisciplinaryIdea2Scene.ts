@@ -86,7 +86,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         velocityY: number;      // Velocity for Y
         changeTimer: number;    // Time until next target change
         changeInterval: number; // How often to change targets
-        interpolation: number;  // 0-1 value: distance from anchor / max radius (0 = at anchor, 1 = at max radius)
+        interpolation: number;  // 0-1 value: strength/influence of floating (0 = no floating, 1 = full floating)
     }
     
     const floatingStates = new Map<LinkCircle, FloatingState>();
@@ -101,7 +101,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         velocityY: 0,
         changeTimer: Math.random() * 3,
         changeInterval: 2 + Math.random() * 2, // 2-4 seconds between target changes
-        interpolation: 0, // Start at anchor (0)
+        interpolation: 1, // Full floating strength by default
     });
     
     // Track hover state for each circle (to pause floating)
@@ -919,16 +919,16 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             state.currentX += state.velocityX;
             state.currentY += state.velocityY;
             
-            // Calculate interpolation value: 0 at anchor, 1 at max floating radius
-            const distanceFromAnchor = Math.sqrt(state.currentX * state.currentX + state.currentY * state.currentY);
-            state.interpolation = Math.min(distanceFromAnchor / floatingConfig.radius, 1);
-            
-            // Get anchor position and apply floating offset
+            // Get anchor position and apply floating offset modulated by interpolation strength
             const anchor = circle.getAnchor();
             
-            // Set circle position (anchor + floating offset)
-            circle.x = anchor.x + state.currentX;
-            circle.y = anchor.y + state.currentY;
+            // Apply interpolation as strength multiplier (0 = no floating, 1 = full floating)
+            const modulatedOffsetX = state.currentX * state.interpolation;
+            const modulatedOffsetY = state.currentY * state.interpolation;
+            
+            // Set circle position (anchor + modulated floating offset)
+            circle.x = anchor.x + modulatedOffsetX;
+            circle.y = anchor.y + modulatedOffsetY;
         });
         
         // Update overlays for all circles (text positioning only)
