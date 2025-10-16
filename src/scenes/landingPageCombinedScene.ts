@@ -3106,17 +3106,46 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         }
         
         // ===================================================================
-        // STAGE 4 HANDLER: Ring Scene Entrance/Exit
+        // STAGE 4 HANDLER: Ring Scene Entrance + Grid Exit
         // ===================================================================
         // Triggered by: External animation stage change
         // Transitions from: Stage 3 (grid active)
         // Transitions to: Stage 4 (ring scene active)
-        // Systems: Stage 4 entrance timeline (circles grow, move to ring positions)
+        // Systems: Grid circles animate out (0.6s), Stage 4 entrance timeline (circles grow, move to ring positions)
         
         if (stage === 4) {
-            console.log('🟣 Transitioning to Stage 4: Ring Scene');
+            console.log('🟣 Transitioning to Stage 4: Ring Scene + Grid Out');
             
-            // Show stage 4 wrapper immediately before playing entrance animation
+            // Deactivate grid system
+            gridActive = false;
+            console.log('🔵 Grid system deactivated');
+            
+            // Animate grid circles out
+            console.log('🔵 Animating grid circles out');
+            
+            // Animate movable circle out first
+            gsap.to(gridMovableCircle.scale, {
+                x: 0,
+                y: 0,
+                duration: 0.6,
+                ease: "power2.inOut",
+                onStart: () => {
+                    console.log('🔵 Animating grid movable circle out');
+                }
+            });
+            
+            // Animate individual grid circles out with stagger (reverse of entrance)
+            gridCircles.forEach((circle, index) => {
+                gsap.to(circle.scale, {
+                    x: 0,
+                    y: 0,
+                    duration: 0.6,
+                    delay: index * 0.01, // 10ms stagger
+                    ease: "power2.inOut"
+                });
+            });
+            
+            // Show stage 4 wrapper and start entrance animation after grid starts fading
             stage4VisibilityWrapper.alpha = 1;
             stage4CircleOverlays.forEach((overlay) => {
                 overlay.cornerTextElement.style.opacity = '1';
