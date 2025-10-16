@@ -394,11 +394,11 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                     circle.setRadius(circle.radius);
                 },
                 onComplete: () => {
-                    // Start size pulse animation after growth completes
+                    // Start sharp pulse animation after growth completes
                     const pulseTween = gsap.to(circle, {
                         radius: circleGrowthRadius + pulseAmount,
                         duration: pulseDuration / 2,
-                        ease: "sine.inOut",
+                        ease: "power2.inOut",
                         yoyo: true,
                         repeat: -1,
                         onUpdate: () => {
@@ -489,11 +489,11 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 centerCircle.setRadius(centerCircle.radius);
             },
             onComplete: () => {
-                // Start size pulse animation after growth completes
+                // Start sharp pulse animation after growth completes
                 const pulseTween = gsap.to(centerCircle, {
                     radius: circleGrowthRadius + pulseAmount,
                     duration: pulseDuration / 2,
-                    ease: "sine.inOut",
+                    ease: "power4.inOut",
                     yoyo: true,
                     repeat: -1,
                     onUpdate: () => {
