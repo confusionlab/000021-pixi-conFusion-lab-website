@@ -2011,7 +2011,15 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         if (stage === 3) {
             console.log('🎬 Transitioning to Stage 3: Fade Out');
             
-            // Fade out video
+            // Stop cursor system updates (prevents physics calculations)
+            cursorSystemActive = false;
+            
+            // Stop paragraph animations (prevent interval overhead)
+            paragraphAnimationIntervals.forEach(intervalId => clearInterval(intervalId));
+            paragraphAnimationIntervals.length = 0;
+            console.log('📄 Stopped all paragraph animation intervals');
+            
+            // Fade out and hide video (stops rendering cost)
             gsap.to(video.sprite, {
                 alpha: 0,
                 duration: 1.4,
@@ -2019,35 +2027,48 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 onComplete: () => {
                     console.log('🎬 Video fade out complete');
                     video.pause();
+                    video.hide(); // Remove from rendering
                 }
             });
             
-            // Fade out paragraphs
+            // Fade out and hide paragraphs (stops rendering cost)
             paragraphElements.forEach((paragraph) => {
                 gsap.to(paragraph.element, {
                     opacity: 0,
                     duration: 1.4,
-                    ease: "power2.inOut"
+                    ease: "power2.inOut",
+                    onComplete: () => {
+                        paragraph.element.style.display = 'none'; // Remove from DOM rendering
+                    }
                 });
             });
             
-            // Fade out cursor system elements
+            // Fade out and hide cursor system elements (stops rendering cost)
             gsap.to(cursorCircle, {
                 alpha: 0,
                 duration: 1.4,
-                ease: "power2.inOut"
+                ease: "power2.inOut",
+                onComplete: () => {
+                    cursorCircle.visible = false;
+                }
             });
             
             gsap.to(shadingCircle, {
                 alpha: 0,
                 duration: 1.4,
-                ease: "power2.inOut"
+                ease: "power2.inOut",
+                onComplete: () => {
+                    shadingCircle.visible = false;
+                }
             });
             
             gsap.to(physicsCircle, {
                 alpha: 0,
                 duration: 1.4,
-                ease: "power2.inOut"
+                ease: "power2.inOut",
+                onComplete: () => {
+                    physicsCircle.visible = false;
+                }
             });
             
             gsap.to(connectionLine, {
@@ -2055,8 +2076,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 duration: 1.4,
                 ease: "power2.inOut",
                 onComplete: () => {
-                    console.log('🎬 Cursor system fade out complete');
-                    cursorSystemActive = false;
+                    connectionLine.visible = false;
+                    console.log('🎬 All Stage 3 elements hidden - performance optimized');
                 }
             });
         }
