@@ -2,19 +2,23 @@
  * Morph Shape Scene
  * 
  * Morphs between multiple SVG shapes using the Polymorph library.
+ * The shape follows your cursor and morphs through different forms.
  * 
  * Usage:
  * 1. Replace the SVG_SHAPES array with your own SVG path data
  * 2. Load the scene: http://localhost:9000/?scene=morphShapeScene
- * 3. Click the shape to advance to the next shape
- * 4. Or wait for auto-advance (every 2 seconds)
- * 5. Use animation stages (slider controls) to jump to specific shapes
+ * 3. Move your mouse to see the shape follow
+ * 4. Click to advance to the next shape
+ * 5. Or wait for auto-advance (every 2 seconds)
+ * 6. Use animation stages (slider controls) to jump to specific shapes
  * 
  * Features:
+ * - Shape follows cursor in real-time
  * - Smooth morphing between arbitrary SVG shapes
  * - Supports any number of shapes (currently 6)
  * - Auto-advance or manual click to progress
  * - Ease-in-out animation for smooth transitions
+ * - Works with blob blur and composite effects
  */
 
 import { mountPixiRive } from '../pipeline/engine';
@@ -125,16 +129,13 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const centerY = app.renderer.height / 2;
     
     // ===== SCENE PARAMETERS =====
-    const MORPH_DURATION = 1.5; // seconds
+    const MORPH_DURATION = 0.8; // seconds
     const AUTO_ADVANCE_DELAY = 2.0; // seconds to wait before auto-advancing
     const SHAPE_COLOR = 0xffffff; // white
     
     // ===== CREATE GRAPHICS =====
     const shapeGraphics = createTaggedGraphics('main');
     container.addChild(shapeGraphics);
-    
-    // Center the shape
-    shapeGraphics.position.set(centerX, centerY);
     
     // Scale to fit nicely
     const scale = Math.min(app.renderer.width, app.renderer.height) / 600;
@@ -190,6 +191,10 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         const deltaTime = (currentTime - lastTime) / 1000; // in seconds
         lastTime = currentTime;
         
+        // Update shape position to follow cursor
+        const mouse = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
+        shapeGraphics.position.set(mouse.x, mouse.y);
+        
         // Update morph animation
         if (morphProgress < 1 && currentInterpolator) {
             morphProgress = Math.min(morphProgress + (deltaTime / MORPH_DURATION), 1);
@@ -243,6 +248,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     shapeGraphics.on('pointerdown', handleClick);
     
     // Store update functions on container for external access
+    // The engine will call this every frame
     container.updateBlurMapPosition = updateFrame;
     
     // Animation stage handler - can be used to jump to specific shapes
@@ -256,11 +262,12 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // ===== INITIALIZATION =====
     drawSVGPath(shapeGraphics, currentShapePath, SHAPE_COLOR);
     
-    // Start the animation loop
-    app.ticker.add(updateFrame);
+    // Initial call to set position
+    updateFrame();
     
     console.log('🎬 Morph scene created with', SVG_SHAPES.length, 'shapes');
-    console.log('💡 Click the shape to advance, or it will auto-advance every', AUTO_ADVANCE_DELAY, 'seconds');
+    console.log('🖱️  Shape follows your cursor');
+    console.log('💡 Click to advance, or it will auto-advance every', AUTO_ADVANCE_DELAY, 'seconds');
     
     return container;
 }
