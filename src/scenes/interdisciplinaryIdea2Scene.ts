@@ -30,9 +30,32 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     console.log('🎬 Creating interdisciplinary idea 2 scene with renderer size:', app.renderer.width, 'x', app.renderer.height);
     const container = createTaggedContainer('interdisciplinary-idea-2-scene');
     
-    // Get renderer center for positioning
-    const centerX = app.renderer.width / 2;
+    // ===== SCENE PARAMETERS (defined early for layout calculations) =====
+    const numberOfCircles = 7; // Default number of circles to generate
+    const circleRadius = 30; // Base radius for all circles
+    const centerCircleRadius = 25; // radius for center circle
+    const ringRadius = 300; // Radius of the ring to arrange circles on
+    const circleGrowthRadius = 60; // Target radius when hovering (use for padding calculation)
+    
+    // Calculate the bounding diameter of the ring (ring radius + largest circle radius)
+    const contentDiameter = (ringRadius + circleGrowthRadius) * 2;
+    
+    // Calculate vertical padding to center the content
+    const verticalPadding = (app.renderer.height - contentDiameter) / 2;
+    
+    // Use same padding horizontally, but right-align the content
+    const horizontalPadding = verticalPadding;
+    
+    // Calculate center position for right-aligned layout
+    const centerX = app.renderer.width - horizontalPadding - (contentDiameter / 2);
     const centerY = app.renderer.height / 2;
+    
+    console.log('📐 Layout calculated:', {
+        screenSize: `${app.renderer.width}x${app.renderer.height}`,
+        contentDiameter,
+        padding: { vertical: verticalPadding, horizontal: horizontalPadding },
+        center: { x: centerX, y: centerY }
+    });
     
     // ===== ANIMATION STAGE VISIBILITY CONTROL =====
     // Scene is only visible when animationStage === 4
@@ -50,21 +73,10 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Store reference to HTML overlay manager for visibility control
     const htmlOverlay = engine.getHtmlOverlayManager();
     
-    // ===== SCENE PARAMETERS =====
-    // Customize these values to create your landing page scene
-    
-    // Procedural circle generation parameters
-    const numberOfCircles = 7; // Default number of circles to generate
-    const circleRadius = 30; // Base radius for all circles
-    const centerCircleRadius = 25; // radius for center circle
-    const ringRadius = 300; // Radius of the ring to arrange circles on
-    
+    // ===== ADDITIONAL SCENE PARAMETERS =====
     const width = 6; // waist width
     const unlinkThreshold = 1000;
     const minWidthReachThreshold = 0;
-    
-    // Circle hover growth parameters
-    const circleGrowthRadius = 60; // Target radius when hovering
     
     // Circle hover size pulse parameters
     const sizePulseAmount = 4; // How much to pulse (±px from growth radius)
