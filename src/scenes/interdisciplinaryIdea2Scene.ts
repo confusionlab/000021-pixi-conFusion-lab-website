@@ -435,6 +435,68 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     circlePaletteIndexMap.set(centerCircle, proceduralCircles.length);
     addHoverGrowth(centerCircle, centerCircleRadius, false);
     
+    // Override center circle hover behavior to trigger shading for ALL circles
+    centerCircle.off('pointerover'); // Remove default handler
+    centerCircle.off('pointerout');  // Remove default handler
+    
+    centerCircle.on('pointerover', () => {
+        // Don't allow hover until initial animation is complete
+        if (!initialAnimationComplete) return;
+        
+        // Don't allow hover during press
+        if (circlePressStates.get(centerCircle)) return;
+        
+        // Mark center circle as hovered
+        circleHoverStates.set(centerCircle, true);
+        
+        // Update anchor to current position and reset physics velocity for center circle
+        centerCircle.setAnchor(centerCircle.x, centerCircle.y, true);
+        
+        // Grow center circle
+        gsap.to(centerCircle, {
+            radius: circleGrowthRadius,
+            duration: 0.3,
+            ease: "power2.out",
+            onUpdate: () => {
+                centerCircle.setRadius(centerCircle.radius);
+            }
+        });
+        
+        // Start shading pulse for center circle
+        startShadingPulse(centerCircle);
+        
+        // Start shading pulse for ALL procedural circles
+        proceduralCircles.forEach(({ circle }) => {
+            startShadingPulse(circle);
+        });
+    });
+    
+    centerCircle.on('pointerout', () => {
+        // Don't allow hover out until initial animation is complete
+        if (!initialAnimationComplete) return;
+        
+        // Mark center circle as not hovered
+        circleHoverStates.set(centerCircle, false);
+        
+        // Shrink center circle back
+        gsap.to(centerCircle, {
+            radius: centerCircleRadius,
+            duration: 0.6,
+            ease: "power2.inOut",
+            onUpdate: () => {
+                centerCircle.setRadius(centerCircle.radius);
+            }
+        });
+        
+        // Stop shading pulse for center circle
+        stopShadingPulse(centerCircle);
+        
+        // Stop shading pulse for ALL procedural circles
+        proceduralCircles.forEach(({ circle }) => {
+            stopShadingPulse(circle);
+        });
+    });
+    
     // Track if overlays should be active (for corner text)
     let overlaysActive = true;
     
