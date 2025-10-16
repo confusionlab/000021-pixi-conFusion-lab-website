@@ -52,7 +52,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // Circle floating animation parameters
     const floatingConfig = {
-        radius: 30,           // Maximum distance to float from anchor (in pixels)
+        radius: 20,           // Maximum distance to float from anchor (in pixels)
         speed: 0.02,           // Speed multiplier for floating motion (lower = slower)
         smoothness: 50    }
     
@@ -744,17 +744,21 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             });
         }
         
-        // Update physics for all circles with physics config
+        // Update physics for all circles with physics config (only when hovered)
         if (mouse.x !== undefined && mouse.y !== undefined) {
-            // Update physics for procedural circles
+            // Update physics for procedural circles (only when hovered)
             proceduralCircles.forEach(({ circle }) => {
                 const isHovered = circleHoverStates.get(circle) || false;
-                circle.updatePhysics(mouse.x, mouse.y, { skipReturnToAnchor: isHovered });
+                if (isHovered) {
+                    circle.updatePhysics(mouse.x, mouse.y, { skipReturnToAnchor: true });
+                }
             });
             
-            // Update physics for center circle
+            // Update physics for center circle (only when hovered)
             const centerCircleHovered = circleHoverStates.get(centerCircle) || false;
-            centerCircle.updatePhysics(mouse.x, mouse.y, { skipReturnToAnchor: centerCircleHovered });
+            if (centerCircleHovered) {
+                centerCircle.updatePhysics(mouse.x, mouse.y, { skipReturnToAnchor: true });
+            }
         }
         
         // Apply floating animation to all circles
