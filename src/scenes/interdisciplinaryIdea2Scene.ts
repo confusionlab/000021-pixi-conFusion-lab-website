@@ -340,24 +340,23 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     };
     
     // ===== CREATE LINK CIRCLES =====
-    // Center circle with physics (gently follows cursor)
-    const centerCircle = new LinkCircle(centerX, centerY, centerCircleRadius, 0xffffff, unlinkThreshold, 'Center', sharedPhysicsConfig);
+    const initialRadius = 1; // Start very small for entrance animation
     
-    // Generate circles
+    // Center circle with physics (gently follows cursor)
+    const centerCircle = new LinkCircle(centerX, centerY, initialRadius, 0xffffff, unlinkThreshold, 'Center', sharedPhysicsConfig);
+    
+    // Generate circles (start at small radius for entrance animation)
     for (let i = 0; i < numberOfCircles; i++) {
         const position = generateCirclePosition(i, numberOfCircles);
         const circle = new LinkCircle(
             position.x,
             position.y,
-            circleRadius,
+            initialRadius, // Start at small radius
             0xffffff,
             unlinkThreshold,
             `Circle${i}`,
             sharedPhysicsConfig
         );
-        
-        // Set initial scale to 0 for entrance animation
-        circle.scale.set(0, 0);
         
         proceduralCircles.push({
             circle,
@@ -586,10 +585,6 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Track if overlays should be active (for corner text)
     let overlaysActive = true;
     
-    
-    // Set initial scale to 0 for center circle (procedural circles already set in generation)
-    centerCircle.scale.set(0, 0);
-    
     // Add center circle to container (procedural circles already added)
     container.addChild(centerCircle);
     
@@ -601,9 +596,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     });
     
     // ===== CIRCLE ENTRANCE ANIMATIONS =====
-    // Animate circles to scale 1 (grow from center) with 0.3s stagger
-    // Center circle animates in with the procedural circles
-    // Total animation sequence: stagger delays + 3s duration
+    // Animate circles radius from small to full size (only if animationStage === 4)
     
     let circlesAnimationStarted = false;
     const startCirclesAnimation = () => {
@@ -611,79 +604,58 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         circlesAnimationStarted = true;
         circleManifestoSpawned = true; // Mark as spawned so interactions work
         
-        console.log(`🎬 Starting all ${proceduralCircles.length} circle entrance animations with 0.3s stagger`);
+        const shouldAnimate = engine.getAnimationStage() === 4;
         
-        // Animate all procedural circles with stagger
-        const staggerDelay = 0.3;
-        const animationDuration = 3.0;
-        
-        // Animate center circle (starts at the beginning)
-        gsap.to(centerCircle.scale, {
-            x: 1,
-            y: 1,
-            duration: animationDuration,
-            ease: "power2.inOut",
-            delay: 0.3,
-            onComplete: () => {
-                centerCircleAnimated = true;
-                console.log('🎬 Center circle animation complete');
-            }
-        });
-        
-        proceduralCircles.forEach(({ circle }, index) => {
-            const isLast = index === proceduralCircles.length - 1;
-            gsap.to(circle.scale, {
-                x: 1,
-                y: 1,
+        if (shouldAnimate) {
+            console.log(`🎬 Starting circle entrance animation (animationStage === 4)`);
+            
+            const animationDuration = 1.0; // Shorter animation
+            
+            // Animate center circle radius
+            gsap.to(centerCircle, {
+                radius: centerCircleRadius,
                 duration: animationDuration,
                 ease: "power2.inOut",
-                delay: 0.3 + (index * staggerDelay),
-                onComplete: isLast ? () => {
-                    // Mark animation complete when the last circle finishes
-                    initialAnimationComplete = true;
-                    console.log('🎬 All circle entrance animations complete');
-                    
-                    // Check if cursor is already inside any circles and trigger hover manually
-                        const mouse = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
-                        if (mouse.x !== undefined && mouse.y !== undefined) {
-                            proceduralCircles.forEach(({ circle, originalRadius }) => {
-                                const dx = mouse.x - circle.x;
-                                const dy = mouse.y - circle.y;
-                                const distance = Math.sqrt(dx * dx + dy * dy);
-                                if (distance < circle.radius) {
-                                    // Cursor is inside this circle - manually trigger hover growth
-                                    console.log(`🎬 Cursor already inside ${circle.id}, triggering hover`);
-                                    
-                                    // Mark as hovered
-                                    circleHoverStates.set(circle, true);
-                                    
-                                    // Update anchor to current position and reset physics velocity
-                                    circle.setAnchor(circle.x, circle.y, true);
-                                    
-                                    // Get floating state and sync its current position to match anchor
-                                    const floatingState = floatingStates.get(circle);
-                                    if (floatingState) {
-                                        floatingState.currentX = 0;
-                                        floatingState.currentY = 0;
-                                        floatingState.velocityX = 0;
-                                        floatingState.velocityY = 0;
-                                    }
-                                    
-                                    // Trigger hover growth animation
-                                    gsap.to(circle, {
-                                        radius: circleGrowthRadius,
-                                        duration: 0.3,
-                                        ease: "power2.out",
-                                        onUpdate: () => {
-                                            circle.setRadius(circle.radius);
-                                        }
-                                    });
-                                }
-                            });
-                    }
-                } : undefined
+                onUpdate: () => {
+                    centerCircle.setRadius(centerCircle.radius);
+                },
+                onComplete: () => {
+                    centerCircleAnimated = true;
+                    console.log('🎬 Center circle animation complete');
+                }
             });
-        });
+            
+            // Animate all procedural circles simultaneously (no stagger)
+            proceduralCircles.forEach(({ circle, originalRadius }, index) => {
+                const isLast = index === proceduralCircles.length - 1;
+                gsap.to(circle, {
+                    radius: originalRadius,
+                    duration: animationDuration,
+                    ease: "power2.inOut",
+                    onUpdate: () => {
+                        circle.setRadius(circle.radius);
+                    },
+                    onComplete: isLast ? () => {
+                        // Mark animation complete when the last circle finishes
+                        initialAnimationComplete = true;
+                        console.log('🎬 All circle entrance animations complete');
+                    } : undefined
+                });
+            });
+        } else {
+            // Skip animation - set to final radius immediately
+            console.log(`🎬 Skipping entrance animation (animationStage !== 4)`);
+            
+            centerCircle.setRadius(centerCircleRadius);
+            centerCircleAnimated = true;
+            
+            proceduralCircles.forEach(({ circle, originalRadius }) => {
+                circle.setRadius(originalRadius);
+            });
+            
+            // Mark animation as complete immediately
+            initialAnimationComplete = true;
+        }
     };
     
     // ===== CREATE GRAPHICS =====
@@ -780,14 +752,20 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const centerCircleOverlay = createCircleOverlay(centerCircle, centerCircleRadius, '<i>fig.center</i>\n<b>Center Circle</b>');
     circleOverlays.set(centerCircle, centerCircleOverlay);
     
-    // Animate corner text fade-in with 2.5s delay and 3s duration (starts early, before circles finish)
+    // Animate corner text fade-in (only during animation stage 4)
+    const shouldAnimateText = engine.getAnimationStage() === 4;
     circleOverlays.forEach((overlay) => {
-        gsap.to(overlay.cornerTextElement, {
-            opacity: 1,
-            duration: 3.0,
-            delay: 2.5,
-            ease: "power2.inOut"
-        });
+        if (shouldAnimateText) {
+            gsap.to(overlay.cornerTextElement, {
+                opacity: 1,
+                duration: 1.0,
+                delay: 0,
+                ease: "power2.inOut"
+            });
+        } else {
+            // Show immediately if not animating
+            overlay.cornerTextElement.style.opacity = '1';
+        }
     });
     
     // Initialize floating states, hover states, and press states for all procedural circles
