@@ -34,6 +34,20 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const centerX = app.renderer.width / 2;
     const centerY = app.renderer.height / 2;
     
+    // ===== ANIMATION STAGE VISIBILITY CONTROL =====
+    // Scene is only visible when animationStage === 4
+    const currentStage = engine.getAnimationStage();
+    const isStage4 = currentStage === 4;
+    
+    // Set initial opacity based on animation stage (for both container and HTML overlays)
+    container.alpha = isStage4 ? 1 : 0;
+    
+    // Track previous animation stage to detect changes
+    let previousAnimationStage = currentStage;
+    
+    // Store reference to HTML overlay manager for visibility control
+    const htmlOverlay = engine.getHtmlOverlayManager();
+    
     // ===== SCENE PARAMETERS =====
     // Customize these values to create your landing page scene
     
@@ -340,18 +354,16 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     };
     
     // ===== CREATE LINK CIRCLES =====
-    const initialRadius = 1; // Start very small for entrance animation
-    
     // Center circle with physics (gently follows cursor)
-    const centerCircle = new LinkCircle(centerX, centerY, initialRadius, 0xffffff, unlinkThreshold, 'Center', sharedPhysicsConfig);
+    const centerCircle = new LinkCircle(centerX, centerY, centerCircleRadius, 0xffffff, unlinkThreshold, 'Center', sharedPhysicsConfig);
     
-    // Generate circles (start at small radius for entrance animation)
+    // Generate circles
     for (let i = 0; i < numberOfCircles; i++) {
         const position = generateCirclePosition(i, numberOfCircles);
         const circle = new LinkCircle(
             position.x,
             position.y,
-            initialRadius, // Start at small radius
+            circleRadius,
             0xffffff,
             unlinkThreshold,
             `Circle${i}`,
@@ -595,67 +607,16 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         centerCircle.linked.add(circle);
     });
     
-    // ===== CIRCLE ENTRANCE ANIMATIONS =====
-    // Animate circles radius from small to full size (only if animationStage === 4)
-    
+    // ===== SCENE INITIALIZATION =====
+    // Mark everything as ready since circles are at full size from the start
     let circlesAnimationStarted = false;
     const startCirclesAnimation = () => {
         if (circlesAnimationStarted) return;
         circlesAnimationStarted = true;
         circleManifestoSpawned = true; // Mark as spawned so interactions work
-        
-        const shouldAnimate = engine.getAnimationStage() === 4;
-        
-        if (shouldAnimate) {
-            console.log(`🎬 Starting circle entrance animation (animationStage === 4)`);
-            
-            const animationDuration = 1.0; // Shorter animation
-            
-            // Animate center circle radius
-            gsap.to(centerCircle, {
-                radius: centerCircleRadius,
-                duration: animationDuration,
-                ease: "power2.inOut",
-                onUpdate: () => {
-                    centerCircle.setRadius(centerCircle.radius);
-                },
-                onComplete: () => {
-                    centerCircleAnimated = true;
-                    console.log('🎬 Center circle animation complete');
-                }
-            });
-            
-            // Animate all procedural circles simultaneously (no stagger)
-            proceduralCircles.forEach(({ circle, originalRadius }, index) => {
-                const isLast = index === proceduralCircles.length - 1;
-                gsap.to(circle, {
-                    radius: originalRadius,
-                    duration: animationDuration,
-                    ease: "power2.inOut",
-                    onUpdate: () => {
-                        circle.setRadius(circle.radius);
-                    },
-                    onComplete: isLast ? () => {
-                        // Mark animation complete when the last circle finishes
-                        initialAnimationComplete = true;
-                        console.log('🎬 All circle entrance animations complete');
-                    } : undefined
-                });
-            });
-        } else {
-            // Skip animation - set to final radius immediately
-            console.log(`🎬 Skipping entrance animation (animationStage !== 4)`);
-            
-            centerCircle.setRadius(centerCircleRadius);
-            centerCircleAnimated = true;
-            
-            proceduralCircles.forEach(({ circle, originalRadius }) => {
-                circle.setRadius(originalRadius);
-            });
-            
-            // Mark animation as complete immediately
-            initialAnimationComplete = true;
-        }
+        centerCircleAnimated = true;
+        initialAnimationComplete = true;
+        console.log('🎬 Scene initialized');
     };
     
     // ===== CREATE GRAPHICS =====
@@ -664,10 +625,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // ===== CREATE IBM FONT TEXT USING UTILITY =====
     console.log('🔤 Creating IBM font text using utility...');
     
-    // Get the HTML overlay manager from the engine (full resolution rendering)
-    const htmlOverlay = engine.getHtmlOverlayManager();
-    
-    // Also get the Pixi overlay container for components that still need it (like paragraphs)
+    // Get the Pixi overlay container for components that still need it (like paragraphs)
     const overlayContainer = engine.getOverlayContainer();
     
     if (!overlayContainer) {
@@ -752,20 +710,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const centerCircleOverlay = createCircleOverlay(centerCircle, centerCircleRadius, '<i>fig.center</i>\n<b>Center Circle</b>');
     circleOverlays.set(centerCircle, centerCircleOverlay);
     
-    // Animate corner text fade-in (only during animation stage 4)
-    const shouldAnimateText = engine.getAnimationStage() === 4;
+    // Set initial corner text opacity based on animation stage
     circleOverlays.forEach((overlay) => {
-        if (shouldAnimateText) {
-            gsap.to(overlay.cornerTextElement, {
-                opacity: 1,
-                duration: 1.0,
-                delay: 0,
-                ease: "power2.inOut"
-            });
-        } else {
-            // Show immediately if not animating
-            overlay.cornerTextElement.style.opacity = '1';
-        }
+        overlay.cornerTextElement.style.opacity = isStage4 ? '1' : '0';
     });
     
     // Initialize floating states, hover states, and press states for all procedural circles
@@ -783,6 +730,31 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // ===== MAIN UPDATE LOOP =====
     const updateFrame = () => {
+        // Monitor animation stage changes and animate visibility
+        const currentAnimationStage = engine.getAnimationStage();
+        if (currentAnimationStage !== previousAnimationStage) {
+            previousAnimationStage = currentAnimationStage;
+            const shouldBeVisible = currentAnimationStage === 4;
+            
+            console.log(`🎬 Animation stage changed to ${currentAnimationStage}, ${shouldBeVisible ? 'showing' : 'hiding'} scene`);
+            
+            // Animate container opacity transition over 1 second
+            gsap.to(container, {
+                alpha: shouldBeVisible ? 1 : 0,
+                duration: 1.0,
+                ease: "power2.inOut"
+            });
+            
+            // Also animate HTML overlay text elements
+            circleOverlays.forEach((overlay) => {
+                gsap.to(overlay.cornerTextElement, {
+                    opacity: shouldBeVisible ? 1 : 0,
+                    duration: 1.0,
+                    ease: "power2.inOut"
+                });
+            });
+        }
+        
         const mouse = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
         
         // Trigger circle entrance animations on first mouse movement
