@@ -653,6 +653,12 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             proceduralCircles.forEach(({ circle }) => {
                 circle.setAnchor(centerX, centerY, true);
             });
+            
+            // Hide the scene for performance after animation completes
+            visibilityWrapper.alpha = 0;
+            circleOverlays.forEach((overlay) => {
+                overlay.cornerTextElement.style.opacity = '0';
+            });
         }
     });
     
@@ -819,19 +825,18 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             
             console.log(`🎬 Animation stage changed to ${currentAnimationStage}, ${shouldBeVisible ? 'showing' : 'hiding'} scene`);
             
-            // Set visibility wrapper opacity immediately
-            visibilityWrapper.alpha = shouldBeVisible ? 1 : 0;
-            
-            // Set HTML overlay text elements opacity immediately
-            circleOverlays.forEach((overlay) => {
-                overlay.cornerTextElement.style.opacity = shouldBeVisible ? '1' : '0';
-            });
-            
             // Play entrance animation forward when entering stage 4, reverse when exiting
             if (shouldBeVisible) {
+                // Show immediately before playing entrance animation
+                visibilityWrapper.alpha = 1;
+                circleOverlays.forEach((overlay) => {
+                    overlay.cornerTextElement.style.opacity = '1';
+                });
+                
                 console.log('🎬 Playing entrance animation');
                 entranceTimeline.play();
             } else {
+                // Keep visible during reverse animation (will hide in onReverseComplete)
                 console.log('🎬 Reversing entrance animation');
                 entranceTimeline.reverse();
             }
