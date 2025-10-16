@@ -2802,9 +2802,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             }
         }
         
-        // Stage 4 update logic (runs continuously to support entrance/exit animations)
-        // Note: Visibility is controlled by wrapper alpha, not by this condition
-        if (mouse.x !== undefined && mouse.y !== undefined) {
+        // Stage 4 update logic (runs when timeline is animating OR stage is active)
+        // Optimized: Only runs when needed (during animations or when visible)
+        if ((stage4EntranceTimeline.isActive() || currentAnimationStage === 4) && mouse.x !== undefined && mouse.y !== undefined) {
             // Keep links established between all circles and center
             stage4ProceduralCircles.forEach(({ circle }) => {
                 if (!circle.linked.has(stage4CenterCircle)) {
