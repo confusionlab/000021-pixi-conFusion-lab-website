@@ -108,16 +108,33 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         fadeOutStartT: 0.8,       // opacity ramp down start (0-1)
         colorSets: [
             [                 // pulse colors cycled in order
-                new PIXI.Color('rgb(161, 118, 184)').toNumber(),
-                new PIXI.Color('rgb(219, 133, 176)').toNumber(),
-                new PIXI.Color('rgb(146, 98, 136)').toNumber(),
-                new PIXI.Color('rgb(109, 105, 187)').toNumber()
+                new PIXI.Color('rgb(77, 60, 60)').toNumber(),
+                new PIXI.Color('rgb(99, 91, 68)').toNumber(),
+                new PIXI.Color('rgb(145, 137, 111)').toNumber(),
+                new PIXI.Color('rgb(202, 158, 119)').toNumber(),
+                new PIXI.Color('rgb(236, 187, 187)').toNumber(),
+                new PIXI.Color('rgb(248, 154, 125)').toNumber()
             ],
             [                 // pulse colors cycled in order
-                new PIXI.Color('rgb(119, 184, 118)').toNumber(),
-                new PIXI.Color('rgb(133, 219, 142)').toNumber(),
-                new PIXI.Color('rgb(98, 146, 124)').toNumber(),
-                new PIXI.Color('rgb(105, 158, 187)').toNumber()
+                new PIXI.Color('rgb(30, 54, 43)').toNumber(),
+                new PIXI.Color('rgb(52, 66, 65)').toNumber(),
+                new PIXI.Color('rgb(140, 201, 185)').toNumber(),
+                new PIXI.Color('rgb(181, 227, 245)').toNumber(),
+                new PIXI.Color('rgb(229, 240, 247)').toNumber()
+            ],
+            [                 // pulse colors cycled in order
+                new PIXI.Color('rgb(39, 74, 58)').toNumber(),
+                new PIXI.Color('rgb(129, 151, 134)').toNumber(),
+                new PIXI.Color('rgb(182, 202, 178)').toNumber(),
+                new PIXI.Color('rgb(181, 245, 226)').toNumber(),
+                new PIXI.Color('rgb(213, 225, 242)').toNumber()
+            ],
+            [                 // pulse colors cycled in order
+                new PIXI.Color('rgb(3, 34, 20)').toNumber(),
+                new PIXI.Color('rgb(6, 25, 59)').toNumber(),
+                new PIXI.Color('rgb(3, 43, 37)').toNumber(),
+                new PIXI.Color('rgb(3, 78, 55)').toNumber(),
+                new PIXI.Color('rgb(6, 30, 64)').toNumber()
             ],
         ] as number[][] // optional: per-circle palettes; loops if fewer than circles
     };
@@ -386,6 +403,13 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 floatingState.velocityY = 0;
             }
             
+            // Kill any existing pulse tween before starting new hover
+            const existingPulse = circlePulseTweens.get(circle);
+            if (existingPulse) {
+                existingPulse.kill();
+                circlePulseTweens.delete(circle);
+            }
+            
             gsap.to(circle, {
                 radius: circleGrowthRadius,
                 duration: 0.3,
@@ -394,11 +418,14 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                     circle.setRadius(circle.radius);
                 },
                 onComplete: () => {
+                    // Only start pulse if still hovered
+                    if (!circleHoverStates.get(circle)) return;
+                    
                     // Start sharp pulse animation after growth completes
                     const pulseTween = gsap.to(circle, {
                         radius: circleGrowthRadius + sizePulseAmount,
                         duration: sizePulseDuration / 2,
-                        ease: "power2.inOut",
+                        ease: "power4.inOut",
                         yoyo: true,
                         repeat: -1,
                         onUpdate: () => {
@@ -480,6 +507,13 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         // Update anchor to current position and reset physics velocity for center circle
         centerCircle.setAnchor(centerCircle.x, centerCircle.y, true);
         
+        // Kill any existing pulse tween before starting new hover
+        const existingCenterPulse = circlePulseTweens.get(centerCircle);
+        if (existingCenterPulse) {
+            existingCenterPulse.kill();
+            circlePulseTweens.delete(centerCircle);
+        }
+        
         // Grow center circle
         gsap.to(centerCircle, {
             radius: circleGrowthRadius,
@@ -489,6 +523,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 centerCircle.setRadius(centerCircle.radius);
             },
             onComplete: () => {
+                // Only start pulse if still hovered
+                if (!circleHoverStates.get(centerCircle)) return;
+                
                 // Start sharp pulse animation after growth completes
                 const pulseTween = gsap.to(centerCircle, {
                     radius: circleGrowthRadius + sizePulseAmount,
