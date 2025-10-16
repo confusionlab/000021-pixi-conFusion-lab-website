@@ -290,6 +290,10 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     console.log(`🔵 Blank area: X(${gridBlankXStartPx.toFixed(1)}-${gridBlankXEndPx.toFixed(1)}px), Y(${gridBlankYStartPx.toFixed(1)}-${gridBlankYEndPx.toFixed(1)}px)`);
 
     // ===== CREATE GRID OF LINK CIRCLES =====
+    // Create a container for stage 3 grid circles to isolate linking
+    const stage3GridContainer = createTaggedContainer('stage3-grid');
+    container.addChild(stage3GridContainer);
+    
     const gridCircles: LinkCircle[] = [];
 
     for (let row = 0; row < gridRows; row++) {
@@ -321,7 +325,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             gridCircle.scale.set(0);
 
             gridCircles.push(gridCircle);
-            container.addChild(gridCircle);
+            stage3GridContainer.addChild(gridCircle);
         }
     }
 
@@ -339,7 +343,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // Start hidden (will be shown at stage 3)
     gridMovableCircle.scale.set(0);
-    container.addChild(gridMovableCircle);
+    stage3GridContainer.addChild(gridMovableCircle);
     
     // Track grid state
     let gridActive = false;
@@ -1066,7 +1070,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     console.log('🟣 Stage 4 scene setup complete');
     
     // ===== CREATE LINK CIRCLES (STAGE 1) =====
-    // Create LinkCircles
+    // Create a container for stage 1 circles to isolate linking
+    const stage1Container = createTaggedContainer('stage1-circles');
+    container.addChild(stage1Container);
     
     // CircleManifesto with physics config for pull behavior
     const circleManifestoPhysicsConfig: LinkCirclePhysicsConfig = {
@@ -1671,13 +1677,13 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     circleJournal.scale.set(0, 0);
     circleCollaborate.scale.set(0, 0);
     
-    // Add circles to container
-    container.addChild(circleManifesto);
-    container.addChild(circleCursor);
-    container.addChild(circleProjects);
-    container.addChild(circleExperiment);
-    container.addChild(circleJournal);
-    container.addChild(circleCollaborate);
+    // Add circles to stage 1 container (isolated linking)
+    stage1Container.addChild(circleManifesto);
+    stage1Container.addChild(circleCursor);
+    stage1Container.addChild(circleProjects);
+    stage1Container.addChild(circleExperiment);
+    stage1Container.addChild(circleJournal);
+    stage1Container.addChild(circleCollaborate);
     
     // ===== CUSTOM SHADING SYSTEM =====
     // Create instant cursor shading circle (always follows cursor, no delay)
@@ -1687,7 +1693,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     instantCursorShading.endFill();
     instantCursorShading.alpha = 1.0; // 100% opacity
     instantCursorShading.eventMode = 'none'; // Disable pointer events
-    container.addChild(instantCursorShading);
+    stage1Container.addChild(instantCursorShading);
     
     // Create custom shading circle that follows cursor normally, animates to hovered circles
     const customShadingCircle = createTaggedGraphics('shading');
@@ -1696,7 +1702,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     customShadingCircle.endFill();
     customShadingCircle.alpha = 0.6; 
     customShadingCircle.eventMode = 'none'; // Disable pointer events
-    container.addChild(customShadingCircle);
+    stage1Container.addChild(customShadingCircle);
     
     // Track current target for shading circle
     const shadingHoverLerpSpeed = 0.2; // Lerp speed when hovering or transitioning (0-1, lower = slower/smoother)
@@ -2568,8 +2574,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         }
         
         // Update link circles to detect links/unlinks (only after animation is complete)
+        // Use stage1Container to isolate Stage 1 circle linking
         if (initialAnimationComplete) {
-            lineLinkCircles(container, {
+            lineLinkCircles(stage1Container, {
                 waistWidth: width,
                 fillColor: 0xffffff,
                 pulledIntensity: 40,
@@ -2729,7 +2736,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             });
 
             // Update linking between grid circles (movable circle only links to grid)
-            lineLinkCircles(container, {
+            // Use stage3GridContainer to isolate Stage 3 circle linking
+            lineLinkCircles(stage3GridContainer, {
                 waistWidth: 8,
                 fillColor: 0xffffff,
                 straightLinePercentage: 0.2,
