@@ -238,6 +238,133 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Add the dynamic blur map container to the scene
     container.addChild(dynamicBlurMap.container);
     
+    // ===== CREATE LINK CIRCLE GRID (for stage 3) =====
+    // Grid configuration - easily adjustable variables
+    const GRID_CIRCLE_SIZE = 17;           // Base radius of each circle
+    const GRID_GAP_SIZE = 60;              // Gap between circles
+    const GRID_CIRCLE_COLOR = 0xffffff;    // Color of the circles
+    const GRID_UNLINK_THRESHOLD = 50;      // Distance threshold for unlinking
+    const GRID_MARGIN = 50;                // Margin from container edges on all sides
+
+    // Blank area configuration (as percentages of container width/height in decimal)
+    const gridBlankXStart = 0.5;
+    const gridBlankXEnd = 0.8;
+    const gridBlankYStart = 0.4;
+    const gridBlankYEnd = 0.8;
+
+    // Mouse proximity modulation parameters
+    const GRID_PROXIMITY_INFLUENCE_RADIUS = 200;  // Distance within which circles are affected
+    const GRID_PROXIMITY_FALLOFF_STRENGTH = 0.8;  // How strong the falloff effect is (0-1)
+    const GRID_PROXIMITY_SIZE_MULTIPLIER = 2.0;   // How much larger circles get at max proximity
+
+    console.log('🔵 Grid configuration:');
+    console.log(`🔵   Circle size: ${GRID_CIRCLE_SIZE}px, Gap: ${GRID_GAP_SIZE}px, Margin: ${GRID_MARGIN}px`);
+    console.log(`🔵   Proximity radius: ${GRID_PROXIMITY_INFLUENCE_RADIUS}px, multiplier: ${GRID_PROXIMITY_SIZE_MULTIPLIER}x`);
+
+    // Calculate grid dimensions with margin
+    const gridTotalCircleDiameter = GRID_CIRCLE_SIZE * 2;
+    const gridSpacing = gridTotalCircleDiameter + GRID_GAP_SIZE;
+    const gridAvailableWidth = app.renderer.width - (GRID_MARGIN * 2);
+    const gridAvailableHeight = app.renderer.height - (GRID_MARGIN * 2);
+    const gridCols = Math.floor(gridAvailableWidth / gridSpacing) + 1;
+    const gridRows = Math.floor(gridAvailableHeight / gridSpacing) + 1;
+
+    // Position grid with margin
+    const gridWidth = (gridCols - 1) * gridSpacing;
+    const gridHeight = (gridRows - 1) * gridSpacing;
+    const gridStartX = GRID_MARGIN + (gridAvailableWidth - gridWidth) / 2;
+    const gridStartY = GRID_MARGIN + (gridAvailableHeight - gridHeight) / 2;
+
+    // Calculate blank area boundaries in pixels
+    const gridBlankXStartPx = app.renderer.width * gridBlankXStart;
+    const gridBlankXEndPx = app.renderer.width * gridBlankXEnd;
+    const gridBlankYStartPx = app.renderer.height * gridBlankYStart;
+    const gridBlankYEndPx = app.renderer.height * gridBlankYEnd;
+
+    const gridTotalPossibleCircles = gridCols * gridRows;
+    console.log(`🔵 Creating grid: ${gridCols}x${gridRows} circles (${gridTotalPossibleCircles} total possible)`);
+    console.log(`🔵 Blank area: X(${gridBlankXStartPx.toFixed(1)}-${gridBlankXEndPx.toFixed(1)}px), Y(${gridBlankYStartPx.toFixed(1)}-${gridBlankYEndPx.toFixed(1)}px)`);
+
+    // ===== CREATE GRID OF LINK CIRCLES =====
+    const gridCircles: LinkCircle[] = [];
+
+    for (let row = 0; row < gridRows; row++) {
+        for (let col = 0; col < gridCols; col++) {
+            const x = gridStartX + col * gridSpacing;
+            const y = gridStartY + row * gridSpacing;
+
+            // Skip circle if any part of it overlaps the blank area rectangle.
+            // Compute closest point on the blank rect to the circle center
+            const closestX = Math.max(gridBlankXStartPx, Math.min(x, gridBlankXEndPx));
+            const closestY = Math.max(gridBlankYStartPx, Math.min(y, gridBlankYEndPx));
+            const dxRect = x - closestX;
+            const dyRect = y - closestY;
+            const distSq = dxRect * dxRect + dyRect * dyRect;
+            const overlapsBlank = distSq <= (GRID_CIRCLE_SIZE * GRID_CIRCLE_SIZE);
+            if (overlapsBlank) continue;
+
+            // Create circle with unique ID for debugging
+            const gridCircle = new LinkCircle(
+                x,
+                y,
+                GRID_CIRCLE_SIZE,
+                GRID_CIRCLE_COLOR,
+                GRID_UNLINK_THRESHOLD,
+                `grid_circle_${row}_${col}`
+            );
+            
+            // Start with scale 0 (will animate in at stage 3)
+            gridCircle.scale.set(0);
+
+            gridCircles.push(gridCircle);
+            container.addChild(gridCircle);
+        }
+    }
+
+    console.log(`🔵 Created ${gridCircles.length} grid circles (${gridTotalPossibleCircles - gridCircles.length} skipped due to blank area)`);
+
+    // ===== CREATE MOVABLE LINK CIRCLE (follows cursor in stage 3) =====
+    const gridMovableCircle = new LinkCircle(
+        app.renderer.width / 2,  // Start at center
+        app.renderer.height / 2,
+        GRID_CIRCLE_SIZE * 1.2,  // Slightly larger than grid circles
+        0xffffff,                // White color to match other circles
+        GRID_UNLINK_THRESHOLD,
+        'grid_movable_circle'
+    );
+    
+    // Start hidden (will be shown at stage 3)
+    gridMovableCircle.scale.set(0);
+    container.addChild(gridMovableCircle);
+    
+    // Track grid state
+    let gridActive = false;
+    let gridCirclesAnimated = false;
+
+    // Function to calculate proximity-based radius for a grid circle
+    const calculateGridProximityRadius = (circle: LinkCircle, mouseX: number, mouseY: number): number => {
+        const dx = circle.x - mouseX;
+        const dy = circle.y - mouseY;
+        const distance = Math.sqrt(dx * dx + dy * dy);
+
+        // If outside influence radius, return base size
+        if (distance >= GRID_PROXIMITY_INFLUENCE_RADIUS) {
+            return GRID_CIRCLE_SIZE;
+        }
+
+        // Calculate normalized distance (0 = at mouse, 1 = at edge of influence)
+        const normalizedDistance = distance / GRID_PROXIMITY_INFLUENCE_RADIUS;
+
+        // Apply smooth falloff using power function for more natural curve
+        const falloffFactor = Math.pow(normalizedDistance, GRID_PROXIMITY_FALLOFF_STRENGTH);
+
+        // Interpolate between base size and max size
+        const targetSize = GRID_CIRCLE_SIZE * GRID_PROXIMITY_SIZE_MULTIPLIER;
+        const interpolatedSize = GRID_CIRCLE_SIZE + (targetSize - GRID_CIRCLE_SIZE) * (1 - falloffFactor);
+
+        return interpolatedSize;
+    };
+    
     // ===== CREATE LINK CIRCLES =====
     // Create LinkCircles
     
@@ -1889,6 +2016,37 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         
         
         // ===================================================================
+        // STAGE 3: GRID SYSTEM PHASE
+        // ===================================================================
+        // Grid of circles with proximity hover effects and movable cursor circle
+        // ACTIVE: After stage 2 elements fade out and grid animates in
+        // SYSTEMS: Grid circles with proximity scaling, movable circle follows cursor, linking
+        
+        // --- Grid Circle Updates (if active) ---
+        if (gridActive && mouse.x !== undefined && mouse.y !== undefined) {
+            // Update movable circle position to follow mouse
+            gridMovableCircle.x = mouse.x;
+            gridMovableCircle.y = mouse.y;
+            
+            // Update grid circle sizes based on mouse proximity
+            gridCircles.forEach(circle => {
+                const newRadius = calculateGridProximityRadius(circle, mouse.x, mouse.y);
+                circle.setRadius(newRadius);
+            });
+
+            // Update linking between grid circles (movable circle only links to grid)
+            lineLinkCircles(container, {
+                waistWidth: 8,
+                fillColor: 0xffffff,
+                straightLinePercentage: 0.2,
+                unlinkAnimateSeconds: 0.3,
+                pulledIntensity: 35,
+                pullDamping: 0.8,
+                onlyLinkCircles: [gridMovableCircle]
+            });
+        }
+        
+        // ===================================================================
         // STAGE 2: CURSOR SYSTEM PHASE
         // ===================================================================
         // Custom cursor with physics follows the mouse
@@ -2001,15 +2159,15 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         }
         
         // ===================================================================
-        // STAGE 3 HANDLER: Fade Out Transition
+        // STAGE 3 HANDLER: Fade Out Transition + Grid Activation
         // ===================================================================
         // Triggered by: External animation stage change
         // Transitions from: Stage 2 (cursor system active)
-        // Transitions to: Stage 3 (fade out complete)
-        // Systems: Video fade, cursor fade
+        // Transitions to: Stage 3 (grid active)
+        // Systems: Video fade out, cursor fade out, paragraphs fade out, grid circles animate in
         
         if (stage === 3) {
-            console.log('🎬 Transitioning to Stage 3: Fade Out');
+            console.log('🎬 Transitioning to Stage 3: Fade Out + Grid In');
             
             // Stop cursor system updates (prevents physics calculations)
             cursorSystemActive = false;
@@ -2018,6 +2176,10 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             paragraphAnimationIntervals.forEach(intervalId => clearInterval(intervalId));
             paragraphAnimationIntervals.length = 0;
             console.log('📄 Stopped all paragraph animation intervals');
+            
+            // Activate grid system
+            gridActive = true;
+            console.log('🔵 Grid system activated');
             
             // Fade out and hide video (stops rendering cost)
             gsap.to(video.sprite, {
@@ -2080,6 +2242,35 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                     console.log('🎬 All Stage 3 elements hidden - performance optimized');
                 }
             });
+            
+            // ===== ANIMATE GRID CIRCLES IN =====
+            // Animate movable circle in first
+            gsap.to(gridMovableCircle.scale, {
+                x: 1,
+                y: 1,
+                duration: 0.6,
+                delay: 0.2,
+                ease: "power2.out",
+                onStart: () => {
+                    console.log('🔵 Animating movable grid circle in');
+                }
+            });
+            
+            // Animate individual grid circles in with stagger
+            if (!gridCirclesAnimated) {
+                gridCirclesAnimated = true;
+                console.log('🔵 Animating grid circles in with stagger');
+                
+                gridCircles.forEach((circle, index) => {
+                    gsap.to(circle.scale, {
+                        x: 1,
+                        y: 1,
+                        duration: 0.6,
+                        delay: 0.4 + (index * 0.015), // Start after movable circle, 15ms stagger between each
+                        ease: "power2.out"
+                    });
+                });
+            }
         }
     };
     
