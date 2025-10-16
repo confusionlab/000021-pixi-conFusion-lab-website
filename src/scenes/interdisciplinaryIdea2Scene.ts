@@ -883,6 +883,28 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 console.log('🎬 Playing entrance animation');
                 entranceTimeline.play();
             } else {
+                // Before reversing: sync floating states to match timeline's expected anchor positions
+                proceduralCircles.forEach(({ circle, targetPosition }) => {
+                    const currentWorldX = circle.x;
+                    const currentWorldY = circle.y;
+                    
+                    // The timeline expects the anchor to be at the target position when fully played
+                    const expectedAnchorX = targetPosition?.x ?? centerX;
+                    const expectedAnchorY = targetPosition?.y ?? centerY;
+                    
+                    // Set anchor to where the timeline expects it
+                    circle.setAnchor(expectedAnchorX, expectedAnchorY, false);
+                    
+                    // Resync floating offset so world position doesn't jump
+                    const state = floatingStates.get(circle);
+                    if (state) {
+                        state.currentX = currentWorldX - expectedAnchorX;
+                        state.currentY = currentWorldY - expectedAnchorY;
+                        state.velocityX = 0;
+                        state.velocityY = 0;
+                    }
+                });
+                
                 // Keep visible during reverse animation (will hide in onReverseComplete)
                 console.log('🎬 Reversing entrance animation');
                 entranceTimeline.reverse();
