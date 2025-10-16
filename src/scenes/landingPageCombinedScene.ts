@@ -98,6 +98,79 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     });
     console.log('🔗 Prefetching navigation links:', prefetchUrls);
     
+    // ===== DYNAMIC STAGE PARAMETER ANIMATION SYSTEM =====
+    // Centralized configuration for parameters that change per animation stage
+    // Stage index: 1-based (1,2,3,4,...). Shorter arrays clamp to last value.
+    const dynamicStageParams = {
+        blurred: {              // -> engine.updateBlurredParams
+            blurStrength: [45, 45, 20, 20],
+        },
+        // Add more domains as needed:
+        // composite: { overlayStrength: [0.6, 0.6, 0.3, 0.3] },
+        // shading: { blurRadius: [36, 36, 24, 24] },
+        // wobble: { strengthPx: [0, 0, 0.7, 0.7], fps: [0, 0, 4, 4] },
+    } as const;
+    
+    // Map domain names to engine update methods
+    const paramUpdaters = {
+        blurred: (vals: any) => engine.updateBlurredParams(vals),
+        composite: (vals: any) => engine.updateCompositeParams(vals),
+        shading: (vals: any) => engine.updateShadingParams(vals),
+        wobble: (vals: any) => engine.updateWobbleParams(vals),
+    } as const;
+    
+    // Cache current param values per domain
+    let currentParamCache: Record<string, Record<string, number>> = {};
+    
+    // Helper: Get target value for a stage (clamps to array bounds)
+    const getTargetForStage = (arr: readonly number[], stage: number): number => {
+        const idx = Math.max(0, Math.min(arr.length - 1, stage - 1));
+        return arr[idx];
+    };
+    
+    // Main animator: Smoothly interpolates all changed params to target stage
+    const animateParamsToStage = (stage: number, opts?: { duration?: number; ease?: string }) => {
+        const tl = gsap.timeline({ 
+            defaults: { 
+                duration: opts?.duration ?? 1.0, 
+                ease: opts?.ease ?? 'power2.inOut' 
+            } 
+        });
+        
+        Object.entries(dynamicStageParams).forEach(([domain, params]) => {
+            const updater = paramUpdaters[domain as keyof typeof paramUpdaters];
+            if (!updater) return;
+            
+            const current = currentParamCache[domain] ?? {};
+            const target = Object.fromEntries(
+                Object.entries(params).map(([k, arr]) => [k, getTargetForStage(arr as readonly number[], stage)])
+            );
+            
+            // Only animate if any key differs
+            const needsUpdate = Object.keys(target).some(k => current[k] !== target[k]);
+            if (!needsUpdate) return;
+            
+            // Create mutable tween object with current values as starting point
+            const tweenObj = { ...current, ...Object.fromEntries(Object.keys(target).map(k => [k, current[k] ?? target[k]])) };
+            
+            tl.to(tweenObj, {
+                ...target,
+                onUpdate: () => updater(tweenObj),
+                onComplete: () => { currentParamCache[domain] = { ...target }; },
+            }, 0);
+        });
+        
+        return tl;
+    };
+    
+    // Initialize cache with Stage 1 values
+    Object.entries(dynamicStageParams).forEach(([domain, params]) => {
+        currentParamCache[domain] = Object.fromEntries(
+            Object.entries(params).map(([k, arr]) => [k, getTargetForStage(arr as readonly number[], 1)])
+        );
+    });
+    console.log('🎬 Initialized dynamic params for Stage 1:', currentParamCache);
+    
     // Get renderer center for positioning
     const centerX = app.renderer.width / 2;
     const centerY = app.renderer.height / 2;
@@ -2764,6 +2837,10 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             console.log(`🟣 Stage 4: Animation stage changed to ${currentAnimationStage}, ${shouldBeVisible ? 'showing' : 'hiding'} scene`);
             
             if (shouldBeVisible) {
+                // Animate all dynamic params to Stage 4 targets
+                animateParamsToStage(4);
+                console.log('🎬 Animating dynamic params to Stage 4');
+                
                 // Show immediately before playing entrance animation
                 stage4VisibilityWrapper.alpha = 1;
                 stage4CircleOverlays.forEach((overlay) => {
@@ -2773,6 +2850,10 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 console.log('🟣 Playing stage 4 entrance animation');
                 stage4EntranceTimeline.play();
             } else {
+                // Animate dynamic params to new stage when leaving Stage 4
+                animateParamsToStage(currentAnimationStage);
+                console.log(`🎬 Animating dynamic params to Stage ${currentAnimationStage}`);
+                
                 // Reverse the timeline when leaving stage 4
                 if (stage4EntranceTimeline.progress() > 0) {
                     // Before reversing: sync GSAP proxies to real anchors and resync floating
@@ -2931,18 +3012,10 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             // Check if coming from Stage 3 (grid is active or was active)
             const comingFromStage3 = gridActive || prevAnimationStage === 3;
             
-            // Animate blur strength to 45 if coming from Stage 3 or 4
+            // Animate all dynamic params to Stage 2 targets
             if (comingFromStage3 || prevAnimationStage === 4) {
-                const blurTarget = { strength: 20 };
-                gsap.to(blurTarget, {
-                    strength: 45,
-                    duration: 1.0,
-                    ease: "power2.inOut",
-                    onUpdate: () => {
-                        engine.updateBlurredParams({ blurStrength: blurTarget.strength });
-                    }
-                });
-                console.log('🎬 Animating blur strength: 20 → 45');
+                animateParamsToStage(2);
+                console.log('🎬 Animating dynamic params to Stage 2');
             }
             
             if (comingFromStage3) {
@@ -3125,17 +3198,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             gridActive = true;
             console.log('🔵 Grid system activated');
             
-            // Animate blur strength from 45 to 20
-            const blurTarget = { strength: 45 };
-            gsap.to(blurTarget, {
-                strength: 20,
-                duration: 1.0,
-                ease: "power2.inOut",
-                onUpdate: () => {
-                    engine.updateBlurredParams({ blurStrength: blurTarget.strength });
-                }
-            });
-            console.log('🎬 Animating blur strength: 45 → 20');
+            // Animate all dynamic params to Stage 3 targets
+            animateParamsToStage(3);
+            console.log('🎬 Animating dynamic params to Stage 3');
             
             // Fade out and hide video (stops rendering cost)
             gsap.to(video.sprite, {
