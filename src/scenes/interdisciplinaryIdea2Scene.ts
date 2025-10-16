@@ -340,6 +340,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         originalRadius: number;
         label: string;
         url?: string;
+        targetPosition?: { x: number; y: number };
     }
     
     // Array to store all procedural circles
@@ -357,15 +358,16 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // ===== CREATE LINK CIRCLES =====
     // Center circle with physics (gently follows cursor)
-    const centerCircle = new LinkCircle(centerX, centerY, centerCircleRadius, 0xffffff, unlinkThreshold, 'Center', sharedPhysicsConfig);
+    // Start at center with 0 radius
+    const centerCircle = new LinkCircle(centerX, centerY, 0, 0xffffff, unlinkThreshold, 'Center', sharedPhysicsConfig);
     
-    // Generate circles
+    // Generate circles - all start at center with 0 radius
     for (let i = 0; i < numberOfCircles; i++) {
         const position = generateCirclePosition(i, numberOfCircles);
         const circle = new LinkCircle(
-            position.x,
-            position.y,
-            circleRadius,
+            centerX,  // Start at center
+            centerY,  // Start at center
+            0,        // Start with 0 radius
             0xffffff,
             unlinkThreshold,
             `Circle${i}`,
@@ -375,7 +377,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         proceduralCircles.push({
             circle,
             originalRadius: circleRadius,
-            label: `<i>fig.${i + 1}</i>\n<b>Circle ${i + 1}</b>`
+            label: `<i>fig.${i + 1}</i>\n<b>Circle ${i + 1}</b>`,
+            targetPosition: position  // Store target position for animation
         });
     }
     
@@ -610,15 +613,75 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     });
     
     // ===== SCENE INITIALIZATION =====
-    // Mark everything as ready since circles are at full size from the start
+    // Entrance animation: grow from center, then spread out
     let circlesAnimationStarted = false;
     const startCirclesAnimation = () => {
         if (circlesAnimationStarted) return;
         circlesAnimationStarted = true;
-        circleManifestoSpawned = true; // Mark as spawned so interactions work
-        centerCircleAnimated = true;
-        initialAnimationComplete = true;
-        console.log('🎬 Scene initialized');
+        console.log('🎬 Starting entrance animation');
+        
+        // Set initial anchors for all circles at center
+        centerCircle.setAnchor(centerX, centerY, true);
+        proceduralCircles.forEach(({ circle }) => {
+            circle.setAnchor(centerX, centerY, true);
+        });
+        
+        // Create a timeline for the entrance animation
+        const timeline = gsap.timeline({
+            onComplete: () => {
+                circleManifestoSpawned = true;
+                centerCircleAnimated = true;
+                initialAnimationComplete = true;
+                console.log('🎬 Entrance animation complete');
+                
+                // Set final anchors for floating to work properly
+                proceduralCircles.forEach(({ circle }) => {
+                    circle.setAnchor(circle.x, circle.y, true);
+                });
+            }
+        });
+        
+        // Step 1: Grow all circles from 0 to target radius (simultaneously)
+        timeline.to(centerCircle, {
+            radius: centerCircleRadius,
+            duration: 0.8,
+            ease: "power2.out",
+            onUpdate: () => {
+                centerCircle.setRadius(centerCircle.radius);
+            }
+        }, 0);
+        
+        proceduralCircles.forEach(({ circle, originalRadius }) => {
+            timeline.to(circle, {
+                radius: originalRadius,
+                duration: 0.8,
+                ease: "power2.out",
+                onUpdate: () => {
+                    circle.setRadius(circle.radius);
+                }
+            }, 0); // Start at same time as center circle
+        });
+        
+        // Step 2: Move outer circles to their target positions with stagger
+        // Animate the anchor position instead of x,y to avoid conflict with floating
+        proceduralCircles.forEach(({ circle, targetPosition }, index) => {
+            if (!targetPosition) return;
+            
+            const anchor = { x: centerX, y: centerY };
+            
+            timeline.to(anchor, {
+                x: targetPosition.x,
+                y: targetPosition.y,
+                duration: 1.2,
+                ease: "power2.inOut",
+                onUpdate: () => {
+                    // Update both anchor and actual position during animation
+                    circle.setAnchor(anchor.x, anchor.y, true);
+                    circle.x = anchor.x;
+                    circle.y = anchor.y;
+                }
+            }, 0.8 + index * 0.1); // Start after radius animation, with stagger
+        });
     };
     
     // ===== CREATE GRAPHICS =====
@@ -732,7 +795,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // ===== MAIN UPDATE LOOP =====
     const updateFrame = () => {
-        // Monitor animation stage changes and animate visibility
+        // Monitor animation stage changes and set visibility immediately
         const currentAnimationStage = engine.getAnimationStage();
         if (currentAnimationStage !== previousAnimationStage) {
             previousAnimationStage = currentAnimationStage;
@@ -740,20 +803,12 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             
             console.log(`🎬 Animation stage changed to ${currentAnimationStage}, ${shouldBeVisible ? 'showing' : 'hiding'} scene`);
             
-            // Animate visibility wrapper opacity transition over 1 second (as a single group)
-            gsap.to(visibilityWrapper, {
-                alpha: shouldBeVisible ? 1 : 0,
-                duration: 1.0,
-                ease: "power2.inOut"
-            });
+            // Set visibility wrapper opacity immediately
+            visibilityWrapper.alpha = shouldBeVisible ? 1 : 0;
             
-            // Also animate HTML overlay text elements
+            // Set HTML overlay text elements opacity immediately
             circleOverlays.forEach((overlay) => {
-                gsap.to(overlay.cornerTextElement, {
-                    opacity: shouldBeVisible ? 1 : 0,
-                    duration: 1.0,
-                    ease: "power2.inOut"
-                });
+                overlay.cornerTextElement.style.opacity = shouldBeVisible ? '1' : '0';
             });
         }
         
@@ -782,7 +837,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             fillColor: 0xffffff,
             pulledIntensity: 40,
             minWidthReachThreshold: minWidthReachThreshold,
-            onlyLinkCircles: [centerCircle, ...proceduralCircles.map(p => p.circle)]
+            onlyLinkCircles: [centerCircle]
         });
         
         // Update physics for all circles with physics config (only when hovered)
@@ -804,6 +859,11 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         
         // Apply floating animation to all circles
         floatingStates.forEach((state, circle) => {
+            // Skip if entrance animation is not complete yet
+            if (!initialAnimationComplete) {
+                return; // Don't float during entrance animation
+            }
+            
             // Skip if circle is hovered (pause floating animation)
             const isHovered = circleHoverStates.get(circle) || false;
             if (isHovered) {
