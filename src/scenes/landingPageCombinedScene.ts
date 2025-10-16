@@ -1999,6 +1999,67 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 console.warn('🎬 Webflow ix3 not available');
             }
         }
+        
+        // ===================================================================
+        // STAGE 3 HANDLER: Fade Out Transition
+        // ===================================================================
+        // Triggered by: External animation stage change
+        // Transitions from: Stage 2 (cursor system active)
+        // Transitions to: Stage 3 (fade out complete)
+        // Systems: Video fade, cursor fade
+        
+        if (stage === 3) {
+            console.log('🎬 Transitioning to Stage 3: Fade Out');
+            
+            // Fade out video
+            gsap.to(video.sprite, {
+                alpha: 0,
+                duration: 1.4,
+                ease: "power2.inOut",
+                onComplete: () => {
+                    console.log('🎬 Video fade out complete');
+                    video.pause();
+                }
+            });
+            
+            // Fade out paragraphs
+            paragraphElements.forEach((paragraph) => {
+                gsap.to(paragraph.element, {
+                    opacity: 0,
+                    duration: 1.4,
+                    ease: "power2.inOut"
+                });
+            });
+            
+            // Fade out cursor system elements
+            gsap.to(cursorCircle, {
+                alpha: 0,
+                duration: 1.4,
+                ease: "power2.inOut"
+            });
+            
+            gsap.to(shadingCircle, {
+                alpha: 0,
+                duration: 1.4,
+                ease: "power2.inOut"
+            });
+            
+            gsap.to(physicsCircle, {
+                alpha: 0,
+                duration: 1.4,
+                ease: "power2.inOut"
+            });
+            
+            gsap.to(connectionLine, {
+                alpha: 0,
+                duration: 1.4,
+                ease: "power2.inOut",
+                onComplete: () => {
+                    console.log('🎬 Cursor system fade out complete');
+                    cursorSystemActive = false;
+                }
+            });
+        }
     };
     
     // ===== INITIALIZATION =====
