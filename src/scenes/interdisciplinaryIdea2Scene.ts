@@ -86,6 +86,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         velocityY: number;      // Velocity for Y
         changeTimer: number;    // Time until next target change
         changeInterval: number; // How often to change targets
+        interpolation: number;  // 0-1 value: distance from anchor / max radius (0 = at anchor, 1 = at max radius)
     }
     
     const floatingStates = new Map<LinkCircle, FloatingState>();
@@ -100,6 +101,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         velocityY: 0,
         changeTimer: Math.random() * 3,
         changeInterval: 2 + Math.random() * 2, // 2-4 seconds between target changes
+        interpolation: 0, // Start at anchor (0)
     });
     
     // Track hover state for each circle (to pause floating)
@@ -916,6 +918,10 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             // Update current position with velocity
             state.currentX += state.velocityX;
             state.currentY += state.velocityY;
+            
+            // Calculate interpolation value: 0 at anchor, 1 at max floating radius
+            const distanceFromAnchor = Math.sqrt(state.currentX * state.currentX + state.currentY * state.currentY);
+            state.interpolation = Math.min(distanceFromAnchor / floatingConfig.radius, 1);
             
             // Get anchor position and apply floating offset
             const anchor = circle.getAnchor();
