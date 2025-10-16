@@ -1,3 +1,22 @@
+/**
+ * Morph Shape Scene
+ * 
+ * Morphs between multiple SVG shapes using the Polymorph library.
+ * 
+ * Usage:
+ * 1. Replace the SVG_SHAPES array with your own SVG path data
+ * 2. Load the scene: http://localhost:9000/?scene=morphShapeScene
+ * 3. Click the shape to advance to the next shape
+ * 4. Or wait for auto-advance (every 2 seconds)
+ * 5. Use animation stages (slider controls) to jump to specific shapes
+ * 
+ * Features:
+ * - Smooth morphing between arbitrary SVG shapes
+ * - Supports any number of shapes (currently 6)
+ * - Auto-advance or manual click to progress
+ * - Ease-in-out animation for smooth transitions
+ */
+
 import { mountPixiRive } from '../pipeline/engine';
 import type { Engine } from '../pipeline/engine';
 import type { SceneConfig } from '../pipeline/sceneConfig';
@@ -8,11 +27,97 @@ import { cssToRenderer } from '../pipeline/inputManager';
 import { getAssetUrl } from '../pipeline/assetUrl';
 import * as PIXI from 'pixi.js';
 import { initSliderControls } from '../dev/sliderControls';
+import { interpolate } from 'polymorph-js';
+import { parseSVG, makeAbsolute } from 'svg-path-parser';
 
 declare const __DEV__: boolean;
 
+// ===== DROP YOUR SVG PATHS HERE =====
+// Replace these with your actual SVG path data
+// Note: Use absolute coordinates (uppercase commands) for best compatibility
+const SVG_SHAPES = [
+    // Circle (approximated with cubic beziers)
+    'M 350,150 C 350,205.228 305.228,250 250,250 C 194.772,250 150,205.228 150,150 C 150,94.772 194.772,50 250,50 C 305.228,50 350,94.772 350,150 Z',
+    // Square
+    'M 150,50 L 350,50 L 350,250 L 150,250 Z',
+    // Triangle
+    'M 250,50 L 400,250 L 100,250 Z',
+    // Star
+    'M 250,50 L 280,160 L 400,160 L 300,230 L 340,340 L 250,270 L 160,340 L 200,230 L 100,160 L 220,160 Z',
+    // Pentagon
+    'M 250,50 L 400,150 L 350,280 L 150,280 L 100,150 Z',
+    // Hexagon
+    'M 250,50 L 380,125 L 380,225 L 250,300 L 120,225 L 120,125 Z'
+];
+
+function drawSVGPath(graphics: PIXI.Graphics, pathData: string, color: number = 0x000000) {
+    try {
+        const commands = makeAbsolute(parseSVG(pathData));
+        graphics.clear();
+        graphics.beginFill(color);
+        
+        let lastX = 0;
+        let lastY = 0;
+        
+        for (let i = 0; i < commands.length; i++) {
+            const cmd = commands[i] as any;
+            
+            switch (cmd.code) {
+                case 'M': // MoveTo
+                    graphics.moveTo(cmd.x, cmd.y);
+                    lastX = cmd.x;
+                    lastY = cmd.y;
+                    break;
+                case 'L': // LineTo
+                    graphics.lineTo(cmd.x, cmd.y);
+                    lastX = cmd.x;
+                    lastY = cmd.y;
+                    break;
+                case 'H': // Horizontal line
+                    graphics.lineTo(cmd.x, lastY);
+                    lastX = cmd.x;
+                    break;
+                case 'V': // Vertical line
+                    graphics.lineTo(lastX, cmd.y);
+                    lastY = cmd.y;
+                    break;
+                case 'C': // Cubic bezier
+                    graphics.bezierCurveTo(cmd.x1, cmd.y1, cmd.x2, cmd.y2, cmd.x, cmd.y);
+                    lastX = cmd.x;
+                    lastY = cmd.y;
+                    break;
+                case 'Q': // Quadratic bezier
+                    graphics.quadraticCurveTo(cmd.x1, cmd.y1, cmd.x, cmd.y);
+                    lastX = cmd.x;
+                    lastY = cmd.y;
+                    break;
+                case 'A': // Arc - approximate with line for now
+                    graphics.lineTo(cmd.x, cmd.y);
+                    lastX = cmd.x;
+                    lastY = cmd.y;
+                    break;
+                case 'Z': // Close path
+                case 'z':
+                    graphics.closePath();
+                    break;
+                default:
+                    console.warn('Unknown SVG command:', cmd.code);
+            }
+        }
+        
+        graphics.endFill();
+    } catch (error) {
+        console.error('Error parsing SVG path:', pathData.substring(0, 50) + '...', error);
+        // Draw a fallback circle so we can see something
+        graphics.clear();
+        graphics.beginFill(color);
+        graphics.drawCircle(0, 0, 100);
+        graphics.endFill();
+    }
+}
+
 function createScene(app: PIXI.Application, inputManager: InputManagerContext, engine: Engine): SceneContainer {
-    console.log('🎬 Creating scene with renderer size:', app.renderer.width, 'x', app.renderer.height);
+    console.log('🎬 Creating morphing scene with', SVG_SHAPES.length, 'shapes');
     const container = createTaggedContainer('scene');
     
     // Get renderer center for positioning
@@ -20,38 +125,143 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const centerY = app.renderer.height / 2;
     
     // ===== SCENE PARAMETERS =====
-    // Customize these values to create your scene
+    const MORPH_DURATION = 1.5; // seconds
+    const AUTO_ADVANCE_DELAY = 2.0; // seconds to wait before auto-advancing
+    const SHAPE_COLOR = 0xffffff; // white
     
     // ===== CREATE GRAPHICS =====
-    // Add your graphics here
+    const shapeGraphics = createTaggedGraphics('main');
+    container.addChild(shapeGraphics);
+    
+    // Center the shape
+    shapeGraphics.position.set(centerX, centerY);
+    
+    // Scale to fit nicely
+    const scale = Math.min(app.renderer.width, app.renderer.height) / 600;
+    shapeGraphics.scale.set(scale);
+    
+    // Offset to center the default shapes (which are designed around 250,150 center)
+    shapeGraphics.pivot.set(250, 150);
+    
+    // ===== MORPHING STATE =====
+    let currentShapePath = SVG_SHAPES[0];
+    let currentShapeIndex = 0;
+    let targetShapeIndex = 0;
+    let currentInterpolator: ((t: number) => string) | null = null;
+    let morphProgress = 1; // 1 = complete, 0 = just started
+    let timeSinceLastMorph = 0;
+    let autoAdvance = true;
+    
+    // ===== MORPHING LOGIC =====
+    function startMorphTo(targetIndex: number) {
+        if (targetIndex < 0 || targetIndex >= SVG_SHAPES.length) {
+            console.warn('Invalid shape index:', targetIndex);
+            return;
+        }
+        
+        if (targetIndex === currentShapeIndex) {
+            console.log('🎬 Already at shape', targetIndex);
+            return;
+        }
+        
+        console.log('🎬 Morphing from shape', currentShapeIndex, 'to shape', targetIndex);
+        targetShapeIndex = targetIndex;
+        
+        try {
+            currentInterpolator = interpolate(
+                [currentShapePath, SVG_SHAPES[targetIndex]],
+                { addPoints: 0, origin: { x: 0, y: 0 }, optimize: 'fill', precision: 2 }
+            );
+            morphProgress = 0;
+            timeSinceLastMorph = 0;
+            console.log('✅ Interpolator created successfully');
+        } catch (error) {
+            console.error('❌ Error creating interpolator:', error);
+            console.log('Current path:', currentShapePath);
+            console.log('Target path:', SVG_SHAPES[targetIndex]);
+        }
+    }
     
     // ===== ANIMATION AND INTERACTION =====
+    let lastTime = performance.now();
     
-    // Example update function
     const updateFrame = () => {
-        const mouse = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
+        const currentTime = performance.now();
+        const deltaTime = (currentTime - lastTime) / 1000; // in seconds
+        lastTime = currentTime;
         
-        // Add your update logic here
+        // Update morph animation
+        if (morphProgress < 1 && currentInterpolator) {
+            morphProgress = Math.min(morphProgress + (deltaTime / MORPH_DURATION), 1);
+            
+            // Easing function (ease-in-out)
+            const eased = morphProgress < 0.5
+                ? 2 * morphProgress * morphProgress
+                : 1 - Math.pow(-2 * morphProgress + 2, 2) / 2;
+            
+            try {
+                const morphedPath = currentInterpolator(eased);
+                if (morphedPath) {
+                    // Debug: log first morphed path to see format
+                    if (morphProgress < 0.05) {
+                        console.log('Morphed path sample:', morphedPath.substring(0, 100));
+                    }
+                    currentShapePath = morphedPath;
+                    drawSVGPath(shapeGraphics, currentShapePath, SHAPE_COLOR);
+                }
+            } catch (error) {
+                console.error('Error during morph:', error);
+            }
+            
+            if (morphProgress >= 1) {
+                currentShapePath = SVG_SHAPES[targetShapeIndex];
+                currentShapeIndex = targetShapeIndex;
+                drawSVGPath(shapeGraphics, currentShapePath, SHAPE_COLOR);
+            }
+        }
+        
+        // Auto-advance to next shape
+        if (autoAdvance && morphProgress >= 1) {
+            timeSinceLastMorph += deltaTime;
+            if (timeSinceLastMorph >= AUTO_ADVANCE_DELAY) {
+                const nextIndex = (currentShapeIndex + 1) % SVG_SHAPES.length;
+                startMorphTo(nextIndex);
+            }
+        }
     };
+    
+    // ===== MOUSE INTERACTION =====
+    // Click to advance to next shape
+    const handleClick = () => {
+        autoAdvance = false; // disable auto-advance on manual interaction
+        const nextIndex = (currentShapeIndex + 1) % SVG_SHAPES.length;
+        startMorphTo(nextIndex);
+    };
+    
+    shapeGraphics.eventMode = 'static';
+    shapeGraphics.cursor = 'pointer';
+    shapeGraphics.on('pointerdown', handleClick);
     
     // Store update functions on container for external access
     container.updateBlurMapPosition = updateFrame;
     
-    // Animation stage handler - responds to animationStage changes
+    // Animation stage handler - can be used to jump to specific shapes
     container.updateAnimationStage = (stage: number) => {
         console.log('🎬 Animation stage changed to:', stage);
-        // Add your custom animation stage logic here
-        // You can access stage values: 1, 2, 3, etc.
+        const targetIndex = Math.max(0, Math.min(stage - 1, SVG_SHAPES.length - 1));
+        autoAdvance = false;
+        startMorphTo(targetIndex);
     };
     
     // ===== INITIALIZATION =====
+    drawSVGPath(shapeGraphics, currentShapePath, SHAPE_COLOR);
     
-    // Set up initial position
-    updateFrame();
+    // Start the animation loop
+    app.ticker.add(updateFrame);
     
-    // Optional: Add any custom initialization logic here
+    console.log('🎬 Morph scene created with', SVG_SHAPES.length, 'shapes');
+    console.log('💡 Click the shape to advance, or it will auto-advance every', AUTO_ADVANCE_DELAY, 'seconds');
     
-    console.log('🎬 Scene container created with', container.children.length, 'children');
     return container;
 }
 
@@ -85,9 +295,9 @@ const SCENE_CONFIG: SceneConfig = {
     powerPreference: DEFAULT_SCENE_CONFIG.powerPreference,
     
     // Blob pass params (affects blur effect)
-    blobBlurRadius: DEFAULT_SCENE_CONFIG.blobBlurRadius,
-    blobBlurQuality: DEFAULT_SCENE_CONFIG.blobBlurQuality,
+    blobBlurRadius: 65,
     blobMatteThreshold: DEFAULT_SCENE_CONFIG.blobMatteThreshold,
+    blobBlurQuality: 14,
     blobMatteFeather: DEFAULT_SCENE_CONFIG.blobMatteFeather,
     blobDownscale: DEFAULT_SCENE_CONFIG.blobDownscale,
     
