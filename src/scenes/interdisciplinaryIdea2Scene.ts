@@ -39,8 +39,10 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const currentStage = engine.getAnimationStage();
     const isStage4 = currentStage === 4;
     
-    // Set initial opacity based on animation stage (for both container and HTML overlays)
-    container.alpha = isStage4 ? 1 : 0;
+    // Create a wrapper container for opacity control (prevents overlapping areas from getting more opaque)
+    const visibilityWrapper = new PIXI.Container();
+    visibilityWrapper.alpha = isStage4 ? 1 : 0;
+    container.addChild(visibilityWrapper);
     
     // Track previous animation stage to detect changes
     let previousAnimationStage = currentStage;
@@ -210,9 +212,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             const startWorld = new PIXI.Point(sourceGlobal.x + dirX * effectiveSourceRadius, sourceGlobal.y + dirY * effectiveSourceRadius);
             const targetWorld = new PIXI.Point(centerGlobal.x - dirX * centerCircle.radius, centerGlobal.y - dirY * centerCircle.radius);
 
-            // Convert WORLD -> container-local for drawing
-            const startLocal = container.toLocal(startWorld);
-            const targetLocal = container.toLocal(targetWorld);
+            // Convert WORLD -> visibility wrapper-local for drawing
+            const startLocal = visibilityWrapper.toLocal(startWorld);
+            const targetLocal = visibilityWrapper.toLocal(targetWorld);
 
             const startX = startLocal.x;
             const startY = startLocal.y;
@@ -268,7 +270,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         for (let i = 0; i < pulseConfig.count; i++) {
             const graphic = createTaggedGraphics('shading');
             graphic.alpha = 0;
-            container.addChild(graphic);
+            visibilityWrapper.addChild(graphic);
             const pulse: Pulse = { graphic, firstRun: true };
             state.pulses.push(pulse);
             const phase = i / pulseConfig.count; // evenly spaced [0,1)
@@ -316,7 +318,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     });
     
     // Add the dynamic blur map container to the scene
-    container.addChild(dynamicBlurMap.container);
+    visibilityWrapper.addChild(dynamicBlurMap.container);
     
     // ===== PROCEDURAL CIRCLE GENERATION =====
     // Generate N circles arranged in a ring pattern
@@ -380,9 +382,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // First circle is special - it triggers the main animation (like manifesto)
     const mainCircle = proceduralCircles[0];
     
-    // Add all circles to container
+    // Add all circles to visibility wrapper
     proceduralCircles.forEach(({ circle }) => {
-        container.addChild(circle);
+        visibilityWrapper.addChild(circle);
     });
     
     // ===== SETUP HOVER GROWTH FOR ALL CIRCLES =====
@@ -597,8 +599,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Track if overlays should be active (for corner text)
     let overlaysActive = true;
     
-    // Add center circle to container (procedural circles already added)
-    container.addChild(centerCircle);
+    // Add center circle to visibility wrapper (procedural circles already added)
+    visibilityWrapper.addChild(centerCircle);
     
     // ===== ESTABLISH LINKS FROM THE START =====
     // Force all procedural circles to link with center circle immediately
@@ -738,8 +740,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             
             console.log(`🎬 Animation stage changed to ${currentAnimationStage}, ${shouldBeVisible ? 'showing' : 'hiding'} scene`);
             
-            // Animate container opacity transition over 1 second
-            gsap.to(container, {
+            // Animate visibility wrapper opacity transition over 1 second (as a single group)
+            gsap.to(visibilityWrapper, {
                 alpha: shouldBeVisible ? 1 : 0,
                 duration: 1.0,
                 ease: "power2.inOut"
@@ -775,7 +777,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         });
         
         // Draw link connections (from the beginning)
-        lineLinkCircles(container, {
+        lineLinkCircles(visibilityWrapper, {
             waistWidth: width,
             fillColor: 0xffffff,
             pulledIntensity: 40,
