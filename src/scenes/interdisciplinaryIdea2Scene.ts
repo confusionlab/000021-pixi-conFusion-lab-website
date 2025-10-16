@@ -442,13 +442,21 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             // Mark as hovered first (stops physics from running this frame)
             circleHoverStates.set(circle, true);
             
-            // Update anchor to current position and reset physics velocity
-            circle.setAnchor(circle.x, circle.y, true);
-            
-            // Get floating state and sync its current position to match anchor
+            // Get floating state to calculate true anchor position (without floating offset)
             const floatingState = floatingStates.get(circle);
+            let trueAnchorX = circle.x;
+            let trueAnchorY = circle.y;
             if (floatingState) {
-                floatingState.currentX = 0; // Relative to new anchor (which is now at circle.x, circle.y)
+                trueAnchorX = circle.x - floatingState.currentX;
+                trueAnchorY = circle.y - floatingState.currentY;
+            }
+            
+            // Update anchor to true position and reset physics velocity
+            circle.setAnchor(trueAnchorX, trueAnchorY, true);
+            
+            // Reset floating state since anchor is now at circle position
+            if (floatingState) {
+                floatingState.currentX = 0;
                 floatingState.currentY = 0;
                 floatingState.velocityX = 0; // Reset velocity
                 floatingState.velocityY = 0;
@@ -692,10 +700,17 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             centerCircleAnimated = false;
             initialAnimationComplete = false;
             
-            // Reset anchors to center
+            // Reset both real anchors and GSAP proxy anchors to center
             centerCircle.setAnchor(centerX, centerY, true);
-            proceduralCircles.forEach(({ circle }) => {
+            proceduralCircles.forEach(({ circle }, index) => {
                 circle.setAnchor(centerX, centerY, true);
+                
+                // Reset GSAP proxy anchor to center for next play()
+                const gsapAnchor = circleAnchors[index];
+                if (gsapAnchor) {
+                    gsapAnchor.x = centerX;
+                    gsapAnchor.y = centerY;
+                }
                 
                 // Reset interpolation to 0 (no floating)
                 const floatingState = floatingStates.get(circle);
@@ -883,23 +898,24 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 console.log('🎬 Playing entrance animation');
                 entranceTimeline.play();
             } else {
-                // Before reversing: sync floating states to match timeline's expected anchor positions
-                proceduralCircles.forEach(({ circle, targetPosition }) => {
+                // Before reversing: sync GSAP proxies to real anchors and resync floating
+                proceduralCircles.forEach(({ circle }, index) => {
+                    const anchor = circle.getAnchor();
+                    
+                    // Sync GSAP proxy to real anchor so timeline animates smoothly
+                    const gsapAnchor = circleAnchors[index];
+                    if (gsapAnchor) {
+                        gsapAnchor.x = anchor.x;
+                        gsapAnchor.y = anchor.y;
+                    }
+                    
+                    // Resync floating state relative to current anchor
                     const currentWorldX = circle.x;
                     const currentWorldY = circle.y;
-                    
-                    // The timeline expects the anchor to be at the target position when fully played
-                    const expectedAnchorX = targetPosition?.x ?? centerX;
-                    const expectedAnchorY = targetPosition?.y ?? centerY;
-                    
-                    // Set anchor to where the timeline expects it
-                    circle.setAnchor(expectedAnchorX, expectedAnchorY, false);
-                    
-                    // Resync floating offset so world position doesn't jump
                     const state = floatingStates.get(circle);
                     if (state) {
-                        state.currentX = currentWorldX - expectedAnchorX;
-                        state.currentY = currentWorldY - expectedAnchorY;
+                        state.currentX = currentWorldX - anchor.x;
+                        state.currentY = currentWorldY - anchor.y;
                         state.velocityX = 0;
                         state.velocityY = 0;
                     }
