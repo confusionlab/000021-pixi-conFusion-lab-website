@@ -50,9 +50,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Circle hover growth parameters
     const circleGrowthRadius = 60; // Target radius when hovering
     
-    // Circle hover pulse parameters
-    const pulseAmount = 4; // How much to pulse (±px from growth radius)
-    const pulseDuration = 1.5; // Duration of one pulse cycle (seconds)
+    // Circle hover size pulse parameters
+    const sizePulseAmount = 4; // How much to pulse (±px from growth radius)
+    const sizePulseDuration = 0.8; // Duration of one pulse cycle (seconds)
     
     // Circle floating animation parameters
     const floatingConfig = {
@@ -396,8 +396,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 onComplete: () => {
                     // Start sharp pulse animation after growth completes
                     const pulseTween = gsap.to(circle, {
-                        radius: circleGrowthRadius + pulseAmount,
-                        duration: pulseDuration / 2,
+                        radius: circleGrowthRadius + sizePulseAmount,
+                        duration: sizePulseDuration / 2,
                         ease: "power2.inOut",
                         yoyo: true,
                         repeat: -1,
@@ -491,8 +491,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             onComplete: () => {
                 // Start sharp pulse animation after growth completes
                 const pulseTween = gsap.to(centerCircle, {
-                    radius: circleGrowthRadius + pulseAmount,
-                    duration: pulseDuration / 2,
+                    radius: circleGrowthRadius + sizePulseAmount,
+                    duration: sizePulseDuration / 2,
                     ease: "power4.inOut",
                     yoyo: true,
                     repeat: -1,
@@ -555,6 +555,13 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // Add center circle to container (procedural circles already added)
     container.addChild(centerCircle);
+    
+    // ===== ESTABLISH LINKS FROM THE START =====
+    // Force all procedural circles to link with center circle immediately
+    proceduralCircles.forEach(({ circle }) => {
+        circle.linked.add(centerCircle);
+        centerCircle.linked.add(circle);
+    });
     
     // ===== CIRCLE ENTRANCE ANIMATIONS =====
     // Animate circles to scale 1 (grow from center) with 0.3s stagger
@@ -772,26 +779,22 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         // Update dynamic blur map with mouse position
         dynamicBlurMap.updateDynamicBlurMap(mouse.x, mouse.y);
         
-        // Update link circles to detect links/unlinks (only after animation is complete)
-        if (initialAnimationComplete) {
-            // Force all procedural circles to link with center circle
-            if (centerCircleAnimated) {
-                proceduralCircles.forEach(({ circle }) => {
-                    // Force bidirectional link if not already linked
-                    if (!circle.linked.has(centerCircle)) {
-                        circle.linked.add(centerCircle);
-                        centerCircle.linked.add(circle);
-                    }
-                });
+        // Keep links established between all circles and center
+        proceduralCircles.forEach(({ circle }) => {
+            if (!circle.linked.has(centerCircle)) {
+                circle.linked.add(centerCircle);
+                centerCircle.linked.add(circle);
             }
-            
-            lineLinkCircles(container, {
-                waistWidth: width,
-                fillColor: 0xffffff,
-                pulledIntensity: 40,
-                minWidthReachThreshold: minWidthReachThreshold
-            });
-        }
+        });
+        
+        // Draw link connections (from the beginning)
+        lineLinkCircles(container, {
+            waistWidth: width,
+            fillColor: 0xffffff,
+            pulledIntensity: 40,
+            minWidthReachThreshold: minWidthReachThreshold,
+            onlyLinkCircles: [centerCircle, ...proceduralCircles.map(p => p.circle)]
+        });
         
         // Update physics for all circles with physics config (only when hovered)
         if (mouse.x !== undefined && mouse.y !== undefined) {
