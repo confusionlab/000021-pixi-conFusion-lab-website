@@ -238,6 +238,10 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Add the dynamic blur map container to the scene
     container.addChild(dynamicBlurMap.container);
     
+    // ===== GET HTML OVERLAY MANAGER (used by multiple stages) =====
+    // Get the HTML overlay manager from the engine (full resolution rendering)
+    const htmlOverlay = engine.getHtmlOverlayManager();
+    
     // ===== CREATE LINK CIRCLE GRID (for stage 3) =====
     // Grid configuration - easily adjustable variables
     const GRID_CIRCLE_SIZE = 17;           // Base radius of each circle
@@ -365,7 +369,703 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         return interpolatedSize;
     };
     
-    // ===== CREATE LINK CIRCLES =====
+    // ===== STAGE 4: INTERDISCIPLINARY RING SCENE =====
+    // Procedural circles arranged in a ring pattern with center circle
+    // Scene is only visible when animationStage === 4
+    
+    // Stage 4 scene parameters
+    const stage4NumberOfCircles = 7; // Number of circles in the ring
+    const stage4CircleRadius = 30; // Base radius for ring circles
+    const stage4CenterCircleRadius = 25; // Radius for center circle
+    const stage4RingRadius = 300; // Radius of the ring to arrange circles on
+    const stage4CircleGrowthRadius = 60; // Target radius when hovering
+    
+    // Calculate the bounding diameter of the ring (ring radius + largest circle radius)
+    const stage4ContentDiameter = (stage4RingRadius + stage4CircleGrowthRadius) * 2;
+    
+    // Calculate vertical padding to center the content
+    const stage4VerticalPadding = (app.renderer.height - stage4ContentDiameter) / 2;
+    
+    // Use same padding horizontally, but right-align the content
+    const stage4HorizontalPadding = stage4VerticalPadding;
+    
+    // Calculate center position for right-aligned layout
+    const stage4CenterX = app.renderer.width - stage4HorizontalPadding - (stage4ContentDiameter / 2);
+    const stage4CenterY = app.renderer.height / 2;
+    
+    console.log('🟣 Stage 4 layout:', {
+        screenSize: `${app.renderer.width}x${app.renderer.height}`,
+        contentDiameter: stage4ContentDiameter,
+        padding: { vertical: stage4VerticalPadding, horizontal: stage4HorizontalPadding },
+        center: { x: stage4CenterX, y: stage4CenterY }
+    });
+    
+    // Create a wrapper container for stage 4 scene (for opacity control)
+    const stage4VisibilityWrapper = new PIXI.Container();
+    stage4VisibilityWrapper.alpha = 0; // Start hidden
+    container.addChild(stage4VisibilityWrapper);
+    
+    // Track previous animation stage for stage 4
+    let stage4PreviousAnimationStage = 0;
+    
+    // Stage 4 additional parameters
+    const stage4WaistWidth = 6;
+    const stage4UnlinkThreshold = 1000;
+    const stage4MinWidthReachThreshold = 0;
+    
+    // Circle hover size pulse parameters
+    const stage4SizePulseAmount = 4; // How much to pulse (±px from growth radius)
+    const stage4SizePulseDuration = 0.8; // Duration of one pulse cycle (seconds)
+    
+    // Stage 4 floating config (separate from stage 1 floating)
+    const stage4FloatingConfig = {
+        radius: 20,
+        speed: 0.02,
+        smoothness: 50
+    };
+    
+    // Stage 4 floating state interface
+    interface Stage4FloatingState {
+        targetX: number;
+        targetY: number;
+        currentX: number;
+        currentY: number;
+        velocityX: number;
+        velocityY: number;
+        changeTimer: number;
+        changeInterval: number;
+        interpolation: number; // 0-1 value: strength/influence of floating
+    }
+    
+    const stage4FloatingStates = new Map<LinkCircle, Stage4FloatingState>();
+    
+    // Helper to create stage 4 floating state
+    const createStage4FloatingState = (): Stage4FloatingState => ({
+        targetX: (Math.random() - 0.5) * 2 * stage4FloatingConfig.radius,
+        targetY: (Math.random() - 0.5) * 2 * stage4FloatingConfig.radius,
+        currentX: 0,
+        currentY: 0,
+        velocityX: 0,
+        velocityY: 0,
+        changeTimer: Math.random() * 3,
+        changeInterval: 2 + Math.random() * 2,
+        interpolation: 0 // Start with no floating (will animate to 1)
+    });
+    
+    // Track hover/press states for stage 4 circles
+    const stage4CircleHoverStates = new Map<LinkCircle, boolean>();
+    const stage4CirclePressStates = new Map<LinkCircle, boolean>();
+    const stage4CirclePulseTweens = new Map<LinkCircle, gsap.core.Tween>();
+    
+    // Shading pulse system for stage 4
+    type Stage4Pulse = { graphic: PIXI.Graphics; tween?: gsap.core.Tween; firstRun: boolean };
+    type Stage4ShadingPulseState = { cancelled: boolean; pulses: Stage4Pulse[]; colorIndex: number; palette: number[] };
+    const stage4ShadingPulseStates = new Map<LinkCircle, Stage4ShadingPulseState>();
+    
+    // Pulse configuration
+    const stage4PulseConfig = {
+        count: 10,
+        speedPxPerSec: 200,
+        fadeInEndT: 0.2,
+        fadeOutStartT: 0.8,
+        colorSets: [
+            [
+                new PIXI.Color('rgb(77, 60, 60)').toNumber(),
+                new PIXI.Color('rgb(99, 91, 68)').toNumber(),
+                new PIXI.Color('rgb(145, 137, 111)').toNumber(),
+                new PIXI.Color('rgb(202, 158, 119)').toNumber(),
+                new PIXI.Color('rgb(236, 187, 187)').toNumber(),
+                new PIXI.Color('rgb(248, 154, 125)').toNumber()
+            ],
+            [
+                new PIXI.Color('rgb(30, 54, 43)').toNumber(),
+                new PIXI.Color('rgb(52, 66, 65)').toNumber(),
+                new PIXI.Color('rgb(140, 201, 185)').toNumber(),
+                new PIXI.Color('rgb(181, 227, 245)').toNumber(),
+                new PIXI.Color('rgb(229, 240, 247)').toNumber()
+            ],
+            [
+                new PIXI.Color('rgb(39, 74, 58)').toNumber(),
+                new PIXI.Color('rgb(129, 151, 134)').toNumber(),
+                new PIXI.Color('rgb(182, 202, 178)').toNumber(),
+                new PIXI.Color('rgb(181, 245, 226)').toNumber(),
+                new PIXI.Color('rgb(213, 225, 242)').toNumber()
+            ],
+            [
+                new PIXI.Color('rgb(3, 34, 20)').toNumber(),
+                new PIXI.Color('rgb(6, 25, 59)').toNumber(),
+                new PIXI.Color('rgb(3, 43, 37)').toNumber(),
+                new PIXI.Color('rgb(3, 78, 55)').toNumber(),
+                new PIXI.Color('rgb(6, 30, 64)').toNumber()
+            ]
+        ] as number[][]
+    };
+    
+    // Assign palette index per circle
+    const stage4CirclePaletteIndexMap = new Map<LinkCircle, number>();
+    
+    // Stage 4 scene state tracking
+    let stage4CircleManifestoSpawned = false;
+    let stage4InitialAnimationComplete = false;
+    let stage4CenterCircleAnimated = false;
+    
+    // Declare stage 4 center circle early (needed for pulse functions)
+    let stage4CenterCircle: LinkCircle;
+    
+    // Shading pulse functions for stage 4
+    const startStage4ShadingPulse = (source: LinkCircle) => {
+        let state = stage4ShadingPulseStates.get(source);
+        let isNewState = false;
+        
+        if (!state) {
+            const sets = (stage4PulseConfig.colorSets && stage4PulseConfig.colorSets.length > 0)
+                ? stage4PulseConfig.colorSets
+                : [[0x000000]];
+            const circleIdx = stage4CirclePaletteIndexMap.get(source) ?? 0;
+            const palette = sets[circleIdx % sets.length];
+            state = { cancelled: false, pulses: [], colorIndex: 0, palette };
+            stage4ShadingPulseStates.set(source, state);
+            isNewState = true;
+        } else {
+            state.cancelled = false;
+        }
+        
+        const cleanupPulse = (st: Stage4ShadingPulseState, pulse: Stage4Pulse) => {
+            if (pulse.tween) pulse.tween.kill();
+            if (pulse.graphic.parent) pulse.graphic.parent.removeChild(pulse.graphic);
+            pulse.graphic.destroy();
+            const idx = st.pulses.indexOf(pulse);
+            if (idx >= 0) st.pulses.splice(idx, 1);
+            if (st.pulses.length === 0) {
+                for (const [k, v] of stage4ShadingPulseStates.entries()) {
+                    if (v === st) {
+                        stage4ShadingPulseStates.delete(k);
+                        break;
+                    }
+                }
+            }
+        };
+        
+        const runOnce = (pulse: Stage4Pulse, phaseDelay: number) => {
+            if (!state || state.cancelled) return;
+            
+            const sourceGlobal = (source.body as any)?.getGlobalPosition ? (source.body as any).getGlobalPosition() : source.getGlobalPosition();
+            const centerGlobal = (stage4CenterCircle.body as any)?.getGlobalPosition ? (stage4CenterCircle.body as any).getGlobalPosition() : stage4CenterCircle.getGlobalPosition();
+            
+            let dirX = sourceGlobal.x - centerGlobal.x;
+            let dirY = sourceGlobal.y - centerGlobal.y;
+            const dirLen = Math.sqrt(dirX * dirX + dirY * dirY) || 1;
+            dirX /= dirLen;
+            dirY /= dirLen;
+            
+            const effectiveSourceRadius = pulse.firstRun ? stage4CircleGrowthRadius : source.radius;
+            
+            const startWorld = new PIXI.Point(sourceGlobal.x + dirX * effectiveSourceRadius, sourceGlobal.y + dirY * effectiveSourceRadius);
+            const targetWorld = new PIXI.Point(centerGlobal.x - dirX * stage4CenterCircle.radius, centerGlobal.y - dirY * stage4CenterCircle.radius);
+            
+            const startLocal = stage4VisibilityWrapper.toLocal(startWorld);
+            const targetLocal = stage4VisibilityWrapper.toLocal(targetWorld);
+            
+            const startX = startLocal.x;
+            const startY = startLocal.y;
+            const targetX = targetLocal.x;
+            const targetY = targetLocal.y;
+            const dx = targetX - startX;
+            const dy = targetY - startY;
+            const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+            
+            pulse.graphic.clear();
+            const paletteArr = state.palette && state.palette.length > 0 ? state.palette : [0x000000];
+            const currentColor = paletteArr[state.colorIndex % paletteArr.length];
+            state.colorIndex = (state.colorIndex + 1) % paletteArr.length;
+            pulse.graphic.beginFill(currentColor);
+            pulse.graphic.drawCircle(0, 0, effectiveSourceRadius);
+            pulse.graphic.endFill();
+            pulse.graphic.position.set(startX, startY);
+            pulse.graphic.alpha = 0;
+            
+            const duration = dist / stage4PulseConfig.speedPxPerSec;
+            const progress = { t: 0 };
+            pulse.tween = gsap.to(progress, {
+                t: 1,
+                duration,
+                ease: 'linear',
+                delay: phaseDelay * duration,
+                onUpdate: () => {
+                    const t = progress.t;
+                    pulse.graphic.x = startX + dx * t;
+                    pulse.graphic.y = startY + dy * t;
+                    if (t <= stage4PulseConfig.fadeInEndT) pulse.graphic.alpha = t / stage4PulseConfig.fadeInEndT;
+                    else if (t >= stage4PulseConfig.fadeOutStartT) pulse.graphic.alpha = (1 - t) / (1 - stage4PulseConfig.fadeOutStartT);
+                    else pulse.graphic.alpha = 1;
+                },
+                onComplete: () => {
+                    if (!state) return;
+                    if (state.cancelled) {
+                        cleanupPulse(state, pulse);
+                    } else {
+                        pulse.firstRun = false;
+                        runOnce(pulse, 0);
+                    }
+                }
+            });
+        };
+        
+        const currentPulseCount = state.pulses.length;
+        const pulsesToCreate = stage4PulseConfig.count - currentPulseCount;
+        
+        if (isNewState) {
+            for (let i = 0; i < stage4PulseConfig.count; i++) {
+                const graphic = createTaggedGraphics('shading');
+                graphic.alpha = 0;
+                stage4VisibilityWrapper.addChild(graphic);
+                const pulse: Stage4Pulse = { graphic, firstRun: true };
+                state.pulses.push(pulse);
+                const phase = i / stage4PulseConfig.count;
+                runOnce(pulse, phase);
+            }
+        } else if (pulsesToCreate > 0) {
+            for (let i = 0; i < pulsesToCreate; i++) {
+                const graphic = createTaggedGraphics('shading');
+                graphic.alpha = 0;
+                stage4VisibilityWrapper.addChild(graphic);
+                const pulse: Stage4Pulse = { graphic, firstRun: true };
+                state.pulses.push(pulse);
+                const phase = i / pulsesToCreate;
+                runOnce(pulse, phase);
+            }
+        }
+    };
+    
+    const stopStage4ShadingPulse = (source: LinkCircle) => {
+        const state = stage4ShadingPulseStates.get(source);
+        if (!state) return;
+        state.cancelled = true;
+        for (const pulse of [...state.pulses]) {
+            const tween = pulse.tween;
+            const started = !!tween && ((typeof tween.progress === 'function' && tween.progress() > 0) || (typeof (tween as any).isActive === 'function' && (tween as any).isActive()));
+            if (!started) {
+                if (tween) tween.kill();
+                if (pulse.graphic.parent) pulse.graphic.parent.removeChild(pulse.graphic);
+                pulse.graphic.destroy();
+                const idx = state.pulses.indexOf(pulse);
+                if (idx >= 0) state.pulses.splice(idx, 1);
+            }
+        }
+        if (state.pulses.length === 0) stage4ShadingPulseStates.delete(source);
+    };
+    
+    // Helper function to generate ring positions
+    const generateStage4CirclePosition = (index: number, total: number): { x: number; y: number } => {
+        const angle = (index / total) * Math.PI * 2;
+        return {
+            x: stage4CenterX + Math.cos(angle) * stage4RingRadius,
+            y: stage4CenterY + Math.sin(angle) * stage4RingRadius
+        };
+    };
+    
+    // Interface for stage 4 procedural circles
+    interface Stage4ProceduralCircle {
+        circle: LinkCircle;
+        originalRadius: number;
+        label: string;
+        targetPosition?: { x: number; y: number };
+    }
+    
+    const stage4ProceduralCircles: Stage4ProceduralCircle[] = [];
+    
+    // Shared physics config for stage 4 circles
+    const stage4SharedPhysicsConfig: LinkCirclePhysicsConfig = {
+        followStrength: 0.15,
+        maxOffset: 96,
+        acceleration: 0.08,
+        damping: 0.85,
+        returnForce: 0.05,
+        returnDamping: 0.9
+    };
+    
+    // Create stage 4 center circle (start at center with 0 radius)
+    stage4CenterCircle = new LinkCircle(stage4CenterX, stage4CenterY, 0, 0xffffff, stage4UnlinkThreshold, 'Stage4Center', stage4SharedPhysicsConfig);
+    
+    // Generate stage 4 ring circles
+    for (let i = 0; i < stage4NumberOfCircles; i++) {
+        const position = generateStage4CirclePosition(i, stage4NumberOfCircles);
+        const circle = new LinkCircle(
+            stage4CenterX,
+            stage4CenterY,
+            0,
+            0xffffff,
+            stage4UnlinkThreshold,
+            `Stage4Circle${i}`,
+            stage4SharedPhysicsConfig
+        );
+        
+        stage4ProceduralCircles.push({
+            circle,
+            originalRadius: stage4CircleRadius,
+            label: `<i>fig.${i + 1}</i>\n<b>Circle ${i + 1}</b>`,
+            targetPosition: position
+        });
+    }
+    
+    // Add all stage 4 circles to visibility wrapper
+    stage4ProceduralCircles.forEach(({ circle }) => {
+        stage4VisibilityWrapper.addChild(circle);
+    });
+    stage4VisibilityWrapper.addChild(stage4CenterCircle);
+    
+    console.log(`🟣 Created ${stage4ProceduralCircles.length} stage 4 ring circles`);
+    
+    // ===== STAGE 4: SETUP HOVER GROWTH & INTERACTIONS =====
+    // Helper function to add hover growth behavior to stage 4 circles
+    const addStage4HoverGrowth = (circle: LinkCircle, originalRadius: number) => {
+        circle.enableInteractive();
+        
+        circle.on('pointerover', () => {
+            if (!stage4InitialAnimationComplete) return;
+            if (stage4CirclePressStates.get(circle)) return;
+            
+            stage4CircleHoverStates.set(circle, true);
+            
+            const floatingState = stage4FloatingStates.get(circle);
+            let trueAnchorX = circle.x;
+            let trueAnchorY = circle.y;
+            if (floatingState) {
+                trueAnchorX = circle.x - floatingState.currentX;
+                trueAnchorY = circle.y - floatingState.currentY;
+            }
+            
+            circle.setAnchor(trueAnchorX, trueAnchorY, true);
+            
+            if (floatingState) {
+                floatingState.currentX = 0;
+                floatingState.currentY = 0;
+                floatingState.velocityX = 0;
+                floatingState.velocityY = 0;
+            }
+            
+            const existingPulse = stage4CirclePulseTweens.get(circle);
+            if (existingPulse) {
+                existingPulse.kill();
+                stage4CirclePulseTweens.delete(circle);
+            }
+            
+            gsap.to(circle, {
+                radius: stage4CircleGrowthRadius,
+                duration: 0.3,
+                ease: "power2.out",
+                onUpdate: () => {
+                    circle.setRadius(circle.radius);
+                },
+                onComplete: () => {
+                    if (!stage4CircleHoverStates.get(circle)) return;
+                    
+                    const pulseTween = gsap.to(circle, {
+                        radius: stage4CircleGrowthRadius + stage4SizePulseAmount,
+                        duration: stage4SizePulseDuration / 2,
+                        ease: "power4.inOut",
+                        yoyo: true,
+                        repeat: -1,
+                        onUpdate: () => {
+                            circle.setRadius(circle.radius);
+                        }
+                    });
+                    stage4CirclePulseTweens.set(circle, pulseTween);
+                }
+            });
+            
+            startStage4ShadingPulse(circle);
+        });
+        
+        circle.on('pointerout', () => {
+            if (!stage4InitialAnimationComplete) return;
+            
+            const pulseTween = stage4CirclePulseTweens.get(circle);
+            if (pulseTween) {
+                pulseTween.kill();
+                stage4CirclePulseTweens.delete(circle);
+            }
+            
+            const floatingState = stage4FloatingStates.get(circle);
+            if (floatingState) {
+                const anchor = circle.getAnchor();
+                floatingState.currentX = circle.x - anchor.x;
+                floatingState.currentY = circle.y - anchor.y;
+                floatingState.velocityX = 0;
+                floatingState.velocityY = 0;
+            }
+            
+            stage4CircleHoverStates.set(circle, false);
+            
+            gsap.to(circle, {
+                radius: originalRadius,
+                duration: 0.6,
+                ease: "power2.inOut",
+                onUpdate: () => {
+                    circle.setRadius(circle.radius);
+                }
+            });
+            
+            stopStage4ShadingPulse(circle);
+        });
+    };
+    
+    // Add hover growth to all stage 4 procedural circles
+    stage4ProceduralCircles.forEach(({ circle, originalRadius }, index) => {
+        stage4CirclePaletteIndexMap.set(circle, index);
+        addStage4HoverGrowth(circle, originalRadius);
+    });
+    
+    // Add hover growth to stage 4 center circle with special behavior
+    stage4CirclePaletteIndexMap.set(stage4CenterCircle, stage4ProceduralCircles.length);
+    stage4CenterCircle.enableInteractive();
+    
+    stage4CenterCircle.on('pointerover', () => {
+        if (!stage4InitialAnimationComplete) return;
+        if (stage4CirclePressStates.get(stage4CenterCircle)) return;
+        
+        stage4CircleHoverStates.set(stage4CenterCircle, true);
+        stage4CenterCircle.setAnchor(stage4CenterCircle.x, stage4CenterCircle.y, true);
+        
+        const existingCenterPulse = stage4CirclePulseTweens.get(stage4CenterCircle);
+        if (existingCenterPulse) {
+            existingCenterPulse.kill();
+            stage4CirclePulseTweens.delete(stage4CenterCircle);
+        }
+        
+        gsap.to(stage4CenterCircle, {
+            radius: stage4CircleGrowthRadius,
+            duration: 0.3,
+            ease: "power2.out",
+            onUpdate: () => {
+                stage4CenterCircle.setRadius(stage4CenterCircle.radius);
+            },
+            onComplete: () => {
+                if (!stage4CircleHoverStates.get(stage4CenterCircle)) return;
+                
+                const pulseTween = gsap.to(stage4CenterCircle, {
+                    radius: stage4CircleGrowthRadius + stage4SizePulseAmount,
+                    duration: stage4SizePulseDuration / 2,
+                    ease: "power4.inOut",
+                    yoyo: true,
+                    repeat: -1,
+                    onUpdate: () => {
+                        stage4CenterCircle.setRadius(stage4CenterCircle.radius);
+                    }
+                });
+                stage4CirclePulseTweens.set(stage4CenterCircle, pulseTween);
+            }
+        });
+        
+        startStage4ShadingPulse(stage4CenterCircle);
+        stage4ProceduralCircles.forEach(({ circle }) => {
+            startStage4ShadingPulse(circle);
+        });
+    });
+    
+    stage4CenterCircle.on('pointerout', () => {
+        if (!stage4InitialAnimationComplete) return;
+        
+        const pulseTween = stage4CirclePulseTweens.get(stage4CenterCircle);
+        if (pulseTween) {
+            pulseTween.kill();
+            stage4CirclePulseTweens.delete(stage4CenterCircle);
+        }
+        
+        stage4CircleHoverStates.set(stage4CenterCircle, false);
+        
+        gsap.to(stage4CenterCircle, {
+            radius: stage4CenterCircleRadius,
+            duration: 0.6,
+            ease: "power2.inOut",
+            onUpdate: () => {
+                stage4CenterCircle.setRadius(stage4CenterCircle.radius);
+            }
+        });
+        
+        stopStage4ShadingPulse(stage4CenterCircle);
+        stage4ProceduralCircles.forEach(({ circle }) => {
+            stopStage4ShadingPulse(circle);
+        });
+    });
+    
+    // ===== STAGE 4: ESTABLISH LINKS =====
+    stage4ProceduralCircles.forEach(({ circle }) => {
+        circle.linked.add(stage4CenterCircle);
+        stage4CenterCircle.linked.add(circle);
+    });
+    
+    // ===== STAGE 4: INITIALIZE STATES =====
+    stage4ProceduralCircles.forEach(({ circle }) => {
+        stage4FloatingStates.set(circle, createStage4FloatingState());
+        stage4CircleHoverStates.set(circle, false);
+        stage4CirclePressStates.set(circle, false);
+    });
+    
+    stage4CircleHoverStates.set(stage4CenterCircle, false);
+    stage4CirclePressStates.set(stage4CenterCircle, false);
+    
+    // ===== STAGE 4: CREATE ENTRANCE/EXIT TIMELINE =====
+    // Set initial anchors at center
+    stage4CenterCircle.setAnchor(stage4CenterX, stage4CenterY, true);
+    stage4ProceduralCircles.forEach(({ circle }) => {
+        circle.setAnchor(stage4CenterX, stage4CenterY, true);
+    });
+    
+    // Create timeline (paused by default)
+    const stage4EntranceTimeline = gsap.timeline({
+        paused: true,
+        onStart: () => {
+            stage4InitialAnimationComplete = false;
+        },
+        onComplete: () => {
+            if (stage4EntranceTimeline.progress() === 1) {
+                stage4CircleManifestoSpawned = true;
+                stage4CenterCircleAnimated = true;
+                stage4InitialAnimationComplete = true;
+                console.log('🟣 Stage 4 entrance animation complete');
+            }
+        },
+        onReverseComplete: () => {
+            console.log('🟣 Stage 4 exit animation complete');
+            stage4CircleManifestoSpawned = false;
+            stage4CenterCircleAnimated = false;
+            stage4InitialAnimationComplete = false;
+            
+            stage4CenterCircle.setAnchor(stage4CenterX, stage4CenterY, true);
+            stage4ProceduralCircles.forEach(({ circle }, index) => {
+                circle.setAnchor(stage4CenterX, stage4CenterY, true);
+                
+                const gsapAnchor = stage4CircleAnchors[index];
+                if (gsapAnchor) {
+                    gsapAnchor.x = stage4CenterX;
+                    gsapAnchor.y = stage4CenterY;
+                }
+                
+                const floatingState = stage4FloatingStates.get(circle);
+                if (floatingState) {
+                    floatingState.interpolation = 0;
+                }
+            });
+            
+            stage4VisibilityWrapper.alpha = 0;
+            stage4CircleOverlays.forEach((overlay) => {
+                overlay.cornerTextElement.style.opacity = '0';
+            });
+        }
+    });
+    
+    // Step 1: Grow all circles from 0 to target radius
+    stage4EntranceTimeline.to(stage4CenterCircle, {
+        radius: stage4CenterCircleRadius,
+        duration: 0.8,
+        ease: "power2.out",
+        onUpdate: () => {
+            stage4CenterCircle.setRadius(stage4CenterCircle.radius);
+        }
+    }, 0);
+    
+    stage4ProceduralCircles.forEach(({ circle, originalRadius }) => {
+        stage4EntranceTimeline.to(circle, {
+            radius: originalRadius,
+            duration: 0.8,
+            ease: "power2.out",
+            onUpdate: () => {
+                circle.setRadius(circle.radius);
+            }
+        }, 0);
+    });
+    
+    // Step 2: Move outer circles to their target positions with stagger
+    const stage4CircleAnchors = stage4ProceduralCircles.map(({ circle, targetPosition }) => {
+        const anchor = { x: stage4CenterX, y: stage4CenterY };
+        
+        if (targetPosition) {
+            const startTime = 0.8 + stage4ProceduralCircles.indexOf(stage4ProceduralCircles.find(p => p.circle === circle)!) * 0.1;
+            
+            stage4EntranceTimeline.to(anchor, {
+                x: targetPosition.x,
+                y: targetPosition.y,
+                duration: 1.2,
+                ease: "power2.inOut",
+                onUpdate: () => {
+                    circle.setAnchor(anchor.x, anchor.y, false);
+                }
+            }, startTime);
+            
+            const floatingState = stage4FloatingStates.get(circle);
+            if (floatingState) {
+                stage4EntranceTimeline.to(floatingState, {
+                    interpolation: 1,
+                    duration: 1.2,
+                    ease: "power2.out"
+                }, startTime);
+            }
+        }
+        
+        return anchor;
+    });
+    
+    // ===== STAGE 4: CREATE CORNER TEXT OVERLAYS =====
+    interface Stage4CircleOverlay {
+        cornerTextElement: HTMLDivElement;
+        updateFn: () => void;
+    }
+    
+    const stage4CircleOverlays = new Map<LinkCircle, Stage4CircleOverlay>();
+    
+    const createStage4CircleOverlay = (circle: LinkCircle, circleRadius: number, cornerText: string): Stage4CircleOverlay => {
+        const cornerTextElement = document.createElement('div');
+        cornerTextElement.innerHTML = cornerText.replace(/\n/g, '<br>');
+        cornerTextElement.style.position = 'absolute';
+        cornerTextElement.style.fontFamily = '"EB Garamond", serif';
+        cornerTextElement.style.fontSize = '16px';
+        cornerTextElement.style.lineHeight = '1.2';
+        cornerTextElement.style.color = '#000000';
+        cornerTextElement.style.pointerEvents = 'none';
+        cornerTextElement.style.whiteSpace = 'pre';
+        cornerTextElement.style.opacity = '0';
+        
+        htmlOverlay.overlayElement.appendChild(cornerTextElement);
+        
+        const updateFn = () => {
+            queueOverlayUpdate(htmlOverlay, () => {
+                const currentCircleRadius = circle.radius;
+                const textOffsetDistance = currentCircleRadius;
+                
+                const textPixiX = circle.x + circle.body.x + textOffsetDistance;
+                const textPixiY = circle.y + circle.body.y + textOffsetDistance;
+                
+                const textViewportPos = {
+                    x: (textPixiX / app.renderer.width) * window.innerWidth,
+                    y: (textPixiY / app.renderer.height) * window.innerHeight
+                };
+                
+                cornerTextElement.style.left = `${textViewportPos.x}px`;
+                cornerTextElement.style.top = `${textViewportPos.y}px`;
+            });
+        };
+        
+        updateFn();
+        
+        return {
+            cornerTextElement,
+            updateFn
+        };
+    };
+    
+    // Create overlays for all stage 4 circles
+    stage4ProceduralCircles.forEach(({ circle, originalRadius, label }) => {
+        const overlay = createStage4CircleOverlay(circle, originalRadius, label);
+        stage4CircleOverlays.set(circle, overlay);
+    });
+    
+    const stage4CenterCircleOverlay = createStage4CircleOverlay(stage4CenterCircle, stage4CenterCircleRadius, '<i>fig.center</i>\n<b>Center Circle</b>');
+    stage4CircleOverlays.set(stage4CenterCircle, stage4CenterCircleOverlay);
+    
+    console.log('🟣 Stage 4 scene setup complete');
+    
+    // ===== CREATE LINK CIRCLES (STAGE 1) =====
     // Create LinkCircles
     
     // CircleManifesto with physics config for pull behavior
@@ -1155,15 +1855,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         });
     };
     
-    // ===== CREATE GRAPHICS =====
-    // Add your fluid graphics here
-    
     // ===== CREATE IBM FONT TEXT USING UTILITY =====
     console.log('🔤 Creating IBM font text using utility...');
-    
-    // Get the HTML overlay manager from the engine (full resolution rendering)
-    const htmlOverlay = engine.getHtmlOverlayManager();
-    
+
     // ===== REUSABLE DASHED CIRCLE & CORNER TEXT SYSTEM =====
     
     // Configuration for dashed circles and corner text (shared by all circles)
@@ -2046,6 +2740,136 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             });
         }
         
+        
+        // ===================================================================
+        // STAGE 4: RING SCENE PHASE
+        // ===================================================================
+        // Procedural circles in ring pattern with center circle
+        // ACTIVE: When animation stage === 4
+        // SYSTEMS: Entrance/exit timeline, floating, hover growth, shading pulses, linking
+        
+        // Monitor animation stage changes for stage 4 and trigger entrance/exit animations
+        if (currentAnimationStage !== stage4PreviousAnimationStage) {
+            stage4PreviousAnimationStage = currentAnimationStage;
+            const shouldBeVisible = currentAnimationStage === 4;
+            
+            console.log(`🟣 Stage 4: Animation stage changed to ${currentAnimationStage}, ${shouldBeVisible ? 'showing' : 'hiding'} scene`);
+            
+            if (shouldBeVisible) {
+                // Already handled in stage 4 handler above
+            } else {
+                // Reverse the timeline when leaving stage 4
+                if (stage4EntranceTimeline.progress() > 0) {
+                    // Before reversing: sync GSAP proxies to real anchors and resync floating
+                    stage4ProceduralCircles.forEach(({ circle }, index) => {
+                        const anchor = circle.getAnchor();
+                        
+                        const gsapAnchor = stage4CircleAnchors[index];
+                        if (gsapAnchor) {
+                            gsapAnchor.x = anchor.x;
+                            gsapAnchor.y = anchor.y;
+                        }
+                        
+                        const currentWorldX = circle.x;
+                        const currentWorldY = circle.y;
+                        const state = stage4FloatingStates.get(circle);
+                        if (state) {
+                            state.currentX = currentWorldX - anchor.x;
+                            state.currentY = currentWorldY - anchor.y;
+                            state.velocityX = 0;
+                            state.velocityY = 0;
+                        }
+                    });
+                    
+                    console.log('🟣 Reversing stage 4 entrance animation');
+                    stage4EntranceTimeline.reverse();
+                }
+            }
+        }
+        
+        // Stage 4 update logic (only when visible)
+        if (currentAnimationStage === 4 && mouse.x !== undefined && mouse.y !== undefined) {
+            // Keep links established between all circles and center
+            stage4ProceduralCircles.forEach(({ circle }) => {
+                if (!circle.linked.has(stage4CenterCircle)) {
+                    circle.linked.add(stage4CenterCircle);
+                    stage4CenterCircle.linked.add(circle);
+                }
+            });
+            
+            // Draw link connections
+            lineLinkCircles(stage4VisibilityWrapper, {
+                waistWidth: stage4WaistWidth,
+                fillColor: 0xffffff,
+                pulledIntensity: 40,
+                minWidthReachThreshold: stage4MinWidthReachThreshold,
+                onlyLinkCircles: [stage4CenterCircle]
+            });
+            
+            // Update physics for procedural circles (only when hovered)
+            stage4ProceduralCircles.forEach(({ circle }) => {
+                const isHovered = stage4CircleHoverStates.get(circle) || false;
+                if (isHovered) {
+                    circle.updatePhysics(mouse.x, mouse.y, { skipReturnToAnchor: true });
+                }
+            });
+            
+            // Update physics for center circle (only when hovered)
+            const centerCircleHovered = stage4CircleHoverStates.get(stage4CenterCircle) || false;
+            if (centerCircleHovered) {
+                stage4CenterCircle.updatePhysics(mouse.x, mouse.y, { skipReturnToAnchor: true });
+            }
+            
+            // Apply floating animation to all procedural circles
+            stage4FloatingStates.forEach((state, circle) => {
+                const isHovered = stage4CircleHoverStates.get(circle) || false;
+                if (isHovered) {
+                    return; // Floating paused
+                }
+                
+                const deltaTime = 0.016;
+                
+                state.changeTimer -= deltaTime;
+                if (state.changeTimer <= 0) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const distance = Math.random() * stage4FloatingConfig.radius;
+                    
+                    state.targetX = Math.cos(angle) * distance;
+                    state.targetY = Math.sin(angle) * distance;
+                    
+                    state.changeTimer = state.changeInterval + (Math.random() - 0.5);
+                }
+                
+                const dx = state.targetX - state.currentX;
+                const dy = state.targetY - state.currentY;
+                
+                const springForce = stage4FloatingConfig.speed / stage4FloatingConfig.smoothness;
+                state.velocityX += dx * springForce;
+                state.velocityY += dy * springForce;
+                
+                const damping = 1.0 - (0.1 / stage4FloatingConfig.smoothness);
+                state.velocityX *= damping;
+                state.velocityY *= damping;
+                
+                state.currentX += state.velocityX;
+                state.currentY += state.velocityY;
+                
+                const anchor = circle.getAnchor();
+                
+                const modulatedOffsetX = state.currentX * state.interpolation;
+                const modulatedOffsetY = state.currentY * state.interpolation;
+                
+                circle.x = anchor.x + modulatedOffsetX;
+                circle.y = anchor.y + modulatedOffsetY;
+            });
+            
+            // Update overlays for all stage 4 circles
+            stage4CircleOverlays.forEach((overlay, circle) => {
+                requestAnimationFrame(overlay.updateFn);
+            });
+        }
+        
+        
         // ===================================================================
         // STAGE 2: CURSOR SYSTEM PHASE
         // ===================================================================
@@ -2271,6 +3095,27 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                     });
                 });
             }
+        }
+        
+        // ===================================================================
+        // STAGE 4 HANDLER: Ring Scene Entrance/Exit
+        // ===================================================================
+        // Triggered by: External animation stage change
+        // Transitions from: Stage 3 (grid active)
+        // Transitions to: Stage 4 (ring scene active)
+        // Systems: Stage 4 entrance timeline (circles grow, move to ring positions)
+        
+        if (stage === 4) {
+            console.log('🟣 Transitioning to Stage 4: Ring Scene');
+            
+            // Show stage 4 wrapper immediately before playing entrance animation
+            stage4VisibilityWrapper.alpha = 1;
+            stage4CircleOverlays.forEach((overlay) => {
+                overlay.cornerTextElement.style.opacity = '1';
+            });
+            
+            console.log('🟣 Playing stage 4 entrance animation');
+            stage4EntranceTimeline.play();
         }
     };
     
