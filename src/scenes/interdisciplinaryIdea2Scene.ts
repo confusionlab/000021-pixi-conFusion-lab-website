@@ -623,8 +623,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Create the animation timeline (paused by default)
     const entranceTimeline = gsap.timeline({
         paused: true,
-        onUpdate: () => {
-            // During animation, disable interactions
+        onStart: () => {
+            // When animation starts (forward or reverse), disable interactions
             initialAnimationComplete = false;
         },
         onComplete: () => {
@@ -634,11 +634,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 centerCircleAnimated = true;
                 initialAnimationComplete = true;
                 console.log('🎬 Entrance animation complete');
-                
-                // Set final anchors for floating to work properly
-                proceduralCircles.forEach(({ circle }) => {
-                    circle.setAnchor(circle.x, circle.y, true);
-                });
+                // Anchors are already set - floating continues naturally
             }
         },
         onReverseComplete: () => {
@@ -695,10 +691,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 duration: 1.2,
                 ease: "power2.inOut",
                 onUpdate: () => {
-                    // Update both anchor and actual position during animation
-                    circle.setAnchor(anchor.x, anchor.y, true);
-                    circle.x = anchor.x;
-                    circle.y = anchor.y;
+                    // Only update anchor - floating animation will apply on top
+                    circle.setAnchor(anchor.x, anchor.y, false);
                 }
             }, 0.8 + proceduralCircles.indexOf(proceduralCircles.find(p => p.circle === circle)!) * 0.1);
         }
@@ -883,11 +877,6 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         
         // Apply floating animation to all circles
         floatingStates.forEach((state, circle) => {
-            // Skip if entrance animation is not complete yet
-            if (!initialAnimationComplete) {
-                return; // Don't float during entrance animation
-            }
-            
             // Skip if circle is hovered (pause floating animation)
             const isHovered = circleHoverStates.get(circle) || false;
             if (isHovered) {
