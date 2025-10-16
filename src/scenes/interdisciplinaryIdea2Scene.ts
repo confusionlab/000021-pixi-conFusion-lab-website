@@ -50,6 +50,10 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Circle hover growth parameters
     const circleGrowthRadius = 60; // Target radius when hovering
     
+    // Circle hover pulse parameters
+    const pulseAmount = 4; // How much to pulse (±px from growth radius)
+    const pulseDuration = 1.5; // Duration of one pulse cycle (seconds)
+    
     // Circle floating animation parameters
     const floatingConfig = {
         radius: 20,           // Maximum distance to float from anchor (in pixels)
@@ -87,6 +91,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // Track press state for each circle (to prevent hover during press)
     const circlePressStates = new Map<LinkCircle, boolean>();
+    
+    // Track size pulse tweens for hovered circles
+    const circlePulseTweens = new Map<LinkCircle, gsap.core.Tween>();
     
     // Shading pulse state for hovered circles (supports multiple pulses)
     type Pulse = { graphic: PIXI.Graphics; tween?: gsap.core.Tween; firstRun: boolean };
@@ -385,6 +392,20 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 ease: "power2.out",
                 onUpdate: () => {
                     circle.setRadius(circle.radius);
+                },
+                onComplete: () => {
+                    // Start size pulse animation after growth completes
+                    const pulseTween = gsap.to(circle, {
+                        radius: circleGrowthRadius + pulseAmount,
+                        duration: pulseDuration / 2,
+                        ease: "sine.inOut",
+                        yoyo: true,
+                        repeat: -1,
+                        onUpdate: () => {
+                            circle.setRadius(circle.radius);
+                        }
+                    });
+                    circlePulseTweens.set(circle, pulseTween);
                 }
             });
             
@@ -395,6 +416,13 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         circle.on('pointerout', () => {
             // Don't allow hover out until initial animation is complete
             if (!initialAnimationComplete) return;
+            
+            // Stop size pulse tween
+            const pulseTween = circlePulseTweens.get(circle);
+            if (pulseTween) {
+                pulseTween.kill();
+                circlePulseTweens.delete(circle);
+            }
             
             // Sync floating state to current position before resuming
             const floatingState = floatingStates.get(circle);
@@ -459,6 +487,20 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             ease: "power2.out",
             onUpdate: () => {
                 centerCircle.setRadius(centerCircle.radius);
+            },
+            onComplete: () => {
+                // Start size pulse animation after growth completes
+                const pulseTween = gsap.to(centerCircle, {
+                    radius: circleGrowthRadius + pulseAmount,
+                    duration: pulseDuration / 2,
+                    ease: "sine.inOut",
+                    yoyo: true,
+                    repeat: -1,
+                    onUpdate: () => {
+                        centerCircle.setRadius(centerCircle.radius);
+                    }
+                });
+                circlePulseTweens.set(centerCircle, pulseTween);
             }
         });
         
@@ -474,6 +516,13 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     centerCircle.on('pointerout', () => {
         // Don't allow hover out until initial animation is complete
         if (!initialAnimationComplete) return;
+        
+        // Stop size pulse tween for center circle
+        const pulseTween = circlePulseTweens.get(centerCircle);
+        if (pulseTween) {
+            pulseTween.kill();
+            circlePulseTweens.delete(centerCircle);
+        }
         
         // Mark center circle as not hovered
         circleHoverStates.set(centerCircle, false);
