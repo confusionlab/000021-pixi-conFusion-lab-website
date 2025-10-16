@@ -101,7 +101,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         velocityY: 0,
         changeTimer: Math.random() * 3,
         changeInterval: 2 + Math.random() * 2, // 2-4 seconds between target changes
-        interpolation: 1, // Full floating strength by default
+        interpolation: 0, // Start with no floating (will animate to 1)
     });
     
     // Track hover state for each circle (to pause floating)
@@ -613,6 +613,18 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         centerCircle.linked.add(circle);
     });
     
+    // ===== INITIALIZE FLOATING STATES (BEFORE TIMELINE) =====
+    // Initialize floating states, hover states, and press states for all procedural circles
+    proceduralCircles.forEach(({ circle }) => {
+        floatingStates.set(circle, createFloatingState());
+        circleHoverStates.set(circle, false);
+        circlePressStates.set(circle, false);
+    });
+    
+    // Initialize hover state for center circle (no floating for center circle)
+    circleHoverStates.set(centerCircle, false);
+    circlePressStates.set(centerCircle, false);
+    
     // ===== SCENE INITIALIZATION =====
     // Create a reusable timeline for entrance/exit animation
     
@@ -650,6 +662,12 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             centerCircle.setAnchor(centerX, centerY, true);
             proceduralCircles.forEach(({ circle }) => {
                 circle.setAnchor(centerX, centerY, true);
+                
+                // Reset interpolation to 0 (no floating)
+                const floatingState = floatingStates.get(circle);
+                if (floatingState) {
+                    floatingState.interpolation = 0;
+                }
             });
             
             // Hide the scene for performance after animation completes
@@ -687,6 +705,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         const anchor = { x: centerX, y: centerY };
         
         if (targetPosition) {
+            const startTime = 0.8 + proceduralCircles.indexOf(proceduralCircles.find(p => p.circle === circle)!) * 0.1;
+            
             entranceTimeline.to(anchor, {
                 x: targetPosition.x,
                 y: targetPosition.y,
@@ -696,7 +716,17 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                     // Only update anchor - floating animation will apply on top
                     circle.setAnchor(anchor.x, anchor.y, false);
                 }
-            }, 0.8 + proceduralCircles.indexOf(proceduralCircles.find(p => p.circle === circle)!) * 0.1);
+            }, startTime);
+            
+            // Animate interpolation from 0 to 1 as circle moves to position
+            const floatingState = floatingStates.get(circle);
+            if (floatingState) {
+                entranceTimeline.to(floatingState, {
+                    interpolation: 1,
+                    duration: 1.2,
+                    ease: "power2.out"
+                }, startTime);
+            }
         }
         
         return anchor;
@@ -797,19 +827,6 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     circleOverlays.forEach((overlay) => {
         overlay.cornerTextElement.style.opacity = isStage4 ? '1' : '0';
     });
-    
-    // Initialize floating states, hover states, and press states for all procedural circles
-    proceduralCircles.forEach(({ circle }) => {
-        floatingStates.set(circle, createFloatingState());
-        circleHoverStates.set(circle, false);
-        circlePressStates.set(circle, false);
-    });
-    
-    // Initialize hover state for center circle (no floating for center circle)
-    circleHoverStates.set(centerCircle, false);
-    circlePressStates.set(centerCircle, false);
-    
-    
     
     // ===== MAIN UPDATE LOOP =====
     const updateFrame = () => {
