@@ -2,21 +2,20 @@
  * Morph Shape Scene
  * 
  * Morphs between multiple SVG shapes using the Polymorph library.
- * The shape follows your cursor and morphs through different forms.
+ * The shape follows your cursor and morphs based on trigger zones.
  * 
  * Usage:
  * 1. Replace the SVG_SHAPES array with your own SVG path data
  * 2. Load the scene: http://localhost:9000/?scene=morphShapeScene
  * 3. Move your mouse to see the shape follow
- * 4. Click to advance to the next shape
- * 5. Or wait for auto-advance (every 2 seconds)
- * 6. Use animation stages (slider controls) to jump to specific shapes
+ * 4. Hover over div overlays to trigger shape morphs
+ * 5. Outside divs, shape returns to circle
  * 
  * Features:
  * - Shape follows cursor in real-time
  * - Smooth morphing between arbitrary SVG shapes
- * - Supports any number of shapes (currently 6)
- * - Auto-advance or manual click to progress
+ * - Zone-based morphing triggers using div overlays
+ * - Default to circle when outside zones
  * - Ease-in-out animation for smooth transitions
  * - Works with blob blur and composite effects
  */
@@ -40,7 +39,7 @@ declare const __DEV__: boolean;
 // Replace these with your actual SVG path data
 // Note: Use absolute coordinates (uppercase commands) for best compatibility
 const SVG_SHAPES = [
-    // Circle (approximated with cubic beziers)
+    // Circle (approximated with cubic beziers) - DEFAULT SHAPE
     'M 350,150 C 350,205.228 305.228,250 250,250 C 194.772,250 150,205.228 150,150 C 150,94.772 194.772,50 250,50 C 305.228,50 350,94.772 350,150 Z',
     // Square
     'M 150,50 L 350,50 L 350,250 L 150,250 Z',
@@ -52,6 +51,26 @@ const SVG_SHAPES = [
     'M 250,50 L 400,150 L 350,280 L 150,280 L 100,150 Z',
     // Hexagon
     'M 250,50 L 380,125 L 380,225 L 250,300 L 120,225 L 120,125 Z'
+];
+
+// ===== TRIGGER ZONES =====
+// Define zones where each shape should be triggered
+// Positions are in screen percentage (0-100)
+interface TriggerZone {
+    id: string;
+    shapeIndex: number; // Which shape to morph to
+    x: number;          // Left position (% of screen width)
+    y: number;          // Top position (% of screen height)
+    width: number;      // Width in pixels
+    height: number;     // Height in pixels
+}
+
+const TRIGGER_ZONES: TriggerZone[] = [
+    { id: 'zone-square', shapeIndex: 1, x: 10, y: 10, width: 100, height: 100 },
+    { id: 'zone-triangle', shapeIndex: 2, x: 80, y: 10, width: 100, height: 100 },
+    { id: 'zone-star', shapeIndex: 3, x: 10, y: 80, width: 100, height: 100 },
+    { id: 'zone-pentagon', shapeIndex: 4, x: 80, y: 80, width: 100, height: 100 },
+    { id: 'zone-hexagon', shapeIndex: 5, x: 45, y: 45, width: 100, height: 100 },
 ];
 
 function drawSVGPath(graphics: PIXI.Graphics, pathData: string, color: number = 0x000000) {
@@ -129,9 +148,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const centerY = app.renderer.height / 2;
     
     // ===== SCENE PARAMETERS =====
-    const MORPH_DURATION = 0.8; // seconds
-    const AUTO_ADVANCE_DELAY = 2.0; // seconds to wait before auto-advancing
+    const MORPH_DURATION = 0.3; // seconds
     const SHAPE_COLOR = 0xffffff; // white
+    const DEFAULT_SHAPE_INDEX = 0; // Circle
     
     // ===== CREATE GRAPHICS =====
     const shapeGraphics = createTaggedGraphics('main');
@@ -144,14 +163,34 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Offset to center the default shapes (which are designed around 250,150 center)
     shapeGraphics.pivot.set(250, 150);
     
+    // ===== CREATE DIV OVERLAYS =====
+    // Create HTML overlay divs for each trigger zone
+    const zoneDivs: Map<string, HTMLDivElement> = new Map();
+    
+    TRIGGER_ZONES.forEach(zone => {
+        const div = document.createElement('div');
+        div.id = zone.id;
+        div.style.position = 'fixed';
+        div.style.left = `${zone.x}%`;
+        div.style.top = `${zone.y}%`;
+        div.style.width = `${zone.width}px`;
+        div.style.height = `${zone.height}px`;
+        div.style.border = '2px solid rgba(255, 255, 255, 0.5)';
+        div.style.pointerEvents = 'none'; // Don't block mouse events
+        div.style.boxSizing = 'border-box';
+        div.style.zIndex = '10';
+        
+        // Add to document
+        document.body.appendChild(div);
+        zoneDivs.set(zone.id, div);
+    });
+    
     // ===== MORPHING STATE =====
-    let currentShapePath = SVG_SHAPES[0];
-    let currentShapeIndex = 0;
-    let targetShapeIndex = 0;
+    let currentShapePath = SVG_SHAPES[DEFAULT_SHAPE_INDEX];
+    let currentShapeIndex = DEFAULT_SHAPE_INDEX;
+    let targetShapeIndex = DEFAULT_SHAPE_INDEX;
     let currentInterpolator: ((t: number) => string) | null = null;
     let morphProgress = 1; // 1 = complete, 0 = just started
-    let timeSinceLastMorph = 0;
-    let autoAdvance = true;
     
     // ===== MORPHING LOGIC =====
     function startMorphTo(targetIndex: number) {
@@ -174,13 +213,32 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 { addPoints: 0, origin: { x: 0, y: 0 }, optimize: 'fill', precision: 2 }
             );
             morphProgress = 0;
-            timeSinceLastMorph = 0;
             console.log('✅ Interpolator created successfully');
         } catch (error) {
             console.error('❌ Error creating interpolator:', error);
             console.log('Current path:', currentShapePath);
             console.log('Target path:', SVG_SHAPES[targetIndex]);
         }
+    }
+    
+    // Helper function to check if mouse is in a zone
+    function getZoneAtPosition(mouseX: number, mouseY: number): TriggerZone | null {
+        const screenWidth = app.renderer.width;
+        const screenHeight = app.renderer.height;
+        
+        for (const zone of TRIGGER_ZONES) {
+            const zoneLeft = (zone.x / 100) * screenWidth;
+            const zoneTop = (zone.y / 100) * screenHeight;
+            const zoneRight = zoneLeft + zone.width;
+            const zoneBottom = zoneTop + zone.height;
+            
+            if (mouseX >= zoneLeft && mouseX <= zoneRight && 
+                mouseY >= zoneTop && mouseY <= zoneBottom) {
+                return zone;
+            }
+        }
+        
+        return null;
     }
     
     // ===== ANIMATION AND INTERACTION =====
@@ -195,6 +253,15 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         const mouse = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
         shapeGraphics.position.set(mouse.x, mouse.y);
         
+        // Check which zone cursor is in and determine target shape
+        const hoveredZone = getZoneAtPosition(inputManager.mouseX, inputManager.mouseY);
+        const desiredShapeIndex = hoveredZone ? hoveredZone.shapeIndex : DEFAULT_SHAPE_INDEX;
+        
+        // Trigger morph if we need to change shape
+        if (desiredShapeIndex !== targetShapeIndex && morphProgress >= 1) {
+            startMorphTo(desiredShapeIndex);
+        }
+        
         // Update morph animation
         if (morphProgress < 1 && currentInterpolator) {
             morphProgress = Math.min(morphProgress + (deltaTime / MORPH_DURATION), 1);
@@ -207,10 +274,6 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             try {
                 const morphedPath = currentInterpolator(eased);
                 if (morphedPath) {
-                    // Debug: log first morphed path to see format
-                    if (morphProgress < 0.05) {
-                        console.log('Morphed path sample:', morphedPath.substring(0, 100));
-                    }
                     currentShapePath = morphedPath;
                     drawSVGPath(shapeGraphics, currentShapePath, SHAPE_COLOR);
                 }
@@ -224,28 +287,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 drawSVGPath(shapeGraphics, currentShapePath, SHAPE_COLOR);
             }
         }
-        
-        // Auto-advance to next shape
-        if (autoAdvance && morphProgress >= 1) {
-            timeSinceLastMorph += deltaTime;
-            if (timeSinceLastMorph >= AUTO_ADVANCE_DELAY) {
-                const nextIndex = (currentShapeIndex + 1) % SVG_SHAPES.length;
-                startMorphTo(nextIndex);
-            }
-        }
     };
-    
-    // ===== MOUSE INTERACTION =====
-    // Click to advance to next shape
-    const handleClick = () => {
-        autoAdvance = false; // disable auto-advance on manual interaction
-        const nextIndex = (currentShapeIndex + 1) % SVG_SHAPES.length;
-        startMorphTo(nextIndex);
-    };
-    
-    shapeGraphics.eventMode = 'static';
-    shapeGraphics.cursor = 'pointer';
-    shapeGraphics.on('pointerdown', handleClick);
     
     // Store update functions on container for external access
     // The engine will call this every frame
@@ -255,7 +297,6 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     container.updateAnimationStage = (stage: number) => {
         console.log('🎬 Animation stage changed to:', stage);
         const targetIndex = Math.max(0, Math.min(stage - 1, SVG_SHAPES.length - 1));
-        autoAdvance = false;
         startMorphTo(targetIndex);
     };
     
@@ -265,9 +306,22 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Initial call to set position
     updateFrame();
     
+    // Cleanup function to remove divs when scene is destroyed
+    container.destroy = (options?: any) => {
+        zoneDivs.forEach(div => {
+            if (div.parentElement) {
+                div.parentElement.removeChild(div);
+            }
+        });
+        zoneDivs.clear();
+        // Call original destroy
+        PIXI.Container.prototype.destroy.call(container, options);
+    };
+    
     console.log('🎬 Morph scene created with', SVG_SHAPES.length, 'shapes');
     console.log('🖱️  Shape follows your cursor');
-    console.log('💡 Click to advance, or it will auto-advance every', AUTO_ADVANCE_DELAY, 'seconds');
+    console.log('📦 Created', TRIGGER_ZONES.length, 'trigger zones');
+    console.log('💡 Hover over zones to morph shapes, outside zones = circle');
     
     return container;
 }
