@@ -298,7 +298,6 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     };
     
     // Scene state tracking
-    let circleManifestoActivated = false; // Track if scene has been activated
     let circleManifestoSpawned = false; // Track if circles have been spawned
     let initialAnimationComplete = false; // Track if initial entrance animation is complete
     let centerCircleAnimated = false; // Track if center circle has been animated in
@@ -613,22 +612,24 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     });
     
     // ===== SCENE INITIALIZATION =====
-    // Entrance animation: grow from center, then spread out
-    let circlesAnimationStarted = false;
-    const startCirclesAnimation = () => {
-        if (circlesAnimationStarted) return;
-        circlesAnimationStarted = true;
-        console.log('🎬 Starting entrance animation');
-        
-        // Set initial anchors for all circles at center
-        centerCircle.setAnchor(centerX, centerY, true);
-        proceduralCircles.forEach(({ circle }) => {
-            circle.setAnchor(centerX, centerY, true);
-        });
-        
-        // Create a timeline for the entrance animation
-        const timeline = gsap.timeline({
-            onComplete: () => {
+    // Create a reusable timeline for entrance/exit animation
+    
+    // Set initial anchors for all circles at center
+    centerCircle.setAnchor(centerX, centerY, true);
+    proceduralCircles.forEach(({ circle }) => {
+        circle.setAnchor(centerX, centerY, true);
+    });
+    
+    // Create the animation timeline (paused by default)
+    const entranceTimeline = gsap.timeline({
+        paused: true,
+        onUpdate: () => {
+            // During animation, disable interactions
+            initialAnimationComplete = false;
+        },
+        onComplete: () => {
+            // When playing forward completes
+            if (entranceTimeline.progress() === 1) {
                 circleManifestoSpawned = true;
                 centerCircleAnimated = true;
                 initialAnimationComplete = true;
@@ -639,37 +640,50 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                     circle.setAnchor(circle.x, circle.y, true);
                 });
             }
-        });
-        
-        // Step 1: Grow all circles from 0 to target radius (simultaneously)
-        timeline.to(centerCircle, {
-            radius: centerCircleRadius,
+        },
+        onReverseComplete: () => {
+            // When reversing completes
+            console.log('🎬 Exit animation complete');
+            circleManifestoSpawned = false;
+            centerCircleAnimated = false;
+            initialAnimationComplete = false;
+            
+            // Reset anchors to center
+            centerCircle.setAnchor(centerX, centerY, true);
+            proceduralCircles.forEach(({ circle }) => {
+                circle.setAnchor(centerX, centerY, true);
+            });
+        }
+    });
+    
+    // Step 1: Grow all circles from 0 to target radius (simultaneously)
+    entranceTimeline.to(centerCircle, {
+        radius: centerCircleRadius,
+        duration: 0.8,
+        ease: "power2.out",
+        onUpdate: () => {
+            centerCircle.setRadius(centerCircle.radius);
+        }
+    }, 0);
+    
+    proceduralCircles.forEach(({ circle, originalRadius }) => {
+        entranceTimeline.to(circle, {
+            radius: originalRadius,
             duration: 0.8,
             ease: "power2.out",
             onUpdate: () => {
-                centerCircle.setRadius(centerCircle.radius);
+                circle.setRadius(circle.radius);
             }
-        }, 0);
+        }, 0); // Start at same time as center circle
+    });
+    
+    // Step 2: Move outer circles to their target positions with stagger
+    // Store anchor objects for each circle so they can be animated
+    const circleAnchors = proceduralCircles.map(({ circle, targetPosition }) => {
+        const anchor = { x: centerX, y: centerY };
         
-        proceduralCircles.forEach(({ circle, originalRadius }) => {
-            timeline.to(circle, {
-                radius: originalRadius,
-                duration: 0.8,
-                ease: "power2.out",
-                onUpdate: () => {
-                    circle.setRadius(circle.radius);
-                }
-            }, 0); // Start at same time as center circle
-        });
-        
-        // Step 2: Move outer circles to their target positions with stagger
-        // Animate the anchor position instead of x,y to avoid conflict with floating
-        proceduralCircles.forEach(({ circle, targetPosition }, index) => {
-            if (!targetPosition) return;
-            
-            const anchor = { x: centerX, y: centerY };
-            
-            timeline.to(anchor, {
+        if (targetPosition) {
+            entranceTimeline.to(anchor, {
                 x: targetPosition.x,
                 y: targetPosition.y,
                 duration: 1.2,
@@ -680,9 +694,11 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                     circle.x = anchor.x;
                     circle.y = anchor.y;
                 }
-            }, 0.8 + index * 0.1); // Start after radius animation, with stagger
-        });
-    };
+            }, 0.8 + proceduralCircles.indexOf(proceduralCircles.find(p => p.circle === circle)!) * 0.1);
+        }
+        
+        return anchor;
+    });
     
     // ===== CREATE GRAPHICS =====
     // Add your fluid graphics here
@@ -795,7 +811,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // ===== MAIN UPDATE LOOP =====
     const updateFrame = () => {
-        // Monitor animation stage changes and set visibility immediately
+        // Monitor animation stage changes and trigger entrance/exit animations
         const currentAnimationStage = engine.getAnimationStage();
         if (currentAnimationStage !== previousAnimationStage) {
             previousAnimationStage = currentAnimationStage;
@@ -810,15 +826,18 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             circleOverlays.forEach((overlay) => {
                 overlay.cornerTextElement.style.opacity = shouldBeVisible ? '1' : '0';
             });
+            
+            // Play entrance animation forward when entering stage 4, reverse when exiting
+            if (shouldBeVisible) {
+                console.log('🎬 Playing entrance animation');
+                entranceTimeline.play();
+            } else {
+                console.log('🎬 Reversing entrance animation');
+                entranceTimeline.reverse();
+            }
         }
         
         const mouse = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
-        
-        // Trigger circle entrance animations on first mouse movement
-        if (!circleManifestoActivated && mouse.x !== undefined && mouse.y !== undefined) {
-            circleManifestoActivated = true;
-            startCirclesAnimation();
-        }
         
         // Update dynamic blur map with mouse position
         dynamicBlurMap.updateDynamicBlurMap(mouse.x, mouse.y);
