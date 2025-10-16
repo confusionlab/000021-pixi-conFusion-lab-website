@@ -2917,22 +2917,96 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         console.log('🎬 Fluid animation stage changed to:', stage);
         
         // ===================================================================
-        // STAGE 2 HANDLER: Circle Interaction → Cursor System Transition
+        // STAGE 2 HANDLER: Cursor System Activation
         // ===================================================================
-        // Triggered by: Clicking circleManifesto and manifesto animation completing
-        // Transitions from: Stage 1 (circle interaction)
+        // Triggered by: Stage change to 2
+        // Transitions from: Stage 1 (circle interaction) OR Stage 3 (grid system)
         // Transitions to: Stage 2 (cursor system active)
-        // Duration: This handler executes the final transition
+        // From Stage 1: Removes manifesto, shows video/cursor/paragraphs
+        // From Stage 3: Animates grid out, fades video/cursor/paragraphs back in
         
         if (stage === 2) {
             console.log('🎬 Transitioning to Stage 2: Cursor System');
             
-            // --- Show and Play Video (starts immediately as circles begin shrinking) ---
-            // Note: circleManifesto is already at target radius from click animation
+            // Check if coming from Stage 3 (grid is active or was active)
+            const comingFromStage3 = gridActive || prevAnimationStage === 3;
             
+            if (comingFromStage3) {
+                console.log('🎬 Coming from Stage 3, animating grid out first');
+                
+                // Deactivate grid system
+                gridActive = false;
+                
+                // Reset animation flag so grid can re-animate when returning to Stage 3
+                gridCirclesAnimated = false;
+                
+                // Clear all links and remove link graphics
+                gridCircles.forEach(circle => {
+                    circle.linked.clear();
+                });
+                gridMovableCircle.linked.clear();
+                
+                // Remove all link graphics from the container
+                const graphicsToRemove = stage3GridContainer.children.filter(child => 
+                    !gridCircles.includes(child as any) && child !== gridMovableCircle
+                );
+                graphicsToRemove.forEach(graphic => {
+                    stage3GridContainer.removeChild(graphic);
+                    graphic.destroy();
+                });
+                
+                // Animate grid circles out
+                gsap.to(gridMovableCircle.scale, {
+                    x: 0,
+                    y: 0,
+                    duration: 0.6,
+                    ease: "power2.inOut"
+                });
+                
+                gridCircles.forEach((circle, index) => {
+                    gsap.to(circle.scale, {
+                        x: 0,
+                        y: 0,
+                        duration: 0.6,
+                        delay: index * 0.01,
+                        ease: "power2.inOut"
+                    });
+                });
+            }
+            
+            // --- Show and Play Video ---
             console.log('🎬 Showing and playing video');
             video.show();
             video.play();
+            
+            // If coming from Stage 3, fade video and cursor back in
+            if (comingFromStage3) {
+                // Video was hidden in Stage 3, fade it back in
+                video.sprite.alpha = 0;
+                gsap.to(video.sprite, {
+                    alpha: 1,
+                    duration: 0.8,
+                    ease: "power2.inOut"
+                });
+                
+                // Show paragraphs again
+                console.log('📄 Showing paragraphs');
+                paragraphElements.forEach((paragraph) => {
+                    paragraph.element.style.display = 'block';
+                    gsap.to(paragraph.element, {
+                        opacity: 1,
+                        duration: 0.8,
+                        ease: "power2.inOut"
+                    });
+                });
+                
+                // Restart paragraph animation if needed
+                if (paragraphAnimationIntervals.length === 0) {
+                    startParagraphAnimation();
+                }
+            } else {
+                // Coming from Stage 1 - animate manifesto circle out
+                // Note: circleManifesto is already at target radius from click animation
             
             // --- Animate Circle Interaction Elements ---
             // Note: Other circles already started animating out on click
@@ -2948,9 +3022,11 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                     container.removeChild(circleManifesto);
                 }
             });
+            }
             
             // --- Show Paragraphs ---
-            
+            // Only show paragraphs with delay if coming from Stage 1 (first time)
+            if (!comingFromStage3) {
             console.log('📄 Paragraphs will appear and animate after 11s delay');
             
             // Show paragraphs and start animation after 11 second delay
@@ -2962,6 +3038,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                     });
                     startParagraphAnimation();
                 });
+                }
             }
             
             // --- Activate Cursor System ---
@@ -2974,6 +3051,19 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             shadingCircle.visible = true;
             physicsCircle.visible = true;
             connectionLine.visible = true;
+            
+            // If coming from Stage 3, fade cursor elements back in
+            if (comingFromStage3) {
+                cursorCircle.alpha = 0;
+                shadingCircle.alpha = 0;
+                physicsCircle.alpha = 0;
+                connectionLine.alpha = 0;
+                
+                gsap.to(cursorCircle, { alpha: 1, duration: 0.8, ease: "power2.inOut" });
+                gsap.to(shadingCircle, { alpha: 1, duration: 0.8, ease: "power2.inOut" });
+                gsap.to(physicsCircle, { alpha: 1, duration: 0.8, ease: "power2.inOut" });
+                gsap.to(connectionLine, { alpha: 1, duration: 0.8, ease: "power2.inOut" });
+            }
             
             // Reset physics state to current mouse position for smooth start
             const mousePos = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
