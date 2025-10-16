@@ -162,18 +162,22 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     const startShadingPulse = (source: LinkCircle) => {
         let state = shadingPulseStates.get(source);
-        if (state) {
+        let isNewState = false;
+        
+        if (!state) {
+            // Create new state if it doesn't exist
+            const sets = (pulseConfig.colorSets && pulseConfig.colorSets.length > 0)
+                ? pulseConfig.colorSets
+                : [[0x000000]];
+            const circleIdx = circlePaletteIndexMap.get(source) ?? 0;
+            const palette = sets[circleIdx % sets.length];
+            state = { cancelled: false, pulses: [], colorIndex: 0, palette };
+            shadingPulseStates.set(source, state);
+            isNewState = true;
+        } else {
+            // Existing state - un-cancel it
             state.cancelled = false;
-            return;
         }
-        // Select palette for this circle: prefer colorSets; fallback to single colors array; default black
-        const sets = (pulseConfig.colorSets && pulseConfig.colorSets.length > 0)
-            ? pulseConfig.colorSets
-            : [[0x000000]];
-        const circleIdx = circlePaletteIndexMap.get(source) ?? 0;
-        const palette = sets[circleIdx % sets.length];
-        state = { cancelled: false, pulses: [], colorIndex: 0, palette };
-        shadingPulseStates.set(source, state);
 
         const cleanupPulse = (st: ShadingPulseState, pulse: Pulse) => {
             if (pulse.tween) pulse.tween.kill();
@@ -268,15 +272,33 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             });
         };
 
-        // Create N phase-shifted pulses
-        for (let i = 0; i < pulseConfig.count; i++) {
-            const graphic = createTaggedGraphics('shading');
-            graphic.alpha = 0;
-            visibilityWrapper.addChild(graphic);
-            const pulse: Pulse = { graphic, firstRun: true };
-            state.pulses.push(pulse);
-            const phase = i / pulseConfig.count; // evenly spaced [0,1)
-            runOnce(pulse, phase);
+        // Create N phase-shifted pulses (or fill missing ones if re-hovering)
+        const currentPulseCount = state.pulses.length;
+        const pulsesToCreate = pulseConfig.count - currentPulseCount;
+        
+        if (isNewState) {
+            // Create all pulses from scratch
+            for (let i = 0; i < pulseConfig.count; i++) {
+                const graphic = createTaggedGraphics('shading');
+                graphic.alpha = 0;
+                visibilityWrapper.addChild(graphic);
+                const pulse: Pulse = { graphic, firstRun: true };
+                state.pulses.push(pulse);
+                const phase = i / pulseConfig.count; // evenly spaced [0,1)
+                runOnce(pulse, phase);
+            }
+        } else if (pulsesToCreate > 0) {
+            // Re-hovering: create missing pulses to restore full count
+            for (let i = 0; i < pulsesToCreate; i++) {
+                const graphic = createTaggedGraphics('shading');
+                graphic.alpha = 0;
+                visibilityWrapper.addChild(graphic);
+                const pulse: Pulse = { graphic, firstRun: true };
+                state.pulses.push(pulse);
+                // Distribute new pulses evenly across the phase space
+                const phase = i / pulsesToCreate;
+                runOnce(pulse, phase);
+            }
         }
     };
     
