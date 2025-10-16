@@ -3131,6 +3131,24 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             // Reset animation flag so grid can re-animate when returning to Stage 3
             gridCirclesAnimated = false;
             
+            // Clear all links and remove link graphics
+            gridCircles.forEach(circle => {
+                circle.linked.clear();
+            });
+            gridMovableCircle.linked.clear();
+            
+            // Remove all link graphics from the container (decay circles)
+            // Filter out circles themselves and remove only link graphics
+            const graphicsToRemove = stage3GridContainer.children.filter(child => 
+                !gridCircles.includes(child as any) && child !== gridMovableCircle
+            );
+            graphicsToRemove.forEach(graphic => {
+                stage3GridContainer.removeChild(graphic);
+                graphic.destroy();
+            });
+            
+            console.log('🔵 Cleared all grid circle links and graphics');
+            
             // Animate grid circles out
             console.log('🔵 Animating grid circles out');
             
