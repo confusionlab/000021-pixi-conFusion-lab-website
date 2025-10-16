@@ -2764,7 +2764,14 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             console.log(`🟣 Stage 4: Animation stage changed to ${currentAnimationStage}, ${shouldBeVisible ? 'showing' : 'hiding'} scene`);
             
             if (shouldBeVisible) {
-                // Already handled in stage 4 handler above
+                // Show immediately before playing entrance animation
+                stage4VisibilityWrapper.alpha = 1;
+                stage4CircleOverlays.forEach((overlay) => {
+                    overlay.cornerTextElement.style.opacity = '1';
+                });
+                
+                console.log('🟣 Playing stage 4 entrance animation');
+                stage4EntranceTimeline.play();
             } else {
                 // Reverse the timeline when leaving stage 4
                 if (stage4EntranceTimeline.progress() > 0) {
@@ -2795,8 +2802,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             }
         }
         
-        // Stage 4 update logic (only when visible)
-        if (currentAnimationStage === 4 && mouse.x !== undefined && mouse.y !== undefined) {
+        // Stage 4 update logic (runs continuously to support entrance/exit animations)
+        // Note: Visibility is controlled by wrapper alpha, not by this condition
+        if (mouse.x !== undefined && mouse.y !== undefined) {
             // Keep links established between all circles and center
             stage4ProceduralCircles.forEach(({ circle }) => {
                 if (!circle.linked.has(stage4CenterCircle)) {
@@ -3106,15 +3114,15 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         }
         
         // ===================================================================
-        // STAGE 4 HANDLER: Ring Scene Entrance + Grid Exit
+        // STAGE 4 HANDLER: Grid Exit
         // ===================================================================
         // Triggered by: External animation stage change
         // Transitions from: Stage 3 (grid active)
-        // Transitions to: Stage 4 (ring scene active)
-        // Systems: Grid circles animate out (0.6s), Stage 4 entrance timeline (circles grow, move to ring positions)
+        // Transitions to: Stage 4 (grid animates out)
+        // Note: Stage 4 entrance is handled by update loop monitoring (see Stage 4 update logic)
         
         if (stage === 4) {
-            console.log('🟣 Transitioning to Stage 4: Ring Scene + Grid Out');
+            console.log('🟣 Stage 4: Animating grid out');
             
             // Deactivate grid system
             gridActive = false;
@@ -3145,14 +3153,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 });
             });
             
-            // Show stage 4 wrapper and start entrance animation after grid starts fading
-            stage4VisibilityWrapper.alpha = 1;
-            stage4CircleOverlays.forEach((overlay) => {
-                overlay.cornerTextElement.style.opacity = '1';
-            });
-            
-            console.log('🟣 Playing stage 4 entrance animation');
-            stage4EntranceTimeline.play();
+            // Note: Stage 4 ring entrance happens automatically via update loop monitoring
         }
     };
     
