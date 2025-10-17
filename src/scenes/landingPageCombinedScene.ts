@@ -114,6 +114,12 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             scrollSections.push(section);
             console.log(`📜 Created scroll section for stage ${stage}: ${minHeight} (${color})`);
             
+            // Append stage 2 text to stage 2 section
+            if (stage === 2) {
+                section.appendChild(stage2TextElement);
+                console.log('📜 Stage 2 text appended to stage-2-video section');
+            }
+            
             // Append grid gap text to stage 3 section
             if (stage === 3) {
                 section.appendChild(gridGapTextElement);
@@ -530,6 +536,42 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Track grid state
     let gridActive = false;
     let gridCirclesAnimated = false;
+    
+    // ===== CREATE STAGE 2 TEXT =====
+    // Display stage 2 information
+    const stage2TextElement = document.createElement('div');
+    stage2TextElement.innerHTML = `
+    <h1 style="text-align: left; font-size: 60px; font-weight: normal;">To move— </br>is to be moved.</h1>
+    <p style="text-align: left; margin-left: 80px; max-width: 300px;">
+    Only when we're actively a part of a movement do we feel the "e-" in motion. For far too long, technology has just gone through the motions of predefined algorithms. But now, it has begun to reciprocate our gestures. Our digital interactions grow more intimate each day— yet invention alone doesn't move us. It's in the fusion of art and technology that culture moves forward.
+    </br>As designers, we need to craft interactions that are present and vulnerable, empathetic and playful.
+    </br>We are here to reinvent the body language of digital technology, to embody it with such palpable humanity you'd want to dance with it.
+    </p>
+    `;
+    stage2TextElement.style.position = 'absolute';
+    stage2TextElement.style.fontFamily = '"EB Garamond", serif';
+    stage2TextElement.style.fontSize = '18px';
+    stage2TextElement.style.lineHeight = '1.4';
+    stage2TextElement.style.color = '#000000';
+    stage2TextElement.style.pointerEvents = 'none';
+    stage2TextElement.style.opacity = '0';
+    stage2TextElement.style.zIndex = '10001'; // Above scroll sections
+    stage2TextElement.style.maxWidth = '600px';
+    
+    // Position text at center of viewport
+    const updateStage2TextPosition = () => {
+        const viewportX = window.innerWidth / 2;
+        const viewportY = window.innerHeight / 2;
+        
+        stage2TextElement.style.left = `${viewportX}px`;
+        stage2TextElement.style.top = `${viewportY}px`;
+        stage2TextElement.style.transform = 'translate(-50%, -50%)';
+    };
+    
+    // Initial position update
+    updateStage2TextPosition();
+    
+    console.log('🎬 Stage 2 text created (will be added to stage-2 section)');
     
     // ===== CREATE GRID INFO TEXT =====
     // Display grid configuration information
@@ -3336,6 +3378,8 @@ igniting collisions that spark uncanny opportunity.
         cursorSystemActive = true;
         cursorCircle.visible = true; shadingCircle.visible = true; physicsCircle.visible = true; connectionLine.visible = true;
         gsap.to([cursorCircle, shadingCircle, physicsCircle, connectionLine], { alpha: 1, duration: 0.4, ease: 'power2.out' });
+        // Show stage 2 text
+        gsap.to(stage2TextElement, { opacity: 1, duration: 0.8, ease: 'power2.out' });
         // Optionally reveal paragraphs if they were hidden
         paragraphElements.forEach((paragraph) => { paragraph.element.style.display = 'block'; });
     };
@@ -3348,6 +3392,8 @@ igniting collisions that spark uncanny opportunity.
         // Stop paragraph animations (prevent interval overhead)
         paragraphAnimationIntervals.forEach(intervalId => clearInterval(intervalId));
         paragraphAnimationIntervals.length = 0;
+        // Fade out stage 2 text
+        gsap.to(stage2TextElement, { opacity: 0, duration: 0.6, ease: 'power2.inOut' });
         // Fade out and hide video (stops rendering cost)
         gsap.to(video.sprite, {
             alpha: 0,
