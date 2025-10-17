@@ -40,11 +40,18 @@ declare const __DEV__: boolean;
 
 // ===== DROP YOUR SVG PATHS HERE =====
 // Replace these with your actual SVG path data
-// Note: Use absolute coordinates (uppercase commands) for best compatibility
+// 
+// TIPS FOR BETTER MORPHING:
+// 1. Use absolute coordinates (uppercase commands like M, L, C)
+// 2. Start all paths from a similar position (e.g., top-center)
+// 3. Use similar numbers of points when possible
+// 4. Adjust 'addPoints' in interpolate options (currently 50)
+// 5. Keep shapes at similar scales
+//
 const SVG_SHAPES = [
     // Circle (approximated with cubic beziers) - DEFAULT SHAPE
     'M 350,150 C 350,205.228 305.228,250 250,250 C 194.772,250 150,205.228 150,150 C 150,94.772 194.772,50 250,50 C 305.228,50 350,94.772 350,150 Z',
-    // Blob
+    // Blob (custom shape)
     'M132.544 193.064C117.892 272.597 107.733 307.927 76.7171 322.448C45.7013 336.968 1.2353 313.532 0.913408 284.817C0.591516 256.102 40.2515 235.904 59.218 235.947C78.1844 235.99 111.493 221.923 120.118 189.734C131.769 146.25 105.129 65.3592 137.629 26.2767C170.129 -12.8058 227.036 -1.59665 252.549 22.737C278.061 47.0707 285.248 104.755 256.44 126.772C227.633 148.789 147.196 113.53 132.544 193.064Z',
     // Triangle
     'M 250,50 L 400,250 L 100,250 Z',
@@ -254,7 +261,12 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         try {
             currentInterpolator = interpolate(
                 [currentShapePath, SVG_SHAPES[targetIndex]],
-                { addPoints: 0, origin: { x: 0, y: 0 }, optimize: 'fill', precision: 2 }
+                { 
+                    addPoints: 50,           // Add intermediate points for smoother, more natural morphing
+                    origin: { x: 0, y: 0 }, 
+                    optimize: 'fill',        // Optimize for filled shapes
+                    precision: 2 
+                }
             );
             morphProgress = 0;
             console.log('✅ Interpolator created successfully');
@@ -445,6 +457,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     console.log('⚡ Snap: spring=' + SNAP_FORCE + ', damping=' + SNAP_DAMPING + ' (stronger friction)');
     console.log('⚡ Max velocity: ' + MAX_VELOCITY);
     console.log('🌫️  Blur: ' + BLUR_RADIUS_WANDERING + ' (wandering) → ' + BLUR_RADIUS_HOVERING + ' (hovering), speed=' + BLUR_TRANSITION_SPEED);
+    console.log('🔄 Morph interpolation: addPoints=50 (increase for smoother morphing)');
     console.log('📦 Created', TRIGGER_ZONES.length, 'trigger zones with shape images');
     console.log('💡 Hover over zone images to morph shapes & snap to center, outside = circle');
     
