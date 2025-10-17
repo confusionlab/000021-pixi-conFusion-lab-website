@@ -16,7 +16,7 @@
  * - Snaps to zone center when hovering over trigger zones
  * - Smooth morphing between arbitrary SVG shapes
  * - Zone-based morphing triggers using div overlays
- * - Animated blur: focused (configurable) when hovering, blurred (45) when wandering
+ * - Animated blur: sharp when hovering (with delay), blurred when wandering (instant)
  * - Default to circle when outside zones
  * - Ease-in-out animation for smooth transitions
  * - Adjustable physics parameters (spring, damping, max velocity)
@@ -233,12 +233,15 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // ===== BLUR ANIMATION STATE =====
     const BLUR_RADIUS_WANDERING = 75; // Blur when wandering outside zones
     const BLUR_RADIUS_HOVERING = 10; // Blur when hovering over zones (0 = sharp)
-    const BLUR_TRANSITION_DELAY = 0.3; // Delay in seconds before blur starts transitioning
-    const BLUR_TRANSITION_SPEED = 5; // How fast blur transitions (higher = faster)
+    const BLUR_HOVER_IN_DELAY = 0.3; // Delay before blur reduces when hovering IN
+    const BLUR_HOVER_OUT_DELAY = 0; // Delay before blur increases when hovering OUT (0 = instant)
+    const BLUR_HOVER_IN_SPEED = 5; // Speed when transitioning to sharp (hovering in)
+    const BLUR_HOVER_OUT_SPEED = 10; // Speed when transitioning to blurred (hovering out)
     let currentBlurRadius = BLUR_RADIUS_WANDERING; // Start with blurred
     let targetBlurRadius = BLUR_RADIUS_WANDERING;
     let desiredBlurRadius = BLUR_RADIUS_WANDERING; // What we want to transition to
     let blurTransitionTimer = 0; // Time accumulated since target changed
+    let isHovering = false; // Track if currently in a zone
     
     // ===== MORPHING STATE =====
     let currentShapePath = SVG_SHAPES[DEFAULT_SHAPE_INDEX];
@@ -394,26 +397,34 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         }
         
         // ===== UPDATE BLUR RADIUS ANIMATION =====
-        // Determine desired blur based on hover state
-        const newDesiredBlur = hoveredZone ? BLUR_RADIUS_HOVERING : BLUR_RADIUS_WANDERING;
+        // Determine desired blur and hover state
+        const newIsHovering = hoveredZone !== null;
+        const newDesiredBlur = newIsHovering ? BLUR_RADIUS_HOVERING : BLUR_RADIUS_WANDERING;
         
-        // If desired blur changed, reset timer
+        // If desired blur changed, reset timer and update hover state
         if (newDesiredBlur !== desiredBlurRadius) {
             desiredBlurRadius = newDesiredBlur;
+            isHovering = newIsHovering;
             blurTransitionTimer = 0;
         }
         
         // Accumulate timer
         blurTransitionTimer += deltaTime;
         
+        // Determine delay based on direction (hovering in vs hovering out)
+        const currentDelay = isHovering ? BLUR_HOVER_IN_DELAY : BLUR_HOVER_OUT_DELAY;
+        
         // Only update target after delay has passed
-        if (blurTransitionTimer >= BLUR_TRANSITION_DELAY) {
+        if (blurTransitionTimer >= currentDelay) {
             targetBlurRadius = desiredBlurRadius;
         }
         
+        // Determine speed based on direction
+        const currentSpeed = isHovering ? BLUR_HOVER_IN_SPEED : BLUR_HOVER_OUT_SPEED;
+        
         // Smoothly interpolate current blur toward target
         const blurDiff = targetBlurRadius - currentBlurRadius;
-        currentBlurRadius += blurDiff * BLUR_TRANSITION_SPEED * deltaTime;
+        currentBlurRadius += blurDiff * currentSpeed * deltaTime;
         
         // Update engine blur parameters
         engine.updateParams('blob', { blurRadius: currentBlurRadius });
@@ -479,7 +490,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     console.log('⚡ Follow: spring=' + SPRING_FORCE + ', damping=' + DAMPING);
     console.log('⚡ Snap: spring=' + SNAP_FORCE + ', damping=' + SNAP_DAMPING + ' (stronger friction)');
     console.log('⚡ Max velocity: ' + MAX_VELOCITY);
-    console.log('🌫️  Blur: ' + BLUR_RADIUS_WANDERING + ' → ' + BLUR_RADIUS_HOVERING + ', delay=' + BLUR_TRANSITION_DELAY + 's, speed=' + BLUR_TRANSITION_SPEED);
+    console.log('🌫️  Blur: ' + BLUR_RADIUS_WANDERING + ' ↔ ' + BLUR_RADIUS_HOVERING);
+    console.log('   → Hover IN: delay=' + BLUR_HOVER_IN_DELAY + 's, speed=' + BLUR_HOVER_IN_SPEED);
+    console.log('   → Hover OUT: delay=' + BLUR_HOVER_OUT_DELAY + 's (instant), speed=' + BLUR_HOVER_OUT_SPEED);
     console.log('🔄 Morph interpolation: addPoints=50 (increase for smoother morphing)');
     console.log('📦 Created', TRIGGER_ZONES.length, 'trigger zones with shape images');
     console.log('💡 Hover over zone images to morph shapes & snap to center, outside = circle');
