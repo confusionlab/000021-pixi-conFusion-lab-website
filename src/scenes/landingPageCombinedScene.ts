@@ -359,16 +359,17 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     console.log(`🔵   Circle size (30% of cell): ${GRID_CIRCLE_SIZE.toFixed(0)}px radius`);
     console.log(`🔵   Proximity radius: ${GRID_PROXIMITY_INFLUENCE_RADIUS}px, multiplier: ${GRID_PROXIMITY_SIZE_MULTIPLIER}x`);
     
+    // ===== CREATE GRID OF LINK CIRCLES =====
     // Create a container for stage 3 grid circles to isolate linking
     const stage3GridContainer = createTaggedContainer('stage3-grid');
     container.addChild(stage3GridContainer);
     
     const gridCircles: LinkCircle[] = [];
 
-    for (let row = 0; row < gridRows; row++) {
-        for (let col = 0; col < GRID_COLUMNS; col++) {
-            const x = gridPoints[row * GRID_COLUMNS + col].x;
-            const y = gridPoints[row * GRID_COLUMNS + col].y;
+    for (let row = 0; row <= gridRows; row++) {
+        for (let col = 0; col <= GRID_COLUMNS; col++) {
+            const x = gridPoints[row * (GRID_COLUMNS + 1) + col].x;
+            const y = gridPoints[row * (GRID_COLUMNS + 1) + col].y;
 
             // Create circle with unique ID for debugging
             const gridCircle = new LinkCircle(
@@ -388,7 +389,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         }
     }
 
-    console.log(`🔵 Created ${gridCircles.length} grid circles (${gridPoints.length - gridCircles.length} skipped due to blank area)`);
+    console.log(`🔵 Created ${gridCircles.length} grid circles (all grid intersection points covered)`);
     
     // ===== CREATE MOVABLE LINK CIRCLE (follows cursor in stage 3) =====
     const gridMovableCircle = new LinkCircle(
