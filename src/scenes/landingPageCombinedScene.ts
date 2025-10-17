@@ -432,7 +432,13 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // ===== CREATE GRID INFO TEXT =====
     // Display grid configuration information
     const gridGapTextElement = document.createElement('div');
-    gridGapTextElement.innerHTML = `<b>Grid Info</b><br>Columns: ${GRID_COLUMNS}<br>Cell: ${cellWidth.toFixed(0)}px<br>Blank: ${BLANK_SIZE_COLS}×${BLANK_SIZE_ROWS}`;
+    gridGapTextElement.innerHTML = `
+    <h1>Methodical Confusion</h1>
+    Mannerism is a force of nature. Even the most creative teams fall into habits. Confusion is our antidote. Not just a slogan, but a methodology. So we’ve built it directly into our schedule.
+</br></br>
+Every day, we build an eclectic catalogue of prototypes—experiments with no fixed destination. They free us to explore the wildest possibilities, testing the future without being tethered to today’s market. Then we bring these insights into our real world projects.
+</br></br>
+We don’t just welcome the unknown. We engineer it. Everyday we, pour ourselves a cup of methodical confusion.`;
     gridGapTextElement.style.position = 'absolute';
     gridGapTextElement.style.fontFamily = '"EB Garamond", serif';
     gridGapTextElement.style.fontSize = '18px';
@@ -440,22 +446,31 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     gridGapTextElement.style.color = '#000000';
     gridGapTextElement.style.pointerEvents = 'none';
     gridGapTextElement.style.opacity = '0';
-    gridGapTextElement.style.padding = '12px 16px';
-    gridGapTextElement.style.borderRadius = '4px';
-    gridGapTextElement.style.backdropFilter = 'blur(4px)';
+    // gridGapTextElement.style.padding = '12px 16px';
     
-    // Position in top-left corner
+    // Calculate center position of blank area (in Pixi space)
+    const blankCenterRow = (blankRowStart + blankRowEnd) / 2;
+    const blankCenterCol = (blankColStart + blankColEnd) / 2;
+    const blankCenterX = blankCenterCol * cellWidth;
+    const blankCenterY = blankCenterRow * cellHeight;
+    
+    // Position text in center of blank area
     const updateGridGapTextPosition = () => {
         queueOverlayUpdate(htmlOverlay, () => {
-            gridGapTextElement.style.left = '20px';
-            gridGapTextElement.style.top = '20px';
+            // Convert Pixi coordinates to viewport coordinates
+            const viewportX = (blankCenterX / app.renderer.width) * window.innerWidth;
+            const viewportY = (blankCenterY / app.renderer.height) * window.innerHeight;
+            
+            gridGapTextElement.style.left = `${viewportX}px`;
+            gridGapTextElement.style.top = `${viewportY}px`;
+            gridGapTextElement.style.transform = 'translate(-50%, -50%)';
         });
     };
     
     htmlOverlay.overlayElement.appendChild(gridGapTextElement);
     updateGridGapTextPosition();
     
-    console.log(`🔵 Grid info text created`);
+    console.log(`🔵 Grid info text created at blank center: (${blankCenterX.toFixed(0)}, ${blankCenterY.toFixed(0)})`);
 
     // Function to calculate proximity-based radius for a grid circle
     const calculateGridProximityRadius = (circle: LinkCircle, mouseX: number, mouseY: number): number => {
