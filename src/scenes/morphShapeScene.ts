@@ -16,6 +16,7 @@
  * - Snaps to zone center when hovering over trigger zones
  * - Smooth morphing between arbitrary SVG shapes
  * - Zone-based morphing triggers using div overlays with dashed SVG outlines
+ * - Shape-based hover detection (uses SVG path hit testing, not rectangular bounds)
  * - Dynamic blur map creates variable blur regions that follow cursor
  * - Animated blur: sharp when hovering (with delay), blurred when wandering (instant)
  * - Default to circle when outside zones
@@ -231,6 +232,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Create HTML overlay divs for each trigger zone
     const zoneDivs: Map<string, HTMLDivElement> = new Map();
     const zonePaths: Map<string, SVGPathElement> = new Map();
+    const zoneHoverStates: Map<string, boolean> = new Map();
     
     TRIGGER_ZONES.forEach(zone => {
         const div = document.createElement('div');
@@ -241,9 +243,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         div.style.width = `${zone.width}px`;
         div.style.height = `${zone.height}px`;
         div.style.transform = 'translate(-50%, -50%)'; // Center the div on the position
-        div.style.pointerEvents = 'none'; // Don't block mouse events
+        div.style.pointerEvents = 'auto'; // Allow pointer events to reach SVG children
         div.style.boxSizing = 'border-box';
-        div.style.zIndex = '10';
+        div.style.zIndex = '1000'; // High z-index to ensure it's above canvas
         
         // Create SVG element with dashed outline of the shape
         const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -253,23 +255,39 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         svg.style.position = 'absolute';
         svg.style.top = '0';
         svg.style.left = '0';
+        svg.style.pointerEvents = 'auto'; // Enable pointer events for child paths
         
         // Get the SVG path for this zone's shape
         const shapePath = SVG_SHAPES[zone.shapeIndex];
         if (shapePath) {
             const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
             path.setAttribute('d', shapePath);
-            path.setAttribute('fill', 'none');
+            path.setAttribute('fill', 'rgba(0,0,0,0.01)'); // Nearly transparent fill to enable hit detection
             path.setAttribute('stroke', '#000000');
             path.setAttribute('stroke-width', '2');
             path.setAttribute('stroke-dasharray', '0.5 10');
             path.setAttribute('opacity', '1');
             path.setAttribute('stroke-linecap', 'round');
             path.setAttribute('stroke-linejoin', 'round');
+            
+            // Enable pointer events on the path itself for hit detection
+            path.style.pointerEvents = 'auto';
+            path.style.cursor = 'pointer';
+            
+            // Add hover event listeners to track hover state
+            path.addEventListener('mouseenter', () => {
+                zoneHoverStates.set(zone.id, true);
+            });
+            
+            path.addEventListener('mouseleave', () => {
+                zoneHoverStates.set(zone.id, false);
+            });
+            
             svg.appendChild(path);
             
             // Store path reference for animation
             zonePaths.set(zone.id, path);
+            zoneHoverStates.set(zone.id, false);
         }
         
         div.appendChild(svg);
@@ -358,32 +376,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         }
     }
     
-    // Helper function to check if mouse is in a zone
-    // Note: mouseX and mouseY should be in CSS coordinates (window-based)
-    // Zones are centered at their x%, y% position
-    function getZoneAtPosition(mouseX: number, mouseY: number): TriggerZone | null {
-        const screenWidth = window.innerWidth;
-        const screenHeight = window.innerHeight;
-        
-        for (const zone of TRIGGER_ZONES) {
-            // Calculate center position
-            const zoneCenterX = (zone.x / 100) * screenWidth;
-            const zoneCenterY = (zone.y / 100) * screenHeight;
-            
-            // Calculate bounds from center
-            const zoneLeft = zoneCenterX - zone.width / 2;
-            const zoneRight = zoneCenterX + zone.width / 2;
-            const zoneTop = zoneCenterY - zone.height / 2;
-            const zoneBottom = zoneCenterY + zone.height / 2;
-            
-            if (mouseX >= zoneLeft && mouseX <= zoneRight && 
-                mouseY >= zoneTop && mouseY <= zoneBottom) {
-                return zone;
-            }
-        }
-        
-        return null;
-    }
+    // Note: Hover detection is now done via SVG path mouseenter/mouseleave events
+    // This uses browser-native hit testing for accurate shape-based hover detection
     
     // Helper function to get the center of a zone in renderer coordinates
     // Zones are centered at their x%, y% position
@@ -413,8 +407,14 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         // Get mouse position in renderer coordinates
         const mouse = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
         
-        // Check which zone cursor is in
-        const hoveredZone = getZoneAtPosition(inputManager.mouseX, inputManager.mouseY);
+        // Check which zone is being hovered (using SVG shape-based hover detection)
+        let hoveredZone: TriggerZone | null = null;
+        for (const zone of TRIGGER_ZONES) {
+            if (zoneHoverStates.get(zone.id)) {
+                hoveredZone = zone;
+                break;
+            }
+        }
         
         // Determine target position, spring force, and damping: zone center (stronger) or cursor (weaker)
         let targetPosition: { x: number, y: number };
@@ -535,9 +535,6 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             // Only update target after delay has passed
             if (timer >= currentDelay && targetOpacity !== desiredOpacity) {
                 zoneTargetOpacities.set(zone.id, desiredOpacity);
-                if (__DEV__) {
-                    console.log('Zone', zone.id, 'target opacity changed to', desiredOpacity, 'after', timer.toFixed(3), 's');
-                }
             }
             
             // Smoothly interpolate current opacity toward target
@@ -623,6 +620,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     console.log('   → Hover OUT: delay=' + BLUR_HOVER_OUT_DELAY + 's (instant), speed=' + BLUR_HOVER_OUT_SPEED);
     console.log('🔄 Morph interpolation: addPoints=50 (increase for smoother morphing)');
     console.log('📦 Created', TRIGGER_ZONES.length, 'trigger zones with dashed SVG outlines');
+    console.log('🎯 Hover detection: shape-based (uses SVG path hit testing, not box)');
     console.log('👻 Zone opacity: fades to 0 when hovered, speed=' + ZONE_OPACITY_SPEED);
     console.log('   → Fade OUT: delay=' + ZONE_OPACITY_FADE_OUT_DELAY + 's (when hovering)');
     console.log('   → Fade IN: delay=' + ZONE_OPACITY_FADE_IN_DELAY + 's (when leaving)');
