@@ -226,7 +226,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             blurStrength: [45, 45, 20, 20, 20],
         },
         blob: {
-            blurRadius: [20,20,20,20,45],
+            // Stage 1-4 use dynamic values; Stage 5 is overridden by hover logic
+            blurRadius: [20, 20, 20, 20, 45],
         },
         // Add more domains as needed:
         // composite: { overlayStrength: [0.6, 0.6, 0.3, 0.3] },
@@ -235,11 +236,14 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     } as const;
     
     // Map domain names to engine update methods
+    // Blob updater is guarded to avoid conflicts with Stage 5's hover-driven override
+    let stage5BlobOverride = false;
     const paramUpdaters = {
         blurred: (vals: any) => engine.updateBlurredParams(vals),
         composite: (vals: any) => engine.updateCompositeParams(vals),
         shading: (vals: any) => engine.updateShadingParams(vals),
         wobble: (vals: any) => engine.updateWobbleParams(vals),
+        blob: (vals: any) => { if (!stage5BlobOverride) engine.updateBlobParams(vals); },
     } as const;
     
     // Cache current param values per domain
@@ -3549,6 +3553,7 @@ igniting collisions that spark uncanny opportunity.
         if (stage5Active) return;
         stage5Active = true;
         console.log('🟢 ensureStage5Active');
+        stage5BlobOverride = true; // prevent dynamic params from overriding blob during Stage 5
         // Create container and graphics
         stage5Container = createTaggedContainer('stage5');
         stage5Container.zIndex = 5000;
@@ -3665,6 +3670,7 @@ igniting collisions that spark uncanny opportunity.
         if (!stage5Active) return;
         stage5Active = false;
         console.log('🟢 ensureStage5Inactive');
+        stage5BlobOverride = false; // re-enable dynamic param updates for blob
         if (stage5RAF) cancelAnimationFrame(stage5RAF);
         stage5RAF = null;
         // Remove overlays
