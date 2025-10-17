@@ -69,12 +69,21 @@ interface TriggerZone {
 }
 
 const TRIGGER_ZONES: TriggerZone[] = [
-    { id: 'zone-square', shapeIndex: 1, x: 10, y: 10, width: 100, height: 100 },
-    { id: 'zone-triangle', shapeIndex: 2, x: 80, y: 10, width: 100, height: 100 },
-    { id: 'zone-star', shapeIndex: 3, x: 10, y: 80, width: 100, height: 100 },
-    { id: 'zone-pentagon', shapeIndex: 4, x: 80, y: 80, width: 100, height: 100 },
-    { id: 'zone-hexagon', shapeIndex: 5, x: 45, y: 45, width: 100, height: 100 },
+    { id: 'zone-square', shapeIndex: 1, x: 10, y: 10, width: 300, height: 300 },
+    { id: 'zone-triangle', shapeIndex: 2, x: 80, y: 10, width: 300, height: 300 },
+    { id: 'zone-star', shapeIndex: 3, x: 10, y: 80, width: 300, height: 300 },
+    { id: 'zone-pentagon', shapeIndex: 4, x: 80, y: 80, width: 300, height: 300 },
+    { id: 'zone-hexagon', shapeIndex: 5, x: 45, y: 45, width: 300, height: 300 },
 ];
+
+// Map zone IDs to their corresponding shape image filenames (in shapes/ folder)
+const ZONE_SHAPE_IMAGES: { [key: string]: string } = {
+    'zone-square': 'shapes/blob.png',      // Square
+    'zone-triangle': 'shapes/triangle.png',    // Triangle
+    'zone-star': 'shapes/star.png',        // Star
+    'zone-pentagon': 'shapes/circle.png',    // Pentagon
+    'zone-hexagon': 'shapes/triangle.png',     // Hexagon
+};
 
 function drawSVGPath(graphics: PIXI.Graphics, pathData: string, color: number = 0x000000) {
     try {
@@ -186,10 +195,18 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         div.style.top = `${zone.y}%`;
         div.style.width = `${zone.width}px`;
         div.style.height = `${zone.height}px`;
-        div.style.border = '2px solid rgba(255, 255, 255, 0.5)';
         div.style.pointerEvents = 'none'; // Don't block mouse events
         div.style.boxSizing = 'border-box';
         div.style.zIndex = '10';
+        
+        // Set background image for this zone using getAssetUrl
+        const imagePath = ZONE_SHAPE_IMAGES[zone.id];
+        if (imagePath) {
+            div.style.backgroundImage = `url('${getAssetUrl(imagePath)}')`;
+            div.style.backgroundSize = 'contain';
+            div.style.backgroundRepeat = 'no-repeat';
+            div.style.backgroundPosition = 'center';
+        }
         
         // Add to document
         document.body.appendChild(div);
@@ -428,8 +445,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     console.log('⚡ Snap: spring=' + SNAP_FORCE + ', damping=' + SNAP_DAMPING + ' (stronger friction)');
     console.log('⚡ Max velocity: ' + MAX_VELOCITY);
     console.log('🌫️  Blur: ' + BLUR_RADIUS_WANDERING + ' (wandering) → ' + BLUR_RADIUS_HOVERING + ' (hovering), speed=' + BLUR_TRANSITION_SPEED);
-    console.log('📦 Created', TRIGGER_ZONES.length, 'trigger zones');
-    console.log('💡 Hover over zones to morph shapes & snap to center, outside = circle');
+    console.log('📦 Created', TRIGGER_ZONES.length, 'trigger zones with shape images');
+    console.log('💡 Hover over zone images to morph shapes & snap to center, outside = circle');
     
     return container;
 }
