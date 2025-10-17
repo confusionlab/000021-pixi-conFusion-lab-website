@@ -588,6 +588,74 @@ We don’t just welcome the unknown. We engineer it. Everyday we, pour ourselves
     stage4VisibilityWrapper.alpha = 0; // Start hidden
     container.addChild(stage4VisibilityWrapper);
     
+    // ===== STAGE 4: CREATE LEFT TEXT BLOCK =====
+    // Calculate dimensions for the left text block
+    const stage4TextBlockGap = 0; // Gap between text block and ring
+    const stage4TextBlockWidth = app.renderer.width - stage4ContentDiameter - (2 * stage4HorizontalPadding) - stage4TextBlockGap;
+    const stage4TextBlockHeight = stage4ContentDiameter;
+    
+    // Create HTML text block element
+    const stage4TextBlock = document.createElement('div');
+    stage4TextBlock.style.position = 'absolute';
+    stage4TextBlock.style.fontFamily = '"EB Garamond", serif';
+    stage4TextBlock.style.fontSize = '18px';
+    stage4TextBlock.style.lineHeight = '1.6';
+    stage4TextBlock.style.color = '#000000';
+    stage4TextBlock.style.opacity = '0';
+    stage4TextBlock.style.boxSizing = 'border-box';
+    stage4TextBlock.innerHTML = `
+        <h2 style="font-size: 32px; margin: 0 0 24px 0; font-weight: 600;">Interdisciplinary Fusion</h2>
+        <p style="margin: 0 0 16px 0;">
+           Deep within our confusion methodology lies interdisciplinary fusion.
+Each domain and medium carries its own language—its grammar, its worldview.
+</br>
+</br>
+We don’t just stitch disciplines together.
+We unite diverse minds until 1 + 1 = 3.
+</br>
+</br>
+We collaborate with poets and engineers, executives and pirates.
+We fuse ideas the status quo deems incompatible,
+igniting collisions that spark uncanny opportunity.
+        </p>
+    `;
+    
+    htmlOverlay.overlayElement.appendChild(stage4TextBlock);
+    
+    // Update function for text block positioning
+    const updateStage4TextBlock = () => {
+        queueOverlayUpdate(htmlOverlay, () => {
+            const pixiX = stage4HorizontalPadding;
+            const pixiY = stage4VerticalPadding;
+            
+            const viewportPos = {
+                x: (pixiX / app.renderer.width) * window.innerWidth,
+                y: (pixiY / app.renderer.height) * window.innerHeight
+            };
+            
+            const viewportWidth = (stage4TextBlockWidth / app.renderer.width) * window.innerWidth;
+            const viewportHeight = (stage4TextBlockHeight / app.renderer.height) * window.innerHeight;
+            
+            stage4TextBlock.style.left = `${viewportPos.x}px`;
+            stage4TextBlock.style.top = `${viewportPos.y}px`;
+            stage4TextBlock.style.width = `${viewportWidth}px`;
+            stage4TextBlock.style.height = `${viewportHeight}px`;
+            stage4TextBlock.style.paddingLeft = '64px';
+            stage4TextBlock.style.display = 'flex';
+            stage4TextBlock.style.flexDirection = 'column';
+            stage4TextBlock.style.justifyContent = 'center';
+        });
+    };
+    
+    // Initial position update
+    updateStage4TextBlock();
+    
+    console.log('🟣 Stage 4 text block created:', {
+        width: stage4TextBlockWidth,
+        height: stage4TextBlockHeight,
+        gap: stage4TextBlockGap
+    });
+    
     // Track previous animation stage for stage 4
     let stage4PreviousAnimationStage = 0;
     
@@ -1194,6 +1262,7 @@ We don’t just welcome the unknown. We engineer it. Everyday we, pour ourselves
             stage4CircleOverlays.forEach((overlay) => {
                 overlay.cornerTextElement.style.opacity = '0';
             });
+            stage4TextBlock.style.opacity = '0';
         }
     });
     
@@ -1220,6 +1289,17 @@ We don’t just welcome the unknown. We engineer it. Everyday we, pour ourselves
             }
         }, 0);
     }
+    
+    // Animate left text block in
+    const textBlockOpacityProxy = { value: 0 };
+    stage4EntranceTimeline.to(textBlockOpacityProxy, {
+        value: 1,
+        duration: 1.0,
+        ease: "power2.out",
+        onUpdate: () => {
+            stage4TextBlock.style.opacity = textBlockOpacityProxy.value.toString();
+        }
+    }, 0);
     
     stage4ProceduralCircles.forEach(({ circle, originalRadius }) => {
         stage4EntranceTimeline.to(circle, {
@@ -3096,6 +3176,9 @@ We don’t just welcome the unknown. We engineer it. Everyday we, pour ourselves
             stage4CircleOverlays.forEach((overlay, circle) => {
                 requestAnimationFrame(overlay.updateFn);
             });
+            
+            // Update text block position (on window resize)
+            requestAnimationFrame(updateStage4TextBlock);
         }
         
         
