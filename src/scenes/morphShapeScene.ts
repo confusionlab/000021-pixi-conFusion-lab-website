@@ -156,7 +156,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // Physics parameters for cursor following
     const SPRING_FORCE = 0.01; // How strong the pull towards cursor is (0-1)
-    const DAMPING = 0.9; // Damping factor (0-1, closer to 1 = less damping)
+    const SNAP_FORCE = 0.08; // Stronger force for snapping to zone centers
+    const DAMPING = 0.9; // Damping factor for cursor following (0-1, closer to 1 = less damping)
+    const SNAP_DAMPING = 0.75; // Stronger damping for snapping (more friction, settles faster)
     const MAX_VELOCITY = 150; // Maximum velocity to prevent extreme speeds
     
     // ===== CREATE GRAPHICS =====
@@ -288,12 +290,19 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         // Check which zone cursor is in
         const hoveredZone = getZoneAtPosition(inputManager.mouseX, inputManager.mouseY);
         
-        // Determine target position: zone center if hovering, otherwise cursor
+        // Determine target position, spring force, and damping: zone center (stronger) or cursor (weaker)
         let targetPosition: { x: number, y: number };
+        let currentSpringForce: number;
+        let currentDamping: number;
+        
         if (hoveredZone) {
             targetPosition = getZoneCenterInRenderer(hoveredZone);
+            currentSpringForce = SNAP_FORCE; // Use stronger force for snapping
+            currentDamping = SNAP_DAMPING; // Use stronger damping for snapping
         } else {
             targetPosition = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
+            currentSpringForce = SPRING_FORCE; // Use weaker force for following
+            currentDamping = DAMPING; // Use lighter damping for following
         }
         
         // Calculate distance and direction to target
@@ -303,16 +312,16 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         
         // Apply spring force towards target
         if (distance > 0.1) { // Avoid division by zero
-            const forceX = dx * SPRING_FORCE;
-            const forceY = dy * SPRING_FORCE;
+            const forceX = dx * currentSpringForce;
+            const forceY = dy * currentSpringForce;
             
             // Update velocity with spring force
             physicsVelocity.x += forceX;
             physicsVelocity.y += forceY;
             
-            // Apply damping
-            physicsVelocity.x *= DAMPING;
-            physicsVelocity.y *= DAMPING;
+            // Apply damping (varies based on whether snapping or following)
+            physicsVelocity.x *= currentDamping;
+            physicsVelocity.y *= currentDamping;
             
             // Clamp velocity to maximum
             const velocityMag = Math.sqrt(physicsVelocity.x ** 2 + physicsVelocity.y ** 2);
@@ -396,7 +405,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     console.log('🎬 Morph scene created with', SVG_SHAPES.length, 'shapes');
     console.log('🖱️  Shape follows your cursor with spring physics');
-    console.log('⚡ Physics: spring=' + SPRING_FORCE + ', damping=' + DAMPING + ', maxVel=' + MAX_VELOCITY);
+    console.log('⚡ Follow: spring=' + SPRING_FORCE + ', damping=' + DAMPING);
+    console.log('⚡ Snap: spring=' + SNAP_FORCE + ', damping=' + SNAP_DAMPING + ' (stronger friction)');
+    console.log('⚡ Max velocity: ' + MAX_VELOCITY);
     console.log('📦 Created', TRIGGER_ZONES.length, 'trigger zones');
     console.log('💡 Hover over zones to morph shapes & snap to center, outside = circle');
     
