@@ -3488,10 +3488,17 @@ igniting collisions that spark uncanny opportunity.
     let stage5ZoneDivs: Map<string, HTMLDivElement> = new Map();
     let stage5ZonePaths: Map<string, SVGPathElement> = new Map();
     let stage5ZoneHoverStates: Map<string, boolean> = new Map();
+    let stage5ZoneDashStates: Map<string, { dash: number; gap: number }> = new Map();
     let stage5LastTime = 0;
     let stage5RAF: number | null = null;
+    let stage5EntranceTimeline: gsap.core.Timeline | null = null;
+    let stage5AnimatingIn = false;
+    let stage5AnimatingOut = false;
     const STAGE5_ZONE_SIZE = 300;
     const STAGE5_FIGMA_EXPORT_SIZE = 200;
+    const STAGE5_DASH_TARGET = 0.5; // Target dash length
+    const STAGE5_GAP_TARGET = 10; // Target gap length
+    const STAGE5_DASH_TOTAL = STAGE5_DASH_TARGET + STAGE5_GAP_TARGET; // Keep constant
     const STAGE5_SVG_SHAPES: string[] = [
         'M 150,100 C 150,127.614 127.614,150 100,150 C 72.386,150 50,127.614 50,100 C 50,72.386 72.386,50 100,50 C 127.614,50 150,72.386 150,100 Z',
         'M88.6712 1.57422L117.244 68.1122L194.144 34.9946L126.786 101.23L186.454 145.697L104.107 128.085L55.5555 206.624L78.7201 104.6L3.50391 87.1991L83.5649 64.183L88.6712 1.57422Z',
@@ -3552,6 +3559,7 @@ igniting collisions that spark uncanny opportunity.
     function ensureStage5Active() {
         if (stage5Active) return;
         stage5Active = true;
+        stage5AnimatingIn = true;
         console.log('🟢 ensureStage5Active');
         stage5BlobOverride = true; // prevent dynamic params from overriding blob during Stage 5
         // Create container and graphics
@@ -3564,10 +3572,14 @@ igniting collisions that spark uncanny opportunity.
         const viewportToRendererScale = app.renderer.width / window.innerWidth;
         const cssToSvgScale = STAGE5_ZONE_SIZE / STAGE5_FIGMA_EXPORT_SIZE;
         const finalScale = cssToSvgScale * viewportToRendererScale;
-        stage5Shape.scale.set(finalScale);
+        // Start with scale 0 for entrance animation
+        stage5Shape.scale.set(0);
         stage5Shape.pivot.set(STAGE5_FIGMA_EXPORT_SIZE / 2, STAGE5_FIGMA_EXPORT_SIZE / 2);
         s5DrawPath(stage5Shape, stage5CurrentPath);
-        // Create dashed SVG overlays
+        
+        // Create dashed SVG overlays with initial dash state (0)
+        // Clear any existing dash states
+        stage5ZoneDashStates.clear();
         STAGE5_TRIGGERS.forEach(t => {
             const div = document.createElement('div');
             div.id = t.id;
@@ -3588,7 +3600,8 @@ igniting collisions that spark uncanny opportunity.
             path.setAttribute('fill', 'rgba(0,0,0,0.01)');
             path.setAttribute('stroke', '#000000');
             path.setAttribute('stroke-width', '2');
-            path.setAttribute('stroke-dasharray', '0.5 10');
+            // Start with dash=0, gap compensated to keep total constant
+            path.setAttribute('stroke-dasharray', `0 ${STAGE5_DASH_TOTAL}`);
             path.setAttribute('opacity', '1');
             path.setAttribute('stroke-linecap', 'round');
             path.setAttribute('stroke-linejoin', 'round');
@@ -3601,7 +3614,48 @@ igniting collisions that spark uncanny opportunity.
             stage5ZoneDivs.set(t.id, div);
             stage5ZonePaths.set(t.id, path);
             stage5ZoneHoverStates.set(t.id, false);
+            // Store dash state for animation
+            stage5ZoneDashStates.set(t.id, { dash: 0, gap: STAGE5_DASH_TOTAL });
         });
+        
+        // ===== CREATE ENTRANCE ANIMATION TIMELINE =====
+        const entranceTimeline = gsap.timeline({
+            onComplete: () => {
+                stage5AnimatingIn = false;
+                console.log('🟢 Stage 5 entrance animation complete');
+            }
+        });
+        stage5EntranceTimeline = entranceTimeline;
+        
+        // Step 1: Animate dashes from 0 to target (0.8s duration)
+        // Animate all zones in parallel
+        STAGE5_TRIGGERS.forEach(t => {
+            const dashState = stage5ZoneDashStates.get(t.id);
+            const path = stage5ZonePaths.get(t.id);
+            if (!dashState || !path) return;
+            
+            entranceTimeline.to(dashState, {
+                dash: STAGE5_DASH_TARGET,
+                gap: STAGE5_GAP_TARGET,
+                duration: 0.8,
+                ease: 'power2.inOut',
+                onUpdate: () => {
+                    // Update SVG stroke-dasharray to keep total constant
+                    path.setAttribute('stroke-dasharray', `${dashState.dash} ${dashState.gap}`);
+                }
+            }, 0); // Start at time 0 (all zones animate together)
+        });
+        
+        // Step 2: Animate shape scale from 0 to target (0.6s duration, starts after dash animation)
+        entranceTimeline.to(stage5Shape.scale, {
+            x: finalScale,
+            y: finalScale,
+            duration: 0.6,
+            ease: 'power2.out'
+        }, 0.8); // Start at 0.8s (after dash animation)
+        
+        console.log('🟢 Stage 5 entrance timeline created (dash: 0.8s → shape: 0.6s)');
+        
         // Stage 5 blur transition state (match morphShapeScene behavior)
         const S5_BLUR_WANDER = 75;
         const S5_BLUR_HOVER = 0;
@@ -3671,16 +3725,76 @@ igniting collisions that spark uncanny opportunity.
     }
     function ensureStage5Inactive() {
         if (!stage5Active) return;
-        stage5Active = false;
-        console.log('🟢 ensureStage5Inactive');
+        if (stage5AnimatingOut) return; // Already animating out
+        stage5AnimatingOut = true;
+        console.log('🟢 ensureStage5Inactive - starting exit animation');
         stage5BlobOverride = false; // re-enable dynamic param updates for blob
         if (stage5RAF) cancelAnimationFrame(stage5RAF);
         stage5RAF = null;
-        // Remove overlays
-        stage5ZoneDivs.forEach(div => { if (div.parentElement) div.parentElement.removeChild(div); });
-        stage5ZoneDivs.clear(); stage5ZonePaths.clear(); stage5ZoneHoverStates.clear();
-        if (stage5Container && stage5Container.parent) { stage5Container.parent.removeChild(stage5Container); }
-        stage5Container = null; stage5Shape = null;
+        
+        // Kill entrance timeline if it's still running
+        if (stage5EntranceTimeline && stage5EntranceTimeline.isActive()) {
+            stage5EntranceTimeline.kill();
+        }
+        
+        // Create exit animation timeline (reverse of entrance)
+        if (stage5Shape && stage5ZonePaths.size > 0) {
+            const exitTimeline = gsap.timeline({
+                onComplete: () => {
+                    // Cleanup after exit animation completes
+                    stage5Active = false;
+                    stage5AnimatingOut = false;
+                    console.log('🟢 Stage 5 exit animation complete - cleaning up');
+                    // Remove overlays
+                    stage5ZoneDivs.forEach(div => { if (div.parentElement) div.parentElement.removeChild(div); });
+                    stage5ZoneDivs.clear(); stage5ZonePaths.clear(); stage5ZoneHoverStates.clear(); stage5ZoneDashStates.clear();
+                    if (stage5Container && stage5Container.parent) { stage5Container.parent.removeChild(stage5Container); }
+                    stage5Container = null; stage5Shape = null;
+                    stage5EntranceTimeline = null;
+                }
+            });
+            
+            // Get current scale to animate from (might be mid-animation)
+            const currentScaleX = stage5Shape.scale.x;
+            const currentScaleY = stage5Shape.scale.y;
+            
+            // Step 1: Animate shape scale to 0 (0.6s duration)
+            exitTimeline.to(stage5Shape.scale, {
+                x: 0,
+                y: 0,
+                duration: 0.6,
+                ease: 'power2.in'
+            }, 0); // Start immediately
+            
+            // Step 2: Animate dashes back to 0 (0.8s duration, starts after shape animation)
+            // Use the persistent dash states
+            STAGE5_TRIGGERS.forEach(t => {
+                const path = stage5ZonePaths.get(t.id);
+                const dashState = stage5ZoneDashStates.get(t.id);
+                if (!path || !dashState) return;
+                
+                exitTimeline.to(dashState, {
+                    dash: 0,
+                    gap: STAGE5_DASH_TOTAL,
+                    duration: 0.8,
+                    ease: 'power2.inOut',
+                    onUpdate: () => {
+                        path.setAttribute('stroke-dasharray', `${dashState.dash} ${dashState.gap}`);
+                    }
+                }, 0.6); // Start at 0.6s (after shape animation)
+            });
+            
+            console.log('🟢 Stage 5 exit timeline created (shape: 0.6s → dash: 0.8s)');
+        } else {
+            // No animation needed, cleanup immediately
+            stage5Active = false;
+            stage5AnimatingOut = false;
+            stage5ZoneDivs.forEach(div => { if (div.parentElement) div.parentElement.removeChild(div); });
+            stage5ZoneDivs.clear(); stage5ZonePaths.clear(); stage5ZoneHoverStates.clear(); stage5ZoneDashStates.clear();
+            if (stage5Container && stage5Container.parent) { stage5Container.parent.removeChild(stage5Container); }
+            stage5Container = null; stage5Shape = null;
+            stage5EntranceTimeline = null;
+        }
     }
     
     // ===== ANIMATION STAGE HANDLER =====
