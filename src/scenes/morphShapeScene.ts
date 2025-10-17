@@ -39,48 +39,62 @@ import { parseSVG, makeAbsolute } from 'svg-path-parser';
 declare const __DEV__: boolean;
 
 // ===== DROP YOUR SVG PATHS HERE =====
-// Replace these with your actual SVG path data
+// Paste SVG path data from Figma exported at 200×200
 // 
-// TIPS FOR BETTER MORPHING:
-// 1. Use absolute coordinates (uppercase commands like M, L, C)
-// 2. Start all paths from a similar position (e.g., top-center)
-// 3. Use similar numbers of points when possible
-// 4. Adjust 'addPoints' in interpolate options (currently 50)
-// 5. Keep shapes at similar scales
+// FORMAT REQUIREMENTS:
+// 1. Export your shapes from Figma at exactly 200px × 200px
+// 2. Copy the path data (should be in 0-200 coordinate space)
+// 3. Paste directly here - the code will handle the rest!
+// 4. Use absolute coordinates (uppercase M, L, C - Figma default)
+// 
+// The shapes will automatically match your overlay images in size and position.
 //
 const SVG_SHAPES = [
-    // Circle (approximated with cubic beziers) - DEFAULT SHAPE
-    'M 350,150 C 350,205.228 305.228,250 250,250 C 194.772,250 150,205.228 150,150 C 150,94.772 194.772,50 250,50 C 305.228,50 350,94.772 350,150 Z',
+    // Circle (200×200 coordinate space, centered at 100,100) - DEFAULT SHAPE
+    'M 200,100 C 200,155.228 155.228,200 100,200 C 44.772,200 0,155.228 0,100 C 0,44.772 44.772,0 100,0 C 155.228,0 200,44.772 200,100 Z',
     // Blob (custom shape)
-    'M132.544 193.064C117.892 272.597 107.733 307.927 76.7171 322.448C45.7013 336.968 1.2353 313.532 0.913408 284.817C0.591516 256.102 40.2515 235.904 59.218 235.947C78.1844 235.99 111.493 221.923 120.118 189.734C131.769 146.25 105.129 65.3592 137.629 26.2767C170.129 -12.8058 227.036 -1.59665 252.549 22.737C278.061 47.0707 285.248 104.755 256.44 126.772C227.633 148.789 147.196 113.53 132.544 193.064Z',
-    // Triangle
-    'M 250,50 L 400,250 L 100,250 Z',
-    // Star
-    'M 250,50 L 280,160 L 400,160 L 300,230 L 340,340 L 250,270 L 160,340 L 200,230 L 100,160 L 220,160 Z',
-    // Pentagon
-    'M 250,50 L 400,150 L 350,280 L 150,280 L 100,150 Z',
-    // Hexagon
-    'M 250,50 L 380,125 L 380,225 L 250,300 L 120,225 L 120,125 Z'
+    'M96.951 116.4C88.7514 160.909 83.0661 180.681 65.7089 188.807C48.3516 196.933 23.4674 183.817 23.2872 167.747C23.1071 151.678 45.3018 140.375 55.9159 140.399C66.5301 140.423 85.1703 132.55 89.997 114.537C96.5175 90.202 81.6091 44.9334 99.7969 23.0619C117.985 1.19032 149.831 7.46325 164.109 21.081C178.386 34.6987 182.408 66.9803 166.287 79.3016C150.165 91.6228 105.15 71.8913 96.951 116.4Z',
+
+
+    // Triangle (200×200 coordinate space)
+    'M 100,10 L 190,190 L 10,190 Z',
+    
+    // Star (200×200 from Figma)
+    'M 87.4135 0L123.96 68.0352L200.354 54.5117L146.547 110.083L183.094 178.118L113.293 144.428L59.4875 200L70.1543 123.607L0.353516 89.9167L76.7467 76.3932L87.4135 0Z',
+    
+    // Pentagon (200×200 coordinate space)
+    'M 100,10 L 190,80 L 160,180 L 40,180 L 10,80 Z',
+    
+    // Hexagon (200×200 coordinate space)
+    'M 100,10 L 170,50 L 170,150 L 100,190 L 30,150 L 30,50 Z'
 ];
 
 // ===== TRIGGER ZONES =====
 // Define zones where each shape should be triggered
 // Positions are in screen percentage (0-100)
+
+// Size of overlay zones and SVG shapes (both use this value for proper alignment)
+// Adjust this single value to resize both overlay images and morphing shapes together
+const ZONE_SIZE = 300; // Size in pixels (square, e.g., 200, 300, 400)
+
+// Standard Figma export size for SVG shapes (keep at 200 for easy 1:1 workflow)
+const FIGMA_EXPORT_SIZE = 200; // Export all shapes from Figma at 200×200
+
 interface TriggerZone {
     id: string;
     shapeIndex: number; // Which shape to morph to
-    x: number;          // Left position (% of screen width)
-    y: number;          // Top position (% of screen height)
+    x: number;          // Center X position (% of screen width)
+    y: number;          // Center Y position (% of screen height)
     width: number;      // Width in pixels
     height: number;     // Height in pixels
 }
 
 const TRIGGER_ZONES: TriggerZone[] = [
-    { id: 'zone-square', shapeIndex: 1, x: 20, y: 20, width: 300, height: 300 },
-    { id: 'zone-triangle', shapeIndex: 2, x: 80, y: 20, width: 300, height: 300 },
-    { id: 'zone-star', shapeIndex: 3, x: 20, y: 80, width: 300, height: 300 },
-    { id: 'zone-pentagon', shapeIndex: 4, x: 80, y: 80, width: 300, height: 300 },
-    { id: 'zone-hexagon', shapeIndex: 5, x: 50, y: 50, width: 300, height: 300 },
+    { id: 'zone-square', shapeIndex: 1, x: 20, y: 20, width: ZONE_SIZE, height: ZONE_SIZE },
+    { id: 'zone-triangle', shapeIndex: 2, x: 80, y: 20, width: ZONE_SIZE, height: ZONE_SIZE },
+    { id: 'zone-star', shapeIndex: 3, x: 20, y: 80, width: ZONE_SIZE, height: ZONE_SIZE },
+    { id: 'zone-pentagon', shapeIndex: 4, x: 80, y: 80, width: ZONE_SIZE, height: ZONE_SIZE },
+    { id: 'zone-hexagon', shapeIndex: 5, x: 50, y: 50, width: ZONE_SIZE, height: ZONE_SIZE },
 ];
 
 // Map zone IDs to their corresponding shape image filenames (in shapes/ folder)
@@ -170,6 +184,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const MORPH_DURATION = 0.3; // seconds
     const SHAPE_COLOR = 0xffffff; // white
     const DEFAULT_SHAPE_INDEX = 0; // Circle
+    // Shape size matches the zone/overlay size for proper alignment
+    const SHAPE_SIZE_PX = ZONE_SIZE;
     
     // Physics parameters for cursor following
     const SPRING_FORCE = 0.01; // How strong the pull towards cursor is (0-1)
@@ -182,13 +198,17 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const shapeGraphics = createTaggedGraphics('main');
     container.addChild(shapeGraphics);
     
-    // Scale to fit nicely (60% of base size)
-    const baseScale = Math.min(app.renderer.width, app.renderer.height) / 600;
-    const scale = baseScale * 0.6;
+    // Simple scaling: Figma 200×200 → ZONE_SIZE
+    const scale = SHAPE_SIZE_PX / FIGMA_EXPORT_SIZE;
     shapeGraphics.scale.set(scale);
     
-    // Offset to center the default shapes (which are designed around 250,150 center)
-    shapeGraphics.pivot.set(250, 150);
+    // Pivot at center of 200×200 coordinate space (100, 100)
+    // This makes shapes from Figma align perfectly with centered overlays
+    const pivotX = FIGMA_EXPORT_SIZE / 2; // 100
+    const pivotY = FIGMA_EXPORT_SIZE / 2; // 100
+    shapeGraphics.pivot.set(pivotX, pivotY);
+    
+    console.log('📏 SVG Setup: Figma export=' + FIGMA_EXPORT_SIZE + 'px, pivot=(' + pivotX + ',' + pivotY + '), scale=' + scale.toFixed(3));
     
     // ===== CREATE DIV OVERLAYS =====
     // Create HTML overlay divs for each trigger zone
@@ -486,6 +506,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     };
     
     console.log('🎬 Morph scene created with', SVG_SHAPES.length, 'shapes');
+    console.log('📐 Zone & Shape size: ' + ZONE_SIZE + 'px (matched for alignment)');
     console.log('🖱️  Shape follows your cursor with spring physics');
     console.log('⚡ Follow: spring=' + SPRING_FORCE + ', damping=' + DAMPING);
     console.log('⚡ Snap: spring=' + SNAP_FORCE + ', damping=' + SNAP_DAMPING + ' (stronger friction)');
