@@ -44,8 +44,8 @@ declare const __DEV__: boolean;
 const SVG_SHAPES = [
     // Circle (approximated with cubic beziers) - DEFAULT SHAPE
     'M 350,150 C 350,205.228 305.228,250 250,250 C 194.772,250 150,205.228 150,150 C 150,94.772 194.772,50 250,50 C 305.228,50 350,94.772 350,150 Z',
-    // Square
-    'M 150,50 L 350,50 L 350,250 L 150,250 Z',
+    // Blob
+    'M132.544 193.064C117.892 272.597 107.733 307.927 76.7171 322.448C45.7013 336.968 1.2353 313.532 0.913408 284.817C0.591516 256.102 40.2515 235.904 59.218 235.947C78.1844 235.99 111.493 221.923 120.118 189.734C131.769 146.25 105.129 65.3592 137.629 26.2767C170.129 -12.8058 227.036 -1.59665 252.549 22.737C278.061 47.0707 285.248 104.755 256.44 126.772C227.633 148.789 147.196 113.53 132.544 193.064Z',
     // Triangle
     'M 250,50 L 400,250 L 100,250 Z',
     // Star
@@ -223,7 +223,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     shapeGraphics.position.set(physicsPosition.x, physicsPosition.y);
     
     // ===== BLUR ANIMATION STATE =====
-    const BLUR_RADIUS_WANDERING = 45; // Blur when wandering outside zones
+    const BLUR_RADIUS_WANDERING = 75; // Blur when wandering outside zones
     const BLUR_RADIUS_HOVERING = 10; // Blur when hovering over zones (0 = sharp)
     let currentBlurRadius = BLUR_RADIUS_WANDERING; // Start with blurred
     let targetBlurRadius = BLUR_RADIUS_WANDERING;
