@@ -143,6 +143,12 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 section.appendChild(stage4TextBlock);
                 console.log('📜 Stage 4 text block appended to stage-4-ring section');
             }
+            
+            // Append stage 5 text block to stage 5 section
+            if (stage === 5) {
+                section.appendChild(stage5TextBlock);
+                console.log('📜 Stage 5 text block appended to stage-5-outro section');
+            }
         });
         
         // Setup scroll listener - checks if section top has crossed 50vh mark
@@ -634,6 +640,54 @@ We don't just welcome the unknown. We engineer it. Everyday we, pour ourselves a
     
     console.log(`🔵 Grid info text created (will be added to stage-3 section)`);
     console.log(`🔵 Grid blank center: (${blankCenterX.toFixed(0)}, ${blankCenterY.toFixed(0)})`);
+    
+    // ===== CREATE STAGE 5 TEXT BLOCK =====
+    const stage5TextBlock = document.createElement('div');
+    stage5TextBlock.style.position = 'absolute';
+    stage5TextBlock.style.fontFamily = '"EB Garamond", serif';
+    stage5TextBlock.style.fontSize = '18px';
+    stage5TextBlock.style.lineHeight = '1.6';
+    stage5TextBlock.style.color = '#000000';
+    stage5TextBlock.style.opacity = '0';
+    stage5TextBlock.style.pointerEvents = 'none';
+    stage5TextBlock.style.boxSizing = 'border-box';
+    stage5TextBlock.style.zIndex = '10001'; // Above scroll sections
+    stage5TextBlock.style.textAlign = 'left';
+    stage5TextBlock.style.maxWidth = '600px';
+    stage5TextBlock.innerHTML = `
+        <h1 style="font-size: 32px; margin: 0 0 24px 0; font-weight: 600;">Technological Reinvention</h1>
+        <p style="margin: 0 0 16px 0;">
+            Every technology is born twice.<br>
+            First, when it's invented.<br>
+            Second, when it's hacked.
+        </p>
+        <p style="margin: 0 0 16px 0;">
+            Ingenuity is bending tools beyond their purpose.<br>
+            As a team of the nerdiest artists, we see technology differently:<br>
+            in functions, we find language.<br>
+            In systems, we find stories.
+        </p>
+        <p style="margin: 0;">
+            We are technological nomads—<br>
+            scavenging the bleeding edge and the seemingly mundane,<br>
+            reinventing technology upside down.
+        </p>
+    `;
+    
+    // Position text block at center of viewport
+    const updateStage5TextPosition = () => {
+        const viewportX = window.innerWidth / 2;
+        const viewportY = window.innerHeight / 2;
+        
+        stage5TextBlock.style.left = `${viewportX}px`;
+        stage5TextBlock.style.top = `${viewportY}px`;
+        stage5TextBlock.style.transform = 'translate(-50%, -50%)';
+    };
+    
+    // Initial position update
+    updateStage5TextPosition();
+    
+    console.log('🟢 Stage 5 text block created (will be added to stage-5 section)');
     
     // ===== CREATE GRID RECTANGLE OVERLAYS =====
     // Define rectangles as [imageUrl, startCol, startRow, endCol, endRow] (grid indices)
@@ -3685,6 +3739,14 @@ igniting collisions that spark uncanny opportunity.
         const S5_ZONE_OPACITY_FADE_OUT_DELAY = 0.5; // Delay before fading out (when hovering in)
         const S5_ZONE_OPACITY_FADE_IN_DELAY = 0.0; // Delay before fading back in (when hovering out)
 
+        // Animate text block opacity in
+        gsap.to(stage5TextBlock, {
+            opacity: 1,
+            duration: 0.8,
+            ease: 'power2.out',
+            delay: 0.5 // Small delay after entrance animation starts
+        });
+        
         // Per-frame
         stage5LastTime = performance.now();
         const tick = () => {
@@ -3794,6 +3856,13 @@ igniting collisions that spark uncanny opportunity.
         stage5BlobOverride = false; // re-enable dynamic param updates for blob
         if (stage5RAF) cancelAnimationFrame(stage5RAF);
         stage5RAF = null;
+        
+        // Fade out text block
+        gsap.to(stage5TextBlock, {
+            opacity: 0,
+            duration: 0.6,
+            ease: 'power2.inOut'
+        });
         
         // Kill entrance timeline if it's still running
         if (stage5EntranceTimeline && stage5EntranceTimeline.isActive()) {
