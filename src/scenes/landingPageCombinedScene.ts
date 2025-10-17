@@ -1088,6 +1088,65 @@ We don’t just welcome the unknown. We engineer it. Everyday we, pour ourselves
     stage4CircleHoverStates.set(stage4CenterCircle, false);
     stage4CirclePressStates.set(stage4CenterCircle, false);
     
+    // ===== STAGE 4: CREATE CORNER TEXT OVERLAYS =====
+    interface Stage4CircleOverlay {
+        cornerTextElement: HTMLDivElement;
+        updateFn: () => void;
+    }
+    
+    const stage4CircleOverlays = new Map<LinkCircle, Stage4CircleOverlay>();
+    
+    const createStage4CircleOverlay = (circle: LinkCircle, circleRadius: number, cornerText: string): Stage4CircleOverlay => {
+        const cornerTextElement = document.createElement('div');
+        cornerTextElement.innerHTML = cornerText.replace(/\n/g, '<br>');
+        cornerTextElement.style.position = 'absolute';
+        cornerTextElement.style.fontFamily = '"EB Garamond", serif';
+        cornerTextElement.style.fontSize = '16px';
+        cornerTextElement.style.lineHeight = '1.2';
+        cornerTextElement.style.color = '#000000';
+        cornerTextElement.style.pointerEvents = 'none';
+        cornerTextElement.style.whiteSpace = 'pre';
+        cornerTextElement.style.opacity = '0';
+        
+        htmlOverlay.overlayElement.appendChild(cornerTextElement);
+        
+        const updateFn = () => {
+            queueOverlayUpdate(htmlOverlay, () => {
+                const currentCircleRadius = circle.radius;
+                const textOffsetDistance = currentCircleRadius;
+                
+                const textPixiX = circle.x + circle.body.x + textOffsetDistance;
+                const textPixiY = circle.y + circle.body.y + textOffsetDistance;
+                
+                const textViewportPos = {
+                    x: (textPixiX / app.renderer.width) * window.innerWidth,
+                    y: (textPixiY / app.renderer.height) * window.innerHeight
+                };
+                
+                cornerTextElement.style.left = `${textViewportPos.x}px`;
+                cornerTextElement.style.top = `${textViewportPos.y}px`;
+            });
+        };
+        
+        updateFn();
+        
+        return {
+            cornerTextElement,
+            updateFn
+        };
+    };
+    
+    // Create overlays for all stage 4 circles
+    stage4ProceduralCircles.forEach(({ circle, originalRadius, label }) => {
+        const overlay = createStage4CircleOverlay(circle, originalRadius, label);
+        stage4CircleOverlays.set(circle, overlay);
+    });
+    
+    const stage4CenterCircleOverlay = createStage4CircleOverlay(stage4CenterCircle, stage4CenterCircleRadius, '<i>fig.center</i>\n<b>Center Circle</b>');
+    stage4CircleOverlays.set(stage4CenterCircle, stage4CenterCircleOverlay);
+    
+    console.log('🟣 Stage 4 text overlays created');
+    
     // ===== STAGE 4: CREATE ENTRANCE/EXIT TIMELINE =====
     // Set initial anchors at center
     stage4CenterCircle.setAnchor(stage4CenterX, stage4CenterY, true);
@@ -1148,6 +1207,20 @@ We don’t just welcome the unknown. We engineer it. Everyday we, pour ourselves
         }
     }, 0);
     
+    // Animate center circle text overlay as it grows
+    const centerOverlay = stage4CircleOverlays.get(stage4CenterCircle);
+    if (centerOverlay) {
+        const centerOpacityProxy = { value: 0 };
+        stage4EntranceTimeline.to(centerOpacityProxy, {
+            value: 1,
+            duration: 0.8,
+            ease: "power2.out",
+            onUpdate: () => {
+                centerOverlay.cornerTextElement.style.opacity = centerOpacityProxy.value.toString();
+            }
+        }, 0);
+    }
+    
     stage4ProceduralCircles.forEach(({ circle, originalRadius }) => {
         stage4EntranceTimeline.to(circle, {
             radius: originalRadius,
@@ -1184,69 +1257,24 @@ We don’t just welcome the unknown. We engineer it. Everyday we, pour ourselves
                     ease: "power2.out"
                 }, startTime);
             }
+            
+            // Animate text overlay opacity in sync with circle movement
+            const overlay = stage4CircleOverlays.get(circle);
+            if (overlay) {
+                const opacityProxy = { value: 0 };
+                stage4EntranceTimeline.to(opacityProxy, {
+                    value: 1,
+                    duration: 1.2,
+                    ease: "power2.inOut",
+                    onUpdate: () => {
+                        overlay.cornerTextElement.style.opacity = opacityProxy.value.toString();
+                    }
+                }, startTime);
+            }
         }
         
         return anchor;
     });
-    
-    // ===== STAGE 4: CREATE CORNER TEXT OVERLAYS =====
-    interface Stage4CircleOverlay {
-        cornerTextElement: HTMLDivElement;
-        updateFn: () => void;
-    }
-    
-    const stage4CircleOverlays = new Map<LinkCircle, Stage4CircleOverlay>();
-    
-    const createStage4CircleOverlay = (circle: LinkCircle, circleRadius: number, cornerText: string): Stage4CircleOverlay => {
-        const cornerTextElement = document.createElement('div');
-        cornerTextElement.innerHTML = cornerText.replace(/\n/g, '<br>');
-        cornerTextElement.style.position = 'absolute';
-        cornerTextElement.style.fontFamily = '"EB Garamond", serif';
-        cornerTextElement.style.fontSize = '16px';
-        cornerTextElement.style.lineHeight = '1.2';
-        cornerTextElement.style.color = '#000000';
-        cornerTextElement.style.pointerEvents = 'none';
-        cornerTextElement.style.whiteSpace = 'pre';
-        cornerTextElement.style.opacity = '0';
-        
-        htmlOverlay.overlayElement.appendChild(cornerTextElement);
-        
-        const updateFn = () => {
-            queueOverlayUpdate(htmlOverlay, () => {
-                const currentCircleRadius = circle.radius;
-                const textOffsetDistance = currentCircleRadius;
-                
-                const textPixiX = circle.x + circle.body.x + textOffsetDistance;
-                const textPixiY = circle.y + circle.body.y + textOffsetDistance;
-                
-                const textViewportPos = {
-                    x: (textPixiX / app.renderer.width) * window.innerWidth,
-                    y: (textPixiY / app.renderer.height) * window.innerHeight
-                };
-                
-                cornerTextElement.style.left = `${textViewportPos.x}px`;
-                cornerTextElement.style.top = `${textViewportPos.y}px`;
-            });
-        };
-        
-        updateFn();
-        
-        return {
-            cornerTextElement,
-            updateFn
-        };
-    };
-    
-    // Create overlays for all stage 4 circles
-    stage4ProceduralCircles.forEach(({ circle, originalRadius, label }) => {
-        const overlay = createStage4CircleOverlay(circle, originalRadius, label);
-        stage4CircleOverlays.set(circle, overlay);
-    });
-    
-    const stage4CenterCircleOverlay = createStage4CircleOverlay(stage4CenterCircle, stage4CenterCircleRadius, '<i>fig.center</i>\n<b>Center Circle</b>');
-    stage4CircleOverlays.set(stage4CenterCircle, stage4CenterCircleOverlay);
-    
-    console.log('🟣 Stage 4 scene setup complete');
     
     // ===== CREATE LINK CIRCLES (STAGE 1) =====
     // Create a container for stage 1 circles to isolate linking
@@ -2949,9 +2977,7 @@ We don’t just welcome the unknown. We engineer it. Everyday we, pour ourselves
                 
                 // Show immediately before playing entrance animation
                 stage4VisibilityWrapper.alpha = 1;
-                stage4CircleOverlays.forEach((overlay) => {
-                    overlay.cornerTextElement.style.opacity = '1';
-                });
+                // Note: Text overlays will fade in via timeline as circles move to positions
                 
                 console.log('🟣 Playing stage 4 entrance animation');
                 stage4EntranceTimeline.play();
