@@ -359,6 +359,16 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     console.log(`🔵   Circle size (30% of cell): ${GRID_CIRCLE_SIZE.toFixed(0)}px radius`);
     console.log(`🔵   Proximity radius: ${GRID_PROXIMITY_INFLUENCE_RADIUS}px, multiplier: ${GRID_PROXIMITY_SIZE_MULTIPLIER}x`);
     
+    // ===== BLANK AREA CONFIGURATION =====
+    const BLANK_AREA_SIZE = 4;       // 4x4 cells to remove
+    const BLANK_MARGIN = 2;          // Leave 2 cells on edges
+    
+    const blankRowStart = gridRows - BLANK_MARGIN - BLANK_AREA_SIZE;
+    const blankColStart = GRID_COLUMNS - BLANK_MARGIN - BLANK_AREA_SIZE;
+    
+    console.log(`🔵   Blank area: ${BLANK_AREA_SIZE}x${BLANK_AREA_SIZE} cells at bottom-right`);
+    console.log(`🔵   Blank starts at row ${blankRowStart}, col ${blankColStart}`);
+    
     // ===== CREATE GRID OF LINK CIRCLES =====
     // Create a container for stage 3 grid circles to isolate linking
     const stage3GridContainer = createTaggedContainer('stage3-grid');
@@ -368,6 +378,10 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
 
     for (let row = 0; row <= gridRows; row++) {
         for (let col = 0; col <= GRID_COLUMNS; col++) {
+            // Skip circles in blank area (bottom-right zone)
+            if (row >= blankRowStart && col >= blankColStart) {
+                continue;
+            }
             const x = gridPoints[row * (GRID_COLUMNS + 1) + col].x;
             const y = gridPoints[row * (GRID_COLUMNS + 1) + col].y;
 
@@ -389,7 +403,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         }
     }
 
-    console.log(`🔵 Created ${gridCircles.length} grid circles (all grid intersection points covered)`);
+    console.log(`🔵 Created ${gridCircles.length} grid circles (${gridPoints.length - gridCircles.length} in blank area)`);
     
     // ===== CREATE MOVABLE LINK CIRCLE (follows cursor in stage 3) =====
     const gridMovableCircle = new LinkCircle(
