@@ -3604,8 +3604,9 @@ igniting collisions that spark uncanny opportunity.
                 if (stage5ZoneHoverStates.get(t.id)) { hoveredIndex = t.shapeIndex; break; }
             }
             if (hoveredIndex !== stage5TargetIndex && stage5MorphProgress >= 1) s5StartMorph(hoveredIndex);
-            // Spring toward target (hovered zone center vs mouse)
-            let target = { x: app.renderer.width / 2, y: app.renderer.height / 2 };
+            // Spring toward target (mouse by default, or hovered zone center)
+            const mousePos = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
+            let target = { x: mousePos.x, y: mousePos.y };
             const hovered = STAGE5_TRIGGERS.find(t => stage5ZoneHoverStates.get(t.id));
             if (hovered) target = s5ZoneCenter(hovered.x, hovered.y);
             const dx = target.x - stage5PhysicsPos.x, dy = target.y - stage5PhysicsPos.y;
