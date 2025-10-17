@@ -60,8 +60,7 @@ const SVG_SHAPES = [
     'M 100,10 L 190,190 L 10,190 Z',
     
     // Star (200×200 from Figma)
-    'M 87.4135 0L123.96 68.0352L200.354 54.5117L146.547 110.083L183.094 178.118L113.293 144.428L59.4875 200L70.1543 123.607L0.353516 89.9167L76.7467 76.3932L87.4135 0Z',
-    
+    'M119.3 76.9199L177.067 66.6934L136.38 108.717L164.039 160.207L111.213 134.71L70.4482 176.811L78.5303 118.936L25.7812 93.4746L83.5127 83.2549L91.5977 25.3516L119.3 76.9199Z',      
     // Pentagon (200×200 coordinate space)
     'M 100,10 L 190,80 L 160,180 L 40,180 L 10,80 Z',
     
@@ -198,17 +197,22 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const shapeGraphics = createTaggedGraphics('main');
     container.addChild(shapeGraphics);
     
-    // Simple scaling: Figma 200×200 → ZONE_SIZE
-    const scale = SHAPE_SIZE_PX / FIGMA_EXPORT_SIZE;
-    shapeGraphics.scale.set(scale);
+    // Calculate the viewport-to-renderer scale ratio
+    // When resolution is capped, renderer is smaller than viewport
+    const viewportToRendererScale = app.renderer.width / window.innerWidth;
+    
+    // Scale from Figma export (200px) to zone size (300px CSS), then to renderer coordinates
+    const cssToSvgScale = SHAPE_SIZE_PX / FIGMA_EXPORT_SIZE; // 300/200 = 1.5
+    const finalScale = cssToSvgScale * viewportToRendererScale; // Adjust for renderer scaling
+    shapeGraphics.scale.set(finalScale);
     
     // Pivot at center of 200×200 coordinate space (100, 100)
-    // This makes shapes from Figma align perfectly with centered overlays
     const pivotX = FIGMA_EXPORT_SIZE / 2; // 100
     const pivotY = FIGMA_EXPORT_SIZE / 2; // 100
     shapeGraphics.pivot.set(pivotX, pivotY);
     
-    console.log('📏 SVG Setup: Figma export=' + FIGMA_EXPORT_SIZE + 'px, pivot=(' + pivotX + ',' + pivotY + '), scale=' + scale.toFixed(3));
+    console.log('📏 SVG Setup: Figma=' + FIGMA_EXPORT_SIZE + 'px, Zone=' + ZONE_SIZE + 'px');
+    console.log('   Viewport→Renderer scale=' + viewportToRendererScale.toFixed(3) + ', final scale=' + finalScale.toFixed(3));
     
     // ===== CREATE DIV OVERLAYS =====
     // Create HTML overlay divs for each trigger zone
