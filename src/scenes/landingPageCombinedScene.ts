@@ -316,53 +316,49 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const htmlOverlay = engine.getHtmlOverlayManager();
     
     // ===== CREATE LINK CIRCLE GRID (for stage 3) =====
-    // Grid configuration - easily adjustable variables
-    const GRID_CIRCLE_SIZE = 17;           // Base radius of each circle
-    const GRID_GAP_SIZE = 60;              // Gap between circles
-    const GRID_CIRCLE_COLOR = 0xffffff;    // Color of the circles
-    const GRID_UNLINK_THRESHOLD = 50;      // Distance threshold for unlinking
-    const GRID_MARGIN = 50;                // Margin from container edges on all sides
-
-    // Blank area configuration (as percentages of container width/height in decimal)
-    const gridBlankXStart = 0.5;
-    const gridBlankXEnd = 0.8;
-    const gridBlankYStart = 0.4;
-    const gridBlankYEnd = 0.8;
-
+    // Grid configuration - invisible grid covering full viewport
+    const GRID_COLUMNS = 12;                    // Number of columns (determines cell width)
+    const GRID_CIRCLE_SCALE = 0.20;            // Circle as percentage of grid cell size
+    
+    // Calculate grid dimensions (full viewport coverage, square cells)
+    const cellWidth = app.renderer.width / GRID_COLUMNS;
+    const cellHeight = cellWidth;               // Cells are always square
+    const gridRows = Math.ceil(app.renderer.height / cellHeight);
+    
+    // Generate grid positions - all circles placed at cell centers
+    interface GridPoint {
+        x: number;
+        y: number;
+        col: number;
+        row: number;
+    }
+    
+    const gridPoints: GridPoint[] = [];
+    for (let row = 0; row <= gridRows; row++) {
+        for (let col = 0; col <= GRID_COLUMNS; col++) {
+            gridPoints.push({
+                x: col * cellWidth,              // Grid intersection point (left edge)
+                y: row * cellHeight,             // Grid intersection point (top edge)
+                col,
+                row
+            });
+        }
+    }
+    
+    const GRID_CIRCLE_SIZE = cellWidth * GRID_CIRCLE_SCALE;  // Circle radius (30% of cell)
+    const GRID_UNLINK_THRESHOLD = 50;                          // Distance threshold for unlinking
+    
     // Mouse proximity modulation parameters
     const GRID_PROXIMITY_INFLUENCE_RADIUS = 200;  // Distance within which circles are affected
     const GRID_PROXIMITY_FALLOFF_STRENGTH = 0.8;  // How strong the falloff effect is (0-1)
     const GRID_PROXIMITY_SIZE_MULTIPLIER = 2.0;   // How much larger circles get at max proximity
 
     console.log('🔵 Grid configuration:');
-    console.log(`🔵   Circle size: ${GRID_CIRCLE_SIZE}px, Gap: ${GRID_GAP_SIZE}px, Margin: ${GRID_MARGIN}px`);
+    console.log(`🔵   Columns: ${GRID_COLUMNS}, Cell size: ${cellWidth.toFixed(0)}px (square)`);
+    console.log(`🔵   Rows: ${gridRows}, Total cells: ${gridPoints.length}`);
+    console.log(`🔵   Circle size (30% of cell): ${GRID_CIRCLE_SIZE.toFixed(0)}px radius`);
     console.log(`🔵   Proximity radius: ${GRID_PROXIMITY_INFLUENCE_RADIUS}px, multiplier: ${GRID_PROXIMITY_SIZE_MULTIPLIER}x`);
-
-    // Calculate grid dimensions with margin
-    const gridTotalCircleDiameter = GRID_CIRCLE_SIZE * 2;
-    const gridSpacing = gridTotalCircleDiameter + GRID_GAP_SIZE;
-    const gridAvailableWidth = app.renderer.width - (GRID_MARGIN * 2);
-    const gridAvailableHeight = app.renderer.height - (GRID_MARGIN * 2);
-    const gridCols = Math.floor(gridAvailableWidth / gridSpacing) + 1;
-    const gridRows = Math.floor(gridAvailableHeight / gridSpacing) + 1;
-
-    // Position grid with margin
-    const gridWidth = (gridCols - 1) * gridSpacing;
-    const gridHeight = (gridRows - 1) * gridSpacing;
-    const gridStartX = GRID_MARGIN + (gridAvailableWidth - gridWidth) / 2;
-    const gridStartY = GRID_MARGIN + (gridAvailableHeight - gridHeight) / 2;
-
-    // Calculate blank area boundaries in pixels
-    const gridBlankXStartPx = app.renderer.width * gridBlankXStart;
-    const gridBlankXEndPx = app.renderer.width * gridBlankXEnd;
-    const gridBlankYStartPx = app.renderer.height * gridBlankYStart;
-    const gridBlankYEndPx = app.renderer.height * gridBlankYEnd;
-
-    const gridTotalPossibleCircles = gridCols * gridRows;
-    console.log(`🔵 Creating grid: ${gridCols}x${gridRows} circles (${gridTotalPossibleCircles} total possible)`);
-    console.log(`🔵 Blank area: X(${gridBlankXStartPx.toFixed(1)}-${gridBlankXEndPx.toFixed(1)}px), Y(${gridBlankYStartPx.toFixed(1)}-${gridBlankYEndPx.toFixed(1)}px)`);
-
-    // ===== CREATE GRID OF LINK CIRCLES =====
+    
     // Create a container for stage 3 grid circles to isolate linking
     const stage3GridContainer = createTaggedContainer('stage3-grid');
     container.addChild(stage3GridContainer);
@@ -370,26 +366,16 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const gridCircles: LinkCircle[] = [];
 
     for (let row = 0; row < gridRows; row++) {
-        for (let col = 0; col < gridCols; col++) {
-            const x = gridStartX + col * gridSpacing;
-            const y = gridStartY + row * gridSpacing;
-
-            // Skip circle if any part of it overlaps the blank area rectangle.
-            // Compute closest point on the blank rect to the circle center
-            const closestX = Math.max(gridBlankXStartPx, Math.min(x, gridBlankXEndPx));
-            const closestY = Math.max(gridBlankYStartPx, Math.min(y, gridBlankYEndPx));
-            const dxRect = x - closestX;
-            const dyRect = y - closestY;
-            const distSq = dxRect * dxRect + dyRect * dyRect;
-            const overlapsBlank = distSq <= (GRID_CIRCLE_SIZE * GRID_CIRCLE_SIZE);
-            if (overlapsBlank) continue;
+        for (let col = 0; col < GRID_COLUMNS; col++) {
+            const x = gridPoints[row * GRID_COLUMNS + col].x;
+            const y = gridPoints[row * GRID_COLUMNS + col].y;
 
             // Create circle with unique ID for debugging
             const gridCircle = new LinkCircle(
                 x,
                 y,
                 GRID_CIRCLE_SIZE,
-                GRID_CIRCLE_COLOR,
+                0xffffff,
                 GRID_UNLINK_THRESHOLD,
                 `grid_circle_${row}_${col}`
             );
@@ -402,8 +388,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         }
     }
 
-    console.log(`🔵 Created ${gridCircles.length} grid circles (${gridTotalPossibleCircles - gridCircles.length} skipped due to blank area)`);
-
+    console.log(`🔵 Created ${gridCircles.length} grid circles (${gridPoints.length - gridCircles.length} skipped due to blank area)`);
+    
     // ===== CREATE MOVABLE LINK CIRCLE (follows cursor in stage 3) =====
     const gridMovableCircle = new LinkCircle(
         app.renderer.width / 2,  // Start at center
@@ -422,17 +408,10 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     let gridActive = false;
     let gridCirclesAnimated = false;
     
-    // ===== CREATE GRID GAP DIMENSIONS TEXT =====
-    // Display the width and height of the blank area in the grid
-    const gridGapWidth = (gridBlankXEnd - gridBlankXStart) * app.renderer.width;
-    const gridGapHeight = (gridBlankYEnd - gridBlankYStart) * app.renderer.height;
-    
+    // ===== CREATE GRID INFO TEXT =====
+    // Display grid configuration information
     const gridGapTextElement = document.createElement('div');
-    gridGapTextElement.innerHTML = `Mannerism is a force of nature. Even the most creative teams fall into habits. Confusion is our antidote. Not just a slogan, but a methodology. So we’ve built it directly into our schedule.
-
-Every day, we build an eclectic catalogue of prototypes—experiments with no fixed destination. They free us to explore the wildest possibilities, testing the future without being tethered to today’s market. Then we bring these insights into our real world projects.
-
-We don’t just welcome the unknown. We engineer it. Everyday we, pour ourselves a cup of methodical confusion.`;
+    gridGapTextElement.innerHTML = `<b>Grid Info</b><br>Columns: ${GRID_COLUMNS}<br>Cell: ${cellWidth.toFixed(0)}px<br>Total: ${gridPoints.length}`;
     gridGapTextElement.style.position = 'absolute';
     gridGapTextElement.style.fontFamily = '"EB Garamond", serif';
     gridGapTextElement.style.fontSize = '18px';
@@ -444,25 +423,18 @@ We don’t just welcome the unknown. We engineer it. Everyday we, pour ourselves
     gridGapTextElement.style.borderRadius = '4px';
     gridGapTextElement.style.backdropFilter = 'blur(4px)';
     
-    // Position in the center of the blank area
-    const gridGapCenterX = (gridBlankXStart + gridBlankXEnd) / 2 * app.renderer.width;
-    const gridGapCenterY = (gridBlankYStart + gridBlankYEnd) / 2 * app.renderer.height;
-    
+    // Position in top-left corner
     const updateGridGapTextPosition = () => {
         queueOverlayUpdate(htmlOverlay, () => {
-            const viewportX = (gridGapCenterX / app.renderer.width) * window.innerWidth;
-            const viewportY = (gridGapCenterY / app.renderer.height) * window.innerHeight;
-            
-            gridGapTextElement.style.left = `${viewportX}px`;
-            gridGapTextElement.style.top = `${viewportY}px`;
-            gridGapTextElement.style.transform = 'translate(-50%, -50%)';
+            gridGapTextElement.style.left = '20px';
+            gridGapTextElement.style.top = '20px';
         });
     };
     
     htmlOverlay.overlayElement.appendChild(gridGapTextElement);
     updateGridGapTextPosition();
     
-    console.log(`🔵 Grid gap dimensions: ${gridGapWidth.toFixed(0)}px x ${gridGapHeight.toFixed(0)}px`);
+    console.log(`🔵 Grid info text created`);
 
     // Function to calculate proximity-based radius for a grid circle
     const calculateGridProximityRadius = (circle: LinkCircle, mouseX: number, mouseY: number): number => {
