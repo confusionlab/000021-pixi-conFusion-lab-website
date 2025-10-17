@@ -348,6 +348,20 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const GRID_CIRCLE_SIZE = cellWidth * GRID_CIRCLE_SCALE;  // Circle radius (30% of cell)
     const GRID_UNLINK_THRESHOLD = 50;                          // Distance threshold for unlinking
     
+    // Blank space configuration (grid-based targeting)
+    const BLANK_MARGIN_BOTTOM = 3;  // Leave 2 rows from bottom edge
+    const BLANK_MARGIN_RIGHT = 2;   // Leave 2 columns from right edge
+    const BLANK_SIZE_ROWS = 4;      // Remove 4 rows worth
+    const BLANK_SIZE_COLS = 4;      // Remove 4 columns worth
+    
+    // Calculate blank area boundaries (in grid coordinates)
+    const blankRowStart = gridRows - BLANK_MARGIN_BOTTOM - BLANK_SIZE_ROWS + 1;
+    const blankRowEnd = gridRows - BLANK_MARGIN_BOTTOM;
+    const blankColStart = GRID_COLUMNS - BLANK_MARGIN_RIGHT - BLANK_SIZE_COLS + 1;
+    const blankColEnd = GRID_COLUMNS - BLANK_MARGIN_RIGHT;
+    
+    console.log(`🔵 Blank area: rows [${blankRowStart}, ${blankRowEnd}], cols [${blankColStart}, ${blankColEnd}]`);
+    
     // Mouse proximity modulation parameters
     const GRID_PROXIMITY_INFLUENCE_RADIUS = 200;  // Distance within which circles are affected
     const GRID_PROXIMITY_FALLOFF_STRENGTH = 0.8;  // How strong the falloff effect is (0-1)
@@ -359,16 +373,6 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     console.log(`🔵   Circle size (30% of cell): ${GRID_CIRCLE_SIZE.toFixed(0)}px radius`);
     console.log(`🔵   Proximity radius: ${GRID_PROXIMITY_INFLUENCE_RADIUS}px, multiplier: ${GRID_PROXIMITY_SIZE_MULTIPLIER}x`);
     
-    // ===== BLANK AREA CONFIGURATION =====
-    const BLANK_AREA_SIZE = 4;       // 4x4 cells to remove
-    const BLANK_MARGIN = 2;          // Leave 2 cells on edges
-    
-    const blankRowStart = gridRows - BLANK_MARGIN - BLANK_AREA_SIZE;
-    const blankColStart = GRID_COLUMNS - BLANK_MARGIN - BLANK_AREA_SIZE;
-    
-    console.log(`🔵   Blank area: ${BLANK_AREA_SIZE}x${BLANK_AREA_SIZE} cells at bottom-right`);
-    console.log(`🔵   Blank starts at row ${blankRowStart}, col ${blankColStart}`);
-    
     // ===== CREATE GRID OF LINK CIRCLES =====
     // Create a container for stage 3 grid circles to isolate linking
     const stage3GridContainer = createTaggedContainer('stage3-grid');
@@ -378,10 +382,11 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
 
     for (let row = 0; row <= gridRows; row++) {
         for (let col = 0; col <= GRID_COLUMNS; col++) {
-            // Skip circles in blank area (bottom-right zone)
-            if (row >= blankRowStart && col >= blankColStart) {
-                continue;
-            }
+            // Skip circles in blank area (4x4 square with separate bottom and right margins)
+            const inBlankArea = row >= blankRowStart && row <= blankRowEnd && 
+                                col >= blankColStart && col <= blankColEnd;
+            if (inBlankArea) continue;
+            
             const x = gridPoints[row * (GRID_COLUMNS + 1) + col].x;
             const y = gridPoints[row * (GRID_COLUMNS + 1) + col].y;
 
@@ -403,7 +408,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         }
     }
 
-    console.log(`🔵 Created ${gridCircles.length} grid circles (${gridPoints.length - gridCircles.length} in blank area)`);
+    const expectedBlankCircles = BLANK_SIZE_ROWS * BLANK_SIZE_COLS;
+    console.log(`🔵 Created ${gridCircles.length} grid circles (${expectedBlankCircles} skipped for blank area)`);
     
     // ===== CREATE MOVABLE LINK CIRCLE (follows cursor in stage 3) =====
     const gridMovableCircle = new LinkCircle(
@@ -426,7 +432,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // ===== CREATE GRID INFO TEXT =====
     // Display grid configuration information
     const gridGapTextElement = document.createElement('div');
-    gridGapTextElement.innerHTML = `<b>Grid Info</b><br>Columns: ${GRID_COLUMNS}<br>Cell: ${cellWidth.toFixed(0)}px<br>Total: ${gridPoints.length}`;
+    gridGapTextElement.innerHTML = `<b>Grid Info</b><br>Columns: ${GRID_COLUMNS}<br>Cell: ${cellWidth.toFixed(0)}px<br>Blank: ${BLANK_SIZE_COLS}×${BLANK_SIZE_ROWS}`;
     gridGapTextElement.style.position = 'absolute';
     gridGapTextElement.style.fontFamily = '"EB Garamond", serif';
     gridGapTextElement.style.fontSize = '18px';
