@@ -16,6 +16,7 @@
  * - Snaps to zone center when hovering over trigger zones
  * - Smooth morphing between arbitrary SVG shapes
  * - Zone-based morphing triggers using div overlays
+ * - Animated blur: focused (configurable) when hovering, blurred (45) when wandering
  * - Default to circle when outside zones
  * - Ease-in-out animation for smooth transitions
  * - Adjustable physics parameters (spring, damping, max velocity)
@@ -204,6 +205,13 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Set initial position
     shapeGraphics.position.set(physicsPosition.x, physicsPosition.y);
     
+    // ===== BLUR ANIMATION STATE =====
+    const BLUR_RADIUS_WANDERING = 45; // Blur when wandering outside zones
+    const BLUR_RADIUS_HOVERING = 10; // Blur when hovering over zones (0 = sharp)
+    let currentBlurRadius = BLUR_RADIUS_WANDERING; // Start with blurred
+    let targetBlurRadius = BLUR_RADIUS_WANDERING;
+    const BLUR_TRANSITION_SPEED = 5; // How fast blur transitions (higher = faster)
+    
     // ===== MORPHING STATE =====
     let currentShapePath = SVG_SHAPES[DEFAULT_SHAPE_INDEX];
     let currentShapeIndex = DEFAULT_SHAPE_INDEX;
@@ -347,6 +355,17 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             startMorphTo(desiredShapeIndex);
         }
         
+        // ===== UPDATE BLUR RADIUS ANIMATION =====
+        // Set target blur based on hover state
+        targetBlurRadius = hoveredZone ? BLUR_RADIUS_HOVERING : BLUR_RADIUS_WANDERING;
+        
+        // Smoothly interpolate current blur toward target
+        const blurDiff = targetBlurRadius - currentBlurRadius;
+        currentBlurRadius += blurDiff * BLUR_TRANSITION_SPEED * deltaTime;
+        
+        // Update engine blur parameters
+        engine.updateParams('blob', { blurRadius: currentBlurRadius });
+        
         // Update morph animation
         if (morphProgress < 1 && currentInterpolator) {
             morphProgress = Math.min(morphProgress + (deltaTime / MORPH_DURATION), 1);
@@ -408,6 +427,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     console.log('⚡ Follow: spring=' + SPRING_FORCE + ', damping=' + DAMPING);
     console.log('⚡ Snap: spring=' + SNAP_FORCE + ', damping=' + SNAP_DAMPING + ' (stronger friction)');
     console.log('⚡ Max velocity: ' + MAX_VELOCITY);
+    console.log('🌫️  Blur: ' + BLUR_RADIUS_WANDERING + ' (wandering) → ' + BLUR_RADIUS_HOVERING + ' (hovering), speed=' + BLUR_TRANSITION_SPEED);
     console.log('📦 Created', TRIGGER_ZONES.length, 'trigger zones');
     console.log('💡 Hover over zones to morph shapes & snap to center, outside = circle');
     
