@@ -3489,6 +3489,10 @@ igniting collisions that spark uncanny opportunity.
     let stage5ZonePaths: Map<string, SVGPathElement> = new Map();
     let stage5ZoneHoverStates: Map<string, boolean> = new Map();
     let stage5ZoneDashStates: Map<string, { dash: number; gap: number }> = new Map();
+    let stage5ZoneOpacities: Map<string, number> = new Map();
+    let stage5ZoneTargetOpacities: Map<string, number> = new Map();
+    let stage5ZoneDesiredOpacities: Map<string, number> = new Map();
+    let stage5ZoneOpacityTimers: Map<string, number> = new Map();
     let stage5LastTime = 0;
     let stage5RAF: number | null = null;
     let stage5EntranceTimeline: gsap.core.Timeline | null = null;
@@ -3523,7 +3527,7 @@ igniting collisions that spark uncanny opportunity.
     let stage5PhysicsVel = { x: 0, y: 0 };
     const S5_SPRING = 0.04;
     const S5_DAMP = 0.8;
-    const S5_MAX_VEL = 20;
+    const S5_MAX_VEL = 150;
     function s5DrawPath(g: PIXI.Graphics, d: string) {
         try {
             const commands = makeAbsolute(parseSVG(d));
@@ -3578,8 +3582,12 @@ igniting collisions that spark uncanny opportunity.
         s5DrawPath(stage5Shape, stage5CurrentPath);
         
         // Create dashed SVG overlays with initial dash state (0)
-        // Clear any existing dash states
+        // Clear any existing dash states and opacity states
         stage5ZoneDashStates.clear();
+        stage5ZoneOpacities.clear();
+        stage5ZoneTargetOpacities.clear();
+        stage5ZoneDesiredOpacities.clear();
+        stage5ZoneOpacityTimers.clear();
         STAGE5_TRIGGERS.forEach(t => {
             const div = document.createElement('div');
             div.id = t.id;
@@ -3614,6 +3622,11 @@ igniting collisions that spark uncanny opportunity.
             stage5ZoneHoverStates.set(t.id, false);
             // Store dash state for animation
             stage5ZoneDashStates.set(t.id, { dash: 0, gap: STAGE5_DASH_TOTAL });
+            // Initialize opacity states (start at full opacity)
+            stage5ZoneOpacities.set(t.id, 1);
+            stage5ZoneTargetOpacities.set(t.id, 1);
+            stage5ZoneDesiredOpacities.set(t.id, 1);
+            stage5ZoneOpacityTimers.set(t.id, 0);
         });
         
         // ===== CREATE ENTRANCE ANIMATION TIMELINE =====
@@ -3666,6 +3679,11 @@ igniting collisions that spark uncanny opportunity.
         let s5DesiredBlur = S5_BLUR_WANDER;
         let s5BlurTimer = 0;
         let s5IsHovering = false;
+        
+        // Zone opacity animation parameters (match morphShapeScene)
+        const S5_ZONE_OPACITY_SPEED = 14; // Speed of opacity fade (higher = faster)
+        const S5_ZONE_OPACITY_FADE_OUT_DELAY = 0.5; // Delay before fading out (when hovering in)
+        const S5_ZONE_OPACITY_FADE_IN_DELAY = 0.0; // Delay before fading back in (when hovering out)
 
         // Per-frame
         stage5LastTime = performance.now();
@@ -3717,6 +3735,53 @@ igniting collisions that spark uncanny opportunity.
             const diff = s5TargetBlur - s5CurrentBlur;
             s5CurrentBlur += diff * currentSpeed * dt;
             engine.updateParams('blob', { blurRadius: s5CurrentBlur });
+            
+            // ===== UPDATE ZONE OPACITY ANIMATION =====
+            // Animate opacity for all zones with delay (match morphShapeScene)
+            STAGE5_TRIGGERS.forEach(t => {
+                const currentOpacity = stage5ZoneOpacities.get(t.id);
+                const targetOpacity = stage5ZoneTargetOpacities.get(t.id);
+                const desiredOpacity = (hovered && hovered.id === t.id) ? 0 : 1;
+                const previousDesired = stage5ZoneDesiredOpacities.get(t.id);
+                let timer = stage5ZoneOpacityTimers.get(t.id);
+                
+                if (currentOpacity === undefined || targetOpacity === undefined || 
+                    previousDesired === undefined || timer === undefined) return;
+                
+                // If desired opacity changed, reset timer and update desired
+                if (desiredOpacity !== previousDesired) {
+                    timer = 0;
+                    stage5ZoneDesiredOpacities.set(t.id, desiredOpacity);
+                }
+                
+                // Accumulate timer
+                timer += dt;
+                stage5ZoneOpacityTimers.set(t.id, timer);
+                
+                // Determine delay based on direction (fading out vs fading in)
+                const isHoveringZone = hovered && hovered.id === t.id;
+                const currentDelay = isHoveringZone ? S5_ZONE_OPACITY_FADE_OUT_DELAY : S5_ZONE_OPACITY_FADE_IN_DELAY;
+                
+                // Only update target after delay has passed
+                if (timer >= currentDelay && targetOpacity !== desiredOpacity) {
+                    stage5ZoneTargetOpacities.set(t.id, desiredOpacity);
+                }
+                
+                // Smoothly interpolate current opacity toward target
+                const opacityDiff = targetOpacity - currentOpacity;
+                const newOpacity = currentOpacity + opacityDiff * S5_ZONE_OPACITY_SPEED * dt;
+                
+                // Clamp to valid range
+                const clampedOpacity = Math.max(0, Math.min(1, newOpacity));
+                stage5ZoneOpacities.set(t.id, clampedOpacity);
+                
+                // Update the SVG path element's opacity
+                const pathElement = stage5ZonePaths.get(t.id);
+                if (pathElement) {
+                    pathElement.setAttribute('opacity', clampedOpacity.toFixed(3));
+                }
+            });
+            
             stage5RAF = requestAnimationFrame(tick);
         };
         stage5RAF = requestAnimationFrame(tick);
@@ -3745,7 +3810,14 @@ igniting collisions that spark uncanny opportunity.
                     console.log('🟢 Stage 5 exit animation complete - cleaning up');
                     // Remove overlays
                     stage5ZoneDivs.forEach(div => { if (div.parentElement) div.parentElement.removeChild(div); });
-                    stage5ZoneDivs.clear(); stage5ZonePaths.clear(); stage5ZoneHoverStates.clear(); stage5ZoneDashStates.clear();
+                    stage5ZoneDivs.clear(); 
+                    stage5ZonePaths.clear(); 
+                    stage5ZoneHoverStates.clear(); 
+                    stage5ZoneDashStates.clear();
+                    stage5ZoneOpacities.clear();
+                    stage5ZoneTargetOpacities.clear();
+                    stage5ZoneDesiredOpacities.clear();
+                    stage5ZoneOpacityTimers.clear();
                     if (stage5Container && stage5Container.parent) { stage5Container.parent.removeChild(stage5Container); }
                     stage5Container = null; stage5Shape = null;
                     stage5EntranceTimeline = null;
@@ -3788,7 +3860,14 @@ igniting collisions that spark uncanny opportunity.
             stage5Active = false;
             stage5AnimatingOut = false;
             stage5ZoneDivs.forEach(div => { if (div.parentElement) div.parentElement.removeChild(div); });
-            stage5ZoneDivs.clear(); stage5ZonePaths.clear(); stage5ZoneHoverStates.clear(); stage5ZoneDashStates.clear();
+            stage5ZoneDivs.clear(); 
+            stage5ZonePaths.clear(); 
+            stage5ZoneHoverStates.clear(); 
+            stage5ZoneDashStates.clear();
+            stage5ZoneOpacities.clear();
+            stage5ZoneTargetOpacities.clear();
+            stage5ZoneDesiredOpacities.clear();
+            stage5ZoneOpacityTimers.clear();
             if (stage5Container && stage5Container.parent) { stage5Container.parent.removeChild(stage5Container); }
             stage5Container = null; stage5Shape = null;
             stage5EntranceTimeline = null;
