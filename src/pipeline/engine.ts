@@ -222,6 +222,15 @@ export class Engine {
         canvas.style.zIndex = '1000'; // Above Rive canvases for debugging
         const containerEl = mountContainer || document.getElementById('canvas-container');
         if (containerEl) {
+            // Make container fixed and full-screen for scroll-driven scenes
+            containerEl.style.position = 'fixed';
+            containerEl.style.top = '0';
+            containerEl.style.left = '0';
+            containerEl.style.width = '100vw';
+            containerEl.style.height = '100vh';
+            containerEl.style.zIndex = '100';
+            containerEl.style.pointerEvents = 'auto'; // Enable interaction with canvas
+            
             containerEl.appendChild(canvas);
         }
         

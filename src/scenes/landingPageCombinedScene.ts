@@ -17,68 +17,126 @@ import { gsap } from 'gsap';
 declare const __DEV__: boolean;
 
 /**
- * ===== landing page scene - ANIMATION STAGES OVERVIEW =====
+ * ===== LANDING PAGE SCENE - SCROLL-DRIVEN ANIMATION OVERVIEW =====
  * 
- * This scene progresses through multiple animation stages:
+ * This scene uses SCROLL-BASED STAGE TRANSITIONS:
+ * - Canvas and overlay are FIXED at 100vh/100vw (stays on screen while scrolling)
+ * - Scroll sections are dynamically created and added to document.body
+ * - Each section is 100vh+ tall and triggers its corresponding stage via IntersectionObserver
+ * - Works as an embedded scene (no existing HTML required)
  * 
- * STAGE 0 (Initial State):
- * - 5 circles grow from scale 0 to 1 with 0.3s stagger (duration: 3s, power2.inOut easing)
- *   1. CircleManifesto (delay: 0s)
- *   2. CircleProjects (delay: 0.6s)
- *   3. CircleExperiment (delay: 0.9s)
- *   4. CircleJournal (delay: 1.2s)
- *   5. CircleCollaborate (delay: 1.5s) - marks initialAnimationComplete when done
- * - CircleCursor starts at scale 0 and animates in (0.6s) on first mouse movement detection
- * - During entrance animation: NO hover, NO linking, NO dashed circles (disabled until initialAnimationComplete)
- * - CircleCursor follows cursor (no physics, no floating, has black shading 1.5x radius, can only link to 1 circle at a time)
- * - Additional circles with physics: circleManifesto, circleProjects, circleExperiment, circleJournal, circleCollaborate
- * - All circles with physics follow cursor when linked with momentum (shared physics config)
- * - All circles with physics have gentle floating animation (liquid-like drift within floatingConfig.radius)
- * - Floating uses random-walk with spring physics for organic motion, each circle picks new random targets
- * - Targets change every 2-4 seconds, smooth spring physics prevents jerky motion
- * - All 5 circles with physics grow on hover to circleGrowthRadius (80px, 0.3s grow, 1.2s shrink) - ONLY after initialAnimationComplete
- * - When hovered: anchor relocates to current position, all velocities reset to zero
- * - While hovered: floating paused, return-to-anchor disabled, pulling physics still works
- * - On hover out: floating state syncs to current position before resuming (prevents snap)
+ * SCROLL SECTIONS STRUCTURE:
+ * Stage 1 (100vh): Circle Interaction Phase - Interactive circles with linking
+ * Stage 2 (100vh): Video & Cursor System - Video plays with physics cursor
+ * Stage 3 (100vh): Grid System - Grid of circles with proximity effects
+ * Stage 4 (100vh): Ring Scene - Procedural ring with center circle + text block
+ * Stage 5 (100vh): Outro - Additional content/outro
  * 
  * STAGE 1 (Circle Interaction Phase):
- * - REQUIRES: initialAnimationComplete = true (after all circles finish entrance animation)
- * - All 5 circles with physics have dashed circle overlays and corner text "(click)"
- * - Dashed circles always track current circle radius + constant offset (20px)
- * - Dashed circles animate in/out when cursor enters/exits each circle's radius (dash pattern changes only)
- * - Corner text fades in/out with dashed circle animation
- * - All dashed circles and corner text share same configuration (dashedCircleConfig)
- * - All circles can link/connect with each other
- * - CircleCursor can only link to one circle at a time (maxSimultaneousLinks: 1)
- * - Circles with physics get pulled toward cursor when linked, return to anchor when not linked
- * - Floating animation continues (gentle liquid-like drift around anchor position)
- * - When hovered: anchor updates to current position, physics/floating velocity reset to zero
- * - While hovered: floating paused, return-to-anchor disabled, but pulling physics still works
- * - On hover out: floating state syncs to current position, then resumes (no snap/glitch)
- * - Hover growth works for all 5 circles with physics (guarded by initialAnimationComplete)
- * - Linking works for all circles (guarded by initialAnimationComplete)
- * - Click on circleManifesto:
- *   - Disables all overlays (dashed circles and corner text fade out)
- *   - Animates circleManifesto to center and target radius to match video (0.5s, power2.inOut)
- *   - All other circles immediately start animating to scale 0 (1.0s duration)
- *   - After manifesto animation completes, advances to Stage 2
+ * - 5 circles grow from scale 0 to 1 with stagger animation
+ * - All circles have physics, floating animation, hover growth, and linking
+ * - CircleCursor follows mouse and can link to circles
+ * - Dashed circle overlays and corner text appear on interaction
+ * - Scroll down to advance to Stage 2
  * 
- * STAGE 2 (Cursor System Phase):
- * - CircleManifesto animation completes (position to center, scale to 1.0, radius to match video circle - 0.5s total)
- * - Stage 2 triggers ONLY after manifesto click animation completes
- * - Video shows and starts playing
- * - CircleManifesto is already at target size (141px radius in 1512x982 video, scaled to screen)
- * - CircleManifesto animates to scale 0 and is removed from scene (1.0s duration)
- * - Other circles already animating out (started on click)
- * - Custom cursor system activates with physics
- * - Webflow interaction triggered to show landing text
- * - Paragraphs become visible and start animating after 11s delay
+ * STAGE 2 (Video & Cursor System):
+ * - Triggered by scrolling to stage-2-video section
+ * - Video shows and plays automatically
+ * - Custom physics cursor system activates
+ * - Paragraph images animate with random positioning
+ * - Scroll down to advance to Stage 3
+ * 
+ * STAGE 3 (Grid System):
+ * - Triggered by scrolling to stage-3-grid section
+ * - Grid of circles with mouse proximity scaling
+ * - Movable circle follows cursor and links to grid
+ * - Grid info text displays in blank area
+ * - Scroll down to advance to Stage 4
+ * 
+ * STAGE 4 (Ring Scene):
+ * - Triggered by scrolling to stage-4-ring section
+ * - Procedural circles arranged in ring with center circle
+ * - Left text block with "Interdisciplinary Fusion" content
+ * - Hover growth, shading pulses, floating animation
+ * - Text overlays fade in with circle movement
+ * - Scroll down to advance to Stage 5
+ * 
+ * STAGE 5 (Outro):
+ * - Triggered by scrolling to stage-5-outro section
+ * - Additional content or closing sequence
  * 
  * ================================================
  */
 function createScene(app: PIXI.Application, inputManager: InputManagerContext, engine: Engine): SceneContainer {
     console.log('🎬 Creating landing page scene with renderer size:', app.renderer.width, 'x', app.renderer.height);
     const container = createTaggedContainer('landing-page-scene');
+    
+    // ===== SETUP DOCUMENT BODY FOR SCROLLING =====
+    // Ensure body can scroll and has proper height
+    document.body.style.margin = '0';
+    document.body.style.padding = '0';
+    document.body.style.overflow = 'auto';
+    document.body.style.position = 'relative';
+    
+    // ===== CREATE SCROLL SECTIONS DYNAMICALLY =====
+    // Create sections for stages 1-5 that will drive animation through scroll
+    // These sections are added directly to body for embedded scene compatibility
+    const scrollSections: HTMLDivElement[] = [];
+    const sectionData = [
+        { stage: 1, minHeight: '100vh', id: 'stage-1-intro' },
+        { stage: 2, minHeight: '100vh', id: 'stage-2-video' },
+        { stage: 3, minHeight: '100vh', id: 'stage-3-grid' },
+        { stage: 4, minHeight: '100vh', id: 'stage-4-ring' },
+        { stage: 5, minHeight: '100vh', id: 'stage-5-outro' }
+    ];
+    
+    sectionData.forEach(({ stage, minHeight, id }) => {
+        const section = document.createElement('div');
+        section.id = id;
+        section.dataset.stage = stage.toString();
+        section.style.minHeight = minHeight;
+        section.style.width = '100%';
+        section.style.position = 'relative';
+        section.style.pointerEvents = 'none'; // Allow interaction to pass through to canvas
+        section.style.zIndex = '1'; // Below fixed canvas container
+        document.body.appendChild(section);
+        scrollSections.push(section);
+        console.log(`📜 Created scroll section for stage ${stage}: ${minHeight}`);
+    });
+    
+    // ===== SETUP SCROLL OBSERVER =====
+    // Detect which section is in view and update animation stage
+    let currentObservedStage = 1;
+    
+    const observerCallback = (entries: IntersectionObserverEntry[]) => {
+        // Find the section with highest intersection ratio
+        let maxRatio = 0;
+        let targetStage = currentObservedStage;
+        
+        entries.forEach(entry => {
+            if (entry.intersectionRatio > maxRatio) {
+                maxRatio = entry.intersectionRatio;
+                const stage = parseInt(entry.target.getAttribute('data-stage') || '1');
+                targetStage = stage;
+            }
+        });
+        
+        // Only update if stage changed and we have significant intersection
+        if (targetStage !== currentObservedStage && maxRatio > 0.1) {
+            currentObservedStage = targetStage;
+            console.log(`📜 Scroll detected: transitioning to stage ${targetStage}`);
+            engine.setAnimationStage(targetStage);
+        }
+    };
+    
+    const observer = new IntersectionObserver(observerCallback, {
+        threshold: [0, 0.1, 0.25, 0.5, 0.75, 1.0],
+        rootMargin: '-10% 0px -10% 0px' // Trigger slightly before fully in view
+    });
+    
+    scrollSections.forEach(section => observer.observe(section));
+    
+    console.log('📜 Scroll observer initialized for', scrollSections.length, 'sections');
     
     // ===== PREFETCH NAVIGATION LINKS =====
     // Prefetch pages that users might navigate to for faster load times
@@ -3202,6 +3260,18 @@ igniting collisions that spark uncanny opportunity.
         paragraphAnimationIntervals.forEach(intervalId => clearInterval(intervalId));
         paragraphAnimationIntervals.length = 0;
         console.log('📄 Cleaned up all paragraph animation intervals');
+        
+        // Disconnect scroll observer
+        observer.disconnect();
+        console.log('📜 Disconnected scroll observer');
+        
+        // Remove scroll sections from DOM
+        scrollSections.forEach(section => {
+            if (section.parentElement) {
+                section.parentElement.removeChild(section);
+            }
+        });
+        console.log('📜 Removed scroll sections from DOM');
     };
     
     // Store cleanup function on container for external access
