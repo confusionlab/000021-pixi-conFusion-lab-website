@@ -473,19 +473,19 @@ We don’t just welcome the unknown. We engineer it. Everyday we, pour ourselves
     console.log(`🔵 Grid info text created at blank center: (${blankCenterX.toFixed(0)}, ${blankCenterY.toFixed(0)})`);
     
     // ===== CREATE GRID RECTANGLE OVERLAYS =====
-    // Define rectangles as [startCol, startRow, endCol, endRow] (grid indices)
-    const gridRectangles: [number, number, number, number][] = [
-        [2, 2, 5, 3],
-        [3, 3, 3, 5],
-        [6, 6, 7, 7],
-        [9, 1, 10, 2],
+    // Define rectangles as [imageUrl, startCol, startRow, endCol, endRow] (grid indices)
+    const gridRectangles: [string, number, number, number, number][] = [
+        ['grid/4x2.png', 2, 2, 5, 3],
+        ['grid/1x3.png', 3, 3, 3, 5],
+        ['grid/2x2.png', 6, 6, 7, 7],
+        ['grid/2x2-L.png', 9, 1, 10, 2],
     ];
     
     // Create bordered div elements for each rectangle
     const rectangleElements: HTMLDivElement[] = [];
     
     gridRectangles.forEach((rect, index) => {
-        const [startCol, startRow, endCol, endRow] = rect;
+        const [imageUrl, startCol, startRow, endCol, endRow] = rect;
         
         // Calculate pixel positions from grid indices (offset by 0.5 to center between vertices)
         const rectX = (startCol - 0.5) * cellWidth;
@@ -496,10 +496,14 @@ We don’t just welcome the unknown. We engineer it. Everyday we, pour ourselves
         // Create div element
         const rectElement = document.createElement('div');
         rectElement.style.position = 'absolute';
-        rectElement.style.border = '3px solid #000000';
         rectElement.style.pointerEvents = 'none';
         rectElement.style.boxSizing = 'border-box';
         rectElement.style.opacity = '0'; // Hidden initially, will be shown at stage 3
+        rectElement.style.backgroundImage = `url(${getAssetUrl(imageUrl)})`;
+        rectElement.style.backgroundSize = '100% 100%';
+        rectElement.style.backgroundPosition = 'center';
+        rectElement.style.backgroundRepeat = 'no-repeat';
+        rectElement.style.overflow = 'show';
         
         // Position and size the rectangle
         const updateRectPosition = () => {
@@ -521,7 +525,7 @@ We don’t just welcome the unknown. We engineer it. Everyday we, pour ourselves
         updateRectPosition();
         rectangleElements.push(rectElement);
         
-        console.log(`🔵 Created rectangle ${index}: grid[${startCol},${startRow}] to [${endCol},${endRow}], pixels(${rectX.toFixed(0)},${rectY.toFixed(0)}) size ${rectWidth.toFixed(0)}×${rectHeight.toFixed(0)}`);
+        console.log(`🔵 Created rectangle ${index}: "${imageUrl}" at grid[${startCol},${startRow}] to [${endCol},${endRow}], pixels(${rectX.toFixed(0)},${rectY.toFixed(0)}) size ${rectWidth.toFixed(0)}×${rectHeight.toFixed(0)}`);
     });
 
     // Function to calculate proximity-based radius for a grid circle
