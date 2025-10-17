@@ -223,7 +223,10 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Stage index: 1-based (1,2,3,4,...). Shorter arrays clamp to last value.
     const dynamicStageParams = {
         blurred: {              // -> engine.updateBlurredParams
-            blurStrength: [45, 45, 20, 20],
+            blurStrength: [45, 45, 20, 20, 20],
+        },
+        blob: {
+            blurRadius: [20,20,20,20,45],
         },
         // Add more domains as needed:
         // composite: { overlayStrength: [0.6, 0.6, 0.3, 0.3] },
@@ -3591,6 +3594,19 @@ igniting collisions that spark uncanny opportunity.
             stage5ZonePaths.set(t.id, path);
             stage5ZoneHoverStates.set(t.id, false);
         });
+        // Stage 5 blur transition state (match morphShapeScene behavior)
+        const S5_BLUR_WANDER = 75;
+        const S5_BLUR_HOVER = 0;
+        const S5_BLUR_IN_DELAY = 0.25; // seconds
+        const S5_BLUR_OUT_DELAY = 0.0; // seconds
+        const S5_BLUR_IN_SPEED = 6; // toward sharp
+        const S5_BLUR_OUT_SPEED = 8; // toward blurred
+        let s5CurrentBlur = S5_BLUR_WANDER;
+        let s5TargetBlur = S5_BLUR_WANDER;
+        let s5DesiredBlur = S5_BLUR_WANDER;
+        let s5BlurTimer = 0;
+        let s5IsHovering = false;
+
         // Per-frame
         stage5LastTime = performance.now();
         const tick = () => {
@@ -3623,10 +3639,24 @@ igniting collisions that spark uncanny opportunity.
                 try { const path = stage5Interpolator(t); if (path) { stage5CurrentPath = path; s5DrawPath(stage5Shape, stage5CurrentPath); } } catch {}
                 if (stage5MorphProgress >= 1) { stage5CurrentPath = STAGE5_SVG_SHAPES[stage5TargetIndex]; stage5CurrentIndex = stage5TargetIndex; s5DrawPath(stage5Shape, stage5CurrentPath); }
             }
-            // Only in Stage 5: drive blob pass blur by hover state (safe override)
+            // Only in Stage 5: drive blob pass blur by hover state with the same
+            // timing/speed logic as morphShapeScene
             const hoveredNow = !!hovered;
-            const targetBlur = hoveredNow ? 0 : 75;
-            engine.updateParams('blob', { blurRadius: targetBlur });
+            const newDesired = hoveredNow ? S5_BLUR_HOVER : S5_BLUR_WANDER;
+            if (newDesired !== s5DesiredBlur) {
+                s5DesiredBlur = newDesired;
+                s5IsHovering = hoveredNow;
+                s5BlurTimer = 0; // reset timer on change
+            }
+            s5BlurTimer += dt;
+            const currentDelay = s5IsHovering ? S5_BLUR_IN_DELAY : S5_BLUR_OUT_DELAY;
+            if (s5BlurTimer >= currentDelay) {
+                s5TargetBlur = s5DesiredBlur;
+            }
+            const currentSpeed = s5IsHovering ? S5_BLUR_IN_SPEED : S5_BLUR_OUT_SPEED;
+            const diff = s5TargetBlur - s5CurrentBlur;
+            s5CurrentBlur += diff * currentSpeed * dt;
+            engine.updateParams('blob', { blurRadius: s5CurrentBlur });
             stage5RAF = requestAnimationFrame(tick);
         };
         stage5RAF = requestAnimationFrame(tick);
@@ -3934,7 +3964,7 @@ const SCENE_CONFIG: SceneConfig = {
     
 // Blob Pass Configuration
 blobBlurRadius: 20,
-blobBlurQuality: 12,
+blobBlurQuality: 14,
 blobMatteThreshold: 0.25,
 blobMatteFeather: 0.01,
     blobDownscale: DEFAULT_SCENE_CONFIG.blobDownscale,
