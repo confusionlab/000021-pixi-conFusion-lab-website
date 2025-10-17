@@ -94,10 +94,10 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         
         // Create scroll sections for stages 2-5
         const sectionData = [
-            { stage: 2, minHeight: '100vh', id: 'stage-2-video', color: 'rgba(0, 255, 0, 0.1)' },     // Green
-            { stage: 3, minHeight: '100vh', id: 'stage-3-grid', color: 'rgba(0, 0, 255, 0.1)' },      // Blue
-            { stage: 4, minHeight: '100vh', id: 'stage-4-ring', color: 'rgba(255, 255, 0, 0.1)' },    // Yellow
-            { stage: 5, minHeight: '100vh', id: 'stage-5-outro', color: 'rgba(255, 0, 255, 0.1)' }    // Magenta
+            { stage: 2, minHeight: '100vh', id: 'stage-2-video', color: 'rgba(0, 255, 0, 0)' },     // Green
+            { stage: 3, minHeight: '100vh', id: 'stage-3-grid', color: 'rgba(0, 0, 255, 0)' },      // Blue
+            { stage: 4, minHeight: '100vh', id: 'stage-4-ring', color: 'rgba(255, 255, 0, 0)' },    // Yellow
+            { stage: 5, minHeight: '100vh', id: 'stage-5-outro', color: 'rgba(255, 0, 255, 0)' }    // Magenta
         ];
         
         sectionData.forEach(({ stage, minHeight, id, color }) => {
@@ -118,6 +118,12 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             if (stage === 3) {
                 section.appendChild(gridGapTextElement);
                 console.log('📜 Grid gap text appended to stage-3-grid section');
+            }
+            
+            // Append stage 4 text block to stage 4 section
+            if (stage === 4) {
+                section.appendChild(stage4TextBlock);
+                console.log('📜 Stage 4 text block appended to stage-4-ring section');
             }
         });
         
@@ -554,12 +560,12 @@ We don't just welcome the unknown. We engineer it. Everyday we, pour ourselves a
     // Position text in center of blank area
     const updateGridGapTextPosition = () => {
         // Convert Pixi coordinates to viewport coordinates (fixed position)
-        const viewportX = (blankCenterX / app.renderer.width) * window.innerWidth;
-        const viewportY = (blankCenterY / app.renderer.height) * window.innerHeight;
-        
-        gridGapTextElement.style.left = `${viewportX}px`;
-        gridGapTextElement.style.top = `${viewportY}px`;
-        gridGapTextElement.style.transform = 'translate(-50%, -50%)';
+            const viewportX = (blankCenterX / app.renderer.width) * window.innerWidth;
+            const viewportY = (blankCenterY / app.renderer.height) * window.innerHeight;
+            
+            gridGapTextElement.style.left = `${viewportX}px`;
+            gridGapTextElement.style.top = `${viewportY}px`;
+            gridGapTextElement.style.transform = 'translate(-50%, -50%)';
     };
     
     // Note: Will be appended to stage-3-grid section when scroll system initializes
@@ -692,13 +698,14 @@ We don't just welcome the unknown. We engineer it. Everyday we, pour ourselves a
     
     // Create HTML text block element
     const stage4TextBlock = document.createElement('div');
-    stage4TextBlock.style.position = 'absolute';
+    stage4TextBlock.style.position = 'absolute'; // Fixed to maintain position while scrolling
     stage4TextBlock.style.fontFamily = '"EB Garamond", serif';
     stage4TextBlock.style.fontSize = '18px';
     stage4TextBlock.style.lineHeight = '1.6';
     stage4TextBlock.style.color = '#000000';
     stage4TextBlock.style.opacity = '0';
     stage4TextBlock.style.boxSizing = 'border-box';
+    stage4TextBlock.style.zIndex = '10001'; // Above scroll sections
     stage4TextBlock.innerHTML = `
         <h2 style="font-size: 32px; margin: 0 0 24px 0; font-weight: 600;">Interdisciplinary Fusion</h2>
         <p style="margin: 0 0 16px 0;">
@@ -706,7 +713,7 @@ We don't just welcome the unknown. We engineer it. Everyday we, pour ourselves a
 Each domain and medium carries its own language—its grammar, its worldview.
 </br>
 </br>
-We don’t just stitch disciplines together.
+We don't just stitch disciplines together.
 We unite diverse minds until 1 + 1 = 3.
 </br>
 </br>
@@ -716,37 +723,36 @@ igniting collisions that spark uncanny opportunity.
         </p>
     `;
     
-    htmlOverlay.overlayElement.appendChild(stage4TextBlock);
+    // Note: Will be appended to stage-4-ring section when scroll system initializes
     
     // Update function for text block positioning
     const updateStage4TextBlock = () => {
-        queueOverlayUpdate(htmlOverlay, () => {
-            const pixiX = stage4HorizontalPadding;
-            const pixiY = stage4VerticalPadding;
-            
-            const viewportPos = {
-                x: (pixiX / app.renderer.width) * window.innerWidth,
-                y: (pixiY / app.renderer.height) * window.innerHeight
-            };
-            
-            const viewportWidth = (stage4TextBlockWidth / app.renderer.width) * window.innerWidth;
-            const viewportHeight = (stage4TextBlockHeight / app.renderer.height) * window.innerHeight;
-            
-            stage4TextBlock.style.left = `${viewportPos.x}px`;
-            stage4TextBlock.style.top = `${viewportPos.y}px`;
-            stage4TextBlock.style.width = `${viewportWidth}px`;
-            stage4TextBlock.style.height = `${viewportHeight}px`;
-            stage4TextBlock.style.paddingLeft = '64px';
-            stage4TextBlock.style.display = 'flex';
-            stage4TextBlock.style.flexDirection = 'column';
-            stage4TextBlock.style.justifyContent = 'center';
-        });
+        // Convert Pixi coordinates to viewport coordinates (fixed position)
+        const pixiX = stage4HorizontalPadding;
+        const pixiY = stage4VerticalPadding;
+        
+        const viewportPos = {
+            x: (pixiX / app.renderer.width) * window.innerWidth,
+            y: (pixiY / app.renderer.height) * window.innerHeight
+        };
+        
+        const viewportWidth = (stage4TextBlockWidth / app.renderer.width) * window.innerWidth;
+        const viewportHeight = (stage4TextBlockHeight / app.renderer.height) * window.innerHeight;
+        
+        stage4TextBlock.style.left = `${viewportPos.x}px`;
+        stage4TextBlock.style.top = `${viewportPos.y}px`;
+        stage4TextBlock.style.width = `${viewportWidth}px`;
+        stage4TextBlock.style.height = `${viewportHeight}px`;
+        stage4TextBlock.style.paddingLeft = '64px';
+        stage4TextBlock.style.display = 'flex';
+        stage4TextBlock.style.flexDirection = 'column';
+        stage4TextBlock.style.justifyContent = 'center';
     };
     
     // Initial position update
     updateStage4TextBlock();
     
-    console.log('🟣 Stage 4 text block created:', {
+    console.log('🟣 Stage 4 text block created (will be added to stage-4 section):', {
         width: stage4TextBlockWidth,
         height: stage4TextBlockHeight,
         gap: stage4TextBlockGap
@@ -3409,7 +3415,7 @@ igniting collisions that spark uncanny opportunity.
         // After exit finishes, reset flags to stop updates
         gsap.delayedCall(0.7, () => { gridCirclesAnimated = false; gridExitInProgress = false; });
     };
-
+    
     // ===== ANIMATION STAGE HANDLER =====
     // Responds to animationStage changes triggered externally (e.g., clicking circleManifesto)
     container.updateAnimationStage = (stage: number) => {
@@ -3434,7 +3440,7 @@ igniting collisions that spark uncanny opportunity.
             ensureStage2Active();
             ensureStage3Inactive();
             // Stage 4 handled by its own monitor below
-
+            
             // Check if coming from Stage 3 (grid is active or was active)
             const comingFromStage3 = gridActive || prevAnimationStage === 3;
             
