@@ -13,7 +13,8 @@
  * 
  * Features:
  * - Shape follows cursor with spring physics and momentum
- * - Snaps to zone center when hovering over trigger zones
+ * - Snaps to zone center when hovering, PLUS follows cursor with physics on top (dual physics)
+ * - Hover behavior: snaps to center but can move up to 60px to follow cursor movements
  * - Smooth morphing between arbitrary SVG shapes
  * - Zone-based morphing triggers using div overlays with dashed SVG outlines
  * - Shape-based hover detection (uses SVG path hit testing, not rectangular bounds)
@@ -21,7 +22,7 @@
  * - Animated blur: sharp when hovering (with delay), blurred when wandering (instant)
  * - Default to circle when outside zones
  * - Ease-in-out animation for smooth transitions
- * - Adjustable physics parameters (spring, damping, max velocity)
+ * - Adjustable physics parameters (spring, damping, max velocity, hover follow)
  * - Resolution-aware scaling for perfect alignment on all screen sizes
  * - Works with blob blur and composite effects
  */
@@ -190,6 +191,12 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const SNAP_DAMPING = 0.75; // Stronger damping for snapping (more friction, settles faster)
     const MAX_VELOCITY = 150; // Maximum velocity to prevent extreme speeds
     
+    // Hover cursor following (added ON TOP of snapping physics)
+    const HOVER_FOLLOW_STRENGTH = 0.15; // How strongly shape follows cursor when snapped
+    const HOVER_MAX_OFFSET = 60; // Maximum distance from zone center when following cursor
+    const HOVER_ACCELERATION = 0.08; // Acceleration toward cursor
+    const HOVER_DAMPING = 0.85; // Damping for hover physics
+    
     // ===== CREATE GRAPHICS =====
     const shapeGraphics = createTaggedGraphics('main');
     container.addChild(shapeGraphics);
@@ -302,6 +309,10 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const initialMouse = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
     let physicsPosition = { x: initialMouse.x, y: initialMouse.y };
     let physicsVelocity = { x: 0, y: 0 };
+    
+    // Hover cursor following state (applied ON TOP of snapping)
+    let hoverOffset = { x: 0, y: 0 }; // Offset from snapped position
+    let hoverVelocity = { x: 0, y: 0 }; // Velocity for hover following
     
     // Set initial position
     shapeGraphics.position.set(physicsPosition.x, physicsPosition.y);
@@ -416,7 +427,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             }
         }
         
-        // Determine target position, spring force, and damping: zone center (stronger) or cursor (weaker)
+        // ===== STEP 1: Apply snapping physics (original behavior) =====
         let targetPosition: { x: number, y: number };
         let currentSpringForce: number;
         let currentDamping: number;
@@ -460,10 +471,51 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             // Update position
             physicsPosition.x += physicsVelocity.x;
             physicsPosition.y += physicsVelocity.y;
-            
-            // Apply position to graphics
-            shapeGraphics.position.set(physicsPosition.x, physicsPosition.y);
         }
+        
+        // ===== STEP 2: Apply hover cursor following (ON TOP of snapping) =====
+        if (hoveredZone) {
+            // Calculate desired offset toward cursor (relative to snapped position)
+            const cursorDx = mouse.x - physicsPosition.x;
+            const cursorDy = mouse.y - physicsPosition.y;
+            
+            // Calculate pull force toward cursor (with follow strength)
+            let desiredOffsetX = cursorDx * HOVER_FOLLOW_STRENGTH;
+            let desiredOffsetY = cursorDy * HOVER_FOLLOW_STRENGTH;
+            
+            // Clamp to max offset
+            const desiredDist = Math.sqrt(desiredOffsetX * desiredOffsetX + desiredOffsetY * desiredOffsetY);
+            if (desiredDist > HOVER_MAX_OFFSET) {
+                const scale = HOVER_MAX_OFFSET / desiredDist;
+                desiredOffsetX *= scale;
+                desiredOffsetY *= scale;
+            }
+            
+            // Calculate acceleration toward desired offset
+            const accelX = (desiredOffsetX - hoverOffset.x) * HOVER_ACCELERATION;
+            const accelY = (desiredOffsetY - hoverOffset.y) * HOVER_ACCELERATION;
+            
+            // Apply acceleration to velocity
+            hoverVelocity.x += accelX;
+            hoverVelocity.y += accelY;
+            
+            // Apply damping
+            hoverVelocity.x *= HOVER_DAMPING;
+            hoverVelocity.y *= HOVER_DAMPING;
+            
+            // Update offset
+            hoverOffset.x += hoverVelocity.x;
+            hoverOffset.y += hoverVelocity.y;
+        } else {
+            // Reset hover offset when not hovering
+            hoverOffset.x = 0;
+            hoverOffset.y = 0;
+            hoverVelocity.x = 0;
+            hoverVelocity.y = 0;
+        }
+        
+        // ===== STEP 3: Apply final position (snap position + hover offset) =====
+        shapeGraphics.position.set(physicsPosition.x + hoverOffset.x, physicsPosition.y + hoverOffset.y);
         
         // Determine target shape based on zone
         const desiredShapeIndex = hoveredZone ? hoveredZone.shapeIndex : DEFAULT_SHAPE_INDEX;
@@ -614,6 +666,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     console.log('🖱️  Shape follows your cursor with spring physics');
     console.log('⚡ Follow: spring=' + SPRING_FORCE + ', damping=' + DAMPING);
     console.log('⚡ Snap: spring=' + SNAP_FORCE + ', damping=' + SNAP_DAMPING + ' (stronger friction)');
+    console.log('⚡ Hover follow (on top of snap): followStrength=' + HOVER_FOLLOW_STRENGTH + ', maxOffset=' + HOVER_MAX_OFFSET);
+    console.log('   → acceleration=' + HOVER_ACCELERATION + ', damping=' + HOVER_DAMPING);
     console.log('⚡ Max velocity: ' + MAX_VELOCITY);
     console.log('🌫️  Blur: ' + BLUR_RADIUS_WANDERING + ' ↔ ' + BLUR_RADIUS_HOVERING);
     console.log('   → Hover IN: delay=' + BLUR_HOVER_IN_DELAY + 's, speed=' + BLUR_HOVER_IN_SPEED);
