@@ -13,6 +13,8 @@ import { LinkCircle, lineLinkCircles, type LinkCirclePhysicsConfig } from '../pi
 import { createVideoSprite, type VideoSpriteInstance } from '../pixiGraphicComponents/videoSprite';
 import { queueOverlayUpdate } from '../pipeline/htmlOverlayManager';
 import { gsap } from 'gsap';
+import { interpolate } from 'polymorph-js';
+import { parseSVG, makeAbsolute } from 'svg-path-parser';
 
 declare const __DEV__: boolean;
 
@@ -3471,6 +3473,175 @@ igniting collisions that spark uncanny opportunity.
         // After exit finishes, reset flags to stop updates
         gsap.delayedCall(0.7, () => { gridCirclesAnimated = false; gridExitInProgress = false; });
     };
+
+    // ===== STAGE 5: MORPH SCENE (ported, without dynamic blur map) =====
+    let stage5Active = false;
+    let stage5Container: PIXI.Container | null = null;
+    let stage5Shape: PIXI.Graphics | null = null;
+    let stage5ZoneDivs: Map<string, HTMLDivElement> = new Map();
+    let stage5ZonePaths: Map<string, SVGPathElement> = new Map();
+    let stage5ZoneHoverStates: Map<string, boolean> = new Map();
+    let stage5LastTime = 0;
+    let stage5RAF: number | null = null;
+    const STAGE5_ZONE_SIZE = 300;
+    const STAGE5_FIGMA_EXPORT_SIZE = 200;
+    const STAGE5_SVG_SHAPES: string[] = [
+        'M 150,100 C 150,127.614 127.614,150 100,150 C 72.386,150 50,127.614 50,100 C 50,72.386 72.386,50 100,50 C 127.614,50 150,72.386 150,100 Z',
+        'M88.6712 1.57422L117.244 68.1122L194.144 34.9946L126.786 101.23L186.454 145.697L104.107 128.085L55.5555 206.624L78.7201 104.6L3.50391 87.1991L83.5649 64.183L88.6712 1.57422Z',
+        'M156.784 62.7368C156.784 81.9484 142.5 92.5588 126.979 99.6533C117.395 104.017 100.142 108.977 100.142 121.659C100.142 134.341 111.613 135.848 117.611 141.467C124.537 147.18 128.989 155.907 128.989 165.67C128.989 182.872 115.23 196.842 98.2874 196.842C81.3444 196.842 67.586 182.872 67.586 165.67C67.586 154.106 74.1096 144.889 82.7666 138.767C90.2178 133.525 94.6082 126.148 94.8864 121.627C95.443 113.34 94.6082 108.349 90.8671 100.689C82.3029 83.2355 59.7637 92.339 45.4178 86.9397C33.2671 82.3879 27.671 69.1407 29.3096 54.3552C32.3705 26.5109 65.8236 3.3125 98.1947 3.3125C130.566 3.3125 156.784 29.9326 156.784 62.7682V62.7368Z',
+        'M185.369 39.2832C163.752 39.2832 126.714 36.7653 123.496 97.5875C120.278 158.41 100.809 198.005 68.7882 197.993C36.7672 197.98 16.0117 170.96 16.0117 122.045C29.2055 122.045 118.232 138.134 117.703 81.1752C117.175 24.216 136.369 6.99609 155.967 6.99609C168.074 6.99609 185.369 14.2622 185.369 39.2832Z',
+        'M25.7088 57.0307C54.6441 24.048 103.372 45.5301 113.697 62.1539C116.56 47.0069 123.631 32.1397 146.471 30.1004C169.311 28.0612 188.969 38.0239 193.651 68.637C198.333 99.2502 177.271 114.761 150.793 116.9C166.108 119.237 177.585 137.015 174.974 154.436C172.363 171.857 148.663 185.351 132.383 185.351C116.103 185.351 97.4788 174.324 101.404 152.239C82.0325 171.39 39.5025 170.172 21.3528 152.239C3.20317 134.305 -3.22657 90.0134 25.7088 57.0307Z',
+        'M69.9352 15.0234H141.553L150.43 49.4223L182.246 56.6533L187.831 142.603L137.693 152.481L126.609 181.442L54.2987 185.298L48.7881 165.888H9.27539L11.8768 142.603L54.2987 115.236L69.9352 15.0234Z'
+    ];
+    const STAGE5_TRIGGERS = [
+        { id: 's5-star', shapeIndex: 1, x: 25, y: 25 },
+        { id: 's5-confusion', shapeIndex: 2, x: 70, y: 20 },
+        { id: 's5-duck', shapeIndex: 3, x: 15, y: 65 },
+        { id: 's5-cloud', shapeIndex: 4, x: 45, y: 80 },
+        { id: 's5-rock', shapeIndex: 5, x: 85, y: 65 }
+    ];
+    let stage5CurrentPath: string = STAGE5_SVG_SHAPES[0];
+    let stage5CurrentIndex = 0;
+    let stage5TargetIndex = 0;
+    let stage5Interpolator: ((t: number) => string) | null = null;
+    let stage5MorphProgress = 1;
+    let stage5PhysicsPos = { x: app.renderer.width / 2, y: app.renderer.height / 2 };
+    let stage5PhysicsVel = { x: 0, y: 0 };
+    const S5_SPRING = 0.04;
+    const S5_DAMP = 0.8;
+    const S5_MAX_VEL = 20;
+    function s5DrawPath(g: PIXI.Graphics, d: string) {
+        try {
+            const commands = makeAbsolute(parseSVG(d));
+            g.clear();
+            g.beginFill(0xffffff);
+            let lx = 0, ly = 0;
+            for (const cmd of commands as any[]) {
+                switch (cmd.code) {
+                    case 'M': g.moveTo(cmd.x, cmd.y); lx = cmd.x; ly = cmd.y; break;
+                    case 'L': g.lineTo(cmd.x, cmd.y); lx = cmd.x; ly = cmd.y; break;
+                    case 'H': g.lineTo(cmd.x, ly); lx = cmd.x; break;
+                    case 'V': g.lineTo(lx, cmd.y); ly = cmd.y; break;
+                    case 'C': g.bezierCurveTo(cmd.x1, cmd.y1, cmd.x2, cmd.y2, cmd.x, cmd.y); lx = cmd.x; ly = cmd.y; break;
+                    case 'Q': g.quadraticCurveTo(cmd.x1, cmd.y1, cmd.x, cmd.y); lx = cmd.x; ly = cmd.y; break;
+                    case 'A': g.lineTo(cmd.x, cmd.y); lx = cmd.x; ly = cmd.y; break;
+                    case 'Z': case 'z': g.closePath(); break;
+                }
+            }
+            g.endFill();
+        } catch { g.clear(); g.beginFill(0xffffff); g.drawCircle(0,0,100); g.endFill(); }
+    }
+    function s5StartMorph(toIndex: number) {
+        if (toIndex === stage5CurrentIndex) return;
+        try {
+            stage5Interpolator = interpolate([stage5CurrentPath, STAGE5_SVG_SHAPES[toIndex]], { addPoints: 50, origin: { x: 0, y: 0 }, optimize: 'fill', precision: 2 });
+            stage5MorphProgress = 0;
+            stage5TargetIndex = toIndex;
+        } catch {}
+    }
+    function s5ZoneCenter(px: number, py: number) {
+        return { x: (px / 100) * app.renderer.width, y: (py / 100) * app.renderer.height };
+    }
+    function ensureStage5Active() {
+        if (stage5Active) return;
+        stage5Active = true;
+        console.log('🟢 ensureStage5Active');
+        // Create container and graphics
+        stage5Container = createTaggedContainer('stage5');
+        stage5Container.zIndex = 5000;
+        container.addChild(stage5Container);
+        stage5Shape = createTaggedGraphics('main');
+        stage5Container.addChild(stage5Shape);
+        // Match morph scaling/pivot
+        const viewportToRendererScale = app.renderer.width / window.innerWidth;
+        const cssToSvgScale = STAGE5_ZONE_SIZE / STAGE5_FIGMA_EXPORT_SIZE;
+        const finalScale = cssToSvgScale * viewportToRendererScale;
+        stage5Shape.scale.set(finalScale);
+        stage5Shape.pivot.set(STAGE5_FIGMA_EXPORT_SIZE / 2, STAGE5_FIGMA_EXPORT_SIZE / 2);
+        s5DrawPath(stage5Shape, stage5CurrentPath);
+        // Create dashed SVG overlays
+        STAGE5_TRIGGERS.forEach(t => {
+            const div = document.createElement('div');
+            div.id = t.id;
+            div.style.position = 'fixed';
+            div.style.left = `${t.x}%`;
+            div.style.top = `${t.y}%`;
+            div.style.width = `${STAGE5_ZONE_SIZE}px`;
+            div.style.height = `${STAGE5_ZONE_SIZE}px`;
+            div.style.transform = 'translate(-50%, -50%)';
+            div.style.pointerEvents = 'auto';
+            div.style.zIndex = '10002';
+            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            svg.setAttribute('width', '100%'); svg.setAttribute('height', '100%');
+            svg.setAttribute('viewBox', `0 0 ${STAGE5_FIGMA_EXPORT_SIZE} ${STAGE5_FIGMA_EXPORT_SIZE}`);
+            svg.style.position = 'absolute'; svg.style.top = '0'; svg.style.left = '0';
+            const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            path.setAttribute('d', STAGE5_SVG_SHAPES[t.shapeIndex]);
+            path.setAttribute('fill', 'rgba(0,0,0,0.01)');
+            path.setAttribute('stroke', '#000');
+            path.setAttribute('stroke-width', '2');
+            path.setAttribute('stroke-dasharray', '0.5 10');
+            path.style.pointerEvents = 'auto';
+            path.addEventListener('mouseenter', () => stage5ZoneHoverStates.set(t.id, true));
+            path.addEventListener('mouseleave', () => stage5ZoneHoverStates.set(t.id, false));
+            svg.appendChild(path);
+            document.body.appendChild(div);
+            div.appendChild(svg);
+            stage5ZoneDivs.set(t.id, div);
+            stage5ZonePaths.set(t.id, path);
+            stage5ZoneHoverStates.set(t.id, false);
+        });
+        // Per-frame
+        stage5LastTime = performance.now();
+        const tick = () => {
+            if (!stage5Active || !stage5Shape) return;
+            const now = performance.now();
+            const dt = (now - stage5LastTime) / 1000; stage5LastTime = now;
+            // Determine hovered trigger
+            let hoveredIndex = 0;
+            for (let i = 0; i < STAGE5_TRIGGERS.length; i++) {
+                const t = STAGE5_TRIGGERS[i];
+                if (stage5ZoneHoverStates.get(t.id)) { hoveredIndex = t.shapeIndex; break; }
+            }
+            if (hoveredIndex !== stage5TargetIndex && stage5MorphProgress >= 1) s5StartMorph(hoveredIndex);
+            // Spring toward target (hovered zone center vs mouse)
+            let target = { x: app.renderer.width / 2, y: app.renderer.height / 2 };
+            const hovered = STAGE5_TRIGGERS.find(t => stage5ZoneHoverStates.get(t.id));
+            if (hovered) target = s5ZoneCenter(hovered.x, hovered.y);
+            const dx = target.x - stage5PhysicsPos.x, dy = target.y - stage5PhysicsPos.y;
+            stage5PhysicsVel.x += dx * S5_SPRING; stage5PhysicsVel.y += dy * S5_SPRING;
+            stage5PhysicsVel.x *= S5_DAMP; stage5PhysicsVel.y *= S5_DAMP;
+            const vmag = Math.hypot(stage5PhysicsVel.x, stage5PhysicsVel.y);
+            if (vmag > S5_MAX_VEL) { const s = S5_MAX_VEL / vmag; stage5PhysicsVel.x *= s; stage5PhysicsVel.y *= s; }
+            stage5PhysicsPos.x += stage5PhysicsVel.x; stage5PhysicsPos.y += stage5PhysicsVel.y;
+            stage5Shape.position.set(stage5PhysicsPos.x, stage5PhysicsPos.y);
+            // Morph update
+            if (stage5MorphProgress < 1 && stage5Interpolator) {
+                stage5MorphProgress = Math.min(stage5MorphProgress + dt / 0.3, 1);
+                const t = stage5MorphProgress < 0.5 ? 2 * stage5MorphProgress * stage5MorphProgress : 1 - Math.pow(-2 * stage5MorphProgress + 2, 2) / 2;
+                try { const path = stage5Interpolator(t); if (path) { stage5CurrentPath = path; s5DrawPath(stage5Shape, stage5CurrentPath); } } catch {}
+                if (stage5MorphProgress >= 1) { stage5CurrentPath = STAGE5_SVG_SHAPES[stage5TargetIndex]; stage5CurrentIndex = stage5TargetIndex; s5DrawPath(stage5Shape, stage5CurrentPath); }
+            }
+            // Only in Stage 5: drive blob pass blur by hover state (safe override)
+            const hoveredNow = !!hovered;
+            const targetBlur = hoveredNow ? 0 : 75;
+            engine.updateParams('blob', { blurRadius: targetBlur });
+            stage5RAF = requestAnimationFrame(tick);
+        };
+        stage5RAF = requestAnimationFrame(tick);
+    }
+    function ensureStage5Inactive() {
+        if (!stage5Active) return;
+        stage5Active = false;
+        console.log('🟢 ensureStage5Inactive');
+        if (stage5RAF) cancelAnimationFrame(stage5RAF);
+        stage5RAF = null;
+        // Remove overlays
+        stage5ZoneDivs.forEach(div => { if (div.parentElement) div.parentElement.removeChild(div); });
+        stage5ZoneDivs.clear(); stage5ZonePaths.clear(); stage5ZoneHoverStates.clear();
+        if (stage5Container && stage5Container.parent) { stage5Container.parent.removeChild(stage5Container); }
+        stage5Container = null; stage5Shape = null;
+    }
     
     // ===== ANIMATION STAGE HANDLER =====
     // Responds to animationStage changes triggered externally (e.g., clicking circleManifesto)
@@ -3705,6 +3876,18 @@ igniting collisions that spark uncanny opportunity.
             // Independent toggles
             ensureStage2Inactive();
             ensureStage3Inactive();
+            ensureStage5Inactive();
+        }
+
+        // ===== STAGE 5: MORPH SCENE PHASE =====
+        if (stage === 5) {
+            // Turn off other stages, then enable stage 5
+            ensureStage2Inactive();
+            ensureStage3Inactive();
+            ensureStage5Active();
+        } else {
+            // Leaving stage 5
+            ensureStage5Inactive();
         }
     };
     
