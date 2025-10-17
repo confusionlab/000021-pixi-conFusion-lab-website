@@ -185,11 +185,11 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const SHAPE_SIZE_PX = ZONE_SIZE;
     
     // Physics parameters for cursor following
-    const SPRING_FORCE = 0.01; // How strong the pull towards cursor is (0-1)
-    const SNAP_FORCE = 0.08; // Stronger force for snapping to zone centers
-    const DAMPING = 0.9; // Damping factor for cursor following (0-1, closer to 1 = less damping)
-    const SNAP_DAMPING = 0.75; // Stronger damping for snapping (more friction, settles faster)
-    const MAX_VELOCITY = 150; // Maximum velocity to prevent extreme speeds
+    const SPRING_FORCE = 0.04; // How strong the pull towards cursor is (0-1)
+    const SNAP_FORCE = 0.05; // Stronger force for snapping to zone centers
+    const DAMPING = 0.8; // Damping factor for cursor following (0-1, closer to 1 = less damping)
+    const SNAP_DAMPING = 0.85; // Stronger damping for snapping (more friction, settles faster)
+    const MAX_VELOCITY = 20; // Maximum velocity to prevent extreme speeds
     
     // Hover cursor following (added ON TOP of snapping physics)
     const HOVER_FOLLOW_STRENGTH = 0.15; // How strongly shape follows cursor when snapped
@@ -323,7 +323,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const BLUR_HOVER_IN_DELAY = 0.3; // Delay before blur reduces when hovering IN
     const BLUR_HOVER_OUT_DELAY = 0; // Delay before blur increases when hovering OUT (0 = instant)
     const BLUR_HOVER_IN_SPEED = 5; // Speed when transitioning to sharp (hovering in)
-    const BLUR_HOVER_OUT_SPEED = 10; // Speed when transitioning to blurred (hovering out)
+    const BLUR_HOVER_OUT_SPEED = 8; // Speed when transitioning to blurred (hovering out)
     let currentBlurRadius = BLUR_RADIUS_WANDERING; // Start with blurred
     let targetBlurRadius = BLUR_RADIUS_WANDERING;
     let desiredBlurRadius = BLUR_RADIUS_WANDERING; // What we want to transition to
