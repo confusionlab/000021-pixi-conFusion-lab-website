@@ -73,10 +73,11 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const container = createTaggedContainer('landing-page-scene');
     
     // ===== SCROLL SYSTEM (CREATED ON DEMAND) =====
-    // Scroll sections and observer are created when transitioning to Stage 2
+    // Scroll sections and listener are created when transitioning to Stage 2
     let scrollSections: HTMLDivElement[] = [];
-    let scrollObserver: IntersectionObserver | null = null;
     let scrollSystemInitialized = false;
+    let currentScrollStage = 2;
+    let scrollListenerCleanup: (() => void) | null = null;
     
     // Function to initialize scroll system (called when entering Stage 2)
     const initializeScrollSystem = () => {
@@ -86,7 +87,10 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         console.log('📜 Initializing scroll system for stages 2-5');
         
         // Setup body for scrolling
+        document.body.style.margin = '0';
+        document.body.style.padding = '0';
         document.body.style.overflow = 'auto';
+        document.body.style.position = 'relative';
         
         // Create scroll sections for stages 2-5
         const sectionData = [
@@ -111,38 +115,59 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             console.log(`📜 Created scroll section for stage ${stage}: ${minHeight} (${color})`);
         });
         
-        // Setup scroll observer
-        let currentObservedStage = 2; // Start at stage 2 since that's the first scroll section
-        
-        const observerCallback = (entries: IntersectionObserverEntry[]) => {
-            // Find the section with highest intersection ratio (most visible)
-            let maxRatio = 0;
-            let targetStage = currentObservedStage;
+        // Setup scroll listener - checks if section top has crossed 50vh mark
+        const handleScroll = () => {
+            const viewportMiddle = window.innerHeight / 2; // 50vh in pixels
             
-            entries.forEach(entry => {
-                if (entry.intersectionRatio > maxRatio) {
-                    maxRatio = entry.intersectionRatio;
-                    const stage = parseInt(entry.target.getAttribute('data-stage') || '2');
-                    targetStage = stage;
+            // Find which section's top is closest to but below 50vh
+            // Loop from end to start to find the last section whose top has passed 50vh
+            let newStage = 2; // Default to stage 2 (first section)
+            
+            for (let i = scrollSections.length - 1; i >= 0; i--) {
+                const section = scrollSections[i];
+                const rect = section.getBoundingClientRect();
+                const sectionTop = rect.top;
+                
+                // If section top is above or at 50vh, this section is active
+                if (sectionTop <= viewportMiddle) {
+                    newStage = parseInt(section.dataset.stage || '2');
+                    break;
                 }
-            });
+            }
             
-            // Update to whichever section is most visible
-            if (targetStage !== currentObservedStage) {
-                currentObservedStage = targetStage;
-                console.log(`📜 Scroll detected: transitioning to stage ${targetStage} (${(maxRatio * 100).toFixed(1)}% visible)`);
-                engine.setAnimationStage(targetStage);
+            // Update stage if changed
+            if (newStage !== currentScrollStage) {
+                currentScrollStage = newStage;
+                console.log(`📜 Scroll detected: stage ${newStage} top crossed 50vh`);
+                engine.setAnimationStage(newStage);
             }
         };
         
-        scrollObserver = new IntersectionObserver(observerCallback, {
-            threshold: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0], // More granular detection
-            rootMargin: '0px' // No margin - use full viewport
-        });
+        // Add scroll listener with throttling for performance
+        let scrollTimeout: number | null = null;
+        const throttledScroll = () => {
+            if (scrollTimeout === null) {
+                scrollTimeout = window.setTimeout(() => {
+                    handleScroll();
+                    scrollTimeout = null;
+                }, 50); // Check every 50ms max
+            }
+        };
         
-        scrollSections.forEach(section => scrollObserver!.observe(section));
+        window.addEventListener('scroll', throttledScroll, { passive: true });
         
-        console.log('📜 Scroll observer initialized for', scrollSections.length, 'sections (stages 2-5)');
+        // Store cleanup function
+        scrollListenerCleanup = () => {
+            window.removeEventListener('scroll', throttledScroll);
+            if (scrollTimeout !== null) {
+                clearTimeout(scrollTimeout);
+            }
+        };
+        
+        // Initial check
+        handleScroll();
+        
+        console.log('📜 Scroll listener initialized for', scrollSections.length, 'sections (stages 2-5)');
     };
     
     // ===== PREFETCH NAVIGATION LINKS =====
@@ -3268,10 +3293,10 @@ igniting collisions that spark uncanny opportunity.
         paragraphAnimationIntervals.length = 0;
         console.log('📄 Cleaned up all paragraph animation intervals');
         
-        // Disconnect scroll observer if it exists
-        if (scrollObserver) {
-            scrollObserver.disconnect();
-            console.log('📜 Disconnected scroll observer');
+        // Clean up scroll listener if it exists
+        if (scrollListenerCleanup) {
+            scrollListenerCleanup();
+            console.log('📜 Removed scroll listener');
         }
         
         // Remove scroll sections from DOM
