@@ -421,6 +421,49 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Track grid state
     let gridActive = false;
     let gridCirclesAnimated = false;
+    
+    // ===== CREATE GRID GAP DIMENSIONS TEXT =====
+    // Display the width and height of the blank area in the grid
+    const gridGapWidth = (gridBlankXEnd - gridBlankXStart) * app.renderer.width;
+    const gridGapHeight = (gridBlankYEnd - gridBlankYStart) * app.renderer.height;
+    
+    const gridGapTextElement = document.createElement('div');
+    gridGapTextElement.innerHTML = `Mannerism is a force of nature. Even the most creative teams fall into habits. Confusion is our antidote. Not just a slogan, but a methodology. So we’ve built it directly into our schedule.
+
+Every day, we build an eclectic catalogue of prototypes—experiments with no fixed destination. They free us to explore the wildest possibilities, testing the future without being tethered to today’s market. Then we bring these insights into our real world projects.
+
+We don’t just welcome the unknown. We engineer it. Everyday we, pour ourselves a cup of methodical confusion.`;
+    gridGapTextElement.style.position = 'absolute';
+    gridGapTextElement.style.fontFamily = '"EB Garamond", serif';
+    gridGapTextElement.style.fontSize = '18px';
+    gridGapTextElement.style.lineHeight = '1.4';
+    gridGapTextElement.style.color = '#000000';
+    gridGapTextElement.style.pointerEvents = 'none';
+    gridGapTextElement.style.opacity = '0';
+    gridGapTextElement.style.padding = '12px 16px';
+    gridGapTextElement.style.backgroundColor = 'rgba(255, 255, 255, 0.9)';
+    gridGapTextElement.style.borderRadius = '4px';
+    gridGapTextElement.style.backdropFilter = 'blur(4px)';
+    
+    // Position in the center of the blank area
+    const gridGapCenterX = (gridBlankXStart + gridBlankXEnd) / 2 * app.renderer.width;
+    const gridGapCenterY = (gridBlankYStart + gridBlankYEnd) / 2 * app.renderer.height;
+    
+    const updateGridGapTextPosition = () => {
+        queueOverlayUpdate(htmlOverlay, () => {
+            const viewportX = (gridGapCenterX / app.renderer.width) * window.innerWidth;
+            const viewportY = (gridGapCenterY / app.renderer.height) * window.innerHeight;
+            
+            gridGapTextElement.style.left = `${viewportX}px`;
+            gridGapTextElement.style.top = `${viewportY}px`;
+            gridGapTextElement.style.transform = 'translate(-50%, -50%)';
+        });
+    };
+    
+    htmlOverlay.overlayElement.appendChild(gridGapTextElement);
+    updateGridGapTextPosition();
+    
+    console.log(`🔵 Grid gap dimensions: ${gridGapWidth.toFixed(0)}px x ${gridGapHeight.toFixed(0)}px`);
 
     // Function to calculate proximity-based radius for a grid circle
     const calculateGridProximityRadius = (circle: LinkCircle, mouseX: number, mouseY: number): number => {
@@ -3027,6 +3070,13 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 // Reset animation flag so grid can re-animate when returning to Stage 3
                 gridCirclesAnimated = false;
                 
+                // Hide grid gap dimensions text
+                gsap.to(gridGapTextElement, {
+                    opacity: 0,
+                    duration: 0.6,
+                    ease: "power2.inOut"
+                });
+                
                 // Clear all links and remove link graphics
                 gridCircles.forEach(circle => {
                     circle.linked.clear();
@@ -3265,6 +3315,14 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             });
             
             // ===== ANIMATE GRID CIRCLES IN =====
+            // Show grid gap dimensions text
+            gsap.to(gridGapTextElement, {
+                opacity: 1,
+                duration: 0.8,
+                delay: 0.4,
+                ease: "power2.inOut"
+            });
+            
             // Animate movable circle in first
             gsap.to(gridMovableCircle.scale, {
                 x: 1,
@@ -3311,6 +3369,13 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             
             // Reset animation flag so grid can re-animate when returning to Stage 3
             gridCirclesAnimated = false;
+            
+            // Hide grid gap dimensions text
+            gsap.to(gridGapTextElement, {
+                opacity: 0,
+                duration: 0.6,
+                ease: "power2.inOut"
+            });
             
             // Clear all links and remove link graphics
             gridCircles.forEach(circle => {
