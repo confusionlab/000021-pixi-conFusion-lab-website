@@ -2,21 +2,22 @@
  * Morph Shape Scene
  * 
  * Morphs between multiple SVG shapes using the Polymorph library.
- * The shape follows your cursor and morphs based on trigger zones.
+ * The shape follows your cursor with spring physics and morphs based on trigger zones.
  * 
  * Usage:
  * 1. Replace the SVG_SHAPES array with your own SVG path data
  * 2. Load the scene: http://localhost:9000/?scene=morphShapeScene
- * 3. Move your mouse to see the shape follow
+ * 3. Move your mouse to see the shape follow with momentum
  * 4. Hover over div overlays to trigger shape morphs
  * 5. Outside divs, shape returns to circle
  * 
  * Features:
- * - Shape follows cursor in real-time
+ * - Shape follows cursor with spring physics and momentum
  * - Smooth morphing between arbitrary SVG shapes
  * - Zone-based morphing triggers using div overlays
  * - Default to circle when outside zones
  * - Ease-in-out animation for smooth transitions
+ * - Adjustable physics parameters (spring, damping, max velocity)
  * - Works with blob blur and composite effects
  */
 
@@ -152,6 +153,11 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const SHAPE_COLOR = 0xffffff; // white
     const DEFAULT_SHAPE_INDEX = 0; // Circle
     
+    // Physics parameters for cursor following
+    const SPRING_FORCE = 0.01; // How strong the pull towards cursor is (0-1)
+    const DAMPING = 0.9; // Damping factor (0-1, closer to 1 = less damping)
+    const MAX_VELOCITY = 150; // Maximum velocity to prevent extreme speeds
+    
     // ===== CREATE GRAPHICS =====
     const shapeGraphics = createTaggedGraphics('main');
     container.addChild(shapeGraphics);
@@ -184,6 +190,15 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         document.body.appendChild(div);
         zoneDivs.set(zone.id, div);
     });
+    
+    // ===== PHYSICS STATE =====
+    // Initialize physics position at cursor
+    const initialMouse = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
+    let physicsPosition = { x: initialMouse.x, y: initialMouse.y };
+    let physicsVelocity = { x: 0, y: 0 };
+    
+    // Set initial position
+    shapeGraphics.position.set(physicsPosition.x, physicsPosition.y);
     
     // ===== MORPHING STATE =====
     let currentShapePath = SVG_SHAPES[DEFAULT_SHAPE_INDEX];
@@ -222,9 +237,10 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     }
     
     // Helper function to check if mouse is in a zone
+    // Note: mouseX and mouseY should be in CSS coordinates (window-based)
     function getZoneAtPosition(mouseX: number, mouseY: number): TriggerZone | null {
-        const screenWidth = app.renderer.width;
-        const screenHeight = app.renderer.height;
+        const screenWidth = window.innerWidth;
+        const screenHeight = window.innerHeight;
         
         for (const zone of TRIGGER_ZONES) {
             const zoneLeft = (zone.x / 100) * screenWidth;
@@ -249,9 +265,42 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         const deltaTime = (currentTime - lastTime) / 1000; // in seconds
         lastTime = currentTime;
         
-        // Update shape position to follow cursor
+        // Update shape position with spring physics
         const mouse = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
-        shapeGraphics.position.set(mouse.x, mouse.y);
+        
+        // Calculate distance and direction to cursor
+        const dx = mouse.x - physicsPosition.x;
+        const dy = mouse.y - physicsPosition.y;
+        const distance = Math.sqrt(dx * dx + dy * dy);
+        
+        // Apply spring force towards cursor
+        if (distance > 0.1) { // Avoid division by zero
+            const forceX = dx * SPRING_FORCE;
+            const forceY = dy * SPRING_FORCE;
+            
+            // Update velocity with spring force
+            physicsVelocity.x += forceX;
+            physicsVelocity.y += forceY;
+            
+            // Apply damping
+            physicsVelocity.x *= DAMPING;
+            physicsVelocity.y *= DAMPING;
+            
+            // Clamp velocity to maximum
+            const velocityMag = Math.sqrt(physicsVelocity.x ** 2 + physicsVelocity.y ** 2);
+            if (velocityMag > MAX_VELOCITY) {
+                const scale = MAX_VELOCITY / velocityMag;
+                physicsVelocity.x *= scale;
+                physicsVelocity.y *= scale;
+            }
+            
+            // Update position
+            physicsPosition.x += physicsVelocity.x;
+            physicsPosition.y += physicsVelocity.y;
+            
+            // Apply position to graphics
+            shapeGraphics.position.set(physicsPosition.x, physicsPosition.y);
+        }
         
         // Check which zone cursor is in and determine target shape
         const hoveredZone = getZoneAtPosition(inputManager.mouseX, inputManager.mouseY);
@@ -319,7 +368,8 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     };
     
     console.log('🎬 Morph scene created with', SVG_SHAPES.length, 'shapes');
-    console.log('🖱️  Shape follows your cursor');
+    console.log('🖱️  Shape follows your cursor with spring physics');
+    console.log('⚡ Physics: spring=' + SPRING_FORCE + ', damping=' + DAMPING + ', maxVel=' + MAX_VELOCITY);
     console.log('📦 Created', TRIGGER_ZONES.length, 'trigger zones');
     console.log('💡 Hover over zones to morph shapes, outside zones = circle');
     
