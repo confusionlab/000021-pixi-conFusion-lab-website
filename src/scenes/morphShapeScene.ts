@@ -8,11 +8,12 @@
  * 1. Replace the SVG_SHAPES array with your own SVG path data
  * 2. Load the scene: http://localhost:9000/?scene=morphShapeScene
  * 3. Move your mouse to see the shape follow with momentum
- * 4. Hover over div overlays to trigger shape morphs
- * 5. Outside divs, shape returns to circle
+ * 4. Hover over div overlays to trigger shape morphs and snap to zone center
+ * 5. Outside divs, shape returns to circle and follows cursor
  * 
  * Features:
  * - Shape follows cursor with spring physics and momentum
+ * - Snaps to zone center when hovering over trigger zones
  * - Smooth morphing between arbitrary SVG shapes
  * - Zone-based morphing triggers using div overlays
  * - Default to circle when outside zones
@@ -162,8 +163,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const shapeGraphics = createTaggedGraphics('main');
     container.addChild(shapeGraphics);
     
-    // Scale to fit nicely
-    const scale = Math.min(app.renderer.width, app.renderer.height) / 600;
+    // Scale to fit nicely (60% of base size)
+    const baseScale = Math.min(app.renderer.width, app.renderer.height) / 600;
+    const scale = baseScale * 0.6;
     shapeGraphics.scale.set(scale);
     
     // Offset to center the default shapes (which are designed around 250,150 center)
@@ -257,6 +259,24 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         return null;
     }
     
+    // Helper function to get the center of a zone in renderer coordinates
+    function getZoneCenterInRenderer(zone: TriggerZone): { x: number, y: number } {
+        const screenWidth = window.innerWidth;
+        const screenHeight = window.innerHeight;
+        
+        // Calculate zone position in CSS coordinates
+        const zoneLeft = (zone.x / 100) * screenWidth;
+        const zoneTop = (zone.y / 100) * screenHeight;
+        const zoneCenterX = zoneLeft + zone.width / 2;
+        const zoneCenterY = zoneTop + zone.height / 2;
+        
+        // Convert CSS coordinates to renderer coordinates
+        const rendererX = (zoneCenterX / screenWidth) * app.renderer.width;
+        const rendererY = (zoneCenterY / screenHeight) * app.renderer.height;
+        
+        return { x: rendererX, y: rendererY };
+    }
+    
     // ===== ANIMATION AND INTERACTION =====
     let lastTime = performance.now();
     
@@ -265,15 +285,23 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         const deltaTime = (currentTime - lastTime) / 1000; // in seconds
         lastTime = currentTime;
         
-        // Update shape position with spring physics
-        const mouse = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
+        // Check which zone cursor is in
+        const hoveredZone = getZoneAtPosition(inputManager.mouseX, inputManager.mouseY);
         
-        // Calculate distance and direction to cursor
-        const dx = mouse.x - physicsPosition.x;
-        const dy = mouse.y - physicsPosition.y;
+        // Determine target position: zone center if hovering, otherwise cursor
+        let targetPosition: { x: number, y: number };
+        if (hoveredZone) {
+            targetPosition = getZoneCenterInRenderer(hoveredZone);
+        } else {
+            targetPosition = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
+        }
+        
+        // Calculate distance and direction to target
+        const dx = targetPosition.x - physicsPosition.x;
+        const dy = targetPosition.y - physicsPosition.y;
         const distance = Math.sqrt(dx * dx + dy * dy);
         
-        // Apply spring force towards cursor
+        // Apply spring force towards target
         if (distance > 0.1) { // Avoid division by zero
             const forceX = dx * SPRING_FORCE;
             const forceY = dy * SPRING_FORCE;
@@ -302,8 +330,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             shapeGraphics.position.set(physicsPosition.x, physicsPosition.y);
         }
         
-        // Check which zone cursor is in and determine target shape
-        const hoveredZone = getZoneAtPosition(inputManager.mouseX, inputManager.mouseY);
+        // Determine target shape based on zone
         const desiredShapeIndex = hoveredZone ? hoveredZone.shapeIndex : DEFAULT_SHAPE_INDEX;
         
         // Trigger morph if we need to change shape
@@ -371,7 +398,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     console.log('🖱️  Shape follows your cursor with spring physics');
     console.log('⚡ Physics: spring=' + SPRING_FORCE + ', damping=' + DAMPING + ', maxVel=' + MAX_VELOCITY);
     console.log('📦 Created', TRIGGER_ZONES.length, 'trigger zones');
-    console.log('💡 Hover over zones to morph shapes, outside zones = circle');
+    console.log('💡 Hover over zones to morph shapes & snap to center, outside = circle');
     
     return container;
 }
@@ -406,7 +433,7 @@ const SCENE_CONFIG: SceneConfig = {
     powerPreference: DEFAULT_SCENE_CONFIG.powerPreference,
     
     // Blob pass params (affects blur effect)
-    blobBlurRadius: 65,
+    blobBlurRadius: 45,
     blobMatteThreshold: DEFAULT_SCENE_CONFIG.blobMatteThreshold,
     blobBlurQuality: 14,
     blobMatteFeather: DEFAULT_SCENE_CONFIG.blobMatteFeather,
