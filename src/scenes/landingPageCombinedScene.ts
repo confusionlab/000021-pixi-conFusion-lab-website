@@ -3311,6 +3311,99 @@ igniting collisions that spark uncanny opportunity.
     // Store cleanup function on container for external access
     container.cleanup = cleanup;
     
+    // ===== INDEPENDENT STAGE TOGGLERS (2/3) =====
+    let stage2Active = false;
+    const ensureStage2Active = () => {
+        if (stage2Active) return;
+        stage2Active = true;
+        console.log('🎬 ensureStage2Active');
+        // Show and play video (idempotent)
+        try { video.show(); } catch {}
+        try { video.play(); } catch {}
+        // Make cursor system active and visible
+        cursorSystemActive = true;
+        cursorCircle.visible = true; shadingCircle.visible = true; physicsCircle.visible = true; connectionLine.visible = true;
+        gsap.to([cursorCircle, shadingCircle, physicsCircle, connectionLine], { alpha: 1, duration: 0.4, ease: 'power2.out' });
+        // Optionally reveal paragraphs if they were hidden
+        paragraphElements.forEach((paragraph) => { paragraph.element.style.display = 'block'; });
+    };
+    const ensureStage2Inactive = () => {
+        if (!stage2Active && !cursorSystemActive) return;
+        stage2Active = false;
+        console.log('🎬 ensureStage2Inactive');
+        // Stop cursor system updates (prevents physics calculations)
+        cursorSystemActive = false;
+        // Stop paragraph animations (prevent interval overhead)
+        paragraphAnimationIntervals.forEach(intervalId => clearInterval(intervalId));
+        paragraphAnimationIntervals.length = 0;
+        // Fade out and hide video (stops rendering cost)
+        gsap.to(video.sprite, {
+            alpha: 0,
+            duration: 0.6,
+            ease: 'power2.inOut',
+            onComplete: () => { try { video.pause(); video.hide(); } catch {} }
+        });
+        // Fade out and hide paragraphs
+        paragraphElements.forEach((paragraph) => {
+            gsap.to(paragraph.element, {
+                opacity: 0,
+                duration: 0.6,
+                ease: 'power2.inOut',
+                onComplete: () => { paragraph.element.style.display = 'none'; }
+            });
+        });
+        // Fade out and hide cursor system elements
+        gsap.to(cursorCircle, { alpha: 0, duration: 0.6, ease: 'power2.inOut', onComplete: () => { cursorCircle.visible = false; } });
+        gsap.to(shadingCircle, { alpha: 0, duration: 0.6, ease: 'power2.inOut', onComplete: () => { shadingCircle.visible = false; } });
+        gsap.to(physicsCircle, { alpha: 0, duration: 0.6, ease: 'power2.inOut', onComplete: () => { physicsCircle.visible = false; } });
+        gsap.to(connectionLine, { alpha: 0, duration: 0.6, ease: 'power2.inOut', onComplete: () => { connectionLine.visible = false; } });
+    };
+
+    let gridExitInProgress = false;
+    const ensureStage3Active = () => {
+        if (gridActive) return;
+        console.log('🔵 ensureStage3Active');
+        gridActive = true;
+        gridCirclesAnimated = false; // allow re-entrance animation
+        animateParamsToStage(3);
+        // Show grid overlays
+        gsap.to(gridGapTextElement, { opacity: 1, duration: 0.6, ease: 'power2.inOut' });
+        rectangleElements.forEach((rectElement) => { gsap.to(rectElement, { opacity: 1, duration: 0.6, ease: 'power2.inOut' }); });
+        // Animate movable circle in
+        gsap.to(gridMovableCircle.scale, { x: 1, y: 1, duration: 0.6, ease: 'power2.out' });
+        // Animate circles in
+        if (!gridCirclesAnimated) {
+            gridCirclesAnimated = true;
+            gridCircles.forEach((circle) => {
+                gsap.to(circle.scale, { x: 1, y: 1, duration: 1.0, delay: 0.2 + Math.random() * 0.5, ease: 'power2.out' });
+            });
+        }
+    };
+    const ensureStage3Inactive = () => {
+        if (!gridActive && !gridCirclesAnimated && gridExitInProgress === false) return;
+        if (gridExitInProgress) return;
+        gridExitInProgress = true;
+        console.log('🔵 ensureStage3Inactive');
+        // Deactivate grid system and animate out regardless of target stage
+        gridActive = false;
+        // Hide grid gap text and rectangles
+        gsap.to(gridGapTextElement, { opacity: 0, duration: 0.6, ease: 'power2.inOut' });
+        rectangleElements.forEach((rectElement) => { gsap.to(rectElement, { opacity: 0, duration: 0.6, ease: 'power2.inOut' }); });
+        // Clear all links and remove link graphics
+        gridCircles.forEach(circle => { circle.linked.clear(); });
+        gridMovableCircle.linked.clear();
+        const graphicsToRemove = stage3GridContainer.children.filter(child => !gridCircles.includes(child as any) && child !== gridMovableCircle);
+        graphicsToRemove.forEach(graphic => { stage3GridContainer.removeChild(graphic); (graphic as any).destroy?.(); });
+        // Animate movable and grid circles out
+        gsap.to(gridMovableCircle.scale, { x: 0, y: 0, duration: 0.6, ease: 'power2.inOut' });
+        gridCircles.forEach((circle) => {
+            gsap.killTweensOf(circle.scale);
+            gsap.to(circle.scale, { x: 0, y: 0, duration: 0.6, delay: Math.random() * 0.3, ease: 'power2.inOut' });
+        });
+        // After exit finishes, reset flags to stop updates
+        gsap.delayedCall(0.7, () => { gridCirclesAnimated = false; gridExitInProgress = false; });
+    };
+
     // ===== ANIMATION STAGE HANDLER =====
     // Responds to animationStage changes triggered externally (e.g., clicking circleManifesto)
     container.updateAnimationStage = (stage: number) => {
@@ -3331,6 +3424,11 @@ igniting collisions that spark uncanny opportunity.
             // Initialize scroll system on first entry to Stage 2
             initializeScrollSystem();
             
+            // Independent toggles
+            ensureStage2Active();
+            ensureStage3Inactive();
+            // Stage 4 handled by its own monitor below
+
             // Check if coming from Stage 3 (grid is active or was active)
             const comingFromStage3 = gridActive || prevAnimationStage === 3;
             
@@ -3522,132 +3620,9 @@ igniting collisions that spark uncanny opportunity.
         // Systems: Video fade out, cursor fade out, paragraphs fade out, grid circles animate in
         
         if (stage === 3) {
-            console.log('🎬 Transitioning to Stage 3: Fade Out + Grid In');
-            
-            // Stop cursor system updates (prevents physics calculations)
-            cursorSystemActive = false;
-            
-            // Stop paragraph animations (prevent interval overhead)
-            paragraphAnimationIntervals.forEach(intervalId => clearInterval(intervalId));
-            paragraphAnimationIntervals.length = 0;
-            console.log('📄 Stopped all paragraph animation intervals');
-            
-            // Activate grid system
-            gridActive = true;
-            console.log('🔵 Grid system activated');
-            
-            // Animate all dynamic params to Stage 3 targets
-            animateParamsToStage(3);
-            console.log('🎬 Animating dynamic params to Stage 3');
-            
-            // Fade out and hide video (stops rendering cost)
-            gsap.to(video.sprite, {
-                alpha: 0,
-                duration: 1.4,
-                ease: "power2.inOut",
-                onComplete: () => {
-                    console.log('🎬 Video fade out complete');
-                    video.pause();
-                    video.hide(); // Remove from rendering
-                }
-            });
-            
-            // Fade out and hide paragraphs (stops rendering cost)
-            paragraphElements.forEach((paragraph) => {
-                gsap.to(paragraph.element, {
-                    opacity: 0,
-                    duration: 1.4,
-                    ease: "power2.inOut",
-                    onComplete: () => {
-                        paragraph.element.style.display = 'none'; // Remove from DOM rendering
-                    }
-                });
-            });
-            
-            // Fade out and hide cursor system elements (stops rendering cost)
-            gsap.to(cursorCircle, {
-                alpha: 0,
-                duration: 1.4,
-                ease: "power2.inOut",
-                onComplete: () => {
-                    cursorCircle.visible = false;
-                }
-            });
-            
-            gsap.to(shadingCircle, {
-                alpha: 0,
-                duration: 1.4,
-                ease: "power2.inOut",
-                onComplete: () => {
-                    shadingCircle.visible = false;
-                }
-            });
-            
-            gsap.to(physicsCircle, {
-                alpha: 0,
-                duration: 1.4,
-                ease: "power2.inOut",
-                onComplete: () => {
-                    physicsCircle.visible = false;
-                }
-            });
-            
-            gsap.to(connectionLine, {
-                alpha: 0,
-                duration: 1.4,
-                ease: "power2.inOut",
-                onComplete: () => {
-                    connectionLine.visible = false;
-                    console.log('🎬 All Stage 3 elements hidden - performance optimized');
-                }
-            });
-            
-            // ===== ANIMATE GRID CIRCLES IN =====
-            // Show grid gap dimensions text
-            gsap.to(gridGapTextElement, {
-                opacity: 1,
-                duration: 0.8,
-                delay: 0.4,
-                ease: "power2.inOut"
-            });
-            
-            // Show grid rectangle overlays
-            rectangleElements.forEach((rectElement) => {
-                gsap.to(rectElement, {
-                    opacity: 1,
-                    duration: 0.8,
-                    delay: 0.4,
-                    ease: "power2.inOut"
-                });
-            });
-            
-            // Animate movable circle in first
-            gsap.to(gridMovableCircle.scale, {
-                x: 1,
-                y: 1,
-                duration: 0.6,
-                delay: 0.2,
-                ease: "power2.out",
-                onStart: () => {
-                    console.log('🔵 Animating movable grid circle in');
-                }
-            });
-            
-            // Animate individual grid circles in with stagger
-            if (!gridCirclesAnimated) {
-                gridCirclesAnimated = true;
-                console.log('🔵 Animating grid circles in with random stagger');
-                
-                gridCircles.forEach((circle, index) => {
-                    gsap.to(circle.scale, {
-                        x: 1,
-                        y: 1,
-                        duration: 1,
-                        delay: 0.4 + (Math.random() * 0.5), // Start after movable circle, random 0-500ms stagger
-                        ease: "power2.out"
-                    });
-                });
-            }
+            // Independent toggles
+            ensureStage2Inactive();
+            ensureStage3Active();
         }
         
         // ===================================================================
@@ -3659,75 +3634,9 @@ igniting collisions that spark uncanny opportunity.
         // Note: Stage 4 entrance is handled by update loop monitoring (see Stage 4 update logic)
         
         if (stage === 4) {
-            console.log('🟣 Stage 4: Animating grid out');
-            
-            // Deactivate grid system
-            gridActive = false;
-            console.log('🔵 Grid system deactivated');
-            
-            // Reset animation flag so grid can re-animate when returning to Stage 3
-            gridCirclesAnimated = false;
-            
-            // Hide grid gap dimensions text
-            gsap.to(gridGapTextElement, {
-                opacity: 0,
-                duration: 0.6,
-                ease: "power2.inOut"
-            });
-            
-            // Hide grid rectangle overlays
-            rectangleElements.forEach((rectElement) => {
-                gsap.to(rectElement, {
-                    opacity: 0,
-                    duration: 0.6,
-                    ease: "power2.inOut"
-                });
-            });
-            
-            // Clear all links and remove link graphics
-            gridCircles.forEach(circle => {
-                circle.linked.clear();
-            });
-            gridMovableCircle.linked.clear();
-            
-            // Remove all link graphics from the container (decay circles)
-            // Filter out circles themselves and remove only link graphics
-            const graphicsToRemove = stage3GridContainer.children.filter(child => 
-                !gridCircles.includes(child as any) && child !== gridMovableCircle
-            );
-            graphicsToRemove.forEach(graphic => {
-                stage3GridContainer.removeChild(graphic);
-                graphic.destroy();
-            });
-            
-            console.log('🔵 Cleared all grid circle links and graphics');
-            
-            // Animate grid circles out
-            console.log('🔵 Animating grid circles out');
-            
-            // Animate movable circle out first
-            gsap.to(gridMovableCircle.scale, {
-                x: 0,
-                y: 0,
-                duration: 0.6,
-                ease: "power2.inOut",
-                onStart: () => {
-                    console.log('🔵 Animating grid movable circle out');
-                }
-            });
-            
-            // Animate individual grid circles out with random stagger
-            gridCircles.forEach((circle, index) => {
-                gsap.to(circle.scale, {
-                    x: 0,
-                    y: 0,
-                    duration: 0.6,
-                    delay: Math.random() * 0.3, // Random 0-300ms stagger
-                    ease: "power2.inOut"
-                });
-            });
-            
-            // Note: Stage 4 ring entrance happens automatically via update loop monitoring
+            // Independent toggles
+            ensureStage2Inactive();
+            ensureStage3Inactive();
         }
     };
     
