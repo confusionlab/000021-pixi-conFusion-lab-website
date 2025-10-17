@@ -441,7 +441,6 @@ We don’t just welcome the unknown. We engineer it. Everyday we, pour ourselves
     gridGapTextElement.style.pointerEvents = 'none';
     gridGapTextElement.style.opacity = '0';
     gridGapTextElement.style.padding = '12px 16px';
-    gridGapTextElement.style.backgroundColor = 'rgba(255, 255, 255, 0.9)';
     gridGapTextElement.style.borderRadius = '4px';
     gridGapTextElement.style.backdropFilter = 'blur(4px)';
     
