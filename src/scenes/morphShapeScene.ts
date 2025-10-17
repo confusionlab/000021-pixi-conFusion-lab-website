@@ -76,11 +76,11 @@ interface TriggerZone {
 }
 
 const TRIGGER_ZONES: TriggerZone[] = [
-    { id: 'zone-square', shapeIndex: 1, x: 10, y: 10, width: 300, height: 300 },
-    { id: 'zone-triangle', shapeIndex: 2, x: 80, y: 10, width: 300, height: 300 },
-    { id: 'zone-star', shapeIndex: 3, x: 10, y: 80, width: 300, height: 300 },
+    { id: 'zone-square', shapeIndex: 1, x: 20, y: 20, width: 300, height: 300 },
+    { id: 'zone-triangle', shapeIndex: 2, x: 80, y: 20, width: 300, height: 300 },
+    { id: 'zone-star', shapeIndex: 3, x: 20, y: 80, width: 300, height: 300 },
     { id: 'zone-pentagon', shapeIndex: 4, x: 80, y: 80, width: 300, height: 300 },
-    { id: 'zone-hexagon', shapeIndex: 5, x: 45, y: 45, width: 300, height: 300 },
+    { id: 'zone-hexagon', shapeIndex: 5, x: 50, y: 50, width: 300, height: 300 },
 ];
 
 // Map zone IDs to their corresponding shape image filenames (in shapes/ folder)
@@ -202,6 +202,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         div.style.top = `${zone.y}%`;
         div.style.width = `${zone.width}px`;
         div.style.height = `${zone.height}px`;
+        div.style.transform = 'translate(-50%, -50%)'; // Center the div on the position
         div.style.pointerEvents = 'none'; // Don't block mouse events
         div.style.boxSizing = 'border-box';
         div.style.zIndex = '10';
@@ -279,15 +280,21 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // Helper function to check if mouse is in a zone
     // Note: mouseX and mouseY should be in CSS coordinates (window-based)
+    // Zones are centered at their x%, y% position
     function getZoneAtPosition(mouseX: number, mouseY: number): TriggerZone | null {
         const screenWidth = window.innerWidth;
         const screenHeight = window.innerHeight;
         
         for (const zone of TRIGGER_ZONES) {
-            const zoneLeft = (zone.x / 100) * screenWidth;
-            const zoneTop = (zone.y / 100) * screenHeight;
-            const zoneRight = zoneLeft + zone.width;
-            const zoneBottom = zoneTop + zone.height;
+            // Calculate center position
+            const zoneCenterX = (zone.x / 100) * screenWidth;
+            const zoneCenterY = (zone.y / 100) * screenHeight;
+            
+            // Calculate bounds from center
+            const zoneLeft = zoneCenterX - zone.width / 2;
+            const zoneRight = zoneCenterX + zone.width / 2;
+            const zoneTop = zoneCenterY - zone.height / 2;
+            const zoneBottom = zoneCenterY + zone.height / 2;
             
             if (mouseX >= zoneLeft && mouseX <= zoneRight && 
                 mouseY >= zoneTop && mouseY <= zoneBottom) {
@@ -299,15 +306,14 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     }
     
     // Helper function to get the center of a zone in renderer coordinates
+    // Zones are centered at their x%, y% position
     function getZoneCenterInRenderer(zone: TriggerZone): { x: number, y: number } {
         const screenWidth = window.innerWidth;
         const screenHeight = window.innerHeight;
         
-        // Calculate zone position in CSS coordinates
-        const zoneLeft = (zone.x / 100) * screenWidth;
-        const zoneTop = (zone.y / 100) * screenHeight;
-        const zoneCenterX = zoneLeft + zone.width / 2;
-        const zoneCenterY = zoneTop + zone.height / 2;
+        // Calculate zone center in CSS coordinates (zones are already centered)
+        const zoneCenterX = (zone.x / 100) * screenWidth;
+        const zoneCenterY = (zone.y / 100) * screenHeight;
         
         // Convert CSS coordinates to renderer coordinates
         const rendererX = (zoneCenterX / screenWidth) * app.renderer.width;
