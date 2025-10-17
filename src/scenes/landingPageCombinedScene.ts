@@ -3586,9 +3586,12 @@ igniting collisions that spark uncanny opportunity.
             const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
             path.setAttribute('d', STAGE5_SVG_SHAPES[t.shapeIndex]);
             path.setAttribute('fill', 'rgba(0,0,0,0.01)');
-            path.setAttribute('stroke', '#000');
+            path.setAttribute('stroke', '#000000');
             path.setAttribute('stroke-width', '2');
             path.setAttribute('stroke-dasharray', '0.5 10');
+            path.setAttribute('opacity', '1');
+            path.setAttribute('stroke-linecap', 'round');
+            path.setAttribute('stroke-linejoin', 'round');
             path.style.pointerEvents = 'auto';
             path.addEventListener('mouseenter', () => stage5ZoneHoverStates.set(t.id, true));
             path.addEventListener('mouseleave', () => stage5ZoneHoverStates.set(t.id, false));
