@@ -471,6 +471,56 @@ We don’t just welcome the unknown. We engineer it. Everyday we, pour ourselves
     updateGridGapTextPosition();
     
     console.log(`🔵 Grid info text created at blank center: (${blankCenterX.toFixed(0)}, ${blankCenterY.toFixed(0)})`);
+    
+    // ===== CREATE GRID RECTANGLE OVERLAYS =====
+    // Define rectangles as [startCol, startRow, endCol, endRow] (grid indices)
+    const gridRectangles: [number, number, number, number][] = [
+        [1, 1, 4, 2],
+        [2, 2, 2, 5]
+    ];
+    
+    // Create bordered div elements for each rectangle
+    const rectangleElements: HTMLDivElement[] = [];
+    
+    gridRectangles.forEach((rect, index) => {
+        const [startCol, startRow, endCol, endRow] = rect;
+        
+        // Calculate pixel positions from grid indices (offset by 0.5 to center between vertices)
+        const rectX = (startCol - 0.5) * cellWidth;
+        const rectY = (startRow - 0.5) * cellHeight;
+        const rectWidth = (endCol - startCol + 1) * cellWidth;
+        const rectHeight = (endRow - startRow + 1) * cellHeight;
+        
+        // Create div element
+        const rectElement = document.createElement('div');
+        rectElement.style.position = 'absolute';
+        rectElement.style.border = '3px solid #000000';
+        rectElement.style.pointerEvents = 'none';
+        rectElement.style.boxSizing = 'border-box';
+        rectElement.style.opacity = '0'; // Hidden initially, will be shown at stage 3
+        
+        // Position and size the rectangle
+        const updateRectPosition = () => {
+            queueOverlayUpdate(htmlOverlay, () => {
+                // Convert Pixi coordinates to viewport coordinates
+                const viewportX = (rectX / app.renderer.width) * window.innerWidth;
+                const viewportY = (rectY / app.renderer.height) * window.innerHeight;
+                const viewportWidth = (rectWidth / app.renderer.width) * window.innerWidth;
+                const viewportHeight = (rectHeight / app.renderer.height) * window.innerHeight;
+                
+                rectElement.style.left = `${viewportX}px`;
+                rectElement.style.top = `${viewportY}px`;
+                rectElement.style.width = `${viewportWidth}px`;
+                rectElement.style.height = `${viewportHeight}px`;
+            });
+        };
+        
+        htmlOverlay.overlayElement.appendChild(rectElement);
+        updateRectPosition();
+        rectangleElements.push(rectElement);
+        
+        console.log(`🔵 Created rectangle ${index}: grid[${startCol},${startRow}] to [${endCol},${endRow}], pixels(${rectX.toFixed(0)},${rectY.toFixed(0)}) size ${rectWidth.toFixed(0)}×${rectHeight.toFixed(0)}`);
+    });
 
     // Function to calculate proximity-based radius for a grid circle
     const calculateGridProximityRadius = (circle: LinkCircle, mouseX: number, mouseY: number): number => {
@@ -3084,6 +3134,15 @@ We don’t just welcome the unknown. We engineer it. Everyday we, pour ourselves
                     ease: "power2.inOut"
                 });
                 
+                // Hide grid rectangle overlays
+                rectangleElements.forEach((rectElement) => {
+                    gsap.to(rectElement, {
+                        opacity: 0,
+                        duration: 0.6,
+                        ease: "power2.inOut"
+                    });
+                });
+                
                 // Clear all links and remove link graphics
                 gridCircles.forEach(circle => {
                     circle.linked.clear();
@@ -3330,6 +3389,16 @@ We don’t just welcome the unknown. We engineer it. Everyday we, pour ourselves
                 ease: "power2.inOut"
             });
             
+            // Show grid rectangle overlays
+            rectangleElements.forEach((rectElement) => {
+                gsap.to(rectElement, {
+                    opacity: 1,
+                    duration: 0.8,
+                    delay: 0.4,
+                    ease: "power2.inOut"
+                });
+            });
+            
             // Animate movable circle in first
             gsap.to(gridMovableCircle.scale, {
                 x: 1,
@@ -3382,6 +3451,15 @@ We don’t just welcome the unknown. We engineer it. Everyday we, pour ourselves
                 opacity: 0,
                 duration: 0.6,
                 ease: "power2.inOut"
+            });
+            
+            // Hide grid rectangle overlays
+            rectangleElements.forEach((rectElement) => {
+                gsap.to(rectElement, {
+                    opacity: 0,
+                    duration: 0.6,
+                    ease: "power2.inOut"
+                });
             });
             
             // Clear all links and remove link graphics
