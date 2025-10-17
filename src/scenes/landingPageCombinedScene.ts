@@ -83,14 +83,14 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // These sections are added directly to body for embedded scene compatibility
     const scrollSections: HTMLDivElement[] = [];
     const sectionData = [
-        { stage: 1, minHeight: '100vh', id: 'stage-1-intro' },
-        { stage: 2, minHeight: '100vh', id: 'stage-2-video' },
-        { stage: 3, minHeight: '100vh', id: 'stage-3-grid' },
-        { stage: 4, minHeight: '100vh', id: 'stage-4-ring' },
-        { stage: 5, minHeight: '100vh', id: 'stage-5-outro' }
+        { stage: 1, minHeight: '100vh', id: 'stage-1-intro', color: 'rgba(255, 0, 0, 0.1)' },      // Red
+        { stage: 2, minHeight: '100vh', id: 'stage-2-video', color: 'rgba(0, 255, 0, 0.1)' },     // Green
+        { stage: 3, minHeight: '100vh', id: 'stage-3-grid', color: 'rgba(0, 0, 255, 0.1)' },      // Blue
+        { stage: 4, minHeight: '100vh', id: 'stage-4-ring', color: 'rgba(255, 255, 0, 0.1)' },    // Yellow
+        { stage: 5, minHeight: '100vh', id: 'stage-5-outro', color: 'rgba(255, 0, 255, 0.1)' }    // Magenta
     ];
     
-    sectionData.forEach(({ stage, minHeight, id }) => {
+    sectionData.forEach(({ stage, minHeight, id, color }) => {
         const section = document.createElement('div');
         section.id = id;
         section.dataset.stage = stage.toString();
@@ -98,10 +98,11 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         section.style.width = '100%';
         section.style.position = 'relative';
         section.style.pointerEvents = 'none'; // Allow interaction to pass through to canvas
-        section.style.zIndex = '1'; // Below fixed canvas container
+        section.style.zIndex = '10000'; // Above canvas for visual debugging
+        section.style.backgroundColor = color; // Visual debugging: distinct color per section
         document.body.appendChild(section);
         scrollSections.push(section);
-        console.log(`📜 Created scroll section for stage ${stage}: ${minHeight}`);
+        console.log(`📜 Created scroll section for stage ${stage}: ${minHeight} (${color})`);
     });
     
     // ===== SETUP SCROLL OBSERVER =====
