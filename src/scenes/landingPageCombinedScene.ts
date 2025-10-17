@@ -317,7 +317,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // ===== CREATE LINK CIRCLE GRID (for stage 3) =====
     // Grid configuration - invisible grid covering full viewport
-    const GRID_COLUMNS = 12;                    // Number of columns (determines cell width)
+    const GRID_COLUMNS = 14;                    // Number of columns (determines cell width)
     const GRID_CIRCLE_SCALE = 0.20;            // Circle as percentage of grid cell size
     
     // Calculate grid dimensions (full viewport coverage, square cells)
@@ -475,8 +475,10 @@ We don’t just welcome the unknown. We engineer it. Everyday we, pour ourselves
     // ===== CREATE GRID RECTANGLE OVERLAYS =====
     // Define rectangles as [startCol, startRow, endCol, endRow] (grid indices)
     const gridRectangles: [number, number, number, number][] = [
-        [1, 1, 4, 2],
-        [2, 2, 2, 5]
+        [2, 2, 5, 3],
+        [3, 3, 3, 5],
+        [6, 6, 7, 7],
+        [9, 1, 10, 2],
     ];
     
     // Create bordered div elements for each rectangle
