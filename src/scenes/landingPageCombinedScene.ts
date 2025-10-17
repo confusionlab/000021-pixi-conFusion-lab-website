@@ -86,11 +86,17 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         
         console.log('📜 Initializing scroll system for stages 2-5');
         
-        // Setup body for scrolling
+        // Setup body for scrolling with snap behavior
         document.body.style.margin = '0';
         document.body.style.padding = '0';
         document.body.style.overflow = 'auto';
         document.body.style.position = 'relative';
+        // Enable vertical scroll snapping on both html and body for cross-browser compatibility
+        document.body.style.scrollSnapType = 'y mandatory';
+        (document.documentElement as any).style.scrollSnapType = 'y mandatory';
+        // Smooth scroll transitions
+        document.body.style.scrollBehavior = 'smooth';
+        document.documentElement.style.scrollBehavior = 'smooth';
         
         // Create scroll sections for stages 2-5
         const sectionData = [
@@ -110,6 +116,10 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             section.style.pointerEvents = 'none'; // Allow interaction to pass through to canvas
             section.style.zIndex = '10000'; // Above canvas for visual debugging
             section.style.backgroundColor = color; // Visual debugging: distinct color per section
+            // Strict scroll snapping settings
+            section.style.height = minHeight; // Ensure exact viewport height for snap calculations
+            section.style.scrollSnapAlign = 'start'; // Snap to start of viewport
+            (section.style as any).scrollSnapStop = 'always'; // Ensure it stops on each section
             document.body.appendChild(section);
             scrollSections.push(section);
             console.log(`📜 Created scroll section for stage ${stage}: ${minHeight} (${color})`);
