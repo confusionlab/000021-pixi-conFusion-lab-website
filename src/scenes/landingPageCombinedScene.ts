@@ -3496,7 +3496,7 @@ igniting collisions that spark uncanny opportunity.
     let stage5AnimatingOut = false;
     const STAGE5_ZONE_SIZE = 300;
     const STAGE5_FIGMA_EXPORT_SIZE = 200;
-    const STAGE5_DASH_TARGET = 0.5; // Target dash length
+    const STAGE5_DASH_TARGET = 4; // Target dash length
     const STAGE5_GAP_TARGET = 10; // Target gap length
     const STAGE5_DASH_TOTAL = STAGE5_DASH_TARGET + STAGE5_GAP_TARGET; // Keep constant
     const STAGE5_SVG_SHAPES: string[] = [
@@ -3599,12 +3599,10 @@ igniting collisions that spark uncanny opportunity.
             path.setAttribute('d', STAGE5_SVG_SHAPES[t.shapeIndex]);
             path.setAttribute('fill', 'rgba(0,0,0,0.01)');
             path.setAttribute('stroke', '#000000');
-            path.setAttribute('stroke-width', '2');
+            path.setAttribute('stroke-width', '0.7');
             // Start with dash=0, gap compensated to keep total constant
             path.setAttribute('stroke-dasharray', `0 ${STAGE5_DASH_TOTAL}`);
             path.setAttribute('opacity', '1');
-            path.setAttribute('stroke-linecap', 'round');
-            path.setAttribute('stroke-linejoin', 'round');
             path.style.pointerEvents = 'auto';
             path.addEventListener('mouseenter', () => stage5ZoneHoverStates.set(t.id, true));
             path.addEventListener('mouseleave', () => stage5ZoneHoverStates.set(t.id, false));
