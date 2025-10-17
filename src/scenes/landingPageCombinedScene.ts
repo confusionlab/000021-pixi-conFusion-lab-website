@@ -17,52 +17,53 @@ import { gsap } from 'gsap';
 declare const __DEV__: boolean;
 
 /**
- * ===== LANDING PAGE SCENE - SCROLL-DRIVEN ANIMATION OVERVIEW =====
+ * ===== LANDING PAGE SCENE - HYBRID CLICK + SCROLL ANIMATION OVERVIEW =====
  * 
- * This scene uses SCROLL-BASED STAGE TRANSITIONS:
- * - Canvas and overlay are FIXED at 100vh/100vw (stays on screen while scrolling)
- * - Scroll sections are dynamically created and added to document.body
- * - Each section is 100vh+ tall and triggers its corresponding stage via IntersectionObserver
- * - Works as an embedded scene (no existing HTML required)
- * 
- * SCROLL SECTIONS STRUCTURE:
- * Stage 1 (100vh): Circle Interaction Phase - Interactive circles with linking
- * Stage 2 (100vh): Video & Cursor System - Video plays with physics cursor
- * Stage 3 (100vh): Grid System - Grid of circles with proximity effects
- * Stage 4 (100vh): Ring Scene - Procedural ring with center circle + text block
- * Stage 5 (100vh): Outro - Additional content/outro
- * 
- * STAGE 1 (Circle Interaction Phase):
+ * STAGE 1 (Initial - Non-Scrolling):
+ * - Traditional click-based interaction (NO scroll sections yet)
  * - 5 circles grow from scale 0 to 1 with stagger animation
  * - All circles have physics, floating animation, hover growth, and linking
  * - CircleCursor follows mouse and can link to circles
  * - Dashed circle overlays and corner text appear on interaction
- * - Scroll down to advance to Stage 2
+ * - Click CircleManifesto to advance to Stage 2
+ * 
+ * STAGE 2+ (Scroll-Driven):
+ * - When manifesto is clicked: scroll system initializes
+ * - Canvas and overlay become FIXED at 100vh/100vw
+ * - 4 scroll sections created for stages 2-5 (100vh each)
+ * - Sections added to document.body with IntersectionObserver
+ * - Whichever section is MOST visible becomes the active stage
+ * 
+ * SCROLL SECTIONS (Created on Stage 2 entry):
+ * - Stage 2 (Green): Video & Cursor System - Video plays with physics cursor
+ * - Stage 3 (Blue): Grid System - Grid of circles with proximity effects
+ * - Stage 4 (Yellow): Ring Scene - Procedural ring with center circle + text block
+ * - Stage 5 (Magenta): Outro - Additional content/outro
  * 
  * STAGE 2 (Video & Cursor System):
- * - Triggered by scrolling to stage-2-video section
- * - Video shows and plays automatically
+ * - Triggered by: Clicking manifesto OR scrolling to stage-2-video section
+ * - Manifesto animates out, video shows and plays
  * - Custom physics cursor system activates
- * - Paragraph images animate with random positioning
+ * - Paragraph images animate with random positioning (11s delay from stage 1)
  * - Scroll down to advance to Stage 3
  * 
  * STAGE 3 (Grid System):
- * - Triggered by scrolling to stage-3-grid section
+ * - Triggered by: Scrolling to stage-3-grid section
  * - Grid of circles with mouse proximity scaling
  * - Movable circle follows cursor and links to grid
  * - Grid info text displays in blank area
  * - Scroll down to advance to Stage 4
  * 
  * STAGE 4 (Ring Scene):
- * - Triggered by scrolling to stage-4-ring section
+ * - Triggered by: Scrolling to stage-4-ring section
  * - Procedural circles arranged in ring with center circle
- * - Left text block with "Interdisciplinary Fusion" content
+ * - Left text block with "Interdisciplinary Fusion" content (64px left padding)
  * - Hover growth, shading pulses, floating animation
  * - Text overlays fade in with circle movement
  * - Scroll down to advance to Stage 5
  * 
  * STAGE 5 (Outro):
- * - Triggered by scrolling to stage-5-outro section
+ * - Triggered by: Scrolling to stage-5-outro section
  * - Additional content or closing sequence
  * 
  * ================================================
@@ -71,73 +72,78 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     console.log('🎬 Creating landing page scene with renderer size:', app.renderer.width, 'x', app.renderer.height);
     const container = createTaggedContainer('landing-page-scene');
     
-    // ===== SETUP DOCUMENT BODY FOR SCROLLING =====
-    // Ensure body can scroll and has proper height
-    document.body.style.margin = '0';
-    document.body.style.padding = '0';
-    document.body.style.overflow = 'auto';
-    document.body.style.position = 'relative';
+    // ===== SCROLL SYSTEM (CREATED ON DEMAND) =====
+    // Scroll sections and observer are created when transitioning to Stage 2
+    let scrollSections: HTMLDivElement[] = [];
+    let scrollObserver: IntersectionObserver | null = null;
+    let scrollSystemInitialized = false;
     
-    // ===== CREATE SCROLL SECTIONS DYNAMICALLY =====
-    // Create sections for stages 1-5 that will drive animation through scroll
-    // These sections are added directly to body for embedded scene compatibility
-    const scrollSections: HTMLDivElement[] = [];
-    const sectionData = [
-        { stage: 1, minHeight: '100vh', id: 'stage-1-intro', color: 'rgba(255, 0, 0, 0.1)' },      // Red
-        { stage: 2, minHeight: '100vh', id: 'stage-2-video', color: 'rgba(0, 255, 0, 0.1)' },     // Green
-        { stage: 3, minHeight: '100vh', id: 'stage-3-grid', color: 'rgba(0, 0, 255, 0.1)' },      // Blue
-        { stage: 4, minHeight: '100vh', id: 'stage-4-ring', color: 'rgba(255, 255, 0, 0.1)' },    // Yellow
-        { stage: 5, minHeight: '100vh', id: 'stage-5-outro', color: 'rgba(255, 0, 255, 0.1)' }    // Magenta
-    ];
-    
-    sectionData.forEach(({ stage, minHeight, id, color }) => {
-        const section = document.createElement('div');
-        section.id = id;
-        section.dataset.stage = stage.toString();
-        section.style.minHeight = minHeight;
-        section.style.width = '100%';
-        section.style.position = 'relative';
-        section.style.pointerEvents = 'none'; // Allow interaction to pass through to canvas
-        section.style.zIndex = '10000'; // Above canvas for visual debugging
-        section.style.backgroundColor = color; // Visual debugging: distinct color per section
-        document.body.appendChild(section);
-        scrollSections.push(section);
-        console.log(`📜 Created scroll section for stage ${stage}: ${minHeight} (${color})`);
-    });
-    
-    // ===== SETUP SCROLL OBSERVER =====
-    // Detect which section is in view and update animation stage
-    let currentObservedStage = 1;
-    
-    const observerCallback = (entries: IntersectionObserverEntry[]) => {
-        // Find the section with highest intersection ratio
-        let maxRatio = 0;
-        let targetStage = currentObservedStage;
+    // Function to initialize scroll system (called when entering Stage 2)
+    const initializeScrollSystem = () => {
+        if (scrollSystemInitialized) return;
+        scrollSystemInitialized = true;
         
-        entries.forEach(entry => {
-            if (entry.intersectionRatio > maxRatio) {
-                maxRatio = entry.intersectionRatio;
-                const stage = parseInt(entry.target.getAttribute('data-stage') || '1');
-                targetStage = stage;
-            }
+        console.log('📜 Initializing scroll system for stages 2-5');
+        
+        // Setup body for scrolling
+        document.body.style.overflow = 'auto';
+        
+        // Create scroll sections for stages 2-5
+        const sectionData = [
+            { stage: 2, minHeight: '100vh', id: 'stage-2-video', color: 'rgba(0, 255, 0, 0.1)' },     // Green
+            { stage: 3, minHeight: '100vh', id: 'stage-3-grid', color: 'rgba(0, 0, 255, 0.1)' },      // Blue
+            { stage: 4, minHeight: '100vh', id: 'stage-4-ring', color: 'rgba(255, 255, 0, 0.1)' },    // Yellow
+            { stage: 5, minHeight: '100vh', id: 'stage-5-outro', color: 'rgba(255, 0, 255, 0.1)' }    // Magenta
+        ];
+        
+        sectionData.forEach(({ stage, minHeight, id, color }) => {
+            const section = document.createElement('div');
+            section.id = id;
+            section.dataset.stage = stage.toString();
+            section.style.minHeight = minHeight;
+            section.style.width = '100%';
+            section.style.position = 'relative';
+            section.style.pointerEvents = 'none'; // Allow interaction to pass through to canvas
+            section.style.zIndex = '10000'; // Above canvas for visual debugging
+            section.style.backgroundColor = color; // Visual debugging: distinct color per section
+            document.body.appendChild(section);
+            scrollSections.push(section);
+            console.log(`📜 Created scroll section for stage ${stage}: ${minHeight} (${color})`);
         });
         
-        // Only update if stage changed and we have significant intersection
-        if (targetStage !== currentObservedStage && maxRatio > 0.1) {
-            currentObservedStage = targetStage;
-            console.log(`📜 Scroll detected: transitioning to stage ${targetStage}`);
-            engine.setAnimationStage(targetStage);
-        }
+        // Setup scroll observer
+        let currentObservedStage = 2; // Start at stage 2 since that's the first scroll section
+        
+        const observerCallback = (entries: IntersectionObserverEntry[]) => {
+            // Find the section with highest intersection ratio (most visible)
+            let maxRatio = 0;
+            let targetStage = currentObservedStage;
+            
+            entries.forEach(entry => {
+                if (entry.intersectionRatio > maxRatio) {
+                    maxRatio = entry.intersectionRatio;
+                    const stage = parseInt(entry.target.getAttribute('data-stage') || '2');
+                    targetStage = stage;
+                }
+            });
+            
+            // Update to whichever section is most visible
+            if (targetStage !== currentObservedStage) {
+                currentObservedStage = targetStage;
+                console.log(`📜 Scroll detected: transitioning to stage ${targetStage} (${(maxRatio * 100).toFixed(1)}% visible)`);
+                engine.setAnimationStage(targetStage);
+            }
+        };
+        
+        scrollObserver = new IntersectionObserver(observerCallback, {
+            threshold: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0], // More granular detection
+            rootMargin: '0px' // No margin - use full viewport
+        });
+        
+        scrollSections.forEach(section => scrollObserver!.observe(section));
+        
+        console.log('📜 Scroll observer initialized for', scrollSections.length, 'sections (stages 2-5)');
     };
-    
-    const observer = new IntersectionObserver(observerCallback, {
-        threshold: [0, 0.1, 0.25, 0.5, 0.75, 1.0],
-        rootMargin: '-10% 0px -10% 0px' // Trigger slightly before fully in view
-    });
-    
-    scrollSections.forEach(section => observer.observe(section));
-    
-    console.log('📜 Scroll observer initialized for', scrollSections.length, 'sections');
     
     // ===== PREFETCH NAVIGATION LINKS =====
     // Prefetch pages that users might navigate to for faster load times
@@ -3262,9 +3268,11 @@ igniting collisions that spark uncanny opportunity.
         paragraphAnimationIntervals.length = 0;
         console.log('📄 Cleaned up all paragraph animation intervals');
         
-        // Disconnect scroll observer
-        observer.disconnect();
-        console.log('📜 Disconnected scroll observer');
+        // Disconnect scroll observer if it exists
+        if (scrollObserver) {
+            scrollObserver.disconnect();
+            console.log('📜 Disconnected scroll observer');
+        }
         
         // Remove scroll sections from DOM
         scrollSections.forEach(section => {
@@ -3294,6 +3302,9 @@ igniting collisions that spark uncanny opportunity.
         
         if (stage === 2) {
             console.log('🎬 Transitioning to Stage 2: Cursor System');
+            
+            // Initialize scroll system on first entry to Stage 2
+            initializeScrollSystem();
             
             // Check if coming from Stage 3 (grid is active or was active)
             const comingFromStage3 = gridActive || prevAnimationStage === 3;
