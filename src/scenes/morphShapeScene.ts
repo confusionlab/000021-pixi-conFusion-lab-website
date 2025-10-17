@@ -15,7 +15,7 @@
  * - Shape follows cursor with spring physics and momentum
  * - Snaps to zone center when hovering over trigger zones
  * - Smooth morphing between arbitrary SVG shapes
- * - Zone-based morphing triggers using div overlays with shape images
+ * - Zone-based morphing triggers using div overlays with dashed SVG outlines
  * - Dynamic blur map creates variable blur regions that follow cursor
  * - Animated blur: sharp when hovering (with delay), blurred when wandering (instant)
  * - Default to circle when outside zones
@@ -99,14 +99,7 @@ const TRIGGER_ZONES: TriggerZone[] = [
     { id: 'zone-hexagon', shapeIndex: 5, x: 50, y: 50, width: ZONE_SIZE, height: ZONE_SIZE },
 ];
 
-// Map zone IDs to their corresponding shape image filenames (in shapes/ folder)
-const ZONE_SHAPE_IMAGES: { [key: string]: string } = {
-    'zone-square': 'shapes/blob.png',      // Square
-    'zone-triangle': 'shapes/triangle.png',    // Triangle
-    'zone-star': 'shapes/star.png',        // Star
-    'zone-pentagon': 'shapes/circle.png',    // Pentagon
-    'zone-hexagon': 'shapes/triangle.png',     // Hexagon
-};
+// Note: Zone overlays now display SVG shapes as dashed outlines (see div overlay creation below)
 
 function drawSVGPath(graphics: PIXI.Graphics, pathData: string, color: number = 0x000000) {
     try {
@@ -237,6 +230,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // ===== CREATE DIV OVERLAYS =====
     // Create HTML overlay divs for each trigger zone
     const zoneDivs: Map<string, HTMLDivElement> = new Map();
+    const zonePaths: Map<string, SVGPathElement> = new Map();
     
     TRIGGER_ZONES.forEach(zone => {
         const div = document.createElement('div');
@@ -251,14 +245,34 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         div.style.boxSizing = 'border-box';
         div.style.zIndex = '10';
         
-        // Set background image for this zone using getAssetUrl
-        const imagePath = ZONE_SHAPE_IMAGES[zone.id];
-        if (imagePath) {
-            div.style.backgroundImage = `url('${getAssetUrl(imagePath)}')`;
-            div.style.backgroundSize = 'contain';
-            div.style.backgroundRepeat = 'no-repeat';
-            div.style.backgroundPosition = 'center';
+        // Create SVG element with dashed outline of the shape
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('width', '100%');
+        svg.setAttribute('height', '100%');
+        svg.setAttribute('viewBox', `0 0 ${FIGMA_EXPORT_SIZE} ${FIGMA_EXPORT_SIZE}`);
+        svg.style.position = 'absolute';
+        svg.style.top = '0';
+        svg.style.left = '0';
+        
+        // Get the SVG path for this zone's shape
+        const shapePath = SVG_SHAPES[zone.shapeIndex];
+        if (shapePath) {
+            const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            path.setAttribute('d', shapePath);
+            path.setAttribute('fill', 'none');
+            path.setAttribute('stroke', '#000000');
+            path.setAttribute('stroke-width', '2');
+            path.setAttribute('stroke-dasharray', '0.5 10');
+            path.setAttribute('opacity', '1');
+            path.setAttribute('stroke-linecap', 'round');
+            path.setAttribute('stroke-linejoin', 'round');
+            svg.appendChild(path);
+            
+            // Store path reference for animation
+            zonePaths.set(zone.id, path);
         }
+        
+        div.appendChild(svg);
         
         // Add to document
         document.body.appendChild(div);
@@ -286,6 +300,22 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     let desiredBlurRadius = BLUR_RADIUS_WANDERING; // What we want to transition to
     let blurTransitionTimer = 0; // Time accumulated since target changed
     let isHovering = false; // Track if currently in a zone
+    
+    // ===== ZONE OPACITY ANIMATION STATE =====
+    const ZONE_OPACITY_SPEED = 14; // Speed of opacity fade (higher = faster)
+    const ZONE_OPACITY_FADE_OUT_DELAY = 0.5; // Delay before fading out (when hovering in)
+    const ZONE_OPACITY_FADE_IN_DELAY = 0.0; // Delay before fading back in (when hovering out)
+    const zoneOpacities: Map<string, number> = new Map();
+    const zoneTargetOpacities: Map<string, number> = new Map();
+    const zoneDesiredOpacities: Map<string, number> = new Map();
+    const zoneOpacityTimers: Map<string, number> = new Map();
+    // Initialize all zones to full opacity
+    TRIGGER_ZONES.forEach(zone => {
+        zoneOpacities.set(zone.id, 1);
+        zoneTargetOpacities.set(zone.id, 1);
+        zoneDesiredOpacities.set(zone.id, 1);
+        zoneOpacityTimers.set(zone.id, 0);
+    });
     
     // ===== MORPHING STATE =====
     let currentShapePath = SVG_SHAPES[DEFAULT_SHAPE_INDEX];
@@ -479,6 +509,52 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         // Update dynamic blur map position (follows cursor)
         dynamicBlurMap.updateDynamicBlurMap(mouse.x, mouse.y);
         
+        // ===== UPDATE ZONE OPACITY ANIMATION =====
+        // Animate opacity for all zones with delay
+        TRIGGER_ZONES.forEach(zone => {
+            const currentOpacity = zoneOpacities.get(zone.id)!;
+            const targetOpacity = zoneTargetOpacities.get(zone.id)!;
+            const desiredOpacity = (hoveredZone && hoveredZone.id === zone.id) ? 0 : 1;
+            const previousDesired = zoneDesiredOpacities.get(zone.id)!;
+            let timer = zoneOpacityTimers.get(zone.id)!;
+            
+            // If desired opacity changed, reset timer and update desired
+            if (desiredOpacity !== previousDesired) {
+                timer = 0;
+                zoneDesiredOpacities.set(zone.id, desiredOpacity);
+            }
+            
+            // Accumulate timer
+            timer += deltaTime;
+            zoneOpacityTimers.set(zone.id, timer);
+            
+            // Determine delay based on direction (fading out vs fading in)
+            const isHoveringZone = hoveredZone && hoveredZone.id === zone.id;
+            const currentDelay = isHoveringZone ? ZONE_OPACITY_FADE_OUT_DELAY : ZONE_OPACITY_FADE_IN_DELAY;
+            
+            // Only update target after delay has passed
+            if (timer >= currentDelay && targetOpacity !== desiredOpacity) {
+                zoneTargetOpacities.set(zone.id, desiredOpacity);
+                if (__DEV__) {
+                    console.log('Zone', zone.id, 'target opacity changed to', desiredOpacity, 'after', timer.toFixed(3), 's');
+                }
+            }
+            
+            // Smoothly interpolate current opacity toward target
+            const opacityDiff = targetOpacity - currentOpacity;
+            const newOpacity = currentOpacity + opacityDiff * ZONE_OPACITY_SPEED * deltaTime;
+            
+            // Clamp to valid range
+            const clampedOpacity = Math.max(0, Math.min(1, newOpacity));
+            zoneOpacities.set(zone.id, clampedOpacity);
+            
+            // Update the SVG path element's opacity
+            const pathElement = zonePaths.get(zone.id);
+            if (pathElement) {
+                pathElement.setAttribute('opacity', clampedOpacity.toFixed(3));
+            }
+        });
+        
         // Update morph animation
         if (morphProgress < 1 && currentInterpolator) {
             morphProgress = Math.min(morphProgress + (deltaTime / MORPH_DURATION), 1);
@@ -546,8 +622,12 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     console.log('   → Hover IN: delay=' + BLUR_HOVER_IN_DELAY + 's, speed=' + BLUR_HOVER_IN_SPEED);
     console.log('   → Hover OUT: delay=' + BLUR_HOVER_OUT_DELAY + 's (instant), speed=' + BLUR_HOVER_OUT_SPEED);
     console.log('🔄 Morph interpolation: addPoints=50 (increase for smoother morphing)');
-    console.log('📦 Created', TRIGGER_ZONES.length, 'trigger zones with shape images');
-    console.log('💡 Hover over zone images to morph shapes & snap to center, outside = circle');
+    console.log('📦 Created', TRIGGER_ZONES.length, 'trigger zones with dashed SVG outlines');
+    console.log('👻 Zone opacity: fades to 0 when hovered, speed=' + ZONE_OPACITY_SPEED);
+    console.log('   → Fade OUT: delay=' + ZONE_OPACITY_FADE_OUT_DELAY + 's (when hovering)');
+    console.log('   → Fade IN: delay=' + ZONE_OPACITY_FADE_IN_DELAY + 's (when leaving)');
+    console.log('   → Zone paths tracked:', zonePaths.size, 'zones');
+    console.log('💡 Hover over dashed outlines to morph shapes & snap to center, outside = circle');
     
     return container;
 }
