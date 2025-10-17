@@ -3420,14 +3420,14 @@ We don’t just welcome the unknown. We engineer it. Everyday we, pour ourselves
             // Animate individual grid circles in with stagger
             if (!gridCirclesAnimated) {
                 gridCirclesAnimated = true;
-                console.log('🔵 Animating grid circles in with stagger');
+                console.log('🔵 Animating grid circles in with random stagger');
                 
                 gridCircles.forEach((circle, index) => {
                     gsap.to(circle.scale, {
                         x: 1,
                         y: 1,
-                        duration: 0.6,
-                        delay: 0.4 + (index * 0.015), // Start after movable circle, 15ms stagger between each
+                        duration: 1,
+                        delay: 0.4 + (Math.random() * 0.5), // Start after movable circle, random 0-500ms stagger
                         ease: "power2.out"
                     });
                 });
@@ -3500,13 +3500,13 @@ We don’t just welcome the unknown. We engineer it. Everyday we, pour ourselves
                 }
             });
             
-            // Animate individual grid circles out with stagger (reverse of entrance)
+            // Animate individual grid circles out with random stagger
             gridCircles.forEach((circle, index) => {
                 gsap.to(circle.scale, {
                     x: 0,
                     y: 0,
                     duration: 0.6,
-                    delay: index * 0.01, // 10ms stagger
+                    delay: Math.random() * 0.3, // Random 0-300ms stagger
                     ease: "power2.inOut"
                 });
             });
