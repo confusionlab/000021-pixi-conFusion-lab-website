@@ -113,6 +113,12 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             document.body.appendChild(section);
             scrollSections.push(section);
             console.log(`📜 Created scroll section for stage ${stage}: ${minHeight} (${color})`);
+            
+            // Append grid gap text to stage 3 section
+            if (stage === 3) {
+                section.appendChild(gridGapTextElement);
+                console.log('📜 Grid gap text appended to stage-3-grid section');
+            }
         });
         
         // Setup scroll listener - checks if section top has crossed 50vh mark
@@ -524,18 +530,19 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const gridGapTextElement = document.createElement('div');
     gridGapTextElement.innerHTML = `
     <h1>Methodical Confusion</h1>
-    Mannerism is a force of nature. Even the most creative teams fall into habits. Confusion is our antidote. Not just a slogan, but a methodology. So we’ve built it directly into our schedule.
+    Mannerism is a force of nature. Even the most creative teams fall into habits. Confusion is our antidote. Not just a slogan, but a methodology. So we've built it directly into our schedule.
 </br></br>
-Every day, we build an eclectic catalogue of prototypes—experiments with no fixed destination. They free us to explore the wildest possibilities, testing the future without being tethered to today’s market. Then we bring these insights into our real world projects.
+Every day, we build an eclectic catalogue of prototypes—experiments with no fixed destination. They free us to explore the wildest possibilities, testing the future without being tethered to today's market. Then we bring these insights into our real world projects.
 </br></br>
-We don’t just welcome the unknown. We engineer it. Everyday we, pour ourselves a cup of methodical confusion.`;
-    gridGapTextElement.style.position = 'absolute';
+We don't just welcome the unknown. We engineer it. Everyday we, pour ourselves a cup of methodical confusion.`;
+    gridGapTextElement.style.position = 'absolute'; // Fixed to maintain position while scrolling
     gridGapTextElement.style.fontFamily = '"EB Garamond", serif';
     gridGapTextElement.style.fontSize = '18px';
     gridGapTextElement.style.lineHeight = '1.4';
     gridGapTextElement.style.color = '#000000';
     gridGapTextElement.style.pointerEvents = 'none';
     gridGapTextElement.style.opacity = '0';
+    gridGapTextElement.style.zIndex = '10001'; // Above scroll sections
     // gridGapTextElement.style.padding = '12px 16px';
     
     // Calculate center position of blank area (in Pixi space)
@@ -546,21 +553,20 @@ We don’t just welcome the unknown. We engineer it. Everyday we, pour ourselves
     
     // Position text in center of blank area
     const updateGridGapTextPosition = () => {
-        queueOverlayUpdate(htmlOverlay, () => {
-            // Convert Pixi coordinates to viewport coordinates
-            const viewportX = (blankCenterX / app.renderer.width) * window.innerWidth;
-            const viewportY = (blankCenterY / app.renderer.height) * window.innerHeight;
-            
-            gridGapTextElement.style.left = `${viewportX}px`;
-            gridGapTextElement.style.top = `${viewportY}px`;
-            gridGapTextElement.style.transform = 'translate(-50%, -50%)';
-        });
+        // Convert Pixi coordinates to viewport coordinates (fixed position)
+        const viewportX = (blankCenterX / app.renderer.width) * window.innerWidth;
+        const viewportY = (blankCenterY / app.renderer.height) * window.innerHeight;
+        
+        gridGapTextElement.style.left = `${viewportX}px`;
+        gridGapTextElement.style.top = `${viewportY}px`;
+        gridGapTextElement.style.transform = 'translate(-50%, -50%)';
     };
     
-    htmlOverlay.overlayElement.appendChild(gridGapTextElement);
+    // Note: Will be appended to stage-3-grid section when scroll system initializes
     updateGridGapTextPosition();
     
-    console.log(`🔵 Grid info text created at blank center: (${blankCenterX.toFixed(0)}, ${blankCenterY.toFixed(0)})`);
+    console.log(`🔵 Grid info text created (will be added to stage-3 section)`);
+    console.log(`🔵 Grid blank center: (${blankCenterX.toFixed(0)}, ${blankCenterY.toFixed(0)})`);
     
     // ===== CREATE GRID RECTANGLE OVERLAYS =====
     // Define rectangles as [imageUrl, startCol, startRow, endCol, endRow] (grid indices)
