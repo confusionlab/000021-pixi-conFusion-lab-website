@@ -5,7 +5,7 @@
  * The shape follows your cursor with spring physics and morphs based on trigger zones.
  * 
  * Usage:
- * 1. Replace the SVG_SHAPES array with your own SVG path data
+ * 1. Replace the SVG_SHAPES array with your own SVG path data (200×200 from Figma)
  * 2. Load the scene: http://localhost:9000/?scene=morphShapeScene
  * 3. Move your mouse to see the shape follow with momentum
  * 4. Hover over div overlays to trigger shape morphs and snap to zone center
@@ -15,11 +15,13 @@
  * - Shape follows cursor with spring physics and momentum
  * - Snaps to zone center when hovering over trigger zones
  * - Smooth morphing between arbitrary SVG shapes
- * - Zone-based morphing triggers using div overlays
+ * - Zone-based morphing triggers using div overlays with shape images
+ * - Dynamic blur map creates variable blur regions that follow cursor
  * - Animated blur: sharp when hovering (with delay), blurred when wandering (instant)
  * - Default to circle when outside zones
  * - Ease-in-out animation for smooth transitions
  * - Adjustable physics parameters (spring, damping, max velocity)
+ * - Resolution-aware scaling for perfect alignment on all screen sizes
  * - Works with blob blur and composite effects
  */
 
@@ -35,6 +37,7 @@ import * as PIXI from 'pixi.js';
 import { initSliderControls } from '../dev/sliderControls';
 import { interpolate } from 'polymorph-js';
 import { parseSVG, makeAbsolute } from 'svg-path-parser';
+import { createDynamicBlurMap, type DynamicBlurMapInstance } from '../pixiGraphicComponents/dynamicBlurMap';
 
 declare const __DEV__: boolean;
 
@@ -51,7 +54,7 @@ declare const __DEV__: boolean;
 //
 const SVG_SHAPES = [
     // Circle (200×200 coordinate space, centered at 100,100) - DEFAULT SHAPE
-    'M 200,100 C 200,155.228 155.228,200 100,200 C 44.772,200 0,155.228 0,100 C 0,44.772 44.772,0 100,0 C 155.228,0 200,44.772 200,100 Z',
+    'M115.796 57.999C115.796 89.9188 89.9198 115.795 58 115.795C26.0802 115.795 0.204102 89.9188 0.204102 57.999C0.204102 26.0792 26.0802 0.203125 58 0.203125C89.9198 0.203125 115.796 26.0792 115.796 57.999Z',
     // Blob (custom shape)
     'M96.951 116.4C88.7514 160.909 83.0661 180.681 65.7089 188.807C48.3516 196.933 23.4674 183.817 23.2872 167.747C23.1071 151.678 45.3018 140.375 55.9159 140.399C66.5301 140.423 85.1703 132.55 89.997 114.537C96.5175 90.202 81.6091 44.9334 99.7969 23.0619C117.985 1.19032 149.831 7.46325 164.109 21.081C178.386 34.6987 182.408 66.9803 166.287 79.3016C150.165 91.6228 105.15 71.8913 96.951 116.4Z',
 
@@ -60,7 +63,7 @@ const SVG_SHAPES = [
     'M 100,10 L 190,190 L 10,190 Z',
     
     // Star (200×200 from Figma)
-    'M105.432 85.3896L140.396 79.1992L115.77 104.636L132.537 135.851L100.513 120.395L75.751 145.967L80.6602 110.812L48.7705 95.4189L83.6729 89.2412L88.5879 54.0352L105.432 85.3896Z',      
+    'M87.06 0L123.607 68.0352L200 54.5117L146.194 110.083L182.741 178.118L112.94 144.428L59.1339 200L69.8007 123.607L0 89.9167L76.3932 76.3932L87.06 0Z',      
     // Pentagon (200×200 coordinate space)
     'M 100,10 L 190,80 L 160,180 L 40,180 L 10,80 Z',
     
@@ -214,6 +217,23 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     console.log('📏 SVG Setup: Figma=' + FIGMA_EXPORT_SIZE + 'px, Zone=' + ZONE_SIZE + 'px');
     console.log('   Viewport→Renderer scale=' + viewportToRendererScale.toFixed(3) + ', final scale=' + finalScale.toFixed(3));
     
+    // ===== CREATE DYNAMIC BLUR MAP =====
+    // Creates variable blur regions that follow the cursor
+    // Adjust these parameters to customize the blur effect
+    const dynamicBlurMap: DynamicBlurMapInstance = createDynamicBlurMap({
+        blurCircleCount: 12,                            // Number of blur circles
+        blurCircleSpeed: 1.0,                           // Animation speed
+        focusCircleSize: 100,                           // Size of focus (clear) area
+        blurCircleSize: 120,                            // Size of each blur circle
+        blurCircleWiggleRange: 60,                      // Random movement range
+        blurCircleDistributionMarginFromScreen: 85,     // Margin from screen edges
+        blurAnimationRange: 800,                        // Animation range
+        blurAnimationEase: "sine.inOut",                // Easing function
+        rendererWidth: app.renderer.width,
+        rendererHeight: app.renderer.height
+    });
+    container.addChild(dynamicBlurMap.container);
+    
     // ===== CREATE DIV OVERLAYS =====
     // Create HTML overlay divs for each trigger zone
     const zoneDivs: Map<string, HTMLDivElement> = new Map();
@@ -360,6 +380,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         const deltaTime = (currentTime - lastTime) / 1000; // in seconds
         lastTime = currentTime;
         
+        // Get mouse position in renderer coordinates
+        const mouse = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
+        
         // Check which zone cursor is in
         const hoveredZone = getZoneAtPosition(inputManager.mouseX, inputManager.mouseY);
         
@@ -373,7 +396,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             currentSpringForce = SNAP_FORCE; // Use stronger force for snapping
             currentDamping = SNAP_DAMPING; // Use stronger damping for snapping
         } else {
-            targetPosition = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
+            targetPosition = mouse;
             currentSpringForce = SPRING_FORCE; // Use weaker force for following
             currentDamping = DAMPING; // Use lighter damping for following
         }
@@ -453,6 +476,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         // Update engine blur parameters
         engine.updateParams('blob', { blurRadius: currentBlurRadius });
         
+        // Update dynamic blur map position (follows cursor)
+        dynamicBlurMap.updateDynamicBlurMap(mouse.x, mouse.y);
+        
         // Update morph animation
         if (morphProgress < 1 && currentInterpolator) {
             morphProgress = Math.min(morphProgress + (deltaTime / MORPH_DURATION), 1);
@@ -511,6 +537,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     console.log('🎬 Morph scene created with', SVG_SHAPES.length, 'shapes');
     console.log('📐 Zone & Shape size: ' + ZONE_SIZE + 'px (matched for alignment)');
+    console.log('🎨 Dynamic blur map: ' + dynamicBlurMap.params.blurCircleCount + ' circles');
     console.log('🖱️  Shape follows your cursor with spring physics');
     console.log('⚡ Follow: spring=' + SPRING_FORCE + ', damping=' + DAMPING);
     console.log('⚡ Snap: spring=' + SNAP_FORCE + ', damping=' + SNAP_DAMPING + ' (stronger friction)');
