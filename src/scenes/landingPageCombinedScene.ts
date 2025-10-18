@@ -133,7 +133,7 @@ declare const __DEV__: boolean;
  * - Triggered by: Clicking manifesto OR scrolling to stage-2-video section
  * - Manifesto animates out, video shows and plays
  * - Custom physics cursor system activates
- * - Paragraph images animate with random positioning (11s delay from stage 1)
+ * - Scroll system initializes after 6s delay
  * - Scroll down to advance to Stage 3
  * 
  * STAGE 3 (Grid System):
@@ -678,7 +678,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // ===== VIDEO SETUP =====
     // Create video sprite using the reusable component (hidden until stage 2)
     const video = createVideoSprite({
-        videoPath: 'video/animation.mp4',
+        videoPath: 'video/animationShorter.mp4',
         x: centerX,
         y: centerY,
         fitWidth: app.renderer.width,
@@ -2733,6 +2733,7 @@ igniting collisions that spark uncanny opportunity.
     svgContainer.style.position = 'absolute';
     svgContainer.style.pointerEvents = 'none';
     svgContainer.style.overflow = 'visible';
+    svgContainer.style.opacity = '0'; // Hidden - no dashed outline for stage 1
     svgContainer.setAttribute('width', '1');
     svgContainer.setAttribute('height', '1');
     
@@ -2884,291 +2885,8 @@ igniting collisions that spark uncanny opportunity.
     circlePressStates.set(circleJournal, false);
     circlePressStates.set(circleCollaborate, false);
     
-    // ===== CREATE PARAGRAPH IMAGES (HTML-BASED) =====
-    // Load and display paragraph images with random positioning animation
-    const paragraphImagePaths = [
-        'paragraphs/paragraph-1.png',
-        'paragraphs/paragraph-2.png',
-        'paragraphs/paragraph-3.png',
-        'paragraphs/paragraph-4.png',
-        'paragraphs/paragraph-5.png',
-        'paragraphs/paragraph-6.png'
-    ];
-    
-    // Configuration for paragraph animations
-    const paragraphConfig = {
-        changeIntervalSeconds: 1.0, // Base interval for position changes
-        randomTimingVariation: 0.5, // Random variation in seconds (±0.3s means each paragraph changes at slightly different times)
-        padding: -100, // Keep paragraphs this many pixels away from screen edges (in Pixi space)
-        scale: 0.7, // Scale multiplier for paragraph images
-        clusterStrength: 0.3, // 0-1: Probability of clustering near another paragraph (0 = fully random, 1 = always cluster)
-        clusterRadius: 100, // Maximum distance from target paragraph when clustering (in Pixi space)
-        edgeSnapStrength: 0.7, // 0-1: Probability of positioning near screen edges (0 = no edge bias, 1 = always near edges)
-        edgeSnapMargin: 100 // Distance from edge to consider as "near edge" (in Pixi space)
-    };
-    
-    // Interface for paragraph data (position in Pixi space, HTML element, dimensions)
-    interface ParagraphData {
-        element: HTMLImageElement;
-        pixiX: number;
-        pixiY: number;
-        pixiWidth: number;
-        pixiHeight: number;
-        loaded: boolean;
-    }
-    
-    // Array to store paragraph data
-    const paragraphElements: ParagraphData[] = [];
-    
-    // Track if paragraphs have been removed
-    let paragraphsRemoved = false;
-    
-    // Helper function to sample pixel color from composite texture and determine if background is dark
-    const isBackgroundDark = (pixiX: number, pixiY: number): boolean => {
-        const compositeTexture = engine.getCompositeTexture();
-        if (!compositeTexture) return true; // Default to dark if no texture yet
-        
-        // Get the renderer to extract pixels
-        const pixels = app.renderer.extract.pixels(compositeTexture);
-        
-        // Calculate pixel index (texture coordinates to pixel array index)
-        const width = compositeTexture.width;
-        const height = compositeTexture.height;
-        
-        // Clamp coordinates to texture bounds (samples closest edge if outside)
-        // This ensures paragraphs outside the render area still get proper color
-        const px = Math.floor(Math.max(0, Math.min(width - 1, pixiX)));
-        const py = Math.floor(Math.max(0, Math.min(height - 1, pixiY)));
-        
-        // Get RGBA values (pixels is Uint8Array with RGBA data)
-        const index = (py * width + px) * 4;
-        const r = pixels[index] / 255;
-        const g = pixels[index + 1] / 255;
-        const b = pixels[index + 2] / 255;
-        
-        // Calculate relative luminance (perceptual brightness)
-        // Using sRGB formula: Y = 0.2126*R + 0.7152*G + 0.0722*B
-        const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-        
-        // Return true if dark (luminance below 0.65), false if light
-        // More generous threshold: backgrounds up to 65% brightness are considered "dark" and get white text
-        return luminance < 0.65;
-    };
-    
-    // Helper function to update paragraph color based on background or cluster target
-    const updateParagraphColor = (paragraph: ParagraphData, clusterTarget?: ParagraphData) => {
-        // If clustering near another paragraph, inherit its color
-        if (clusterTarget && clusterTarget.element.style.filter) {
-            paragraph.element.style.filter = clusterTarget.element.style.filter;
-            return;
-        }
-        
-        // Otherwise, determine color based on background
-        const isDark = isBackgroundDark(paragraph.pixiX, paragraph.pixiY);
-        
-        // Use CSS filter for color inversion
-        if (isDark) {
-            // Dark background -> white text (invert to white)
-            paragraph.element.style.filter = 'invert(1) brightness(1)';
-        } else {
-            // Light background -> black text (no inversion)
-            paragraph.element.style.filter = 'invert(0) brightness(1)';
-        }
-    };
-    
-    // Function to get random position within screen bounds (accounting for paragraph size and padding)
-    // Note: Position is centered, so paragraph extends half its size in all directions
-    // Supports clustering and edge snapping: positions can be biased towards other paragraphs or screen edges
-    // Returns: { x, y, clusterTarget?: ParagraphData } (coordinates in Pixi space)
-    const getRandomPosition = (paragraph: ParagraphData): { x: number; y: number; clusterTarget?: ParagraphData } => {
-        const padding = paragraphConfig.padding;
-        const halfWidth = paragraph.pixiWidth / 2;
-        const halfHeight = paragraph.pixiHeight / 2;
-        
-        const minX = padding + halfWidth;
-        const maxX = app.renderer.width - padding - halfWidth;
-        const minY = padding + halfHeight;
-        const maxY = app.renderer.height - padding - halfHeight;
-        
-        // First, check if we should snap to edge (highest priority)
-        const shouldSnapToEdge = Math.random() < paragraphConfig.edgeSnapStrength;
-        
-        if (shouldSnapToEdge) {
-            // Choose a random edge: 0=top, 1=right, 2=bottom, 3=left
-            const edge = Math.floor(Math.random() * 4);
-            const margin = paragraphConfig.edgeSnapMargin;
-            
-            let edgeX: number, edgeY: number;
-            
-            switch (edge) {
-                case 0: // Top edge
-                    edgeX = minX + Math.random() * (maxX - minX);
-                    edgeY = minY + Math.random() * Math.min(margin, maxY - minY);
-                    break;
-                case 1: // Right edge
-                    edgeX = maxX - Math.random() * Math.min(margin, maxX - minX);
-                    edgeY = minY + Math.random() * (maxY - minY);
-                    break;
-                case 2: // Bottom edge
-                    edgeX = minX + Math.random() * (maxX - minX);
-                    edgeY = maxY - Math.random() * Math.min(margin, maxY - minY);
-                    break;
-                case 3: // Left edge
-                default:
-                    edgeX = minX + Math.random() * Math.min(margin, maxX - minX);
-                    edgeY = minY + Math.random() * (maxY - minY);
-                    break;
-            }
-            
-            return { x: edgeX, y: edgeY };
-        }
-        
-        // Second, check if we should cluster near another paragraph
-        const shouldCluster = Math.random() < paragraphConfig.clusterStrength;
-        
-        if (shouldCluster && paragraphElements.length > 0) {
-            // Pick a random other paragraph to cluster near
-            const otherParagraphs = paragraphElements.filter(p => p !== paragraph && p.loaded && p.pixiWidth > 0);
-            
-            if (otherParagraphs.length > 0) {
-                const targetParagraph = otherParagraphs[Math.floor(Math.random() * otherParagraphs.length)];
-                
-                // Generate random offset within cluster radius
-                const angle = Math.random() * Math.PI * 2;
-                const distance = Math.random() * paragraphConfig.clusterRadius;
-                
-                let clusterX = targetParagraph.pixiX + Math.cos(angle) * distance;
-                let clusterY = targetParagraph.pixiY + Math.sin(angle) * distance;
-                
-                // Clamp to screen bounds
-                clusterX = Math.max(minX, Math.min(maxX, clusterX));
-                clusterY = Math.max(minY, Math.min(maxY, clusterY));
-                
-                // Return with cluster target so color can be inherited
-                return { x: clusterX, y: clusterY, clusterTarget: targetParagraph };
-            }
-        }
-        
-        // Default: fully random position
-        return {
-            x: minX + Math.random() * (maxX - minX),
-            y: minY + Math.random() * (maxY - minY)
-        };
-    };
-    
-    // Helper function to update paragraph HTML element position (queued for sync)
-    const updateParagraphPosition = (paragraph: ParagraphData) => {
-        queueOverlayUpdate(htmlOverlay, () => {
-            // Convert Pixi space to viewport space
-            const viewportX = (paragraph.pixiX / app.renderer.width) * window.innerWidth;
-            const viewportY = (paragraph.pixiY / app.renderer.height) * window.innerHeight;
-            
-            // Apply scale to dimensions
-            const viewportScale = (window.innerWidth / app.renderer.width);
-            const scaledWidth = paragraph.pixiWidth * viewportScale;
-            const scaledHeight = paragraph.pixiHeight * viewportScale;
-            
-            // Position is centered, so offset by half width/height
-            paragraph.element.style.left = `${viewportX - scaledWidth / 2}px`;
-            paragraph.element.style.top = `${viewportY - scaledHeight / 2}px`;
-            paragraph.element.style.width = `${scaledWidth}px`;
-            paragraph.element.style.height = `${scaledHeight}px`;
-        });
-    };
-    
-    // Load paragraph images as HTML elements
-    paragraphImagePaths.forEach((path, index) => {
-        // Create HTML img element
-        const imgElement = document.createElement('img');
-        imgElement.src = getAssetUrl(path);
-        imgElement.style.position = 'absolute';
-        imgElement.style.pointerEvents = 'none';
-        imgElement.style.opacity = '0'; // Hidden initially - will be shown at animation stage 2
-        imgElement.style.transition = 'opacity 0.3s';
-        imgElement.style.objectFit = 'contain';
-        
-        // Create paragraph data object
-        const paragraphData: ParagraphData = {
-            element: imgElement,
-            pixiX: 0,
-            pixiY: 0,
-            pixiWidth: 0,
-            pixiHeight: 0,
-            loaded: false
-        };
-        
-        // Wait for image to load to get proper dimensions
-        imgElement.onload = () => {
-            // Calculate dimensions in Pixi space (natural size * scale)
-            paragraphData.pixiWidth = imgElement.naturalWidth * paragraphConfig.scale;
-            paragraphData.pixiHeight = imgElement.naturalHeight * paragraphConfig.scale;
-            paragraphData.loaded = true;
-            
-            console.log(`📄 Paragraph ${index + 1} loaded:`, paragraphData.pixiWidth, 'x', paragraphData.pixiHeight);
-            
-            // Set initial random position (in Pixi space)
-            const positionResult = getRandomPosition(paragraphData);
-            paragraphData.pixiX = positionResult.x;
-            paragraphData.pixiY = positionResult.y;
-            
-            // Update HTML element position
-            updateParagraphPosition(paragraphData);
-            
-            // Update color based on background or cluster target (after position is set)
-            updateParagraphColor(paragraphData, positionResult.clusterTarget);
-        };
-        
-        // Add to HTML overlay
-        htmlOverlay.overlayElement.appendChild(imgElement);
-        
-        // Store reference
-        paragraphElements.push(paragraphData);
-    });
-    
-    // Function to instantly move paragraph to new random position
-    const jumpParagraphToNewPosition = (paragraph: ParagraphData) => {
-        if (!paragraph.loaded) return; // Skip if not loaded yet
-        
-        const positionResult = getRandomPosition(paragraph);
-        paragraph.pixiX = positionResult.x;
-        paragraph.pixiY = positionResult.y;
-        
-        // Update HTML element position
-        updateParagraphPosition(paragraph);
-        
-        // Update color based on new background position or cluster target
-        updateParagraphColor(paragraph, positionResult.clusterTarget);
-    };
-    
-    // Array to store all paragraph animation intervals for cleanup
-    const paragraphAnimationIntervals: number[] = [];
-    
-    const startParagraphAnimation = () => {
-        // Clear any existing intervals
-        paragraphAnimationIntervals.forEach(intervalId => clearInterval(intervalId));
-        paragraphAnimationIntervals.length = 0;
-        
-        // Set up individual interval for each paragraph with random timing
-        paragraphElements.forEach((paragraph, index) => {
-            // Calculate random interval for this paragraph
-            // Base interval ± random variation
-            const randomVariation = (Math.random() - 0.5) * 2 * paragraphConfig.randomTimingVariation;
-            const intervalSeconds = paragraphConfig.changeIntervalSeconds + randomVariation;
-            const intervalMs = Math.max(100, intervalSeconds * 1000); // Minimum 100ms to prevent issues
-            
-            console.log(`📄 Paragraph ${index + 1} interval: ${intervalSeconds.toFixed(3)}s`);
-            
-            // Create interval for this paragraph
-            const intervalId = window.setInterval(() => {
-                jumpParagraphToNewPosition(paragraph);
-            }, intervalMs);
-            
-            paragraphAnimationIntervals.push(intervalId);
-        });
-    };
-    
-    // Note: Paragraph animation is now started in animation stage 2 handler
-    // (previously auto-started after 2 seconds)
+    // ===== PARAGRAPH SYSTEM REMOVED =====
+    // Paragraphs have been removed from the scene
     
     // ===== CREATE CURSOR SYSTEM (from cursorScene) =====
     // Circle radius variables
@@ -3753,10 +3471,6 @@ igniting collisions that spark uncanny opportunity.
     // ===== CLEANUP FUNCTION =====
     // Clean up intervals and resources
     const cleanup = () => {
-        paragraphAnimationIntervals.forEach(intervalId => clearInterval(intervalId));
-        paragraphAnimationIntervals.length = 0;
-        console.log('📄 Cleaned up all paragraph animation intervals');
-        
         // Clean up scroll listener if it exists
         if (scrollListenerCleanup) {
             scrollListenerCleanup();
@@ -3812,10 +3526,6 @@ igniting collisions that spark uncanny opportunity.
         gsap.to([cursorCircle, shadingCircle, physicsCircle, connectionLine], { alpha: 1, duration: 0.4, ease: 'power2.out' });
         // Show stage 2 text (animation triggered by scroll observer)
         // Note: opacity handled by animateTextIn to prevent flash
-        // Optionally reveal paragraphs if they were hidden (and not removed)
-        if (!paragraphsRemoved) {
-            paragraphElements.forEach((paragraph) => { paragraph.element.style.display = 'block'; });
-        }
     };
     const ensureStage2Inactive = () => {
         if (!stage2Active && !cursorSystemActive) return;
@@ -3823,9 +3533,6 @@ igniting collisions that spark uncanny opportunity.
         console.log('🎬 ensureStage2Inactive');
         // Stop cursor system updates (prevents physics calculations)
         cursorSystemActive = false;
-        // Stop paragraph animations (prevent interval overhead)
-        paragraphAnimationIntervals.forEach(intervalId => clearInterval(intervalId));
-        paragraphAnimationIntervals.length = 0;
         // Keep stage 2 text visible (don't fade out)
         // Fade out and hide video (stops rendering cost)
         gsap.to(video.sprite, {
@@ -3834,17 +3541,6 @@ igniting collisions that spark uncanny opportunity.
             ease: 'power2.inOut',
             onComplete: () => { try { video.pause(); video.hide(); } catch {} }
         });
-        // Fade out and hide paragraphs (only if not already removed)
-        if (!paragraphsRemoved) {
-            paragraphElements.forEach((paragraph) => {
-                gsap.to(paragraph.element, {
-                    opacity: 0,
-                    duration: 0.6,
-                    ease: 'power2.inOut',
-                    onComplete: () => { paragraph.element.style.display = 'none'; }
-                });
-            });
-        }
         // Fade out and hide cursor system elements
         gsap.to(cursorCircle, { alpha: 0, duration: 0.6, ease: 'power2.inOut', onComplete: () => { cursorCircle.visible = false; } });
         gsap.to(shadingCircle, { alpha: 0, duration: 0.6, ease: 'power2.inOut', onComplete: () => { shadingCircle.visible = false; } });
@@ -4343,10 +4039,10 @@ igniting collisions that spark uncanny opportunity.
         if (stage === 2) {
             console.log('🎬 Transitioning to Stage 2: Cursor System');
             
-            // Initialize scroll system with 11s delay on first entry to Stage 2
+            // Initialize scroll system with 6s delay on first entry to Stage 2
             if (!scrollSystemInitialized) {
-                console.log('📜 Scroll system will initialize after 11s delay');
-                gsap.delayedCall(11, () => {
+                console.log('📜 Scroll system will initialize after 6s delay');
+                gsap.delayedCall(5, () => {
                     console.log('📜 Initializing scroll system now');
                     initializeScrollSystem();
                 });
@@ -4439,26 +4135,6 @@ igniting collisions that spark uncanny opportunity.
                     duration: 0.8,
                     ease: "power2.inOut"
                 });
-                
-                // Show paragraphs again (only if not removed)
-                if (!paragraphsRemoved) {
-                    console.log('📄 Showing paragraphs');
-                    paragraphElements.forEach((paragraph) => {
-                        paragraph.element.style.display = 'block';
-                        gsap.to(paragraph.element, {
-                            opacity: 1,
-                            duration: 0.8,
-                            ease: "power2.inOut"
-                        });
-                    });
-                    
-                    // Restart paragraph animation if needed
-                    if (paragraphAnimationIntervals.length === 0) {
-                        startParagraphAnimation();
-                    }
-                } else {
-                    console.log('📄 Paragraphs already removed, not showing again');
-                }
             } else {
                 // Coming from Stage 1 - animate manifesto circle out
                 // Note: circleManifesto is already at target radius from click animation
@@ -4466,59 +4142,17 @@ igniting collisions that spark uncanny opportunity.
             // --- Animate Circle Interaction Elements ---
             // Note: Other circles already started animating out on click
             
-            // Animate manifesto circle out and remove it after animation completes
+            // Animate manifesto circle out immediately and remove it
             gsap.to(circleManifesto.scale, {
                 x: 0,
                 y: 0,
-                duration: 1.0,
+                duration: 0.01,
                 ease: "power2.inOut",
                 onComplete: () => {
                     console.log('🎬 Removing circleManifesto from scene');
                     container.removeChild(circleManifesto);
                 }
             });
-            }
-            
-            // --- Show Paragraphs ---
-            // Show paragraphs immediately when coming from Stage 1 (first time)
-            if (!comingFromStage3 && !paragraphsRemoved) {
-                console.log('📄 Showing paragraphs immediately');
-                
-                // Show paragraphs and start animation immediately
-                if (paragraphAnimationIntervals.length === 0) {
-                    paragraphElements.forEach((paragraph) => {
-                        paragraph.element.style.opacity = '1';
-                    });
-                    startParagraphAnimation();
-                }
-                
-                // After 11 seconds, fade out paragraphs and remove them from DOM
-                gsap.delayedCall(11, () => {
-                    console.log('📄 Fading out paragraphs (will be removed from DOM)');
-                    
-                    // Stop paragraph animations
-                    paragraphAnimationIntervals.forEach(intervalId => clearInterval(intervalId));
-                    paragraphAnimationIntervals.length = 0;
-                    
-                    // Fade out all paragraphs
-                    paragraphElements.forEach((paragraph) => {
-                        gsap.to(paragraph.element, {
-                            opacity: 0,
-                            duration: 1.0,
-                            ease: 'power2.inOut',
-                            onComplete: () => {
-                                // Remove from DOM after fade completes
-                                if (paragraph.element.parentElement) {
-                                    paragraph.element.parentElement.removeChild(paragraph.element);
-                                }
-                            }
-                        });
-                    });
-                    
-                    // Mark as removed so they don't show again
-                    paragraphsRemoved = true;
-                    console.log('📄 Paragraphs removed from DOM, will not show again');
-                });
             }
             
             // --- Activate Cursor System ---
