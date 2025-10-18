@@ -198,10 +198,10 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         
         // Create scroll sections for stages 2-6
         const sectionData = [
-            { stage: 2, minHeight: '100vh', id: 'stage-2-video', color: 'rgba(0, 255, 0, 0)' },     // Green
-            { stage: 3, minHeight: '100vh', id: 'stage-3-grid', color: 'rgba(0, 0, 255, 0)' },      // Blue
-            { stage: 4, minHeight: '100vh', id: 'stage-4-ring', color: 'rgba(255, 255, 0, 0)' },    // Yellow
-            { stage: 5, minHeight: '100vh', id: 'stage-5-outro', color: 'rgba(255, 0, 255, 0)' },   // Magenta
+            { stage: 2, minHeight: '100vh', id: 'stage-2-motion', color: 'rgba(0, 255, 0, 0)' },     // Green
+            { stage: 3, minHeight: '100vh', id: 'stage-3-methodical-confusion', color: 'rgba(0, 0, 255, 0)' },      // Blue
+            { stage: 4, minHeight: '100vh', id: 'stage-4-interdisciplinary-fusion', color: 'rgba(255, 255, 0, 0)' },    // Yellow
+            { stage: 5, minHeight: '100vh', id: 'stage-5-technological-reinvention', color: 'rgba(255, 0, 255, 0)' },   // Magenta
             { stage: 6, minHeight: '100vh', id: 'stage-6-ending', color: 'rgba(255, 255, 255, 0)' } // White
         ];
         
