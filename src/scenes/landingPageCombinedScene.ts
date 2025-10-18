@@ -2206,7 +2206,7 @@ igniting collisions that spark uncanny opportunity.
     instantCursorShading.beginFill(0x000000); // Black
     instantCursorShading.drawCircle(0, 0, circleCursorRadius*2); // Same size as cursor
     instantCursorShading.endFill();
-    instantCursorShading.alpha = 1.0; // 100% opacity
+    instantCursorShading.alpha = 0; // Start at 0, will animate in
     instantCursorShading.eventMode = 'none'; // Disable pointer events
     stage1Container.addChild(instantCursorShading);
     
@@ -2215,7 +2215,7 @@ igniting collisions that spark uncanny opportunity.
     customShadingCircle.beginFill(0x1e2321); // rgba(30, 35, 33)
     customShadingCircle.drawCircle(0, 0, circleCursorRadius * 2.0); // 2x cursor radius
     customShadingCircle.endFill();
-    customShadingCircle.alpha = 0.6; 
+    customShadingCircle.alpha = 0; // Start at 0, will animate in
     customShadingCircle.eventMode = 'none'; // Disable pointer events
     stage1Container.addChild(customShadingCircle);
     
@@ -3044,10 +3044,22 @@ igniting collisions that spark uncanny opportunity.
             circleCursor.x = mouse.x;
             circleCursor.y = mouse.y;
                     cursorCircleAnimated = true;
-                    console.log('🎬 Delay passed + mouse movement detected - animating cursor circle in');
+                    console.log('🎬 Delay passed + mouse movement detected - animating cursor circle and shading in');
                     gsap.to(circleCursor.scale, {
                         x: 1,
                         y: 1,
+                        duration: 0.6,
+                        ease: "power2.out"
+                    });
+                    
+                    // Animate shading circles in with the cursor
+                    gsap.to(instantCursorShading, {
+                        alpha: 1.0,
+                        duration: 0.6,
+                        ease: "power2.out"
+                    });
+                    gsap.to(customShadingCircle, {
+                        alpha: 0.6,
                         duration: 0.6,
                         ease: "power2.out"
                     });
