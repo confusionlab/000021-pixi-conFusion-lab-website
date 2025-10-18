@@ -25,6 +25,10 @@ function animateTextIn(element: HTMLElement, options: { duration?: number; stagg
         // Already split, just animate existing spans
         const existingSpans = element.querySelectorAll('span[data-word]');
         gsap.set(existingSpans, { opacity: 0, y: 10 });
+        
+        // Make container visible before animating words
+        element.style.opacity = '1';
+        
         gsap.to(existingSpans, {
             opacity: 1,
             y: 0,
@@ -38,6 +42,10 @@ function animateTextIn(element: HTMLElement, options: { duration?: number; stagg
     
     // Mark as split
     element.dataset.textSplit = 'true';
+    
+    // Hide container while splitting to prevent flash
+    const originalOpacity = element.style.opacity;
+    element.style.opacity = '0';
     
     // Find all text nodes and wrap them in spans
     const textNodes: Node[] = [];
@@ -77,6 +85,9 @@ function animateTextIn(element: HTMLElement, options: { duration?: number; stagg
         
         textNode.parentElement.replaceChild(fragment, textNode);
     });
+    
+    // Now that text is split and hidden, make container visible
+    element.style.opacity = '1';
     
     // Animate all word spans in
     gsap.to(wordSpans, {
@@ -163,17 +174,18 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         
         console.log('📜 Initializing scroll system for stages 2-5');
         
-        // Setup body for scrolling with snap behavior
+        // Disable scroll behavior temporarily while setting up sections
+        document.body.style.scrollBehavior = 'auto';
+        document.documentElement.style.scrollBehavior = 'auto';
+        
+        // Setup body for scrolling (without snap initially)
         document.body.style.margin = '0';
         document.body.style.padding = '0';
         document.body.style.overflow = 'auto';
         document.body.style.position = 'relative';
-        // Enable vertical scroll snapping on both html and body for cross-browser compatibility
-        document.body.style.scrollSnapType = 'y mandatory';
-        (document.documentElement as any).style.scrollSnapType = 'y mandatory';
-        // Smooth scroll transitions
-        document.body.style.scrollBehavior = 'smooth';
-        document.documentElement.style.scrollBehavior = 'smooth';
+        // Disable snap initially to prevent auto-scrolling when sections are added
+        document.body.style.scrollSnapType = 'none';
+        (document.documentElement as any).style.scrollSnapType = 'none';
         
         // Create scroll sections for stages 2-5
         const sectionData = [
@@ -275,7 +287,29 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             }
         };
         
-        // Initial check
+        // Ensure we stay at the top (Stage 2) after adding sections
+        window.scrollTo({ top: 0, behavior: 'auto' });
+        
+        // Force current stage to stay at 2
+        currentScrollStage = 2;
+        
+        // Re-enable smooth scrolling and snap after sections are in place
+        requestAnimationFrame(() => {
+            // Re-enable smooth scrolling
+            document.body.style.scrollBehavior = 'smooth';
+            document.documentElement.style.scrollBehavior = 'smooth';
+            
+            // Enable scroll snap after a short delay to prevent auto-snapping
+            setTimeout(() => {
+                document.body.style.scrollSnapType = 'y mandatory';
+                (document.documentElement as any).style.scrollSnapType = 'y mandatory';
+                console.log('📜 Scroll snap enabled');
+            }, 500);
+            
+            console.log('📜 Smooth scrolling re-enabled');
+        });
+        
+        // Initial check (should confirm we're at stage 2)
         handleScroll();
         
         console.log('📜 Scroll listener initialized for', scrollSections.length, 'sections (stages 2-5)');
@@ -694,7 +728,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     stage2TextElement.style.height = '100vh';
     stage2TextElement.style.justifyContent = 'flex-end';
     stage2TextElement.style.alignItems = 'center';
-    stage2TextElement.style.paddingRight= '100px';
+    // stage2TextElement.style.paddingRight= '100px';
     stage2TextElement.style.bottom= '0px';
 
     
@@ -3587,7 +3621,7 @@ igniting collisions that spark uncanny opportunity.
         cursorCircle.visible = true; shadingCircle.visible = true; physicsCircle.visible = true; connectionLine.visible = true;
         gsap.to([cursorCircle, shadingCircle, physicsCircle, connectionLine], { alpha: 1, duration: 0.4, ease: 'power2.out' });
         // Show stage 2 text (animation triggered by scroll observer)
-        stage2TextElement.style.opacity = '1';
+        // Note: opacity handled by animateTextIn to prevent flash
         // Optionally reveal paragraphs if they were hidden (and not removed)
         if (!paragraphsRemoved) {
             paragraphElements.forEach((paragraph) => { paragraph.element.style.display = 'block'; });
@@ -3637,7 +3671,7 @@ igniting collisions that spark uncanny opportunity.
         gridCirclesAnimated = false; // allow re-entrance animation
         animateParamsToStage(3);
         // Show grid overlays (animation triggered by scroll observer)
-        gridGapTextElement.style.opacity = '1';
+        // Note: opacity handled by animateTextIn to prevent flash
         rectangleElements.forEach((rectElement) => { gsap.to(rectElement, { opacity: 1, duration: 0.6, ease: 'power2.inOut' }); });
         // Animate movable circle in
         gsap.to(gridMovableCircle.scale, { x: 1, y: 1, duration: 0.6, ease: 'power2.out' });
