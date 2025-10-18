@@ -1155,6 +1155,17 @@ igniting collisions that spark uncanny opportunity.
     // Create stage 4 center circle (start at center with 0 radius)
     stage4CenterCircle = new LinkCircle(stage4CenterX, stage4CenterY, 0, 0xffffff, stage4UnlinkThreshold, 'Stage4Center', stage4SharedPhysicsConfig);
     
+    // Define discipline labels for ring circles
+    const stage4DisciplineLabels = [
+        'Software',
+        'Psychology',
+        'Game',
+        'Education',
+        'Marketing',
+        'Motion Picture',
+        'Sociology'
+    ];
+    
     // Generate stage 4 ring circles
     for (let i = 0; i < stage4NumberOfCircles; i++) {
         const position = generateStage4CirclePosition(i, stage4NumberOfCircles);
@@ -1171,7 +1182,7 @@ igniting collisions that spark uncanny opportunity.
         stage4ProceduralCircles.push({
             circle,
             originalRadius: stage4CircleRadius,
-            label: `<i>fig.${i + 1}</i>\n<b>Circle ${i + 1}</b>`,
+            label: `<i>fig.${i + 2}</i>\n<b>${stage4DisciplineLabels[i]}</b>`,
             targetPosition: position
         });
     }
@@ -1182,7 +1193,7 @@ igniting collisions that spark uncanny opportunity.
     });
     stage4VisibilityWrapper.addChild(stage4CenterCircle);
     
-    console.log(`🟣 Created ${stage4ProceduralCircles.length} stage 4 ring circles`);
+    console.log(`🟣 Created ${stage4ProceduralCircles.length} stage 4 ring circles with discipline labels`);
     
     // ===== STAGE 4: SETUP HOVER GROWTH & INTERACTIONS =====
     // Helper function to add hover growth behavior to stage 4 circles
@@ -1427,7 +1438,7 @@ igniting collisions that spark uncanny opportunity.
         stage4CircleOverlays.set(circle, overlay);
     });
     
-    const stage4CenterCircleOverlay = createStage4CircleOverlay(stage4CenterCircle, stage4CenterCircleRadius, '<i>fig.center</i>\n<b>Center Circle</b>');
+    const stage4CenterCircleOverlay = createStage4CircleOverlay(stage4CenterCircle, stage4CenterCircleRadius, '<i>fig.1</i>\n<b>ConFusion Lab</b>');
     stage4CircleOverlays.set(stage4CenterCircle, stage4CenterCircleOverlay);
     
     console.log('🟣 Stage 4 text overlays created');
