@@ -4244,10 +4244,10 @@ blobMatteThreshold: 0.25,
 blobMatteFeather: 0.01,
     blobDownscale: DEFAULT_SCENE_CONFIG.blobDownscale,
     
-   // Wobble Pass Configuration
-   wobbleStrengthPx: 0,
+   // Wobble Pass Configuration (now uses smooth continuous distortion)
+   wobbleStrengthPx: 0.5, // Subtle wobble strength for smooth distortion
    wobbleScale: 0.01,
-   wobbleFPS: 0,
+   wobbleFPS: 30, // Now controls animation speed (30 = half speed of 60fps)
     
     // Antialiasing pass params
     antialiasingStrength: DEFAULT_SCENE_CONFIG.antialiasingStrength,

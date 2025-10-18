@@ -7,12 +7,11 @@ export interface WobblePassContext {
     inputSprite: PIXI.Sprite;
     outputSprite: PIXI.Sprite;
     wobbleFilter: PIXI.Filter;
-    frameCount: number;
     strengthPx: number;
     scale: number;
-    fps: number;
-    phaseShift: number;
-    lastPhaseUpdateFrame: number;
+    fps: number; // Kept for backwards compatibility but now controls animation speed
+    time: number; // Continuous time value for smooth animation
+    animationSpeed: number; // Speed multiplier for smooth animation
 }
 
 export function createWobblePass(app: PIXI.Application, sourceTexture: PIXI.RenderTexture, strengthPx: number, scale: number, fps: number): WobblePassContext {
@@ -21,28 +20,36 @@ export function createWobblePass(app: PIXI.Application, sourceTexture: PIXI.Rend
         varying vec2 vTextureCoord;
         uniform sampler2D uSampler;
         uniform vec4 inputSize;    // (w, h, 1/w, 1/h)
-        uniform float uPhaseShift; // discrete random phase shift
+        uniform float uTime;       // continuous time value for smooth animation
         uniform float uStrengthPx; // pixel displacement amplitude
         uniform float uScale;      // cycles per pixel
 
-        // Simple turbulent vector field using a blend of sin/cos waves with discrete phase shifts
-        vec2 flow(vec2 uv, vec2 viewportPx){
+        // Smooth continuous turbulent vector field using time-based sin/cos waves
+        vec2 flow(vec2 uv, vec2 viewportPx, float time){
             // convert to pixel space for scale control
             vec2 p = uv * viewportPx * uScale;
-            float a = sin(p.x + uPhaseShift) + cos(p.y * 1.13 - uPhaseShift * 1.21);
-            float b = cos(p.y * 0.73 + uPhaseShift * 0.91) - sin(p.x * 1.07 - uPhaseShift * 0.77);
+            
+            // Multiple layers of sin/cos waves with different frequencies and time offsets
+            // for more organic, flowing distortion
+            float a = sin(p.x + time) + cos(p.y * 1.13 - time * 1.21);
+            float b = cos(p.y * 0.73 + time * 0.91) - sin(p.x * 1.07 - time * 0.77);
+            
+            // Add secondary layer for more complexity
+            a += sin(p.x * 0.5 - time * 0.6) * 0.5;
+            b += cos(p.y * 0.5 + time * 0.5) * 0.5;
+            
             vec2 v = vec2(a, b);
             // avoid zero length; normalize then modulate by an S-curve for smoothness
             float len = max(length(v), 1e-4);
             vec2 dir = v / len;
-            float mag = clamp(len / 2.0, 0.0, 1.0);
+            float mag = clamp(len / 3.0, 0.0, 1.0); // Divide by 3 due to added layers
             return dir * mag;
         }
 
         void main(){
             vec2 texel = inputSize.zw;
             vec2 viewportPx = inputSize.xy; // (w, h)
-            vec2 f = flow(vTextureCoord, viewportPx);
+            vec2 f = flow(vTextureCoord, viewportPx, uTime);
             vec2 offset = f * (uStrengthPx) * texel;
             vec2 uv = vTextureCoord + offset;
             uv = clamp(uv, vec2(0.0), vec2(1.0));
@@ -51,7 +58,7 @@ export function createWobblePass(app: PIXI.Application, sourceTexture: PIXI.Rend
     `;
 
     const wobbleFilter = new PIXI.Filter(undefined, frag, {
-        uPhaseShift: 0,
+        uTime: 0,
         uStrengthPx: strengthPx,
         uScale: scale,
     });
@@ -70,17 +77,20 @@ export function createWobblePass(app: PIXI.Application, sourceTexture: PIXI.Rend
     outputSprite.x = 0;
     outputSprite.y = 0;
 
+    // Convert fps to animation speed (higher fps = faster animation)
+    // If fps is 0, use default speed of 1.0
+    const animationSpeed = fps > 0 ? fps / 60 : 1.0;
+
     return {
         rtWobble,
         inputSprite,
         outputSprite,
         wobbleFilter,
-        frameCount: 0,
         strengthPx,
         scale,
         fps,
-        phaseShift: 0,
-        lastPhaseUpdateFrame: 0,
+        time: 0,
+        animationSpeed,
     };
 }
 
@@ -89,18 +99,12 @@ export function renderWobblePass(app: PIXI.Application, ctx: WobblePassContext, 
         ctx.inputSprite.texture = sourceTexture;
     }
 
-    ctx.frameCount++;
+    // Smoothly increment time based on animation speed
+    // Assuming 60 FPS, increment by (1/60) * animationSpeed per frame
+    ctx.time += (1 / 60) * ctx.animationSpeed;
 
-    // Calculate frames per phase shift (assuming 60 FPS)
-    const framesPerPhaseShift = Math.max(1, Math.round(60 / ctx.fps));
-
-    // Update phase shift every n frames
-    if (ctx.frameCount - ctx.lastPhaseUpdateFrame >= framesPerPhaseShift) {
-        ctx.phaseShift = Math.random() * Math.PI * 2; // Random phase shift 0-2π
-        ctx.lastPhaseUpdateFrame = ctx.frameCount;
-    }
-
-    (ctx.wobbleFilter.uniforms as any).uPhaseShift = ctx.phaseShift;
+    // Update shader uniforms with smooth continuous time
+    (ctx.wobbleFilter.uniforms as any).uTime = ctx.time;
     (ctx.wobbleFilter.uniforms as any).uStrengthPx = ctx.strengthPx;
     (ctx.wobbleFilter.uniforms as any).uScale = ctx.scale;
     app.renderer.render(ctx.inputSprite, { renderTexture: ctx.rtWobble, clear: true });
