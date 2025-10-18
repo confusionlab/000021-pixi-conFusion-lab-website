@@ -4003,8 +4003,14 @@ igniting collisions that spark uncanny opportunity.
         if (stage === 2) {
             console.log('🎬 Transitioning to Stage 2: Cursor System');
             
-            // Initialize scroll system on first entry to Stage 2
-            initializeScrollSystem();
+            // Initialize scroll system with 11s delay on first entry to Stage 2
+            if (!scrollSystemInitialized) {
+                console.log('📜 Scroll system will initialize after 11s delay');
+                gsap.delayedCall(11, () => {
+                    console.log('📜 Initializing scroll system now');
+                    initializeScrollSystem();
+                });
+            }
             
             // Independent toggles
             ensureStage2Active();
@@ -4130,19 +4136,16 @@ igniting collisions that spark uncanny opportunity.
             }
             
             // --- Show Paragraphs ---
-            // Only show paragraphs with delay if coming from Stage 1 (first time)
+            // Show paragraphs immediately when coming from Stage 1 (first time)
             if (!comingFromStage3) {
-            console.log('📄 Paragraphs will appear and animate after 11s delay');
-            
-            // Show paragraphs and start animation after 11 second delay
-            if (paragraphAnimationIntervals.length === 0) {
-                gsap.delayedCall(11, () => {
-                    console.log('📄 Showing paragraphs and starting animation');
+                console.log('📄 Showing paragraphs immediately');
+                
+                // Show paragraphs and start animation immediately
+                if (paragraphAnimationIntervals.length === 0) {
                     paragraphElements.forEach((paragraph) => {
                         paragraph.element.style.opacity = '1';
                     });
                     startParagraphAnimation();
-                });
                 }
             }
             
