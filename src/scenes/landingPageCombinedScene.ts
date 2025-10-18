@@ -16,6 +16,81 @@ import { gsap } from 'gsap';
 import { interpolate } from 'polymorph-js';
 import { parseSVG, makeAbsolute } from 'svg-path-parser';
 
+// Helper function to split text into spans and animate them in
+function animateTextIn(element: HTMLElement, options: { duration?: number; stagger?: number; delay?: number; ease?: string } = {}) {
+    const { duration = 0.8, stagger = 0.02, delay = 0, ease = 'power2.out' } = options;
+    
+    // Check if already split (has data-split attribute)
+    if (element.dataset.textSplit === 'true') {
+        // Already split, just animate existing spans
+        const existingSpans = element.querySelectorAll('span[data-word]');
+        gsap.set(existingSpans, { opacity: 0, y: 10 });
+        gsap.to(existingSpans, {
+            opacity: 1,
+            y: 0,
+            duration: duration,
+            stagger: stagger,
+            delay: delay,
+            ease: ease
+        });
+        return Array.from(existingSpans) as HTMLElement[];
+    }
+    
+    // Mark as split
+    element.dataset.textSplit = 'true';
+    
+    // Find all text nodes and wrap them in spans
+    const textNodes: Node[] = [];
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT, null);
+    let node: Node | null;
+    
+    while (node = walker.nextNode()) {
+        if (node.textContent && node.textContent.trim()) {
+            textNodes.push(node);
+        }
+    }
+    
+    // Split text into words and wrap in spans
+    const wordSpans: HTMLElement[] = [];
+    textNodes.forEach(textNode => {
+        if (!textNode.textContent || !textNode.parentElement) return;
+        
+        const words = textNode.textContent.split(/(\s+)/); // Keep whitespace
+        const fragment = document.createDocumentFragment();
+        
+        words.forEach(word => {
+            if (word.match(/\s+/)) {
+                // Preserve whitespace
+                fragment.appendChild(document.createTextNode(word));
+            } else if (word.length > 0) {
+                // Wrap word in span
+                const span = document.createElement('span');
+                span.textContent = word;
+                span.style.display = 'inline-block';
+                span.style.opacity = '0';
+                span.style.transform = 'translateY(10px)';
+                span.dataset.word = 'true';
+                fragment.appendChild(span);
+                wordSpans.push(span);
+            }
+        });
+        
+        textNode.parentElement.replaceChild(fragment, textNode);
+    });
+    
+    // Animate all word spans in
+    gsap.to(wordSpans, {
+        opacity: 1,
+        y: 0,
+        duration: duration,
+        stagger: stagger,
+        delay: delay,
+        ease: ease
+    });
+    
+    return wordSpans;
+}
+
 declare const __DEV__: boolean;
 
 /**
@@ -204,6 +279,36 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         handleScroll();
         
         console.log('📜 Scroll listener initialized for', scrollSections.length, 'sections (stages 2-5)');
+        
+        // ===== SETUP INTERSECTION OBSERVER FOR TEXT ANIMATIONS =====
+        // Trigger text split animations when sections scroll into view
+        const textAnimationObserver = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting && entry.intersectionRatio > 0.3) {
+                    const section = entry.target as HTMLElement;
+                    const textElements = section.querySelectorAll('[data-animate-text]');
+                    
+                    textElements.forEach((textEl) => {
+                        const htmlEl = textEl as HTMLElement;
+                        if (htmlEl.dataset.textAnimated !== 'true') {
+                            htmlEl.dataset.textAnimated = 'true';
+                            console.log('📝 Animating text for section:', section.id);
+                            animateTextIn(htmlEl, { duration: 1.2, stagger: 0.02, delay: 0.4, ease: 'power2.inOut' });
+                        }
+                    });
+                }
+            });
+        }, {
+            threshold: [0, 0.3, 0.5, 0.7, 1.0], // Trigger at various visibility levels
+            rootMargin: '-10% 0px -10% 0px' // Trigger when section is 10% into viewport
+        });
+        
+        // Observe all scroll sections
+        scrollSections.forEach(section => {
+            textAnimationObserver.observe(section);
+        });
+        
+        console.log('📝 Text animation observer set up for', scrollSections.length, 'sections');
     };
     
     // ===== PREFETCH NAVIGATION LINKS =====
@@ -584,6 +689,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     stage2TextElement.style.pointerEvents = 'none';
     stage2TextElement.style.opacity = '0';
     stage2TextElement.style.zIndex = '10001'; // Above scroll sections
+    stage2TextElement.dataset.animateText = 'true'; // Enable scroll-triggered animation
     stage2TextElement.style.width = '100vw';
     stage2TextElement.style.height = '100vh';
     stage2TextElement.style.justifyContent = 'flex-end';
@@ -619,6 +725,7 @@ Every day, we pour ourselves a cup of methodical confusion.`;
     gridGapTextElement.style.pointerEvents = 'none';
     gridGapTextElement.style.opacity = '0';
     gridGapTextElement.style.zIndex = '10001'; // Above scroll sections
+    gridGapTextElement.dataset.animateText = 'true'; // Enable scroll-triggered animation
     // gridGapTextElement.style.padding = '12px 16px';
     
     // Calculate center position of blank area (in Pixi space)
@@ -657,6 +764,7 @@ Every day, we pour ourselves a cup of methodical confusion.`;
     stage5TextBlock.style.zIndex = '10001'; // Above scroll sections
     stage5TextBlock.style.textAlign = 'left';
     stage5TextBlock.style.maxWidth = '600px';
+    stage5TextBlock.dataset.animateText = 'true'; // Enable scroll-triggered animation
     stage5TextBlock.innerHTML = `
         <h1 style="font-size: 32px; margin: 0 0 24px 0; font-weight: 600;">Technological Reinvention</h1>
         <p style="margin: 0 0 16px 0;">
@@ -824,6 +932,7 @@ Every day, we pour ourselves a cup of methodical confusion.`;
     stage4TextBlock.style.opacity = '0';
     stage4TextBlock.style.boxSizing = 'border-box';
     stage4TextBlock.style.zIndex = '10001'; // Above scroll sections
+    stage4TextBlock.dataset.animateText = 'true'; // Enable scroll-triggered animation
     stage4TextBlock.innerHTML = `
         <h2 style="font-size: 32px; margin: 0 0 24px 0; font-weight: 600;">Interdisciplinary Fusion</h2>
         <p style="margin: 0 0 16px 0;">
@@ -1518,7 +1627,7 @@ igniting collisions that spark uncanny opportunity.
         }, 0);
     }
     
-    // Animate left text block in
+    // Animate left text block in (word animation triggered by scroll observer)
     const textBlockOpacityProxy = { value: 0 };
     stage4EntranceTimeline.to(textBlockOpacityProxy, {
         value: 1,
@@ -3477,8 +3586,8 @@ igniting collisions that spark uncanny opportunity.
         cursorSystemActive = true;
         cursorCircle.visible = true; shadingCircle.visible = true; physicsCircle.visible = true; connectionLine.visible = true;
         gsap.to([cursorCircle, shadingCircle, physicsCircle, connectionLine], { alpha: 1, duration: 0.4, ease: 'power2.out' });
-        // Show stage 2 text
-        gsap.to(stage2TextElement, { opacity: 1, duration: 0.8, ease: 'power2.out' });
+        // Show stage 2 text (animation triggered by scroll observer)
+        stage2TextElement.style.opacity = '1';
         // Optionally reveal paragraphs if they were hidden (and not removed)
         if (!paragraphsRemoved) {
             paragraphElements.forEach((paragraph) => { paragraph.element.style.display = 'block'; });
@@ -3527,8 +3636,8 @@ igniting collisions that spark uncanny opportunity.
         gridActive = true;
         gridCirclesAnimated = false; // allow re-entrance animation
         animateParamsToStage(3);
-        // Show grid overlays
-        gsap.to(gridGapTextElement, { opacity: 1, duration: 0.6, ease: 'power2.inOut' });
+        // Show grid overlays (animation triggered by scroll observer)
+        gridGapTextElement.style.opacity = '1';
         rectangleElements.forEach((rectElement) => { gsap.to(rectElement, { opacity: 1, duration: 0.6, ease: 'power2.inOut' }); });
         // Animate movable circle in
         gsap.to(gridMovableCircle.scale, { x: 1, y: 1, duration: 0.6, ease: 'power2.out' });
@@ -3771,7 +3880,7 @@ igniting collisions that spark uncanny opportunity.
         const S5_ZONE_OPACITY_FADE_OUT_DELAY = 0.5; // Delay before fading out (when hovering in)
         const S5_ZONE_OPACITY_FADE_IN_DELAY = 0.0; // Delay before fading back in (when hovering out)
 
-        // Animate text block opacity in
+        // Animate text block opacity in (word animation triggered by scroll observer)
         gsap.to(stage5TextBlock, {
             opacity: 1,
             duration: 0.8,
