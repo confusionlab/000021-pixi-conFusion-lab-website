@@ -544,25 +544,113 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Create audio elements for intro and loop
     const audioIntro = new Audio(getAssetUrl('audio/intro.mp3'));
     audioIntro.preload = 'auto';
+    audioIntro.volume = 1.0;
     
-    const audioLoop = new Audio(getAssetUrl('audio/loop.mp3'));
-    audioLoop.preload = 'auto';
-    audioLoop.loop = true; // Loop forever
+    // Use Web Audio API for gapless loop playback
+    const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
+    let loopAudioBuffer: AudioBuffer | null = null;
+    let loopSource: AudioBufferSourceNode | null = null;
+    let loopGainNode: GainNode | null = null;
+    // Precise loop points (seconds)
+    let loopStartSec: number = 0;
+    let loopEndSec: number = 0;
+    
+    // Load loop audio using Web Audio API
+    fetch(getAssetUrl('audio/loop.mp3'))
+        .then(response => response.arrayBuffer())
+        .then(arrayBuffer => audioContext.decodeAudioData(arrayBuffer))
+        .then(audioBuffer => {
+            loopAudioBuffer = audioBuffer;
+            // Compute trimmed loop points to avoid encoder padding
+            const LOOP_TRIM_S = 0.05; // 50ms safety trim on both ends
+            const minLoopLen = 0.1; // ensure positive loop window
+            loopStartSec = Math.max(0, LOOP_TRIM_S);
+            loopEndSec = Math.max(loopStartSec + minLoopLen, audioBuffer.duration - LOOP_TRIM_S);
+            console.log('🎵 Loop audio loaded (Web Audio API), duration:', audioBuffer.duration.toFixed(3), 's', '| loopStart:', loopStartSec.toFixed(3), 'loopEnd:', loopEndSec.toFixed(3));
+        })
+        .catch(err => console.error('🎵 Failed to load loop audio:', err));
     
     let audioIntroPlayed = false;
     let audioLoopStarted = false;
     
-    // When intro ends, immediately start loop
-    audioIntro.addEventListener('ended', () => {
-        if (!audioLoopStarted) {
+    // Function to start gapless loop
+    const startGaplessLoop = (fadeIn = false) => {
+        if (!loopAudioBuffer || !audioContext) {
+            console.warn('🎵 Loop buffer not ready');
+            return;
+        }
+        
+        // Create source and gain node
+        loopSource = audioContext.createBufferSource();
+        loopSource.buffer = loopAudioBuffer;
+        loopSource.loop = true; // Perfect gapless loop in Web Audio API
+        // Apply precise loop points to avoid encoder padding
+        loopSource.loopStart = loopStartSec;
+        loopSource.loopEnd = loopEndSec;
+        
+        loopGainNode = audioContext.createGain();
+        loopGainNode.gain.value = fadeIn ? 0 : 1;
+        
+        // Connect: source -> gain -> destination
+        loopSource.connect(loopGainNode);
+        loopGainNode.connect(audioContext.destination);
+        
+        // Start playback at loopStart for stable cycle
+        loopSource.start(0, loopStartSec);
+        console.log('🎵 Gapless loop started via Web Audio API');
+        
+        return { source: loopSource, gain: loopGainNode };
+    };
+    
+    // Crossfade parameters
+    const CROSSFADE_DURATION = 0.5; // seconds
+    const CROSSFADE_START_BEFORE_END = 0.3; // Start crossfade 300ms before intro ends
+    
+    // Monitor intro playback and start loop with crossfade before intro ends
+    audioIntro.addEventListener('timeupdate', () => {
+        if (!audioIntroPlayed || audioLoopStarted) return;
+        
+        const timeRemaining = audioIntro.duration - audioIntro.currentTime;
+        
+        // Start loop slightly before intro ends for gapless transition
+        if (timeRemaining <= CROSSFADE_START_BEFORE_END && timeRemaining > 0) {
             audioLoopStarted = true;
-            console.log('🎵 Intro finished, starting loop');
-            audioLoop.currentTime = 0;
-            audioLoop.play().catch(err => console.warn('🎵 Loop play failed:', err));
+            console.log('🎵 Starting loop with crossfade (', timeRemaining.toFixed(3), 's remaining)');
+            
+            // Start Web Audio API loop with volume 0
+            const loopNodes = startGaplessLoop(true);
+            if (!loopNodes) return;
+            
+            // Crossfade: fade out intro, fade in loop
+            const fadeOutIntro = { volume: 1 };
+            const fadeInLoop = { volume: 0 };
+            
+            gsap.to(fadeOutIntro, {
+                volume: 0,
+                duration: CROSSFADE_DURATION,
+                ease: 'linear',
+                onUpdate: () => {
+                    audioIntro.volume = fadeOutIntro.volume;
+                }
+            });
+            
+            gsap.to(fadeInLoop, {
+                volume: 1,
+                duration: CROSSFADE_DURATION,
+                ease: 'linear',
+                onUpdate: () => {
+                    if (loopNodes.gain) {
+                        loopNodes.gain.gain.value = fadeInLoop.volume;
+                    }
+                },
+                onComplete: () => {
+                    console.log('🎵 Crossfade complete, loop at full volume');
+                }
+            });
         }
     });
     
-    console.log('🎵 Audio elements created: intro + loop');
+    console.log('🎵 Audio elements created: intro (HTML5) + loop (Web Audio API for gapless playback)');
     
     // ===== VIDEO SETUP =====
     // Create video sprite using the reusable component (hidden until stage 2)
@@ -3634,7 +3722,13 @@ igniting collisions that spark uncanny opportunity.
         // Stop and clean up audio
         try {
             audioIntro.pause();
-            audioLoop.pause();
+            if (loopSource) {
+                loopSource.stop();
+                loopSource.disconnect();
+            }
+            if (loopGainNode) {
+                loopGainNode.disconnect();
+            }
             console.log('🎵 Stopped all audio');
         } catch (err) {
             console.warn('🎵 Error stopping audio:', err);
