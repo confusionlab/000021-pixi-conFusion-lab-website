@@ -198,7 +198,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         
         // Create scroll sections for stages 2-6
         const sectionData = [
-            { stage: 2, minHeight: '130vh', id: 'stage-2-video', color: 'rgba(0, 255, 0, 0)' },     // Green
+            { stage: 2, minHeight: '100vh', id: 'stage-2-video', color: 'rgba(0, 255, 0, 0)' },     // Green
             { stage: 3, minHeight: '100vh', id: 'stage-3-grid', color: 'rgba(0, 0, 255, 0)' },      // Blue
             { stage: 4, minHeight: '100vh', id: 'stage-4-ring', color: 'rgba(255, 255, 0, 0)' },    // Yellow
             { stage: 5, minHeight: '100vh', id: 'stage-5-outro', color: 'rgba(255, 0, 255, 0)' },   // Magenta
@@ -346,6 +346,22 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                             htmlEl.dataset.textAnimated = 'true';
                             console.log('📝 Animating text for section:', section.id, htmlEl.tagName);
                             animateTextIn(htmlEl, { duration: 1.2, stagger: 0.02, delay: 0.4, ease: 'power2.inOut' });
+                            
+                            // If this is stage 2, fade in the arrow after text animation completes
+                            if (section.id === 'stage-2-video') {
+                                const arrowContainer = document.getElementById('stage2-arrow-container');
+                                if (arrowContainer) {
+                                    // Calculate delay: initial delay + estimated text animation time
+                                    // delay (0.4s) + duration (1.2s) + stagger buffer (~2s) = ~3.6s
+                                    gsap.to(arrowContainer, {
+                                        opacity: 1,
+                                        duration: 1,
+                                        delay: 3.6,
+                                        ease: 'power2.out'
+                                    });
+                                    console.log('📝 Stage 2 arrow will fade in after text animation');
+                                }
+                            }
                         } else {
                             console.log('📝 Text already animated for section:', section.id);
                         }
@@ -846,16 +862,38 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Display stage 2 information
     const stage2TextElement = document.createElement('div');
     stage2TextElement.innerHTML = `
-    <div style="display: flex; width: 100%; height: 100%; flex-direction: column; padding-left: 30%; align-items: center;">
-    <h1 style="text-align: left; font-size: 80px; font-weight: normal;">To move— </br>is to be moved.</h1>
-    <p style="text-align: left; margin-left: 80px; font-size: 20px; max-width: 350px;">
-    Only when we're actively a part of a movement do we feel the "e-" in motion. For far too long, technology has just gone through the motions of predefined algorithms. But now, it has begun to reciprocate our gestures. Our digital interactions grow more intimate each day— yet invention alone doesn't move us. It's in the fusion of art and technology that culture moves forward.
-    </br>As designers, we need to craft interactions that are present and vulnerable, empathetic and playful.
-    </br>We are here to reinvent the body language of digital technology, to embody it with such palpable humanity you'd want to dance with it.
+      <h1 style="text-align: left; font-size: 80px; font-weight: normal; margin: 10px; line-height: 1.2;">To move— </br>is to be moved.</h1>
+    <p style="text-align: left; font-size: 20px; margin-left:20px">
+
+Only when we move <i>together</i> do we put the “e” in motion.</br>
+</br>
+For too long, technology has just gone through the motions </br>
+of predefined algorithms.</br>
+Only now has it begun to reciprocate our gestures.</br>
+Our digital interactions grow more intimate each day—</br>
+yet invention alone doesn’t move us.</br>
+It’s in the fusion of art and technology that culture moves forward.</br>
+</br>
+As designers, we need to craft interactions that are </br>
+present and vulnerable, </br>
+empathetic and playful. </br>
+</br>
+ConFusion Lab is an interactive motion studio</br>
+reinventing the body language of digital technology,</br>
+to embody it with such palpable humanity </br>
+you’d want to dance with it.
     </p>
+
+    <div id="stage2-arrow-container" style="display: flex; flex-direction: column; align-items: center; position: absolute; bottom: 24px; right: 24px; width: fit-content; opacity: 0;">
+     <p style="text-align: center; line-height: 1.0; margin-bottom: 12px">Scroll to read our </br> methodologies</p>
+        <svg width="18" height="25" viewBox="0 0 18 25" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M9.2558 0.726562L9.25724 22.865M9.25724 22.865L2.01562 15.6234M9.25724 22.865L16.4989 15.6234" stroke="black" stroke-width="1.2"/>
+</svg>
+
+
     </div>
     `;
-    stage2TextElement.style.position = 'absolute';
+    stage2TextElement.style.position = 'relative';
     stage2TextElement.style.display = 'flex';
     stage2TextElement.style.fontFamily = '"EB Garamond", serif';
     stage2TextElement.style.fontSize = '18px';
@@ -865,10 +903,13 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     stage2TextElement.style.opacity = '0';
     stage2TextElement.style.zIndex = '10001'; // Above scroll sections
     stage2TextElement.dataset.animateText = 'true'; // Enable scroll-triggered animation
-    stage2TextElement.style.width = '100vw';
+    // stage2TextElement.style.width = '100vw';
     stage2TextElement.style.height = '100vh';
-    stage2TextElement.style.justifyContent = 'flex-end';
-    stage2TextElement.style.alignItems = 'center';
+    stage2TextElement.style.justifyContent = 'center';
+    stage2TextElement.style.alignItems = 'flex-start';
+    stage2TextElement.style.flexDirection = "column";
+    stage2TextElement.style.marginLeft = '100px';
+    stage2TextElement.style.marginRight = '24px';
     // stage2TextElement.style.paddingRight= '100px';
     stage2TextElement.style.bottom= '0px';
 
@@ -3988,8 +4029,8 @@ igniting collisions that spark uncanny opportunity.
             
             // Initialize scroll system with 6s delay on first entry to Stage 2
             if (!scrollSystemInitialized) {
-                console.log('📜 Scroll system will initialize after 6s delay');
-                gsap.delayedCall(5, () => {
+                console.log('📜 Scroll system will initialize after 4s delay');
+                gsap.delayedCall(4, () => {
                     console.log('📜 Initializing scroll system now');
                     initializeScrollSystem();
                 });
