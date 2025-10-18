@@ -604,13 +604,14 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     
     // Crossfade parameters
     const CROSSFADE_DURATION = 0.5; // seconds
-    const CROSSFADE_START_BEFORE_END = 0.3; // Start crossfade 300ms before intro ends
+    const CROSSFADE_START_BEFORE_END = 0.3; // Start crossfade this long before effective end
+    const INTRO_TRIM_END_S = 0.05; // Trim the last 50ms of the intro to avoid tail/padding
     
     // Monitor intro playback and start loop with crossfade before intro ends
     audioIntro.addEventListener('timeupdate', () => {
         if (!audioIntroPlayed || audioLoopStarted) return;
-        
-        const timeRemaining = audioIntro.duration - audioIntro.currentTime;
+        // Effective remaining time (account for trimming tail)
+        const timeRemaining = (audioIntro.duration - INTRO_TRIM_END_S) - audioIntro.currentTime;
         
         // Start loop slightly before intro ends for gapless transition
         if (timeRemaining <= CROSSFADE_START_BEFORE_END && timeRemaining > 0) {
@@ -631,6 +632,12 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                 ease: 'linear',
                 onUpdate: () => {
                     audioIntro.volume = fadeOutIntro.volume;
+                },
+                onComplete: () => {
+                    // Stop intro slightly before the actual end to avoid tail
+                    try {
+                        audioIntro.pause();
+                    } catch {}
                 }
             });
             
