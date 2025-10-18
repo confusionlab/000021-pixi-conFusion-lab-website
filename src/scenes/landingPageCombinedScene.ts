@@ -1442,7 +1442,7 @@ igniting collisions that spark uncanny opportunity.
         stage4ProceduralCircles.push({
             circle,
             originalRadius: stage4CircleRadius,
-            label: `<i>fig.${i + 2}</i>\n<b>${stage4DisciplineLabels[i]}</b>`,
+            label: ``, //<i>fig.${i + 2}</i>\n<b>${stage4DisciplineLabels[i]}</b>
             targetPosition: position
         });
     }
@@ -1698,7 +1698,7 @@ igniting collisions that spark uncanny opportunity.
         stage4CircleOverlays.set(circle, overlay);
     });
     
-    const stage4CenterCircleOverlay = createStage4CircleOverlay(stage4CenterCircle, stage4CenterCircleRadius, '<i>fig.1</i>\n<b>ConFusion Lab</b>');
+    const stage4CenterCircleOverlay = createStage4CircleOverlay(stage4CenterCircle, stage4CenterCircleRadius, ''); //<i>fig.1</i>\n<b>ConFusion Lab</b>
     stage4CircleOverlays.set(stage4CenterCircle, stage4CenterCircleOverlay);
     
     console.log('🟣 Stage 4 text overlays created');
@@ -4247,7 +4247,7 @@ blobMatteFeather: 0.01,
     blobDownscale: DEFAULT_SCENE_CONFIG.blobDownscale,
     
    // Wobble Pass Configuration (now uses smooth continuous distortion)
-   wobbleStrengthPx: 17, // Subtle wobble strength for smooth distortion
+   wobbleStrengthPx: 10, // Subtle wobble strength for smooth distortion
    wobbleScale: 0.01,
    wobbleFPS: 90, // Now controls animation speed (30 = half speed of 60fps)
     
