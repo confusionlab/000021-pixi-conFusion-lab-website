@@ -540,6 +540,30 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     let cursorCircleAnimated = false; // Track if cursor circle has been animated in
     let cursorCircleDelayPassed = false; // Track if the 2.5s delay for cursor circle has passed
     
+    // ===== AUDIO SETUP =====
+    // Create audio elements for intro and loop
+    const audioIntro = new Audio(getAssetUrl('audio/intro.mp3'));
+    audioIntro.preload = 'auto';
+    
+    const audioLoop = new Audio(getAssetUrl('audio/loop.mp3'));
+    audioLoop.preload = 'auto';
+    audioLoop.loop = true; // Loop forever
+    
+    let audioIntroPlayed = false;
+    let audioLoopStarted = false;
+    
+    // When intro ends, immediately start loop
+    audioIntro.addEventListener('ended', () => {
+        if (!audioLoopStarted) {
+            audioLoopStarted = true;
+            console.log('🎵 Intro finished, starting loop');
+            audioLoop.currentTime = 0;
+            audioLoop.play().catch(err => console.warn('🎵 Loop play failed:', err));
+        }
+    });
+    
+    console.log('🎵 Audio elements created: intro + loop');
+    
     // ===== VIDEO SETUP =====
     // Create video sprite using the reusable component (hidden until stage 2)
     const video = createVideoSprite({
@@ -3606,6 +3630,15 @@ igniting collisions that spark uncanny opportunity.
             }
         });
         console.log('📜 Removed scroll sections from DOM');
+        
+        // Stop and clean up audio
+        try {
+            audioIntro.pause();
+            audioLoop.pause();
+            console.log('🎵 Stopped all audio');
+        } catch (err) {
+            console.warn('🎵 Error stopping audio:', err);
+        }
     };
     
     // Store cleanup function on container for external access
@@ -3620,6 +3653,13 @@ igniting collisions that spark uncanny opportunity.
         // Show and play video (idempotent)
         try { video.show(); } catch {}
         try { video.play(); } catch {}
+        // Play intro audio (only once)
+        if (!audioIntroPlayed) {
+            audioIntroPlayed = true;
+            console.log('🎵 Playing intro audio');
+            audioIntro.currentTime = 0;
+            audioIntro.play().catch(err => console.warn('🎵 Intro play failed:', err));
+        }
         // Make cursor system active and visible
         cursorSystemActive = true;
         cursorCircle.visible = true; shadingCircle.visible = true; physicsCircle.visible = true; connectionLine.visible = true;
