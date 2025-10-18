@@ -388,7 +388,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Stage index: 1-based (1,2,3,4,...). Shorter arrays clamp to last value.
     const dynamicStageParams = {
         blurred: {              // -> engine.updateBlurredParams
-            blurStrength: [45, 45, 20, 20, 20],
+            blurStrength: [45, 45, 20, 35, 20],
         },
         blob: {
             // Stage 1-4 use dynamic values; Stage 5 is overridden by hover logic
@@ -397,7 +397,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         // Add more domains as needed:
         // composite: { overlayStrength: [0.6, 0.6, 0.3, 0.3] },
         // shading: { blurRadius: [36, 36, 24, 24] },
-        // wobble: { strengthPx: [0, 0, 0.7, 0.7], fps: [0, 0, 4, 4] },
+        wobble: { 
+            strengthPx: [17, 3, 0, 40, 0.4, 0.4] 
+        },
     } as const;
     
     // Map domain names to engine update methods
@@ -4245,9 +4247,9 @@ blobMatteFeather: 0.01,
     blobDownscale: DEFAULT_SCENE_CONFIG.blobDownscale,
     
    // Wobble Pass Configuration (now uses smooth continuous distortion)
-   wobbleStrengthPx: 0.5, // Subtle wobble strength for smooth distortion
+   wobbleStrengthPx: 17, // Subtle wobble strength for smooth distortion
    wobbleScale: 0.01,
-   wobbleFPS: 30, // Now controls animation speed (30 = half speed of 60fps)
+   wobbleFPS: 90, // Now controls animation speed (30 = half speed of 60fps)
     
     // Antialiasing pass params
     antialiasingStrength: DEFAULT_SCENE_CONFIG.antialiasingStrength,
