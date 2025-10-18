@@ -2609,6 +2609,9 @@ igniting collisions that spark uncanny opportunity.
     // Array to store paragraph data
     const paragraphElements: ParagraphData[] = [];
     
+    // Track if paragraphs have been removed
+    let paragraphsRemoved = false;
+    
     // Helper function to sample pixel color from composite texture and determine if background is dark
     const isBackgroundDark = (pixiX: number, pixiY: number): boolean => {
         const compositeTexture = engine.getCompositeTexture();
@@ -3476,8 +3479,10 @@ igniting collisions that spark uncanny opportunity.
         gsap.to([cursorCircle, shadingCircle, physicsCircle, connectionLine], { alpha: 1, duration: 0.4, ease: 'power2.out' });
         // Show stage 2 text
         gsap.to(stage2TextElement, { opacity: 1, duration: 0.8, ease: 'power2.out' });
-        // Optionally reveal paragraphs if they were hidden
-        paragraphElements.forEach((paragraph) => { paragraph.element.style.display = 'block'; });
+        // Optionally reveal paragraphs if they were hidden (and not removed)
+        if (!paragraphsRemoved) {
+            paragraphElements.forEach((paragraph) => { paragraph.element.style.display = 'block'; });
+        }
     };
     const ensureStage2Inactive = () => {
         if (!stage2Active && !cursorSystemActive) return;
@@ -3497,15 +3502,17 @@ igniting collisions that spark uncanny opportunity.
             ease: 'power2.inOut',
             onComplete: () => { try { video.pause(); video.hide(); } catch {} }
         });
-        // Fade out and hide paragraphs
-        paragraphElements.forEach((paragraph) => {
-            gsap.to(paragraph.element, {
-                opacity: 0,
-                duration: 0.6,
-                ease: 'power2.inOut',
-                onComplete: () => { paragraph.element.style.display = 'none'; }
+        // Fade out and hide paragraphs (only if not already removed)
+        if (!paragraphsRemoved) {
+            paragraphElements.forEach((paragraph) => {
+                gsap.to(paragraph.element, {
+                    opacity: 0,
+                    duration: 0.6,
+                    ease: 'power2.inOut',
+                    onComplete: () => { paragraph.element.style.display = 'none'; }
+                });
             });
-        });
+        }
         // Fade out and hide cursor system elements
         gsap.to(cursorCircle, { alpha: 0, duration: 0.6, ease: 'power2.inOut', onComplete: () => { cursorCircle.visible = false; } });
         gsap.to(shadingCircle, { alpha: 0, duration: 0.6, ease: 'power2.inOut', onComplete: () => { shadingCircle.visible = false; } });
@@ -4100,20 +4107,24 @@ igniting collisions that spark uncanny opportunity.
                     ease: "power2.inOut"
                 });
                 
-                // Show paragraphs again
-                console.log('📄 Showing paragraphs');
-                paragraphElements.forEach((paragraph) => {
-                    paragraph.element.style.display = 'block';
-                    gsap.to(paragraph.element, {
-                        opacity: 1,
-                        duration: 0.8,
-                        ease: "power2.inOut"
+                // Show paragraphs again (only if not removed)
+                if (!paragraphsRemoved) {
+                    console.log('📄 Showing paragraphs');
+                    paragraphElements.forEach((paragraph) => {
+                        paragraph.element.style.display = 'block';
+                        gsap.to(paragraph.element, {
+                            opacity: 1,
+                            duration: 0.8,
+                            ease: "power2.inOut"
+                        });
                     });
-                });
-                
-                // Restart paragraph animation if needed
-                if (paragraphAnimationIntervals.length === 0) {
-                    startParagraphAnimation();
+                    
+                    // Restart paragraph animation if needed
+                    if (paragraphAnimationIntervals.length === 0) {
+                        startParagraphAnimation();
+                    }
+                } else {
+                    console.log('📄 Paragraphs already removed, not showing again');
                 }
             } else {
                 // Coming from Stage 1 - animate manifesto circle out
@@ -4137,7 +4148,7 @@ igniting collisions that spark uncanny opportunity.
             
             // --- Show Paragraphs ---
             // Show paragraphs immediately when coming from Stage 1 (first time)
-            if (!comingFromStage3) {
+            if (!comingFromStage3 && !paragraphsRemoved) {
                 console.log('📄 Showing paragraphs immediately');
                 
                 // Show paragraphs and start animation immediately
@@ -4147,6 +4158,34 @@ igniting collisions that spark uncanny opportunity.
                     });
                     startParagraphAnimation();
                 }
+                
+                // After 11 seconds, fade out paragraphs and remove them from DOM
+                gsap.delayedCall(11, () => {
+                    console.log('📄 Fading out paragraphs (will be removed from DOM)');
+                    
+                    // Stop paragraph animations
+                    paragraphAnimationIntervals.forEach(intervalId => clearInterval(intervalId));
+                    paragraphAnimationIntervals.length = 0;
+                    
+                    // Fade out all paragraphs
+                    paragraphElements.forEach((paragraph) => {
+                        gsap.to(paragraph.element, {
+                            opacity: 0,
+                            duration: 1.0,
+                            ease: 'power2.inOut',
+                            onComplete: () => {
+                                // Remove from DOM after fade completes
+                                if (paragraph.element.parentElement) {
+                                    paragraph.element.parentElement.removeChild(paragraph.element);
+                                }
+                            }
+                        });
+                    });
+                    
+                    // Mark as removed so they don't show again
+                    paragraphsRemoved = true;
+                    console.log('📄 Paragraphs removed from DOM, will not show again');
+                });
             }
             
             // --- Activate Cursor System ---
