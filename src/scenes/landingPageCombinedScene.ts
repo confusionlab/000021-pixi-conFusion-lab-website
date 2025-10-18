@@ -102,7 +102,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         
         // Create scroll sections for stages 2-5
         const sectionData = [
-            { stage: 2, minHeight: '100vh', id: 'stage-2-video', color: 'rgba(0, 255, 0, 0)' },     // Green
+            { stage: 2, minHeight: '150vh', id: 'stage-2-video', color: 'rgba(0, 255, 0, 0)' },     // Green
             { stage: 3, minHeight: '100vh', id: 'stage-3-grid', color: 'rgba(0, 0, 255, 0)' },      // Blue
             { stage: 4, minHeight: '100vh', id: 'stage-4-ring', color: 'rgba(255, 255, 0, 0)' },    // Yellow
             { stage: 5, minHeight: '100vh', id: 'stage-5-outro', color: 'rgba(255, 0, 255, 0)' }    // Magenta
@@ -566,14 +566,17 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Display stage 2 information
     const stage2TextElement = document.createElement('div');
     stage2TextElement.innerHTML = `
-    <h1 style="text-align: left; font-size: 60px; font-weight: normal;">To move— </br>is to be moved.</h1>
-    <p style="text-align: left; margin-left: 80px; max-width: 300px;">
+    <div style="display: flex; width: 100%; height: 100%; flex-direction: column; padding-left: 30%; align-items: center;">
+    <h1 style="text-align: left; font-size: 80px; font-weight: normal;">To move— </br>is to be moved.</h1>
+    <p style="text-align: left; margin-left: 80px; font-size: 20px; max-width: 350px;">
     Only when we're actively a part of a movement do we feel the "e-" in motion. For far too long, technology has just gone through the motions of predefined algorithms. But now, it has begun to reciprocate our gestures. Our digital interactions grow more intimate each day— yet invention alone doesn't move us. It's in the fusion of art and technology that culture moves forward.
     </br>As designers, we need to craft interactions that are present and vulnerable, empathetic and playful.
     </br>We are here to reinvent the body language of digital technology, to embody it with such palpable humanity you'd want to dance with it.
     </p>
+    </div>
     `;
     stage2TextElement.style.position = 'absolute';
+    stage2TextElement.style.display = 'flex';
     stage2TextElement.style.fontFamily = '"EB Garamond", serif';
     stage2TextElement.style.fontSize = '18px';
     stage2TextElement.style.lineHeight = '1.4';
@@ -581,20 +584,14 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     stage2TextElement.style.pointerEvents = 'none';
     stage2TextElement.style.opacity = '0';
     stage2TextElement.style.zIndex = '10001'; // Above scroll sections
-    stage2TextElement.style.maxWidth = '600px';
+    stage2TextElement.style.width = '100vw';
+    stage2TextElement.style.height = '100vh';
+    stage2TextElement.style.justifyContent = 'flex-end';
+    stage2TextElement.style.alignItems = 'center';
+    stage2TextElement.style.paddingRight= '100px';
+    stage2TextElement.style.bottom= '0px';
+
     
-    // Position text at center of viewport
-    const updateStage2TextPosition = () => {
-        const viewportX = window.innerWidth / 2;
-        const viewportY = window.innerHeight / 2;
-        
-        stage2TextElement.style.left = `${viewportX}px`;
-        stage2TextElement.style.top = `${viewportY}px`;
-        stage2TextElement.style.transform = 'translate(-50%, -50%)';
-    };
-    
-    // Initial position update
-    updateStage2TextPosition();
     
     console.log('🎬 Stage 2 text created (will be added to stage-2 section)');
     
@@ -603,11 +600,17 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const gridGapTextElement = document.createElement('div');
     gridGapTextElement.innerHTML = `
     <h1>Methodical Confusion</h1>
-    Mannerism is a force of nature. Even the most creative teams fall into habits. Confusion is our antidote. Not just a slogan, but a methodology. So we've built it directly into our schedule.
-</br></br>
-Every day, we build an eclectic catalogue of prototypes—experiments with no fixed destination. They free us to explore the wildest possibilities, testing the future without being tethered to today's market. Then we bring these insights into our real world projects.
-</br></br>
-We don't just welcome the unknown. We engineer it. Everyday we, pour ourselves a cup of methodical confusion.`;
+    Mannerism is a plague.
+Confusion is our antidote—
+not a slogan, but a methodology built into our schedule.
+
+Each day, we craft a catalogue of eclectic prototypes:
+experiments with no fixed destination,
+unlocking wild opportunities untethered from today’s market.
+
+We don’t just welcome the unknown.
+We engineer it.
+Every day, we pour ourselves a cup of methodical confusion.`;
     gridGapTextElement.style.position = 'absolute'; // Fixed to maintain position while scrolling
     gridGapTextElement.style.fontFamily = '"EB Garamond", serif';
     gridGapTextElement.style.fontSize = '18px';
@@ -824,16 +827,13 @@ We don't just welcome the unknown. We engineer it. Everyday we, pour ourselves a
     stage4TextBlock.innerHTML = `
         <h2 style="font-size: 32px; margin: 0 0 24px 0; font-weight: 600;">Interdisciplinary Fusion</h2>
         <p style="margin: 0 0 16px 0;">
-           Deep within our confusion methodology lies interdisciplinary fusion.
-Each domain and medium carries its own language—its grammar, its worldview.
-</br>
-</br>
-We don't just stitch disciplines together.
-We unite diverse minds until 1 + 1 = 3.
-</br>
-</br>
+           We are creative nuclear fusion—
+not just stitching disciplines together,
+but merging them at the atomic level,
+where each carries its own grammar and methodology.
+
 We collaborate with poets and engineers, executives and pirates.
-We fuse ideas the status quo deems incompatible,
+We fuse what the status quo deems incompatible,
 igniting collisions that spark uncanny opportunity.
         </p>
     `;
