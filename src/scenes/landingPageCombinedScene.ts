@@ -118,7 +118,7 @@ declare const __DEV__: boolean;
  * STAGE 2+ (Scroll-Driven):
  * - When manifesto is clicked: scroll system initializes
  * - Canvas and overlay become FIXED at 100vh/100vw
- * - 4 scroll sections created for stages 2-5 (100vh each)
+ * - 5 scroll sections created for stages 2-6 (100vh each)
  * - Sections added to document.body with IntersectionObserver
  * - Whichever section is MOST visible becomes the active stage
  * 
@@ -126,7 +126,8 @@ declare const __DEV__: boolean;
  * - Stage 2 (Green): Video & Cursor System - Video plays with physics cursor
  * - Stage 3 (Blue): Grid System - Grid of circles with proximity effects
  * - Stage 4 (Yellow): Ring Scene - Procedural ring with center circle + text block
- * - Stage 5 (Magenta): Outro - Additional content/outro
+ * - Stage 5 (Magenta): Morph Scene - Shape morphing with hover zones
+ * - Stage 6 (White): Ending - "ConFusion Lab™" centered text
  * 
  * STAGE 2 (Video & Cursor System):
  * - Triggered by: Clicking manifesto OR scrolling to stage-2-video section
@@ -150,9 +151,17 @@ declare const __DEV__: boolean;
  * - Text overlays fade in with circle movement
  * - Scroll down to advance to Stage 5
  * 
- * STAGE 5 (Outro):
+ * STAGE 5 (Morph Scene):
  * - Triggered by: Scrolling to stage-5-outro section
- * - Additional content or closing sequence
+ * - Shape morphing with hover zones
+ * - Dynamic blur based on hover state
+ * - Centered text block with "Technological Reinvention" content
+ * 
+ * STAGE 6 (Ending):
+ * - Triggered by: Scrolling to stage-6-ending section
+ * - Stage 5 elements animate out
+ * - Simple centered text: "ConFusion Lab™"
+ * - Clean ending screen
  * 
  * ================================================
  */
@@ -172,7 +181,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         if (scrollSystemInitialized) return;
         scrollSystemInitialized = true;
         
-        console.log('📜 Initializing scroll system for stages 2-5');
+        console.log('📜 Initializing scroll system for stages 2-6');
         
         // Disable scroll behavior temporarily while setting up sections
         document.body.style.scrollBehavior = 'auto';
@@ -187,12 +196,13 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         document.body.style.scrollSnapType = 'none';
         (document.documentElement as any).style.scrollSnapType = 'none';
         
-        // Create scroll sections for stages 2-5
+        // Create scroll sections for stages 2-6
         const sectionData = [
             { stage: 2, minHeight: '130vh', id: 'stage-2-video', color: 'rgba(0, 255, 0, 0)' },     // Green
             { stage: 3, minHeight: '100vh', id: 'stage-3-grid', color: 'rgba(0, 0, 255, 0)' },      // Blue
             { stage: 4, minHeight: '100vh', id: 'stage-4-ring', color: 'rgba(255, 255, 0, 0)' },    // Yellow
-            { stage: 5, minHeight: '100vh', id: 'stage-5-outro', color: 'rgba(255, 0, 255, 0)' }    // Magenta
+            { stage: 5, minHeight: '100vh', id: 'stage-5-outro', color: 'rgba(255, 0, 255, 0)' },   // Magenta
+            { stage: 6, minHeight: '100vh', id: 'stage-6-ending', color: 'rgba(255, 255, 255, 0)' } // White
         ];
         
         sectionData.forEach(({ stage, minHeight, id, color }) => {
@@ -235,6 +245,12 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
             if (stage === 5) {
                 section.appendChild(stage5TextBlock);
                 console.log('📜 Stage 5 text block appended to stage-5-outro section');
+            }
+            
+            // Append stage 6 text block to stage 6 section
+            if (stage === 6) {
+                section.appendChild(stage6TextBlock);
+                console.log('📜 Stage 6 text block appended to stage-6-ending section');
             }
         });
         
@@ -312,7 +328,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         // Initial check (should confirm we're at stage 2)
         handleScroll();
         
-        console.log('📜 Scroll listener initialized for', scrollSections.length, 'sections (stages 2-5)');
+        console.log('📜 Scroll listener initialized for', scrollSections.length, 'sections (stages 2-6)');
         
         // ===== SETUP INTERSECTION OBSERVER FOR TEXT ANIMATIONS =====
         // Trigger text split animations when sections scroll into view
@@ -956,6 +972,35 @@ Every day, we pour ourselves a cup of methodical confusion.`;
     updateStage5TextPosition();
     
     console.log('🟢 Stage 5 text block created (will be added to stage-5 section)');
+    
+    // ===== CREATE STAGE 6 TEXT BLOCK =====
+    const stage6TextBlock = document.createElement('div');
+    stage6TextBlock.style.position = 'absolute';
+    stage6TextBlock.style.fontFamily = '"EB Garamond", serif';
+    stage6TextBlock.style.fontSize = '24px';
+    stage6TextBlock.style.fontWeight = '600';
+    stage6TextBlock.style.color = '#000000';
+    stage6TextBlock.style.opacity = '0';
+    stage6TextBlock.style.pointerEvents = 'none';
+    stage6TextBlock.style.zIndex = '10001'; // Above scroll sections
+    stage6TextBlock.style.textAlign = 'center';
+    stage6TextBlock.style.fontWeight = 'normal';
+    stage6TextBlock.innerHTML = `ConFusion Lab™`;
+    
+    // Position text block at center of viewport
+    const updateStage6TextPosition = () => {
+        const viewportX = window.innerWidth / 2;
+        const viewportY = window.innerHeight / 2;
+        
+        stage6TextBlock.style.left = `${viewportX}px`;
+        stage6TextBlock.style.top = `${viewportY}px`;
+        stage6TextBlock.style.transform = 'translate(-50%, -50%)';
+    };
+    
+    // Initial position update
+    updateStage6TextPosition();
+    
+    console.log('⚪ Stage 6 text block created (will be added to stage-6 section)');
     
     // ===== CREATE GRID RECTANGLE OVERLAYS =====
     // Define rectangles as [imageUrl, startCol, startRow, endCol, endRow] (grid indices)
@@ -4558,9 +4603,27 @@ igniting collisions that spark uncanny opportunity.
             ensureStage2Inactive();
             ensureStage3Inactive();
             ensureStage5Active();
-        } else {
-            // Leaving stage 5
+        } else if (stage < 5) {
+            // Going back to earlier stage - deactivate stage 5
             ensureStage5Inactive();
+        }
+        // Note: When going to stage 6, we keep stage 5 active briefly to animate out
+        
+        // ===== STAGE 6: ENDING =====
+        if (stage === 6) {
+            console.log('⚪ Transitioning to Stage 6: Ending');
+            // Turn off other stages
+            ensureStage2Inactive();
+            ensureStage3Inactive();
+            // Animate out Stage 5 elements
+            ensureStage5Inactive();
+            // Show Stage 6 text with fade in
+            gsap.to(stage6TextBlock, {
+                opacity: 1,
+                duration: 1.2,
+                ease: 'power2.out',
+                delay: 0.5
+            });
         }
     };
     
