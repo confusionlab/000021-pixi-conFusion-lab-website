@@ -189,7 +189,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         
         // Create scroll sections for stages 2-5
         const sectionData = [
-            { stage: 2, minHeight: '150vh', id: 'stage-2-video', color: 'rgba(0, 255, 0, 0)' },     // Green
+            { stage: 2, minHeight: '130vh', id: 'stage-2-video', color: 'rgba(0, 255, 0, 0)' },     // Green
             { stage: 3, minHeight: '100vh', id: 'stage-3-grid', color: 'rgba(0, 0, 255, 0)' },      // Blue
             { stage: 4, minHeight: '100vh', id: 'stage-4-ring', color: 'rgba(255, 255, 0, 0)' },    // Yellow
             { stage: 5, minHeight: '100vh', id: 'stage-5-outro', color: 'rgba(255, 0, 255, 0)' }    // Magenta
@@ -318,23 +318,27 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         // Trigger text split animations when sections scroll into view
         const textAnimationObserver = new IntersectionObserver((entries) => {
             entries.forEach(entry => {
-                if (entry.isIntersecting && entry.intersectionRatio > 0.3) {
+                if (entry.isIntersecting && entry.intersectionRatio > 0.2) {
                     const section = entry.target as HTMLElement;
                     const textElements = section.querySelectorAll('[data-animate-text]');
+                    
+                    console.log('📝 Section visible:', section.id, 'text elements found:', textElements.length);
                     
                     textElements.forEach((textEl) => {
                         const htmlEl = textEl as HTMLElement;
                         if (htmlEl.dataset.textAnimated !== 'true') {
                             htmlEl.dataset.textAnimated = 'true';
-                            console.log('📝 Animating text for section:', section.id);
+                            console.log('📝 Animating text for section:', section.id, htmlEl.tagName);
                             animateTextIn(htmlEl, { duration: 1.2, stagger: 0.02, delay: 0.4, ease: 'power2.inOut' });
+                        } else {
+                            console.log('📝 Text already animated for section:', section.id);
                         }
                     });
                 }
             });
         }, {
-            threshold: [0, 0.3, 0.5, 0.7, 1.0], // Trigger at various visibility levels
-            rootMargin: '-10% 0px -10% 0px' // Trigger when section is 10% into viewport
+            threshold: [0, 0.2, 0.5, 0.7, 1.0], // Trigger at various visibility levels
+            rootMargin: '0px 0px 0px 0px' // No margin for better visibility detection
         });
         
         // Observe all scroll sections
@@ -1633,7 +1637,7 @@ igniting collisions that spark uncanny opportunity.
             stage4CircleOverlays.forEach((overlay) => {
                 overlay.cornerTextElement.style.opacity = '0';
             });
-            stage4TextBlock.style.opacity = '0';
+            // Keep stage 4 text visible (don't hide)
         }
     });
     
@@ -3636,8 +3640,7 @@ igniting collisions that spark uncanny opportunity.
         // Stop paragraph animations (prevent interval overhead)
         paragraphAnimationIntervals.forEach(intervalId => clearInterval(intervalId));
         paragraphAnimationIntervals.length = 0;
-        // Fade out stage 2 text
-        gsap.to(stage2TextElement, { opacity: 0, duration: 0.6, ease: 'power2.inOut' });
+        // Keep stage 2 text visible (don't fade out)
         // Fade out and hide video (stops rendering cost)
         gsap.to(video.sprite, {
             alpha: 0,
@@ -3670,8 +3673,15 @@ igniting collisions that spark uncanny opportunity.
         gridActive = true;
         gridCirclesAnimated = false; // allow re-entrance animation
         animateParamsToStage(3);
-        // Show grid overlays (animation triggered by scroll observer)
-        // Note: opacity handled by animateTextIn to prevent flash
+        // Show grid overlays
+        // Text opacity is handled by scroll observer animation
+        // If already animated, make sure it's visible
+        if (gridGapTextElement.dataset.textAnimated === 'true') {
+            gridGapTextElement.style.opacity = '1';
+            console.log('🔵 Grid text already animated, showing immediately');
+        } else {
+            console.log('🔵 Grid text not yet animated, waiting for scroll observer');
+        }
         rectangleElements.forEach((rectElement) => { gsap.to(rectElement, { opacity: 1, duration: 0.6, ease: 'power2.inOut' }); });
         // Animate movable circle in
         gsap.to(gridMovableCircle.scale, { x: 1, y: 1, duration: 0.6, ease: 'power2.out' });
@@ -3690,8 +3700,7 @@ igniting collisions that spark uncanny opportunity.
         console.log('🔵 ensureStage3Inactive');
         // Deactivate grid system and animate out regardless of target stage
         gridActive = false;
-        // Hide grid gap text and rectangles
-        gsap.to(gridGapTextElement, { opacity: 0, duration: 0.6, ease: 'power2.inOut' });
+        // Keep grid text visible, only hide rectangles
         rectangleElements.forEach((rectElement) => { gsap.to(rectElement, { opacity: 0, duration: 0.6, ease: 'power2.inOut' }); });
         // Clear all links and remove link graphics
         gridCircles.forEach(circle => { circle.linked.clear(); });
@@ -4050,12 +4059,7 @@ igniting collisions that spark uncanny opportunity.
         if (stage5RAF) cancelAnimationFrame(stage5RAF);
         stage5RAF = null;
         
-        // Fade out text block
-        gsap.to(stage5TextBlock, {
-            opacity: 0,
-            duration: 0.6,
-            ease: 'power2.inOut'
-        });
+        // Keep stage 5 text visible (don't fade out)
         
         // Kill entrance timeline if it's still running
         if (stage5EntranceTimeline && stage5EntranceTimeline.isActive()) {
