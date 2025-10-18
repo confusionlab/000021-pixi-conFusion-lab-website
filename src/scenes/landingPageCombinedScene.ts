@@ -3739,7 +3739,9 @@ igniting collisions that spark uncanny opportunity.
         const S5_BLUR_OUT_DELAY = 0.0; // seconds
         const S5_BLUR_IN_SPEED = 6; // toward sharp
         const S5_BLUR_OUT_SPEED = 8; // toward blurred
-        let s5CurrentBlur = S5_BLUR_WANDER;
+        // Initialize with current blob blur radius from previous stage
+        const s5InitialBlurValue = currentParamCache['blob']?.blurRadius ?? S5_BLUR_WANDER;
+        let s5CurrentBlur = s5InitialBlurValue;
         let s5TargetBlur = S5_BLUR_WANDER;
         let s5DesiredBlur = S5_BLUR_WANDER;
         let s5BlurTimer = 0;
@@ -3756,6 +3758,18 @@ igniting collisions that spark uncanny opportunity.
             duration: 0.8,
             ease: 'power2.out',
             delay: 0.5 // Small delay after entrance animation starts
+        });
+        
+        // Smooth transition from previous blur value to Stage 5 hover system
+        const s5BlurTransition = { progress: 0, initialBlur: s5InitialBlurValue };
+        console.log(`🟢 Stage 5 blur transition: ${s5InitialBlurValue.toFixed(1)} → hover system (1.0s)`);
+        gsap.to(s5BlurTransition, {
+            progress: 1,
+            duration: 1.0,
+            ease: 'power2.inOut',
+            onComplete: () => {
+                console.log('🟢 Stage 5 blur transition complete');
+            }
         });
         
         // Per-frame
@@ -3807,7 +3821,13 @@ igniting collisions that spark uncanny opportunity.
             const currentSpeed = s5IsHovering ? S5_BLUR_IN_SPEED : S5_BLUR_OUT_SPEED;
             const diff = s5TargetBlur - s5CurrentBlur;
             s5CurrentBlur += diff * currentSpeed * dt;
-            engine.updateParams('blob', { blurRadius: s5CurrentBlur });
+            
+            // Blend between initial blur and hover-based blur during transition
+            const finalBlur = s5BlurTransition.progress < 1
+                ? s5BlurTransition.initialBlur + (s5CurrentBlur - s5BlurTransition.initialBlur) * s5BlurTransition.progress
+                : s5CurrentBlur;
+            
+            engine.updateParams('blob', { blurRadius: finalBlur });
             
             // ===== UPDATE ZONE OPACITY ANIMATION =====
             // Animate opacity for all zones with delay (match morphShapeScene)
