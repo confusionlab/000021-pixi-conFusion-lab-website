@@ -3670,22 +3670,22 @@ igniting collisions that spark uncanny opportunity.
     const S5_MAX_VEL = 150;
     function s5DrawPath(g: PIXI.Graphics, d: string) {
         try {
-            const commands = makeAbsolute(parseSVG(d));
-            const bounds = s5GetPathBounds(d);
-            const offsetX = STAGE5_FIGMA_EXPORT_SIZE / 2 - bounds.centerX;
-            const offsetY = STAGE5_FIGMA_EXPORT_SIZE / 2 - bounds.centerY;
+			const commands = makeAbsolute(parseSVG(d));
+			const bounds = s5GetPathBounds(d);
+			const offsetX = STAGE5_FIGMA_EXPORT_SIZE / 2 - bounds.centerX;
+			const offsetY = STAGE5_FIGMA_EXPORT_SIZE / 2 - bounds.centerY;
             g.clear();
             g.beginFill(0xffffff);
             let lx = 0, ly = 0;
             for (const cmd of commands as any[]) {
                 switch (cmd.code) {
-                    case 'M': g.moveTo(cmd.x + offsetX, cmd.y + offsetY); lx = cmd.x; ly = cmd.y; break;
-                    case 'L': g.lineTo(cmd.x + offsetX, cmd.y + offsetY); lx = cmd.x; ly = cmd.y; break;
-                    case 'H': g.lineTo(cmd.x + offsetX, ly + offsetY); lx = cmd.x; break;
-                    case 'V': g.lineTo(lx + offsetX, cmd.y + offsetY); ly = cmd.y; break;
-                    case 'C': g.bezierCurveTo(cmd.x1 + offsetX, cmd.y1 + offsetY, cmd.x2 + offsetX, cmd.y2 + offsetY, cmd.x + offsetX, cmd.y + offsetY); lx = cmd.x; ly = cmd.y; break;
-                    case 'Q': g.quadraticCurveTo(cmd.x1 + offsetX, cmd.y1 + offsetY, cmd.x + offsetX, cmd.y + offsetY); lx = cmd.x; ly = cmd.y; break;
-                    case 'A': g.lineTo(cmd.x + offsetX, cmd.y + offsetY); lx = cmd.x; ly = cmd.y; break;
+					case 'M': g.moveTo(cmd.x + offsetX, cmd.y + offsetY); lx = cmd.x; ly = cmd.y; break;
+					case 'L': g.lineTo(cmd.x + offsetX, cmd.y + offsetY); lx = cmd.x; ly = cmd.y; break;
+					case 'H': g.lineTo(cmd.x + offsetX, ly + offsetY); lx = cmd.x; break;
+					case 'V': g.lineTo(lx + offsetX, cmd.y + offsetY); ly = cmd.y; break;
+					case 'C': g.bezierCurveTo(cmd.x1 + offsetX, cmd.y1 + offsetY, cmd.x2 + offsetX, cmd.y2 + offsetY, cmd.x + offsetX, cmd.y + offsetY); lx = cmd.x; ly = cmd.y; break;
+					case 'Q': g.quadraticCurveTo(cmd.x1 + offsetX, cmd.y1 + offsetY, cmd.x + offsetX, cmd.y + offsetY); lx = cmd.x; ly = cmd.y; break;
+					case 'A': g.lineTo(cmd.x + offsetX, cmd.y + offsetY); lx = cmd.x; ly = cmd.y; break;
                     case 'Z': case 'z': g.closePath(); break;
                 }
             }
@@ -3753,9 +3753,10 @@ igniting collisions that spark uncanny opportunity.
             svg.setAttribute('width', '100%'); svg.setAttribute('height', '100%');
             svg.setAttribute('viewBox', `0 0 ${STAGE5_FIGMA_EXPORT_SIZE} ${STAGE5_FIGMA_EXPORT_SIZE}`);
             svg.style.position = 'absolute'; svg.style.top = '0'; svg.style.left = '0';
+            svg.style.overflow = 'visible';
             const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
             path.setAttribute('d', STAGE5_SVG_SHAPES[t.shapeIndex]);
-            // Center the path within the viewBox by translating to its bounding box center
+            // Only center by bounding box to preserve original scale
             const pb = s5GetPathBounds(STAGE5_SVG_SHAPES[t.shapeIndex]);
             const pOffsetX = STAGE5_FIGMA_EXPORT_SIZE / 2 - pb.centerX;
             const pOffsetY = STAGE5_FIGMA_EXPORT_SIZE / 2 - pb.centerY;
