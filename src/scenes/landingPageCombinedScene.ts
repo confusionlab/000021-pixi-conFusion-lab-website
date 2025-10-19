@@ -3617,12 +3617,15 @@ igniting collisions that spark uncanny opportunity.
         'M25.7088 57.0307C54.6441 24.048 103.372 45.5301 113.697 62.1539C116.56 47.0069 123.631 32.1397 146.471 30.1004C169.311 28.0612 188.969 38.0239 193.651 68.637C198.333 99.2502 177.271 114.761 150.793 116.9C166.108 119.237 177.585 137.015 174.974 154.436C172.363 171.857 148.663 185.351 132.383 185.351C116.103 185.351 97.4788 174.324 101.404 152.239C82.0325 171.39 39.5025 170.172 21.3528 152.239C3.20317 134.305 -3.22657 90.0134 25.7088 57.0307Z',
         'M69.9352 15.0234H141.553L150.43 49.4223L182.246 56.6533L187.831 142.603L137.693 152.481L126.609 181.442L54.2987 185.298L48.7881 165.888H9.27539L11.8768 142.603L54.2987 115.236L69.9352 15.0234Z'
     ];
+    // Stage 5 trigger zones - positioned in pixels from center (0,0)
+    // Positive X = right, Negative X = left
+    // Positive Y = down, Negative Y = up
     const STAGE5_TRIGGERS = [
-        { id: 's5-star', shapeIndex: 1, x: 25, y: 25 },
-        { id: 's5-confusion', shapeIndex: 2, x: 70, y: 20 },
-        { id: 's5-duck', shapeIndex: 3, x: 15, y: 65 },
-        { id: 's5-cloud', shapeIndex: 4, x: 45, y: 80 },
-        { id: 's5-rock', shapeIndex: 5, x: 85, y: 65 }
+        { id: 's5-star', shapeIndex: 1, x: -400, y: -200 },     // Top-left
+        { id: 's5-confusion', shapeIndex: 2, x: 300, y: -250 }, // Top-right
+        { id: 's5-duck', shapeIndex: 3, x: -500, y: 150 },      // Bottom-left
+        { id: 's5-cloud', shapeIndex: 4, x: -50, y: 300 },      // Bottom-center
+        { id: 's5-rock', shapeIndex: 5, x: 500, y: 150 }        // Bottom-right
     ];
     let stage5CurrentPath: string = STAGE5_SVG_SHAPES[0];
     let stage5CurrentIndex = 0;
@@ -3664,7 +3667,10 @@ igniting collisions that spark uncanny opportunity.
         } catch {}
     }
     function s5ZoneCenter(px: number, py: number) {
-        return { x: (px / 100) * app.renderer.width, y: (py / 100) * app.renderer.height };
+        // Convert from center-based pixels to renderer coordinates
+        const centerX = app.renderer.width / 2;
+        const centerY = app.renderer.height / 2;
+        return { x: centerX + px, y: centerY + py };
     }
     function ensureStage5Active() {
         if (stage5Active) return;
@@ -3698,8 +3704,11 @@ igniting collisions that spark uncanny opportunity.
             const div = document.createElement('div');
             div.id = t.id;
             div.style.position = 'fixed';
-            div.style.left = `${t.x}%`;
-            div.style.top = `${t.y}%`;
+            // Convert from center-based pixels to viewport coordinates
+            const centerX = window.innerWidth / 2;
+            const centerY = window.innerHeight / 2;
+            div.style.left = `${centerX + t.x}px`;
+            div.style.top = `${centerY + t.y}px`;
             div.style.width = `${STAGE5_ZONE_SIZE}px`;
             div.style.height = `${STAGE5_ZONE_SIZE}px`;
             div.style.transform = 'translate(-50%, -50%)';
