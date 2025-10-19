@@ -3630,18 +3630,33 @@ igniting collisions that spark uncanny opportunity.
     const STAGE5_DASH_TOTAL = STAGE5_DASH_TARGET + STAGE5_GAP_TARGET; // Keep constant
     const STAGE5_SVG_SHAPES: string[] = [
         'M 150,100 C 150,127.614 127.614,150 100,150 C 72.386,150 50,127.614 50,100 C 50,72.386 72.386,50 100,50 C 127.614,50 150,72.386 150,100 Z',
-        'M267.439 0.742188H237.432V138.755H211.598V187.066H1.0957V255.469H54.2422V306.396H205.346L199.094 641.044H228.36V479.459H483.767V463.409H283.489V306.396H314.193V187.066H288.374V50.9883H267.439V0.742188Z',
-       'M0.835938 0.0742188H253.857V165.282L0.835938 160.395V0.0742188Z',
-'M185.369 39.2832C163.752 39.2832 126.714 36.7653 123.496 97.5875C120.278 158.41 100.809 198.005 68.7882 197.993C36.7672 197.98 16.0117 170.96 16.0117 122.045C29.2055 122.045 118.232 138.134 117.703 81.1752C117.175 24.216 136.369 6.99609 155.967 6.99609C168.074 6.99609 185.369 14.2622 185.369 39.2832Z',
-        'M25.7088 57.0307C54.6441 24.048 103.372 45.5301 113.697 62.1539C116.56 47.0069 123.631 32.1397 146.471 30.1004C169.311 28.0612 188.969 38.0239 193.651 68.637C198.333 99.2502 177.271 114.761 150.793 116.9C166.108 119.237 177.585 137.015 174.974 154.436C172.363 171.857 148.663 185.351 132.383 185.351C116.103 185.351 97.4788 174.324 101.404 152.239C82.0325 171.39 39.5025 170.172 21.3528 152.239C3.20317 134.305 -3.22657 90.0134 25.7088 57.0307Z',
-        'M69.9352 15.0234H141.553L150.43 49.4223L182.246 56.6533L187.831 142.603L137.693 152.481L126.609 181.442L54.2987 185.298L48.7881 165.888H9.27539L11.8768 142.603L54.2987 115.236L69.9352 15.0234Z'
+        'M267.599 0.699219V50.8992H288.499V186.999H314.299V306.299H283.599V463.299H483.899V479.399H228.499V640.999H199.199L205.499 306.399H54.3992V255.499H1.19922V187.099H211.699V138.799H237.499V0.699219H267.499H267.599Z',
+        'M0.835938 0.0742188H253.857V165.282L0.835938 160.395V0.0742188Z',
+        'M74.2387 1.375V51.475H132.439V68.875H381.739V208.875H68.0387V389.675H32.2387V227.275H0.638672V68.775H39.4387V1.375H74.1387H74.2387Z',
     ];
+        // Calculate bounding box center for a given SVG path string
+    function s5GetPathBounds(d: string): { minX: number, minY: number, maxX: number, maxY: number, centerX: number, centerY: number } {
+        try {
+            const commands = makeAbsolute(parseSVG(d));
+            let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+            for (const cmd of commands as any[]) {
+                const xs = [cmd.x, cmd.x1, cmd.x2].filter((v: number | undefined) => v !== undefined) as number[];
+                const ys = [cmd.y, cmd.y1, cmd.y2].filter((v: number | undefined) => v !== undefined) as number[];
+                xs.forEach(x => { minX = Math.min(minX, x); maxX = Math.max(maxX, x); });
+                ys.forEach(y => { minY = Math.min(minY, y); maxY = Math.max(maxY, y); });
+            }
+            return { minX, minY, maxX, maxY, centerX: (minX + maxX) / 2, centerY: (minY + maxY) / 2 };
+        } catch {
+            return { minX: 0, minY: 0, maxX: STAGE5_FIGMA_EXPORT_SIZE, maxY: STAGE5_FIGMA_EXPORT_SIZE, centerX: STAGE5_FIGMA_EXPORT_SIZE / 2, centerY: STAGE5_FIGMA_EXPORT_SIZE / 2 };
+        }
+    }
     // Stage 5 trigger zones - positioned in pixels from center (0,0)
     // Positive X = right, Negative X = left
     // Positive Y = down, Negative Y = up
     const STAGE5_TRIGGERS = [
-        { id: 's5-star', shapeIndex: 1, x: 200.17, y: -477.33 },     // Top-left
-        { id: 's5-confusion', shapeIndex: 2, x: -236.57, y: 82.61 }, // Top-right
+        { id: 's5-complex', shapeIndex: 1, x: 444.58, y: -162.07 },     // Top-left
+        { id: 's5-rectangle', shapeIndex: 2, x: -236.57, y: 82.61 }, // Top-right
+        { id: 's5-simpler', shapeIndex: 3, x: -295.58, y: -26.62 }, // Top-right
     ];
     let stage5CurrentPath: string = STAGE5_SVG_SHAPES[0];
     let stage5CurrentIndex = 0;
@@ -3656,18 +3671,21 @@ igniting collisions that spark uncanny opportunity.
     function s5DrawPath(g: PIXI.Graphics, d: string) {
         try {
             const commands = makeAbsolute(parseSVG(d));
+            const bounds = s5GetPathBounds(d);
+            const offsetX = STAGE5_FIGMA_EXPORT_SIZE / 2 - bounds.centerX;
+            const offsetY = STAGE5_FIGMA_EXPORT_SIZE / 2 - bounds.centerY;
             g.clear();
             g.beginFill(0xffffff);
             let lx = 0, ly = 0;
             for (const cmd of commands as any[]) {
                 switch (cmd.code) {
-                    case 'M': g.moveTo(cmd.x, cmd.y); lx = cmd.x; ly = cmd.y; break;
-                    case 'L': g.lineTo(cmd.x, cmd.y); lx = cmd.x; ly = cmd.y; break;
-                    case 'H': g.lineTo(cmd.x, ly); lx = cmd.x; break;
-                    case 'V': g.lineTo(lx, cmd.y); ly = cmd.y; break;
-                    case 'C': g.bezierCurveTo(cmd.x1, cmd.y1, cmd.x2, cmd.y2, cmd.x, cmd.y); lx = cmd.x; ly = cmd.y; break;
-                    case 'Q': g.quadraticCurveTo(cmd.x1, cmd.y1, cmd.x, cmd.y); lx = cmd.x; ly = cmd.y; break;
-                    case 'A': g.lineTo(cmd.x, cmd.y); lx = cmd.x; ly = cmd.y; break;
+                    case 'M': g.moveTo(cmd.x + offsetX, cmd.y + offsetY); lx = cmd.x; ly = cmd.y; break;
+                    case 'L': g.lineTo(cmd.x + offsetX, cmd.y + offsetY); lx = cmd.x; ly = cmd.y; break;
+                    case 'H': g.lineTo(cmd.x + offsetX, ly + offsetY); lx = cmd.x; break;
+                    case 'V': g.lineTo(lx + offsetX, cmd.y + offsetY); ly = cmd.y; break;
+                    case 'C': g.bezierCurveTo(cmd.x1 + offsetX, cmd.y1 + offsetY, cmd.x2 + offsetX, cmd.y2 + offsetY, cmd.x + offsetX, cmd.y + offsetY); lx = cmd.x; ly = cmd.y; break;
+                    case 'Q': g.quadraticCurveTo(cmd.x1 + offsetX, cmd.y1 + offsetY, cmd.x + offsetX, cmd.y + offsetY); lx = cmd.x; ly = cmd.y; break;
+                    case 'A': g.lineTo(cmd.x + offsetX, cmd.y + offsetY); lx = cmd.x; ly = cmd.y; break;
                     case 'Z': case 'z': g.closePath(); break;
                 }
             }
@@ -3683,10 +3701,11 @@ igniting collisions that spark uncanny opportunity.
         } catch {}
     }
     function s5ZoneCenter(px: number, py: number) {
-        // Convert from center-based pixels to renderer coordinates
+        // Convert from center-based CSS pixels to renderer coordinates
         const centerX = app.renderer.width / 2;
         const centerY = app.renderer.height / 2;
-        return { x: centerX + px, y: centerY + py };
+        const viewportToRendererScale = app.renderer.width / window.innerWidth;
+        return { x: centerX + px * viewportToRendererScale, y: centerY + py * viewportToRendererScale };
     }
     function ensureStage5Active() {
         if (stage5Active) return;
@@ -3736,6 +3755,11 @@ igniting collisions that spark uncanny opportunity.
             svg.style.position = 'absolute'; svg.style.top = '0'; svg.style.left = '0';
             const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
             path.setAttribute('d', STAGE5_SVG_SHAPES[t.shapeIndex]);
+            // Center the path within the viewBox by translating to its bounding box center
+            const pb = s5GetPathBounds(STAGE5_SVG_SHAPES[t.shapeIndex]);
+            const pOffsetX = STAGE5_FIGMA_EXPORT_SIZE / 2 - pb.centerX;
+            const pOffsetY = STAGE5_FIGMA_EXPORT_SIZE / 2 - pb.centerY;
+            path.setAttribute('transform', `translate(${pOffsetX}, ${pOffsetY})`);
             path.setAttribute('fill', 'rgba(0,0,0,0.01)');
             path.setAttribute('stroke', '#000000');
             path.setAttribute('stroke-width', '0.7');
