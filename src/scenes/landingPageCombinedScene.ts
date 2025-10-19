@@ -744,6 +744,25 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     // Get the HTML overlay manager from the engine (full resolution rendering)
     const htmlOverlay = engine.getHtmlOverlayManager();
     
+    // ===== CREATE GRID OVERLAY (Stage 5) =====
+    // Full viewport grid overlay with background image at real pixel ratio
+    const gridOverlayDiv = document.createElement('div');
+    gridOverlayDiv.id = 'grid-overlay';
+    gridOverlayDiv.style.position = 'fixed';
+    gridOverlayDiv.style.top = '0';
+    gridOverlayDiv.style.left = '0';
+    gridOverlayDiv.style.width = '100vw';
+    gridOverlayDiv.style.height = '100vh';
+    gridOverlayDiv.style.backgroundImage = `url(${getAssetUrl('grid/grid-overlay.png')})`;
+    gridOverlayDiv.style.backgroundRepeat = 'repeat';
+    gridOverlayDiv.style.backgroundSize = 'auto'; // Use actual image pixel size (no scaling)
+    gridOverlayDiv.style.backgroundPosition = 'center';
+    gridOverlayDiv.style.pointerEvents = 'none';
+    gridOverlayDiv.style.zIndex = '9999'; // Below other overlays but above canvas
+    gridOverlayDiv.style.opacity = '0'; // Hidden initially, shown in stage 5
+    htmlOverlay.overlayElement.appendChild(gridOverlayDiv);
+    console.log('🔲 Grid overlay created at real pixel ratio (for stage 5)');
+    
     // ===== CREATE LINK CIRCLE GRID (for stage 3) =====
     // Grid configuration - invisible grid covering full viewport
     const GRID_COLUMNS = 14;                    // Number of columns (determines cell width)
@@ -3611,9 +3630,9 @@ igniting collisions that spark uncanny opportunity.
     const STAGE5_DASH_TOTAL = STAGE5_DASH_TARGET + STAGE5_GAP_TARGET; // Keep constant
     const STAGE5_SVG_SHAPES: string[] = [
         'M 150,100 C 150,127.614 127.614,150 100,150 C 72.386,150 50,127.614 50,100 C 50,72.386 72.386,50 100,50 C 127.614,50 150,72.386 150,100 Z',
-        'M88.6712 1.57422L117.244 68.1122L194.144 34.9946L126.786 101.23L186.454 145.697L104.107 128.085L55.5555 206.624L78.7201 104.6L3.50391 87.1991L83.5649 64.183L88.6712 1.57422Z',
-        'M156.784 62.7368C156.784 81.9484 142.5 92.5588 126.979 99.6533C117.395 104.017 100.142 108.977 100.142 121.659C100.142 134.341 111.613 135.848 117.611 141.467C124.537 147.18 128.989 155.907 128.989 165.67C128.989 182.872 115.23 196.842 98.2874 196.842C81.3444 196.842 67.586 182.872 67.586 165.67C67.586 154.106 74.1096 144.889 82.7666 138.767C90.2178 133.525 94.6082 126.148 94.8864 121.627C95.443 113.34 94.6082 108.349 90.8671 100.689C82.3029 83.2355 59.7637 92.339 45.4178 86.9397C33.2671 82.3879 27.671 69.1407 29.3096 54.3552C32.3705 26.5109 65.8236 3.3125 98.1947 3.3125C130.566 3.3125 156.784 29.9326 156.784 62.7682V62.7368Z',
-        'M185.369 39.2832C163.752 39.2832 126.714 36.7653 123.496 97.5875C120.278 158.41 100.809 198.005 68.7882 197.993C36.7672 197.98 16.0117 170.96 16.0117 122.045C29.2055 122.045 118.232 138.134 117.703 81.1752C117.175 24.216 136.369 6.99609 155.967 6.99609C168.074 6.99609 185.369 14.2622 185.369 39.2832Z',
+        'M267.439 0.742188H237.432V138.755H211.598V187.066H1.0957V255.469H54.2422V306.396H205.346L199.094 641.044H228.36V479.459H483.767V463.409H283.489V306.396H314.193V187.066H288.374V50.9883H267.439V0.742188Z',
+       'M0.835938 0.0742188H253.857V165.282L0.835938 160.395V0.0742188Z',
+'M185.369 39.2832C163.752 39.2832 126.714 36.7653 123.496 97.5875C120.278 158.41 100.809 198.005 68.7882 197.993C36.7672 197.98 16.0117 170.96 16.0117 122.045C29.2055 122.045 118.232 138.134 117.703 81.1752C117.175 24.216 136.369 6.99609 155.967 6.99609C168.074 6.99609 185.369 14.2622 185.369 39.2832Z',
         'M25.7088 57.0307C54.6441 24.048 103.372 45.5301 113.697 62.1539C116.56 47.0069 123.631 32.1397 146.471 30.1004C169.311 28.0612 188.969 38.0239 193.651 68.637C198.333 99.2502 177.271 114.761 150.793 116.9C166.108 119.237 177.585 137.015 174.974 154.436C172.363 171.857 148.663 185.351 132.383 185.351C116.103 185.351 97.4788 174.324 101.404 152.239C82.0325 171.39 39.5025 170.172 21.3528 152.239C3.20317 134.305 -3.22657 90.0134 25.7088 57.0307Z',
         'M69.9352 15.0234H141.553L150.43 49.4223L182.246 56.6533L187.831 142.603L137.693 152.481L126.609 181.442L54.2987 185.298L48.7881 165.888H9.27539L11.8768 142.603L54.2987 115.236L69.9352 15.0234Z'
     ];
@@ -3621,11 +3640,8 @@ igniting collisions that spark uncanny opportunity.
     // Positive X = right, Negative X = left
     // Positive Y = down, Negative Y = up
     const STAGE5_TRIGGERS = [
-        { id: 's5-star', shapeIndex: 1, x: -400, y: -200 },     // Top-left
-        { id: 's5-confusion', shapeIndex: 2, x: 300, y: -250 }, // Top-right
-        { id: 's5-duck', shapeIndex: 3, x: -500, y: 150 },      // Bottom-left
-        { id: 's5-cloud', shapeIndex: 4, x: -50, y: 300 },      // Bottom-center
-        { id: 's5-rock', shapeIndex: 5, x: 500, y: 150 }        // Bottom-right
+        { id: 's5-star', shapeIndex: 1, x: 200.17, y: -477.33 },     // Top-left
+        { id: 's5-confusion', shapeIndex: 2, x: -236.57, y: 82.61 }, // Top-right
     ];
     let stage5CurrentPath: string = STAGE5_SVG_SHAPES[0];
     let stage5CurrentIndex = 0;
@@ -3686,8 +3702,8 @@ igniting collisions that spark uncanny opportunity.
         stage5Container.addChild(stage5Shape);
         // Match morph scaling/pivot
         const viewportToRendererScale = app.renderer.width / window.innerWidth;
-        const cssToSvgScale = STAGE5_ZONE_SIZE / STAGE5_FIGMA_EXPORT_SIZE;
-        const finalScale = cssToSvgScale * viewportToRendererScale;
+        // Use pixel raw scale without CSS scaling
+        const finalScale = viewportToRendererScale;
         // Start with scale 0 for entrance animation
         stage5Shape.scale.set(0);
         stage5Shape.pivot.set(STAGE5_FIGMA_EXPORT_SIZE / 2, STAGE5_FIGMA_EXPORT_SIZE / 2);
@@ -3709,8 +3725,8 @@ igniting collisions that spark uncanny opportunity.
             const centerY = window.innerHeight / 2;
             div.style.left = `${centerX + t.x}px`;
             div.style.top = `${centerY + t.y}px`;
-            div.style.width = `${STAGE5_ZONE_SIZE}px`;
-            div.style.height = `${STAGE5_ZONE_SIZE}px`;
+            div.style.width = `${STAGE5_FIGMA_EXPORT_SIZE}px`;
+            div.style.height = `${STAGE5_FIGMA_EXPORT_SIZE}px`;
             div.style.transform = 'translate(-50%, -50%)';
             div.style.pointerEvents = 'auto';
             div.style.zIndex = '10002';
@@ -3749,6 +3765,12 @@ igniting collisions that spark uncanny opportunity.
             onComplete: () => {
                 stage5AnimatingIn = false;
                 console.log('🟢 Stage 5 entrance animation complete');
+                // Fade in grid overlay after entrance completes
+                gsap.to(gridOverlayDiv, {
+                    opacity: 1,
+                    duration: 0.8,
+                    ease: 'power2.out'
+                });
             }
         });
         stage5EntranceTimeline = entranceTimeline;
@@ -3937,6 +3959,13 @@ igniting collisions that spark uncanny opportunity.
         stage5BlobOverride = false; // re-enable dynamic param updates for blob
         if (stage5RAF) cancelAnimationFrame(stage5RAF);
         stage5RAF = null;
+        
+        // Fade out grid overlay
+        gsap.to(gridOverlayDiv, {
+            opacity: 0,
+            duration: 0.6,
+            ease: 'power2.in'
+        });
         
         // Keep stage 5 text visible (don't fade out)
         
