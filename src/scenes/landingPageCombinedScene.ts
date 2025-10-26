@@ -3922,6 +3922,7 @@ igniting collisions that spark uncanny opportunity.
             path.setAttribute('fill', 'rgba(0,0,0,0.01)');
             path.setAttribute('stroke', '#000000');
             path.setAttribute('stroke-width', '0.7');
+            path.setAttribute('stroke-opacity', '0'); // Make stroke invisible
             // Start with dash=0, gap compensated to keep total constant
             path.setAttribute('stroke-dasharray', `0 ${STAGE5_DASH_TOTAL}`);
             path.setAttribute('opacity', '1');
