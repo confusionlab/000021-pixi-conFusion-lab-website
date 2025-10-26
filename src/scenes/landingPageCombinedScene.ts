@@ -18,7 +18,7 @@ import { parseSVG, makeAbsolute } from 'svg-path-parser';
 
 // Helper function to split text into spans and animate them in
 function animateTextIn(element: HTMLElement, options: { duration?: number; stagger?: number; delay?: number; ease?: string } = {}) {
-    const { duration = 0.8, stagger = 0.02, delay = 0, ease = 'power2.out' } = options;
+    const { duration = 0.57, stagger = 0.01, delay = 0, ease = 'power2.out' } = options; // 1.4x faster (0.8/1.4, 0.02/1.4)
     
     // Check if already split (has data-split attribute)
     if (element.dataset.textSplit === 'true') {
@@ -345,18 +345,18 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
                         if (htmlEl.dataset.textAnimated !== 'true') {
                             htmlEl.dataset.textAnimated = 'true';
                             console.log('📝 Animating text for section:', section.id, htmlEl.tagName);
-                            animateTextIn(htmlEl, { duration: 1.2, stagger: 0.02, delay: 0.4, ease: 'power2.inOut' });
+                            animateTextIn(htmlEl, { duration: 0.86, stagger: 0.014, delay: 0.29, ease: 'power2.inOut' }); // 1.4x faster
                             
                             // If this is stage 2, fade in the arrow after text animation completes
                             if (section.id === 'stage-2-video') {
                                 const arrowContainer = document.getElementById('stage2-arrow-container');
                                 if (arrowContainer) {
-                                    // Calculate delay: initial delay + estimated text animation time
-                                    // delay (0.4s) + duration (1.2s) + stagger buffer (~2s) = ~3.6s
+                                    // Calculate delay: initial delay + estimated text animation time (1.4x faster)
+                                    // delay (0.29s) + duration (0.86s) + stagger buffer (~1.4s) = ~2.55s
                                     gsap.to(arrowContainer, {
                                         opacity: 1,
                                         duration: 1,
-                                        delay: 3.6,
+                                        delay: 2.55,
                                         ease: 'power2.out'
                                     });
                                     console.log('📝 Stage 2 arrow will fade in after text animation');
