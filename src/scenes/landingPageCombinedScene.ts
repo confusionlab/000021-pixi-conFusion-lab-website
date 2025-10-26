@@ -755,13 +755,36 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     gridOverlayDiv.style.height = '100vh';
     gridOverlayDiv.style.backgroundImage = `url(${getAssetUrl('grid/grid-overlay.png')})`;
     gridOverlayDiv.style.backgroundRepeat = 'repeat';
-    gridOverlayDiv.style.backgroundSize = 'auto'; // Use actual image pixel size (no scaling)
+    gridOverlayDiv.style.backgroundSize = 'cover'; // Scale to cover viewport (maintain aspect)
     gridOverlayDiv.style.backgroundPosition = 'center';
     gridOverlayDiv.style.pointerEvents = 'none';
     gridOverlayDiv.style.zIndex = '9999'; // Below other overlays but above canvas
     gridOverlayDiv.style.opacity = '0'; // Hidden initially, shown in stage 5
     htmlOverlay.overlayElement.appendChild(gridOverlayDiv);
     console.log('🔲 Grid overlay created at real pixel ratio (for stage 5)');
+
+    // Track natural size of the grid overlay image so we can mirror its CSS cover scale
+    let gridOverlayNaturalWidth = 0;
+    let gridOverlayNaturalHeight = 0;
+    const gridOverlayImage = new Image();
+    gridOverlayImage.src = getAssetUrl('grid/grid-overlay.png');
+    gridOverlayImage.decode?.().catch(() => {}).finally(() => {
+        // Fallback to onload metrics if decode not supported
+        const w = (gridOverlayImage as any).naturalWidth || (gridOverlayImage as any).width || 0;
+        const h = (gridOverlayImage as any).naturalHeight || (gridOverlayImage as any).height || 0;
+        if (w > 0 && h > 0) {
+            gridOverlayNaturalWidth = w;
+            gridOverlayNaturalHeight = h;
+        }
+    });
+    const getGridCoverScale = (): number => {
+        if (gridOverlayNaturalWidth > 0 && gridOverlayNaturalHeight > 0) {
+            const vw = window.innerWidth;
+            const vh = window.innerHeight;
+            return Math.max(vw / gridOverlayNaturalWidth, vh / gridOverlayNaturalHeight);
+        }
+        return 1; // Fallback until image size known
+    };
     
     // ===== CREATE LINK CIRCLE GRID (for stage 3) =====
     // Grid configuration - invisible grid covering full viewport
@@ -3618,6 +3641,7 @@ igniting collisions that spark uncanny opportunity.
     let stage5ZoneTargetOpacities: Map<string, number> = new Map();
     let stage5ZoneDesiredOpacities: Map<string, number> = new Map();
     let stage5ZoneOpacityTimers: Map<string, number> = new Map();
+    let stage5ResizeHandler: (() => void) | null = null;
     let stage5LastTime = 0;
     let stage5RAF: number | null = null;
     let stage5EntranceTimeline: gsap.core.Timeline | null = null;
@@ -3739,14 +3763,15 @@ igniting collisions that spark uncanny opportunity.
             const div = document.createElement('div');
             div.id = t.id;
             div.style.position = 'fixed';
-            // Convert from center-based pixels to viewport coordinates
+            // Position will be set by cover-synced updater; initialize near center
             const centerX = window.innerWidth / 2;
             const centerY = window.innerHeight / 2;
-            div.style.left = `${centerX + t.x}px`;
-            div.style.top = `${centerY + t.y}px`;
+            div.style.left = `${centerX}px`;
+            div.style.top = `${centerY}px`;
             div.style.width = `${STAGE5_FIGMA_EXPORT_SIZE}px`;
             div.style.height = `${STAGE5_FIGMA_EXPORT_SIZE}px`;
             div.style.transform = 'translate(-50%, -50%)';
+            (div.style as any).transformOrigin = 'center center';
             div.style.pointerEvents = 'auto';
             div.style.zIndex = '10002';
             const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -3784,6 +3809,28 @@ igniting collisions that spark uncanny opportunity.
             stage5ZoneDesiredOpacities.set(t.id, 1);
             stage5ZoneOpacityTimers.set(t.id, 0);
         });
+
+        // Synchronize SVG overlays with grid cover scale (scale around viewport center)
+        const updateStage5OverlayScale = () => {
+            if (!stage5Active) return;
+            const s = getGridCoverScale();
+            const cx = window.innerWidth / 2;
+            const cy = window.innerHeight / 2;
+            STAGE5_TRIGGERS.forEach(t => {
+                const div = stage5ZoneDivs.get(t.id);
+                if (!div) return;
+                div.style.left = `${cx + t.x * s}px`;
+                div.style.top = `${cy + t.y * s}px`;
+                // Scale around element center to match cover scaling visually
+                div.style.transform = `translate(-50%, -50%) scale(${s})`;
+            });
+        };
+
+        // Initial sync
+        updateStage5OverlayScale();
+        // Update on resize
+        stage5ResizeHandler = () => updateStage5OverlayScale();
+        window.addEventListener('resize', stage5ResizeHandler, { passive: true });
         
         // ===== CREATE ENTRANCE ANIMATION TIMELINE =====
         const entranceTimeline = gsap.timeline({
@@ -3984,6 +4031,10 @@ igniting collisions that spark uncanny opportunity.
         stage5BlobOverride = false; // re-enable dynamic param updates for blob
         if (stage5RAF) cancelAnimationFrame(stage5RAF);
         stage5RAF = null;
+        if (stage5ResizeHandler) {
+            window.removeEventListener('resize', stage5ResizeHandler as any);
+            stage5ResizeHandler = null;
+        }
         
         // Fade out grid overlay
         gsap.to(gridOverlayDiv, {
