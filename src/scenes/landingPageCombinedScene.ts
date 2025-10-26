@@ -1021,25 +1021,12 @@ Every day, we pour ourselves a cup of methodical confusion.`;
     stage5TextBlock.style.boxSizing = 'border-box';
     stage5TextBlock.style.zIndex = '10001'; // Above scroll sections
     stage5TextBlock.style.textAlign = 'left';
-    stage5TextBlock.style.maxWidth = '600px';
+    stage5TextBlock.style.maxWidth = '440px';
     stage5TextBlock.dataset.animateText = 'true'; // Enable scroll-triggered animation
     stage5TextBlock.innerHTML = `
-        <h1 style="font-size: 32px; margin: 0 0 24px 0; font-weight: 600;">Technological Reinvention</h1>
+        <h1 style="font-size: 32px; margin: 0; font-weight: 600;">Technological Reinvention</h1>
         <p style="margin: 0 0 16px 0;">
-            Every technology is born twice.<br>
-            First, when it's invented.<br>
-            Second, when it's hacked.
-        </p>
-        <p style="margin: 0 0 16px 0;">
-            Ingenuity is bending tools beyond their purpose.<br>
-            As a team of the nerdiest artists, we see technology differently:<br>
-            in functions, we find language.<br>
-            In systems, we find stories.
-        </p>
-        <p style="margin: 0;">
-            We are technological nomads—<br>
-            scavenging the bleeding edge and the seemingly mundane,<br>
-            reinventing technology upside down.
+        Every technology is born twice. First, when it's invented. Second, when it's hacked. Ingenuity is bending tools beyond their purpose. As a team of the nerdiest artists, we see technology differently: in functions, we find language. In systems, we find stories. We are technological nomads—scavenging the bleeding edge and the seemingly mundane, reinventing technology upside down.
         </p>
     `;
     
@@ -3654,9 +3641,11 @@ igniting collisions that spark uncanny opportunity.
     const STAGE5_DASH_TOTAL = STAGE5_DASH_TARGET + STAGE5_GAP_TARGET; // Keep constant
     const STAGE5_SVG_SHAPES: string[] = [
         'M 150,100 C 150,127.614 127.614,150 100,150 C 72.386,150 50,127.614 50,100 C 50,72.386 72.386,50 100,50 C 127.614,50 150,72.386 150,100 Z',
-        'M267.599 0.699219V50.8992H288.499V186.999H314.299V306.299H283.599V463.299H483.899V479.399H228.499V640.999H199.199L205.499 306.399H54.3992V255.499H1.19922V187.099H211.699V138.799H237.499V0.699219H267.499H267.599Z',
-        'M0.835938 0.0742188H253.857V165.282L0.835938 160.395V0.0742188Z',
-        'M74.2387 1.375V51.475H132.439V68.875H381.739V208.875H68.0387V389.675H32.2387V227.275H0.638672V68.775H39.4387V1.375H74.1387H74.2387Z',
+        'M192.224 86.5719V43.5741H240.338V1.76172H265.17V190.51H346.004V344.163H265.17V391.185H240.338V490.364H192.224V344.163H93.0549V322.889H0.724609L0.725055 193.822H93.0549V86.5719H192.224Z',
+        'M474.633 -6.42616V157.201H227.105V286.301H177.739V391.996H135.609V242.692H81.2629V199.233H0.994141V-6.52734L474.633 -6.42616Z',
+        'M454.344 1.10547V48.4501L492.581 48.4517V205.55H304.479V307.974H105.568V284.57H1.03125V48.3727L409.458 48.3704V1.10547H454.215H454.344Z',
+        'M341.461 0.599998H451.119V186.492H389.464V222.213H451.119V507.693L0.501639 501.792L0.5 190.492H194.264V140.821H95.9441V0.5H266.81V56.85H341.461V0.599998Z',
+        'M320.795 81.7499H820.636V129.423H586.471V212.894H560.925V287.042H513.661V129.423H1.71875V81.6762L272.677 81.7499V0.292969H320.795V81.7499Z',
     ];
         // Calculate bounding box center for a given SVG path string
     function s5GetPathBounds(d: string): { minX: number, minY: number, maxX: number, maxY: number, centerX: number, centerY: number } {
@@ -3678,9 +3667,11 @@ igniting collisions that spark uncanny opportunity.
     // Positive X = right, Negative X = left
     // Positive Y = down, Negative Y = up
     const STAGE5_TRIGGERS = [
-        { id: 's5-complex', shapeIndex: 1, x: 444.58, y: -162.07 },     // Top-left
-        { id: 's5-rectangle', shapeIndex: 2, x: -236.57, y: 82.61 }, // Top-right
-        { id: 's5-simpler', shapeIndex: 3, x: -295.58, y: -26.62 }, // Top-right
+        { id: 's5-path-1', shapeIndex: 1, x: -714.64, y: -212 },
+        { id: 's5-path-2', shapeIndex: 2, x: -110, y: -467 },
+        { id: 's5-path-3', shapeIndex: 3, x: 652, y: -264.5 },
+        { id: 's5-path-4', shapeIndex: 4, x: -662.69, y: 427.6 },
+        { id: 's5-path-5', shapeIndex: 5, x: 407.5, y: 379 },
     ];
     let stage5CurrentPath: string = STAGE5_SVG_SHAPES[0];
     let stage5CurrentIndex = 0;
