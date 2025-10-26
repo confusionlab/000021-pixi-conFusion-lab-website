@@ -3729,7 +3729,9 @@ igniting collisions that spark uncanny opportunity.
         const centerX = app.renderer.width / 2;
         const centerY = app.renderer.height / 2;
         const viewportToRendererScale = app.renderer.width / window.innerWidth;
-        return { x: centerX + px * viewportToRendererScale, y: centerY + py * viewportToRendererScale };
+        const coverScale = getGridCoverScale();
+        // Apply the same cover scaling used by the background grid to the CSS pixel offsets
+        return { x: centerX + (px * coverScale) * viewportToRendererScale, y: centerY + (py * coverScale) * viewportToRendererScale };
     }
     function ensureStage5Active() {
         if (stage5Active) return;
@@ -3744,9 +3746,8 @@ igniting collisions that spark uncanny opportunity.
         stage5Shape = createTaggedGraphics('main');
         stage5Container.addChild(stage5Shape);
         // Match morph scaling/pivot
-        const viewportToRendererScale = app.renderer.width / window.innerWidth;
-        // Use pixel raw scale without CSS scaling
-        const finalScale = viewportToRendererScale;
+        const baseScale = app.renderer.width / window.innerWidth;
+        const computeTargetScale = () => baseScale * getGridCoverScale();
         // Start with scale 0 for entrance animation
         stage5Shape.scale.set(0);
         stage5Shape.pivot.set(STAGE5_FIGMA_EXPORT_SIZE / 2, STAGE5_FIGMA_EXPORT_SIZE / 2);
@@ -3824,6 +3825,11 @@ igniting collisions that spark uncanny opportunity.
                 // Scale around element center to match cover scaling visually
                 div.style.transform = `translate(-50%, -50%) scale(${s})`;
             });
+            // Keep PIXI morph shape scale in sync with cover scale
+            if (stage5Shape) {
+                const targetScale = computeTargetScale();
+                stage5Shape.scale.set(targetScale);
+            }
         };
 
         // Initial sync
@@ -3868,8 +3874,8 @@ igniting collisions that spark uncanny opportunity.
         
         // Step 2: Animate shape scale from 0 to target (0.6s duration, starts after dash animation)
         entranceTimeline.to(stage5Shape.scale, {
-            x: finalScale,
-            y: finalScale,
+            x: computeTargetScale(),
+            y: computeTargetScale(),
             duration: 0.6,
             ease: 'power2.out'
         }, 0.8); // Start at 0.8s (after dash animation)
