@@ -1148,6 +1148,26 @@ Every day, we pour ourselves a cup of methodical confusion.`;
         try { updateStage5TextPosition(); } catch {}
         // Update Stage 6 text position
         try { updateStage6TextPosition(); } catch {}
+        
+        // Stage 5: resync CSS overlays and PIXI morph scale with cover scale
+        try {
+            if (stage5Active) {
+                const s = getGridCoverScale();
+                const cx = window.innerWidth / 2;
+                const cy = window.innerHeight / 2;
+                STAGE5_TRIGGERS.forEach(t => {
+                    const div = stage5ZoneDivs.get(t.id);
+                    if (!div) return;
+                    div.style.left = `${cx + t.x * s}px`;
+                    div.style.top = `${cy + t.y * s}px`;
+                    div.style.transform = `translate(-50%, -50%) scale(${s})`;
+                });
+                if (stage5Shape) {
+                    const targetScale = (app.renderer.width / window.innerWidth) * getGridCoverScale();
+                    stage5Shape.scale.set(targetScale);
+                }
+            }
+        } catch {}
 
         // Update main video sizing (cover)
         try {
@@ -3858,8 +3878,8 @@ igniting collisions that spark uncanny opportunity.
         stage5Shape = createTaggedGraphics('main');
         stage5Container.addChild(stage5Shape);
         // Match morph scaling/pivot
-        const baseScale = app.renderer.width / window.innerWidth;
-        const computeTargetScale = () => baseScale * getGridCoverScale();
+        // IMPORTANT: compute base scale fresh on every call so window/app size changes are reflected
+        const computeTargetScale = () => (app.renderer.width / window.innerWidth) * getGridCoverScale();
         // Start with scale 0 for entrance animation
         stage5Shape.scale.set(0);
         stage5Shape.pivot.set(STAGE5_FIGMA_EXPORT_SIZE / 2, STAGE5_FIGMA_EXPORT_SIZE / 2);
@@ -3946,8 +3966,15 @@ igniting collisions that spark uncanny opportunity.
 
         // Initial sync
         updateStage5OverlayScale();
-        // Update on resize
-        stage5ResizeHandler = () => updateStage5OverlayScale();
+        // Update on resize (debounced to align with global scene resize handling)
+        let s5Debounce: number | null = null;
+        stage5ResizeHandler = () => {
+            if (s5Debounce !== null) window.clearTimeout(s5Debounce);
+            s5Debounce = window.setTimeout(() => {
+                s5Debounce = null;
+                updateStage5OverlayScale();
+            }, 200);
+        };
         window.addEventListener('resize', stage5ResizeHandler, { passive: true });
         
         // ===== CREATE ENTRANCE ANIMATION TIMELINE =====
