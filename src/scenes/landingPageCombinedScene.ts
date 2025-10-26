@@ -792,9 +792,9 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const GRID_CIRCLE_SCALE = 0.20;            // Circle as percentage of grid cell size
     
     // Calculate grid dimensions (full viewport coverage, square cells)
-    const cellWidth = app.renderer.width / GRID_COLUMNS;
-    const cellHeight = cellWidth;               // Cells are always square
-    const gridRows = Math.ceil(app.renderer.height / cellHeight);
+    let cellWidth = app.renderer.width / GRID_COLUMNS;
+    let cellHeight = cellWidth;               // Cells are always square
+    let gridRows = Math.ceil(app.renderer.height / cellHeight);
     
     // Generate grid positions - all circles placed at cell centers
     interface GridPoint {
@@ -816,7 +816,7 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
         }
     }
     
-    const GRID_CIRCLE_SIZE = cellWidth * GRID_CIRCLE_SCALE;  // Circle radius (30% of cell)
+    let GRID_CIRCLE_SIZE = cellWidth * GRID_CIRCLE_SCALE;  // Circle radius (30% of cell)
     const GRID_UNLINK_THRESHOLD = 50;                          // Distance threshold for unlinking
     
     // Blank space configuration (grid-based targeting)
@@ -826,10 +826,11 @@ function createScene(app: PIXI.Application, inputManager: InputManagerContext, e
     const BLANK_SIZE_COLS = 4;      // Remove 4 columns worth
     
     // Calculate blank area boundaries (in grid coordinates)
-    const blankRowStart = gridRows - BLANK_MARGIN_BOTTOM - BLANK_SIZE_ROWS + 1;
-    const blankRowEnd = gridRows - BLANK_MARGIN_BOTTOM;
-    const blankColStart = GRID_COLUMNS - BLANK_MARGIN_RIGHT - BLANK_SIZE_COLS + 1;
-    const blankColEnd = GRID_COLUMNS - BLANK_MARGIN_RIGHT;
+    let blankRowStart = gridRows - BLANK_MARGIN_BOTTOM - BLANK_SIZE_ROWS + 1;
+    let blankRowEnd = gridRows - BLANK_MARGIN_BOTTOM;
+    let blankColStart = GRID_COLUMNS - BLANK_MARGIN_RIGHT - BLANK_SIZE_COLS + 1;
+    let blankColEnd = GRID_COLUMNS - GRID_COLUMNS + GRID_COLUMNS - BLANK_MARGIN_RIGHT; // will be recomputed below
+    blankColEnd = GRID_COLUMNS - BLANK_MARGIN_RIGHT;
     
     console.log(`🔵 Blank area: rows [${blankRowStart}, ${blankRowEnd}], cols [${blankColStart}, ${blankColEnd}]`);
     
@@ -987,10 +988,10 @@ Every day, we pour ourselves a cup of methodical confusion.`;
     // gridGapTextElement.style.padding = '12px 16px';
     
     // Calculate center position of blank area (in Pixi space)
-    const blankCenterRow = (blankRowStart + blankRowEnd) / 2;
-    const blankCenterCol = (blankColStart + blankColEnd) / 2;
-    const blankCenterX = blankCenterCol * cellWidth;
-    const blankCenterY = blankCenterRow * cellHeight;
+    let blankCenterRow = (blankRowStart + blankRowEnd) / 2;
+    let blankCenterCol = (blankColStart + blankColEnd) / 2;
+    let blankCenterX = blankCenterCol * cellWidth;
+    let blankCenterY = blankCenterRow * cellHeight;
     
     // Position text in center of blank area
     const updateGridGapTextPosition = () => {
@@ -1076,6 +1077,118 @@ Every day, we pour ourselves a cup of methodical confusion.`;
     
     // ===== GRID RECTANGLE OVERLAYS REMOVED =====
     // Grid image overlays have been removed
+
+    // ===== RESPONSIVE RESIZE (debounced on resize end) =====
+    let sceneResizeDebounceId: number | null = null;
+    const handleSceneResizeComplete = () => {
+        // Recompute grid geometry
+        cellWidth = app.renderer.width / GRID_COLUMNS;
+        cellHeight = cellWidth;
+        gridRows = Math.ceil(app.renderer.height / cellHeight);
+        blankRowStart = gridRows - BLANK_MARGIN_BOTTOM - BLANK_SIZE_ROWS + 1;
+        blankRowEnd = gridRows - BLANK_MARGIN_BOTTOM;
+        blankColStart = GRID_COLUMNS - BLANK_MARGIN_RIGHT - BLANK_SIZE_COLS + 1;
+        blankColEnd = GRID_COLUMNS - BLANK_MARGIN_RIGHT;
+        GRID_CIRCLE_SIZE = cellWidth * GRID_CIRCLE_SCALE;
+        blankCenterRow = (blankRowStart + blankRowEnd) / 2;
+        blankCenterCol = (blankColStart + blankColEnd) / 2;
+        blankCenterX = blankCenterCol * cellWidth;
+        blankCenterY = blankCenterRow * cellHeight;
+
+        // Update grid circle positions by parsing their row/col from id
+        gridCircles.forEach((circ) => {
+            const parts = (circ.id || '').split('_');
+            const r = parseInt(parts[2] || '0', 10);
+            const c = parseInt(parts[3] || '0', 10);
+            const nx = c * cellWidth;
+            const ny = r * cellHeight;
+            circ.setAnchor(nx, ny, true);
+            circ.x = nx;
+            circ.y = ny;
+            // Reset base size; proximity logic will adjust per frame when active
+            circ.setRadius(GRID_CIRCLE_SIZE);
+        });
+        // Update movable circle base size
+        gridMovableCircle.setRadius(GRID_CIRCLE_SIZE * 1.2);
+        // Update grid gap text position
+        try { updateGridGapTextPosition(); } catch {}
+
+        // Update Stage 4 layout (center and text block) using current renderer size
+        const contentDiameter = (stage4RingRadius + stage4CircleGrowthRadius) * 2;
+        const verticalPadding = (app.renderer.height - contentDiameter) / 2;
+        const horizontalPadding = verticalPadding;
+        const newCenterX = app.renderer.width - horizontalPadding - (contentDiameter / 2);
+        const newCenterY = app.renderer.height / 2;
+        // Center circle anchor
+        try { stage4CenterCircle.setAnchor(newCenterX, newCenterY, true); } catch {}
+        // Outer circles anchors on ring
+        stage4ProceduralCircles.forEach(({ circle }, idx) => {
+            const angle = (idx / stage4NumberOfCircles) * Math.PI * 2;
+            const tx = newCenterX + Math.cos(angle) * stage4RingRadius;
+            const ty = newCenterY + Math.sin(angle) * stage4RingRadius;
+            circle.setAnchor(tx, ty, true);
+            circle.x = tx;
+            circle.y = ty;
+        });
+        // Stage 4 text block CSS (mirror updateStage4TextBlock with new paddings)
+        const viewportPos = {
+            x: (horizontalPadding / app.renderer.width) * window.innerWidth,
+            y: (verticalPadding / app.renderer.height) * window.innerHeight
+        };
+        const textBlockWidthPx = ((app.renderer.width - contentDiameter - (2 * horizontalPadding)) / app.renderer.width) * window.innerWidth;
+        const textBlockHeightPx = (contentDiameter / app.renderer.height) * window.innerHeight;
+        stage4TextBlock.style.left = `${viewportPos.x}px`;
+        stage4TextBlock.style.top = `${viewportPos.y}px`;
+        stage4TextBlock.style.width = `${textBlockWidthPx}px`;
+        stage4TextBlock.style.height = `${textBlockHeightPx}px`;
+        // Update stage 4 overlays positions
+        stage4CircleOverlays.forEach((ov) => { try { ov.updateFn(); } catch {} });
+
+        // Update Stage 5 text position (if visible)
+        try { updateStage5TextPosition(); } catch {}
+        // Update Stage 6 text position
+        try { updateStage6TextPosition(); } catch {}
+
+        // Update main video sizing (cover)
+        try {
+            const v = video.videoElement;
+            if (v && v.videoWidth && v.videoHeight) {
+                const scaleX = app.renderer.width / v.videoWidth;
+                const scaleY = app.renderer.height / v.videoHeight;
+                const coverScale = Math.max(scaleX, scaleY);
+                video.sprite.scale.set(coverScale);
+                video.sprite.x = app.renderer.width / 2;
+                video.sprite.y = app.renderer.height / 2;
+            }
+        } catch {}
+
+        // Reposition Stage 1 non-manifesto circles by percentage anchors
+        try {
+            const projX = circleProjectsPositionPercent.x * app.renderer.width;
+            const projY = circleProjectsPositionPercent.y * app.renderer.height;
+            circleProjects.setAnchor(projX, projY, true);
+            const expX = circleExperimentPositionPercent.x * app.renderer.width;
+            const expY = circleExperimentPositionPercent.y * app.renderer.height;
+            circleExperiment.setAnchor(expX, expY, true);
+            const jX = circleJournalPositionPercent.x * app.renderer.width;
+            const jY = circleJournalPositionPercent.y * app.renderer.height;
+            circleJournal.setAnchor(jX, jY, true);
+            const colX = circleCollaboratePositionPercent.x * app.renderer.width;
+            const colY = circleCollaboratePositionPercent.y * app.renderer.height;
+            circleCollaborate.setAnchor(colX, colY, true);
+        } catch {}
+
+        // Update dashed overlays for Stage 1 circles
+        circleOverlays.forEach((ov) => { try { ov.updateFn(); } catch {} });
+    };
+    const onWindowResize = () => {
+        if (sceneResizeDebounceId !== null) window.clearTimeout(sceneResizeDebounceId);
+        sceneResizeDebounceId = window.setTimeout(() => {
+            sceneResizeDebounceId = null;
+            handleSceneResizeComplete();
+        }, 250);
+    };
+    window.addEventListener('resize', onWindowResize, { passive: true });
 
     // Function to calculate proximity-based radius for a grid circle
     const calculateGridProximityRadius = (circle: LinkCircle, mouseX: number, mouseY: number): number => {
@@ -3490,6 +3603,14 @@ igniting collisions that spark uncanny opportunity.
     // ===== CLEANUP FUNCTION =====
     // Clean up intervals and resources
     const cleanup = () => {
+        // Remove our resize listener
+        try {
+            window.removeEventListener('resize', onWindowResize as any);
+            if (sceneResizeDebounceId !== null) {
+                window.clearTimeout(sceneResizeDebounceId);
+                sceneResizeDebounceId = null;
+            }
+        } catch {}
         // Clean up scroll listener if it exists
         if (scrollListenerCleanup) {
             scrollListenerCleanup();
