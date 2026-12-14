@@ -1,0 +1,30 @@
+<!-- Webflow HTML Embed Template for Pixi.js Scenes -->
+<!-- Replace {SCENE_NAME} with your scene name (e.g., homeScene, aboutScene, etc.) -->
+<!-- Replace {SCENE_DISPLAY_NAME} with a human-readable name for the container ID -->
+
+<!-- Container for the Pixi.js scene -->
+<div 
+    id="{SCENE_DISPLAY_NAME}-container" 
+    data-pixi-rive
+    style="width: 100%; height: 100vh; position: relative; overflow: hidden;"
+>
+    <!-- The Pixi.js canvas will be automatically inserted here -->
+</div>
+
+<!-- Load the scene script -->
+<script type="module">
+    // Load the {SCENE_NAME} module
+    import('https://confusion-lab-graphics.vercel.app/{SCENE_NAME}.js').then(module => {
+        // Initialize the scene
+        if (window.pixiRiveScene && window.pixiRiveScene.initPixiRiveScenes) {
+            window.pixiRiveScene.initPixiRiveScenes();
+        }
+    }).catch(error => {
+        console.error('Failed to load {SCENE_NAME}:', error);
+    });
+</script>
+
+<!-- Fallback for non-module browsers -->
+<script nomodule>
+    console.warn('This browser does not support ES modules. Please use a modern browser.');
+</script>

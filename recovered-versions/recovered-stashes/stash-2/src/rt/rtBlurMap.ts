@@ -1,0 +1,111 @@
+import * as PIXI from 'pixi.js';
+
+// Default blur configuration
+const DEFAULT_BLUR_RADIUS = 0;
+const DEFAULT_BLUR_QUALITY = 2;
+
+export interface BlurMapPassContext {
+    rtBlurMapCombined: PIXI.RenderTexture;
+    blurFilter: PIXI.BlurFilter;
+    tempRT: PIXI.RenderTexture;
+    sourceSprite: PIXI.Sprite;
+    copySprite: PIXI.Sprite;
+}
+
+export interface BlurMapPassOptions {
+    blurRadius?: number;
+    blurQuality?: number;
+}
+
+export function createBlurMapPass(app: PIXI.Application, sourceTexture: PIXI.RenderTexture, opts?: BlurMapPassOptions): BlurMapPassContext {
+    const blurRadius = opts?.blurRadius ?? DEFAULT_BLUR_RADIUS;
+    const blurQuality = opts?.blurQuality ?? DEFAULT_BLUR_QUALITY;
+
+    // Create blur filter
+    const blurFilter = new PIXI.BlurFilter();
+    blurFilter.blur = blurRadius;
+    blurFilter.quality = blurQuality;
+    // Avoid clipping by alpha/edges: add padding and clamp sampling at edges
+    const computePadding = (radius: number, quality: number) => Math.max(2, Math.ceil(radius * Math.max(1, quality)) * 2 + 2);
+    blurFilter.padding = computePadding(blurRadius, blurQuality);
+    // Try to enable edge repeat if available (Pixi v7)
+    if ((blurFilter as any).repeatEdgePixels !== undefined) {
+        (blurFilter as any).repeatEdgePixels = true;
+    }
+
+    // Create temporary render texture for blur pass
+    const tempRT = PIXI.RenderTexture.create({
+        width: sourceTexture.width,
+        height: sourceTexture.height,
+    });
+
+    // Sprites used for the two-pass process
+    const sourceSprite = new PIXI.Sprite(sourceTexture);
+    sourceSprite.filters = [blurFilter];
+    const copySprite = new PIXI.Sprite(tempRT);
+
+    return {
+        rtBlurMapCombined: sourceTexture,
+        blurFilter,
+        tempRT,
+        sourceSprite,
+        copySprite,
+    };
+}
+
+export function renderBlurMapPass(app: PIXI.Application, ctx: BlurMapPassContext): void {
+    // Check if the combined texture is available
+    if (!ctx.rtBlurMapCombined) {
+        console.warn('BlurMapPass: rtBlurMapCombined texture not available during render');
+        return;
+    }
+
+    // Skip blur if radius is 0 (no blur needed)
+    if (ctx.blurFilter.blur === 0) {
+        return;
+    }
+
+    // Ensure sprites use current textures
+    if (ctx.sourceSprite.texture !== ctx.rtBlurMapCombined) {
+        ctx.sourceSprite.texture = ctx.rtBlurMapCombined;
+    }
+    if (ctx.copySprite.texture !== ctx.tempRT) {
+        ctx.copySprite.texture = ctx.tempRT;
+    }
+
+    // Recompute padding in case blur strength/quality changed
+    const computePadding = (radius: number, quality: number) => Math.max(2, Math.ceil(radius * Math.max(1, quality)) * 2 + 2);
+    ctx.blurFilter.padding = computePadding(ctx.blurFilter.blur, ctx.blurFilter.quality);
+
+    // Pass 1: render source with blur filter to tempRT
+    app.renderer.render(ctx.sourceSprite, { renderTexture: ctx.tempRT, clear: true });
+
+    // Pass 2: copy tempRT back into rtBlurMapCombined (no filters)
+    const previousFilters = ctx.copySprite.filters;
+    ctx.copySprite.filters = null;
+    app.renderer.render(ctx.copySprite, { renderTexture: ctx.rtBlurMapCombined, clear: true });
+    ctx.copySprite.filters = previousFilters || null;
+}
+
+export function resizeBlurMapPass(app: PIXI.Application, ctx: BlurMapPassContext): void {
+    // Check if the combined texture is available
+    if (!ctx.rtBlurMapCombined) {
+        console.warn('BlurMapPass: rtBlurMapCombined texture not available during resize');
+        return;
+    }
+
+    // Recreate tempRT to match new size
+    ctx.copySprite.texture = PIXI.Texture.EMPTY;
+    ctx.tempRT.destroy(true);
+    ctx.tempRT = PIXI.RenderTexture.create({
+        width: ctx.rtBlurMapCombined.width,
+        height: ctx.rtBlurMapCombined.height,
+    });
+    ctx.copySprite.texture = ctx.tempRT;
+    // Ensure source uses the updated combined texture
+    ctx.sourceSprite.texture = ctx.rtBlurMapCombined;
+}
+
+export function cleanupBlurMapPass(ctx: BlurMapPassContext): void {
+    ctx.tempRT.destroy(true);
+}

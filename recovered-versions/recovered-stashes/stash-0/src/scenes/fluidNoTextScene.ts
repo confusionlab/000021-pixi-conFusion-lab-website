@@ -1,0 +1,939 @@
+import { mountPixiRive } from '../pipeline/engine';
+import type { Engine } from '../pipeline/engine';
+import type { SceneConfig } from '../pipeline/sceneConfig';
+import { DEFAULT_SCENE_CONFIG } from '../pipeline/sceneConfig';
+import { createTaggedGraphics, createTaggedContainer, type SceneContainer } from '../rt/rtPixiGraphic';
+import type { InputManagerContext } from '../pipeline/inputManager';
+import { cssToRenderer } from '../pipeline/inputManager';
+import { getAssetUrl } from '../pipeline/assetUrl';
+import * as PIXI from 'pixi.js';
+import { initSliderControls } from '../dev/sliderControls';
+import { createDynamicBlurMap, type DynamicBlurMapInstance } from '../pixiGraphicComponents/dynamicBlurMap';
+import { LinkCircle, updateLinks, lineLinkCircles } from '../pixiGraphicComponents/linkCircle';
+import { createText, type TextUtilityInstance } from '../pixiGraphicComponents/textUtility';
+import { createLinedLabel, type LinedLabelInstance } from '../pixiGraphicComponents/linedLabel';
+import { gsap } from 'gsap';
+
+declare const __DEV__: boolean;
+
+/**
+ * Helper function to draw a dashed circle using native PixiJS Graphics
+ * @param graphics - The Graphics object to draw on
+ * @param x - Center x position
+ * @param y - Center y position
+ * @param radius - Circle radius
+ * @param dashLength - Length of each dash
+ * @param gapLength - Length of each gap
+ * @param segments - Number of segments to approximate the circle (default 80)
+ */
+function drawDashedCircle(
+    graphics: PIXI.Graphics,
+    x: number,
+    y: number,
+    radius: number,
+    dashLength: number,
+    gapLength: number,
+    segments: number = 80
+): void {
+    const circumference = 2 * Math.PI * radius;
+    const dashGapTotal = dashLength + gapLength;
+    const numDashes = Math.floor(circumference / dashGapTotal);
+    
+    for (let i = 0; i < numDashes; i++) {
+        const startAngle = (i * dashGapTotal / circumference) * 2 * Math.PI;
+        const endAngle = ((i * dashGapTotal + dashLength) / circumference) * 2 * Math.PI;
+        
+        const startX = x + Math.cos(startAngle) * radius;
+        const startY = y + Math.sin(startAngle) * radius;
+        
+        graphics.moveTo(startX, startY);
+        
+        // Draw arc from start to end angle
+        const arcSegments = Math.max(2, Math.floor(segments * (dashLength / circumference)));
+        for (let j = 1; j <= arcSegments; j++) {
+            const t = j / arcSegments;
+            const angle = startAngle + (endAngle - startAngle) * t;
+            const arcX = x + Math.cos(angle) * radius;
+            const arcY = y + Math.sin(angle) * radius;
+            graphics.lineTo(arcX, arcY);
+        }
+    }
+}
+
+/**
+ * ===== FLUID SCENE - ANIMATION STAGES OVERVIEW =====
+ * 
+ * This scene progresses through multiple animation stages:
+ * 
+ * STAGE 0 (Initial State):
+ * - CircleA starts with radius 0 (invisible)
+ * - CircleB follows cursor
+ * - When cursor moves >150px from center, circleA grows to full size (delay: 1.7s, duration: 1.5s)
+ * 
+ * STAGE 1 (Circle Interaction Phase):
+ * - CircleA and CircleB can link/connect
+ * - CircleA follows cursor when linked (with momentum)
+ * - Dashed circle overlay animates on circleA when cursor enters radius
+ * - Corner text "(click)" fades in/out with dashed circle
+ * - Lined label "add some confusion" follows circleB and toggles visibility
+ * - Click on circleA advances to Stage 2
+ * 
+ * STAGE 2 (Cursor System Phase):
+ * - CircleA and CircleB animate to scale 0 (disappear)
+ * - Custom cursor system activates with physics
+ * - Webflow interaction triggered to show landing text
+ * 
+ * ================================================
+ */
+function createScene(app: PIXI.Application, inputManager: InputManagerContext, engine: Engine): SceneContainer {
+    console.log('🎬 Creating fluid scene with renderer size:', app.renderer.width, 'x', app.renderer.height);
+    const container = createTaggedContainer('fluid-scene');
+    
+    // Get renderer center for positioning
+    const centerX = app.renderer.width / 2;
+    const centerY = app.renderer.height / 2;
+    
+    // ===== SCENE PARAMETERS =====
+    // Customize these values to create your fluid scene
+    
+    // LinkCircle demo parameters (from linkCircleDemoScene)
+    const circleARadius = 120; // radius for circle A (final size)
+    const circleAPosition = { x: centerX, y: centerY };
+    const circleBRadius = 25; // radius for circle B
+    const circleBPosition = { x: centerX + 500, y: centerY }; // initial position for circle B
+    const width = 8; // waist width
+    const unlinkThreshold = 200;
+    
+    // CircleA activation parameters
+    const circleABeginCursorAwayThreshold = 150; // Distance cursor must be from circleA to activate
+    let circleAActivated = false; // Track if circleA has grown to full size
+    
+    // ===== CREATE DYNAMIC BLUR MAP =====
+    const dynamicBlurMap: DynamicBlurMapInstance = createDynamicBlurMap({
+        blurCircleCount: 12,
+        blurCircleSpeed: 1.0,
+        focusCircleSize: 100,
+        blurCircleSize: 120,
+        blurCircleWiggleRange: 60,
+        blurCircleDistributionMarginFromScreen: 85,
+        blurAnimationRange: 800,
+        blurAnimationEase: "sine.inOut",
+        rendererWidth: app.renderer.width,
+        rendererHeight: app.renderer.height
+    });
+    
+    // Add the dynamic blur map container to the scene
+    container.addChild(dynamicBlurMap.container);
+    
+    // ===== CREATE LINK CIRCLES =====
+    // Create two LinkCircles (from linkCircleDemoScene)
+    // CircleA starts with radius 0 and will grow when cursor moves away
+    const circleA = new LinkCircle(circleAPosition.x, circleAPosition.y, 0, 0xffffff, unlinkThreshold, 'A');
+    const circleB = new LinkCircle(circleBPosition.x, circleBPosition.y, circleBRadius, 0xffffff, unlinkThreshold, 'B');
+    
+    // Enable interactive mode on circleA and add click handler
+    circleA.enableInteractive();
+    circleA.on('pointerdown', (event: PIXI.FederatedPointerEvent) => {
+        console.log('🎬 Circle A clicked - advancing animation stage');
+        engine.setAnimationStage(engine.getAnimationStage() + 1);
+        // Stop propagation so the click doesn't bubble up
+        event.stopPropagation();
+    });
+    
+    // Add circleB immediately, but circleA will be added later when activated
+    container.addChild(circleB);
+    // Don't add circleA yet - it will be added when the animation starts
+    
+    // ===== CREATE GRAPHICS =====
+    // Add your fluid graphics here
+    
+    // ===== CREATE IBM FONT TEXT USING UTILITY =====
+    console.log('🔤 Creating IBM font text using utility...');
+    
+    // Get the overlay container from the engine (renders at top z-index)
+    const overlayContainer = engine.getOverlayContainer();
+    
+    if (!overlayContainer) {
+        console.warn('⚠️ Overlay container not available from engine');
+    }
+
+    // ===== CREATE OVERLAY TEST =====
+    // Test the new overlay functionality with a circle
+    
+    // Create a test overlay circle with dashed outline (will be redrawn each frame)
+    const overlayCircle = new PIXI.Graphics();
+    // Add to overlay container (will need to update position to follow circleA)
+    if (overlayContainer) {
+        overlayContainer.addChild(overlayCircle);
+    }
+    
+    // Configurable dash circle parameters for in/out states
+    const radiusOut = circleARadius+ 10;  // Radius when outside (smaller)
+    const radiusIn = circleARadius + 50;   // Radius when inside (bigger)
+    const dashLengthOut = 0;   // Dash length when outside (invisible)
+    const gapLengthOut = 30;   // Gap length when outside
+    const dashLengthIn = 12;   // Dash length when inside (visible)
+    const gapLengthIn = 20;    // Gap length when inside
+    
+    // GSAP-animated dash pattern state
+    const dashState = {
+        dashLength: dashLengthOut,  // Start with out state
+        gapLength: gapLengthOut,    // Start with out state
+        radius: radiusOut           // Start with out radius
+    };
+    
+    // Track whether we're inside the radius to avoid retriggering animation
+    let wasInsideRadius = false;
+    
+    // ===== CREATE CORNER TEXT =====
+    // Padding from the circle edge to the corner text
+    const cornerTextPadding = 30;
+    
+    // Create text at the right bottom corner of the circle
+    // Using the same font and size as linedLabel (IBM Plex Mono, size 12)
+    const cornerText = createText({
+        text: '(click)',
+        fontFamily: 'IBMPlexMono-Regular-smallsubset, monospace',
+        fontSize: 16,
+        fill: 0x000000, // Black text
+        x: dashState.radius,
+        y: dashState.radius,
+        anchorX: 0, // Anchor at left so text extends right from the corner
+        anchorY: 0, // Anchor at top so text extends down from the corner
+        name: 'overlay'
+    });
+    
+    // Set initial alpha to 0 (hidden, will fade in when cursor enters)
+    cornerText.textObject.alpha = 0;
+    
+    // Add corner text to overlay container (will need to update position to follow circleA)
+    if (overlayContainer) {
+        overlayContainer.addChild(cornerText.container);
+    }
+    
+    // Function to update corner text position based on current radius
+    const updateCornerTextPosition = () => {
+        // Position at the right-bottom corner of the animated circle with padding
+        // Using Math.sqrt(2)/2 ≈ 0.707 to position at 45-degree angle for exact corner
+        const angle = Math.PI / 4; // 45 degrees
+        const radiusWithPadding = dashState.radius + cornerTextPadding;
+        
+        // Calculate position relative to circleA's global position
+        const globalX = circleA.x + circleA.body.x + radiusWithPadding * Math.cos(angle);
+        const globalY = circleA.y + circleA.body.y + radiusWithPadding * Math.sin(angle);
+        
+        cornerText.updatePosition(globalX, globalY);
+    };
+    
+    // Function to redraw the dashed circle with current dash pattern
+    const redrawDashedCircle = () => {
+        // Clear previous drawing
+        overlayCircle.clear();
+        
+        // Set line style for the dashed circle
+        overlayCircle.lineStyle({
+            width: 1.5,
+            color: 0x000000,
+            alpha: 1
+        });
+        
+        // Draw dashed circle with fewer points for better performance
+        // 40 points instead of default 80 (still looks smooth for a circle)
+        drawDashedCircle(
+            overlayCircle,
+            0,
+            0,
+            dashState.radius,
+            dashState.dashLength,
+            dashState.gapLength,
+            40
+        );
+        
+        // Note: Position updates are now handled in the main update loop
+    };
+    
+    // Initial draw
+    redrawDashedCircle();
+    
+    // ===== CREATE OVERLAY TEXT =====
+    // // Create "confusion lab" text for the overlay
+    // const overlayTextUtility = createText({
+    //     text: 'confusion lab',
+    //     fontFamily: 'IBMPlexMono-Regular-smallsubset, monospace',
+    //     fontSize: 24,
+    //     fill: 0x000000, // Black text
+        
+    //     fontWeight: 'normal',
+    //     x: 0,
+    //     y: 0,
+    //     anchorX: 0.5,
+    //     anchorY: 0.5,
+    // });
+    
+    // // Add the overlay text utility container to the overlay container
+    // overlayContainer.addChild(overlayTextUtility.container);
+    
+    // ===== CREATE LINED LABEL =====
+    // Create a lined label pointing to the center of the overlay circle
+    const linedLabel = createLinedLabel({
+        x: 0,  // Position to the right of center
+        y: 0,    // At vertical center
+        text: 'add some confusion',
+        // directionX and directionY are optional starting directions (will auto-flip with autoDirection)
+        directionX: 'left',
+        directionY: 'up',
+        autoDirection: true,  // Automatically flip direction if label goes off-screen
+        rendererWidth: app.renderer.width,
+        rendererHeight: app.renderer.height,
+        lineColor: 0x000000,
+        lineWidth: 1,
+        lineAlpha: 1.0,
+        textConfig: {
+            fontSize: 16,
+            fontFamily: 'IBMPlexMono-Regular-smallsubset, monospace',
+            fill: 0x000000
+        }
+    });
+    
+    // Add the lined label to the overlay container
+    if (overlayContainer) {
+        overlayContainer.addChild(linedLabel.container);
+    }
+    
+    // ===== CREATE CURSOR SYSTEM (from cursorScene) =====
+    // Circle radius variables
+    const cursorCircleRadius = 7;
+    const physicsCircleRadius = 12;
+    
+    // Line thickness variable
+    const lineThickness = 5;
+    
+    // Shading circle variables
+    const shadingCircleColor = 0x14171c;
+    const shadingCircleSize = 1.5; // Size multiplier relative to cursor circle
+    
+    // Physics variables
+    const springForce = 0.02; // How strong the pull towards cursor is
+    const damping = 0.9; // Damping factor (0-1, closer to 1 = less damping)
+    const maxVelocity = 100; // Maximum velocity to prevent extreme speeds
+    
+    // Create cursor-following circle (instant)
+    const cursorCircle = createTaggedGraphics('main');
+    cursorCircle.beginFill(0xffffff); // White color
+    cursorCircle.drawCircle(0, 0, cursorCircleRadius);
+    cursorCircle.endFill();
+    cursorCircle.visible = false; // Hidden initially, shown at stage 2
+    container.addChild(cursorCircle);
+    
+    // Create shading circle (must be at container level for proper layer rendering)
+    const shadingCircle = createTaggedGraphics('shading');
+    shadingCircle.beginFill(shadingCircleColor);
+    shadingCircle.drawCircle(0, 0, cursorCircleRadius * shadingCircleSize);
+    shadingCircle.endFill();
+    shadingCircle.visible = false; // Hidden initially, shown at stage 2
+    container.addChild(shadingCircle);
+    
+    // Create physics circle (with momentum/inertia)
+    const physicsCircle = createTaggedGraphics('main');
+    physicsCircle.beginFill(0xffffff); // White color
+    physicsCircle.drawCircle(0, 0, physicsCircleRadius);
+    physicsCircle.endFill();
+    physicsCircle.visible = false; // Hidden initially, shown at stage 2
+    container.addChild(physicsCircle);
+    
+    // Create line graphics to connect the circles
+    const connectionLine = createTaggedGraphics('main');
+    connectionLine.lineStyle(lineThickness, 0xffffff, 1); // White line
+    connectionLine.visible = false; // Hidden initially, shown at stage 2
+    container.addChild(connectionLine);
+    
+    // Physics state
+    let physicsVelocity = { x: 0, y: 0 };
+    const initialMouse = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
+    let physicsPosition = { x: initialMouse.x, y: initialMouse.y };
+    
+    // Set initial position of physics circle
+    physicsCircle.x = physicsPosition.x;
+    physicsCircle.y = physicsPosition.y;
+    
+    // Cursor active flag
+    let cursorSystemActive = false;
+    
+    // Update function for cursor circle (instant following)
+    const updateCursorPosition = () => {
+        if (!cursorSystemActive) return;
+        
+        const mousePos = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
+        cursorCircle.x = mousePos.x;
+        cursorCircle.y = mousePos.y;
+        // Also update shading circle position
+        shadingCircle.x = mousePos.x;
+        shadingCircle.y = mousePos.y;
+    };
+    
+    // Update function for physics circle and connection line
+    const updateCursorPhysics = () => {
+        if (!cursorSystemActive) return;
+        
+        const mousePos = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
+        
+        // Calculate distance and direction to cursor
+        const dx = mousePos.x - physicsPosition.x;
+        const dy = mousePos.y - physicsPosition.y;
+        const distance = Math.sqrt(dx * dx + dy * dy);
+
+        // Avoid division by zero (and NaN) when distance is zero
+        if (distance < 1e-6) {
+            // Still update the connection line for first frame correctness
+            connectionLine.clear();
+            connectionLine.lineStyle(lineThickness, 0xffffff, 1);
+            connectionLine.moveTo(cursorCircle.x, cursorCircle.y);
+            connectionLine.lineTo(physicsPosition.x, physicsPosition.y);
+            // Maintain current physics position/velocity
+            physicsCircle.x = physicsPosition.x;
+            physicsCircle.y = physicsPosition.y;
+            return;
+        }
+        
+        // Calculate spring force (stronger when further away)
+        const forceMultiplier = Math.min(distance * springForce, maxVelocity);
+        const invDist = 1 / distance;
+        const forceX = dx * invDist * forceMultiplier;
+        const forceY = dy * invDist * forceMultiplier;
+        
+        // Apply force to velocity
+        physicsVelocity.x += forceX;
+        physicsVelocity.y += forceY;
+        
+        // Apply damping
+        physicsVelocity.x *= damping;
+        physicsVelocity.y *= damping;
+        
+        // Update position
+        physicsPosition.x += physicsVelocity.x;
+        physicsPosition.y += physicsVelocity.y;
+        
+        // Update physics circle position
+        physicsCircle.x = physicsPosition.x;
+        physicsCircle.y = physicsPosition.y;
+        
+        // Update connection line
+        connectionLine.clear();
+        connectionLine.lineStyle(lineThickness, 0xffffff, 1);
+        connectionLine.moveTo(cursorCircle.x, cursorCircle.y);
+        connectionLine.lineTo(physicsCircle.x, physicsCircle.y);
+    };
+    
+    // ===== ANIMATION AND INTERACTION =====
+    
+    // Circle A follow parameters (slight movement towards cursor with momentum)
+    const circleAFollowStrength = 0.15;  // How much circleA follows the cursor (0 = none, 1 = full follow)
+    const circleAMaxOffset = 60;         // Maximum distance circleA can move from center
+    const circleAAcceleration = 0.08;    // How quickly circleA accelerates towards target
+    const circleADamping = 0.85;         // Velocity damping (lower = more friction, 1 = no friction)
+    
+    // Circle A physics state (velocity for momentum/inertia)
+    let circleAVelocityX = 0;
+    let circleAVelocityY = 0;
+    
+    // Track label visibility state to avoid unnecessary toggles
+    let isLabelVisible = true;
+    let skipAutoDirectionFrames = 0; // Skip autoDirection for N frames after manual direction change
+    
+    // Track previous animation stage to detect changes
+    let prevAnimationStage = engine.getAnimationStage();
+    
+    // Initialize label visibility based on animation stage
+    if (prevAnimationStage !== 1) {
+        linedLabel.toggleVisibility(false);
+        isLabelVisible = false;
+    }
+    
+    // ===== MAIN UPDATE LOOP =====
+    const updateFrame = () => {
+        // ===================================================================
+        // ANIMATION STAGE TRACKING & TRANSITIONS
+        // ===================================================================
+        const currentAnimationStage = engine.getAnimationStage();
+        const animationStageChanged = currentAnimationStage !== prevAnimationStage;
+        
+        // Handle stage transitions (cleanup when leaving stage 1)
+        if (animationStageChanged && currentAnimationStage !== 1) {
+            // Animate dash to "out" state
+            if (wasInsideRadius) {
+                gsap.to(dashState, {
+                    dashLength: dashLengthOut,
+                    gapLength: gapLengthOut,
+                    radius: radiusOut,
+                    duration: 0.6,
+                    ease: "power2.in",
+                    onUpdate: redrawDashedCircle
+                });
+                wasInsideRadius = false;
+            }
+            
+            // Fade out corner text
+            gsap.to(cornerText.textObject, {
+                alpha: 0,
+                duration: 0.4,
+                ease: "power2.in"
+            });
+            
+            // Hide label
+            if (isLabelVisible) {
+                linedLabel.toggleVisibility(false);
+                isLabelVisible = false;
+            }
+        }
+        
+        prevAnimationStage = currentAnimationStage;
+        const mouse = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
+        
+        
+        // ===================================================================
+        // STAGE 0: INITIAL STATE - CircleA Activation
+        // ===================================================================
+        // CircleA starts with radius 0 and grows when cursor moves away from center
+        
+        if (!circleAActivated && mouse.x !== undefined && mouse.y !== undefined) {
+            const dxFromCenter = mouse.x - circleAPosition.x;
+            const dyFromCenter = mouse.y - circleAPosition.y;
+            const distanceFromCenter = Math.sqrt(dxFromCenter * dxFromCenter + dyFromCenter * dyFromCenter);
+            
+            if (distanceFromCenter > circleABeginCursorAwayThreshold) {
+                // Cursor is far enough - activate circleA with GSAP animation
+                circleAActivated = true;
+                
+                // Animate radius from 0 to circleARadius with delay
+                const radiusState = { value: 0 };
+                gsap.to(radiusState, {
+                    value: circleARadius,
+                    duration: 1.5,
+                    delay: 1.7,
+                    ease: "power2.out",
+                    onStart: () => {
+                        // Add circleA to the scene when the animation starts (after delay)
+                        container.addChild(circleA);
+                    },
+                    onUpdate: () => {
+                        circleA.setRadius(radiusState.value);
+                    }
+                });
+            }
+        }
+        
+        
+        // ===================================================================
+        // STAGE 1: CIRCLE INTERACTION PHASE
+        // ===================================================================
+        // CircleA and CircleB interact, with linking, dashed circle overlay,
+        // corner text, and lined label
+        
+        // --- Always Update: Core Systems ---
+        // These run regardless of stage (but may be stage-aware internally)
+        
+        // Update dynamic blur map with mouse position
+        dynamicBlurMap.updateDynamicBlurMap(mouse.x, mouse.y);
+        
+        // Make circleB follow mouse cursor
+        if (mouse.x !== undefined && mouse.y !== undefined) {
+            circleB.x = mouse.x;
+            circleB.y = mouse.y;
+        }
+        
+        // Update link circles to detect links/unlinks
+        lineLinkCircles(container, {
+            waistWidth: width,
+            fillColor: 0xffffff,
+            pulledIntensity: 40,
+        });
+        
+        // Check if circleA is linked to any circle
+        const isLinked = circleA.linked.size > 0;
+        
+        // --- CircleA Movement: Follow Cursor When Linked ---
+        // Make circleA follow cursor slightly while staying near center (only when linked)
+        // Using physics-based movement with velocity for momentum/inertia
+        
+        if (isLinked && mouse.x !== undefined && mouse.y !== undefined) {
+            // Calculate target offset from center to cursor
+            const targetOffsetX = (mouse.x - circleAPosition.x) * circleAFollowStrength;
+            const targetOffsetY = (mouse.y - circleAPosition.y) * circleAFollowStrength;
+            
+            // Clamp the target offset to maximum distance
+            const targetOffsetDistance = Math.sqrt(targetOffsetX * targetOffsetX + targetOffsetY * targetOffsetY);
+            let clampedTargetX, clampedTargetY;
+            if (targetOffsetDistance > circleAMaxOffset) {
+                const scale = circleAMaxOffset / targetOffsetDistance;
+                clampedTargetX = circleAPosition.x + targetOffsetX * scale;
+                clampedTargetY = circleAPosition.y + targetOffsetY * scale;
+            } else {
+                clampedTargetX = circleAPosition.x + targetOffsetX;
+                clampedTargetY = circleAPosition.y + targetOffsetY;
+            }
+            
+            // Calculate force towards target position (spring-like)
+            const forceX = (clampedTargetX - circleA.x) * circleAAcceleration;
+            const forceY = (clampedTargetY - circleA.y) * circleAAcceleration;
+            
+            // Apply force to velocity (acceleration)
+            circleAVelocityX += forceX;
+            circleAVelocityY += forceY;
+            
+            // Apply damping to velocity (friction)
+            circleAVelocityX *= circleADamping;
+            circleAVelocityY *= circleADamping;
+            
+            // Apply velocity to position
+            circleA.x += circleAVelocityX;
+            circleA.y += circleAVelocityY;
+        } else {
+            // When not linked, smoothly return to center with physics
+            const returnForceX = (circleAPosition.x - circleA.x) * 0.05;
+            const returnForceY = (circleAPosition.y - circleA.y) * 0.05;
+            
+            circleAVelocityX += returnForceX;
+            circleAVelocityY += returnForceY;
+            
+            // Apply stronger damping when returning
+            circleAVelocityX *= 0.9;
+            circleAVelocityY *= 0.9;
+            
+            circleA.x += circleAVelocityX;
+            circleA.y += circleAVelocityY;
+        }
+        
+        // --- Stage 1 Only: Lined Label System ---
+        
+        // Update label position (follows circleB)
+        linedLabel.updatePosition(circleB.x+circleB.body.x, circleB.y+circleB.body.y);
+        
+        // Decrement skip counter for auto-direction
+        if (skipAutoDirectionFrames > 0) {
+            skipAutoDirectionFrames--;
+            if (skipAutoDirectionFrames === 0) {
+                console.log('🎯 Re-enabling autoDirection');
+            }
+        }
+        
+        // Update auto-direction when in stage 1, label is visible and skip counter is 0
+        if (currentAnimationStage === 1 && isLabelVisible && skipAutoDirectionFrames <= 0 && mouse.x !== undefined && mouse.y !== undefined) {
+            linedLabel.updateAutoDirection(mouse.x, mouse.y);
+        }
+        
+        // --- Stage 1 Only: Dashed Circle & Corner Text Animation ---
+        
+        // Calculate distance between circleA and circleB
+        const dx = circleB.x - circleA.x;
+        const dy = circleB.y - circleA.y;
+        const distance = Math.sqrt(dx * dx + dy * dy);
+        const isWithinRadius = distance < circleA.radius;
+        
+        // Update overlay circle position to follow circleA every frame (stage 1 only)
+        if (currentAnimationStage === 1) {
+            overlayCircle.x = circleA.x + circleA.body.x;
+            overlayCircle.y = circleA.y + circleA.body.y;
+            updateCornerTextPosition();
+        }
+        
+        // Animate dash pattern and corner text when entering/exiting the radius
+        if (currentAnimationStage === 1) {
+            if (isWithinRadius && !wasInsideRadius) {
+                // Just entered the radius - animate to "in" state
+                gsap.to(dashState, {
+                    dashLength: dashLengthIn,
+                    gapLength: gapLengthIn,
+                    radius: radiusIn,
+                    duration: 0.6,
+                    ease: "power2.out",
+                    onUpdate: redrawDashedCircle
+                });
+                // Fade in corner text
+                gsap.to(cornerText.textObject, {
+                    alpha: 1,
+                    duration: 0.4,
+                    ease: "power2.out"
+                });
+                wasInsideRadius = true;
+            } else if (!isWithinRadius && wasInsideRadius) {
+                // Just exited the radius - animate to "out" state
+                gsap.to(dashState, {
+                    dashLength: dashLengthOut,
+                    gapLength: gapLengthOut,
+                    radius: radiusOut,
+                    duration: 0.6,
+                    ease: "power2.in",
+                    onUpdate: redrawDashedCircle
+                });
+                // Fade out corner text
+                gsap.to(cornerText.textObject, {
+                    alpha: 0,
+                    duration: 0.4,
+                    ease: "power2.in"
+                });
+                wasInsideRadius = false;
+            }
+        }
+        
+        // --- Stage 1 Only: Label Visibility Toggle ---
+        
+        // Toggle label visibility based on distance from circleA
+        if (currentAnimationStage === 1) {
+            if (isWithinRadius && isLabelVisible) {
+                // Circle B is within circle A's radius - hide label
+                linedLabel.toggleVisibility(false);
+                isLabelVisible = false;
+            } else if (!isWithinRadius && !isLabelVisible) {
+                // Circle B is outside circle A's radius - show label
+                
+                // Determine which quadrant circle B is in relative to circle A
+                const isRight = circleB.x > circleA.x;
+                const isUp = circleB.y < circleA.y;
+                
+                // Set label direction based on quadrant to point away from center
+                const targetDirectionX = isRight ? 'right' : 'left';
+                const targetDirectionY = isUp ? 'up' : 'down';
+                
+                // Calculate the actual label position
+                const labelGlobalX = circleB.x + circleB.body.x;
+                const labelGlobalY = circleB.y + circleB.body.y;
+                
+                console.log('🎯 Label toggle ON - Quadrant detection:', {
+                    circleBPos: { x: circleB.x, y: circleB.y },
+                    circleAPos: { x: circleA.x, y: circleA.y },
+                    labelPos: { x: labelGlobalX, y: labelGlobalY },
+                    isRight,
+                    isUp,
+                    targetDirectionX,
+                    targetDirectionY
+                });
+                
+                // Force set the direction based on quadrant
+                const success = linedLabel.toggleDirection({
+                    directionX: targetDirectionX,
+                    directionY: targetDirectionY,
+                    globalX: labelGlobalX,
+                    globalY: labelGlobalY,
+                    force: true  // Force the direction even if it would go off-screen
+                });
+                
+                console.log('🎯 toggleDirection result:', success ? 'SUCCESS' : 'BLOCKED');
+                
+                // Prevent autoDirection from overriding this manual change for 1 second
+                skipAutoDirectionFrames = 60;
+                
+                // Show label
+                linedLabel.toggleVisibility(true);
+                isLabelVisible = true;
+            }
+        }
+        
+        
+        // ===================================================================
+        // STAGE 2: CURSOR SYSTEM PHASE
+        // ===================================================================
+        // Custom cursor with physics follows the mouse
+        
+        updateCursorPosition();
+        updateCursorPhysics();
+    };
+    
+    // Store update functions on container for external access
+    container.updateBlurMapPosition = updateFrame;
+    
+    // ===== ANIMATION STAGE HANDLER =====
+    // Responds to animationStage changes triggered externally (e.g., clicking circleA)
+    container.updateAnimationStage = (stage: number) => {
+        console.log('🎬 Fluid animation stage changed to:', stage);
+        
+        // ===================================================================
+        // STAGE 2 TRANSITION: Circle Interaction → Cursor System
+        // ===================================================================
+        // - Animate circleA and circleB to scale 0 (hide them)
+        // - Activate custom cursor system
+        // - Trigger Webflow interaction to show landing text
+        
+        if (stage === 2) {
+            console.log('🎬 Transitioning to Stage 2: Cursor System');
+            
+            // --- Hide Circle Interaction Elements ---
+            
+            // Animate both circles to scale 0 using GSAP
+            gsap.to(circleA.scale, {
+                x: 0,
+                y: 0,
+                duration: 1.0,
+                ease: "power2.inOut"
+            });
+            
+            gsap.to(circleB.scale, {
+                x: 0,
+                y: 0,
+                duration: 1.0,
+                ease: "power2.inOut"
+            });
+            
+            // --- Activate Cursor System ---
+            
+            console.log('🎬 Activating cursor system');
+            cursorSystemActive = true;
+            
+            // Make all cursor elements visible
+            cursorCircle.visible = true;
+            shadingCircle.visible = true;
+            physicsCircle.visible = true;
+            connectionLine.visible = true;
+            
+            // Reset physics state to current mouse position for smooth start
+            const mousePos = cssToRenderer(app, inputManager.mouseX, inputManager.mouseY);
+            physicsPosition.x = mousePos.x;
+            physicsPosition.y = mousePos.y;
+            physicsVelocity.x = 0;
+            physicsVelocity.y = 0;
+            
+            // Initialize cursor positions immediately
+            updateCursorPosition();
+            updateCursorPhysics();
+            
+            // --- Trigger External Interactions ---
+            
+            // Trigger Webflow interaction to show landing text
+            const wfIx = (window as any).Webflow?.require("ix3");
+            if (wfIx) {
+                console.log('🎬 Triggering Webflow interaction: show-landing-text');
+                wfIx.emit("show-landing-text");
+            } else {
+                console.warn('🎬 Webflow ix3 not available');
+            }
+        }
+    };
+    
+    // ===== INITIALIZATION =====
+    
+    // Set up initial position
+    updateFrame();
+    
+    // Optional: Add any custom initialization logic here
+    
+    console.log('🎬 Fluid scene container created with', container.children.length, 'children');
+    return container;
+}
+
+// ===== SCENE CONFIGURATION =====
+// Customize this configuration for your fluid scene's needs
+const SCENE_CONFIG: SceneConfig = {
+    // Rive and overlay URLs
+    riveFileUrl: getAssetUrl('rive/new_landing_notext.riv'),
+    overlayImageUrl: getAssetUrl('Seamless_01_CompBW.jpeg'),
+    
+    // Rendering scales for different passes
+    scaleRiveMain: DEFAULT_SCENE_CONFIG.scaleRiveMain,
+    scaleRiveShading: DEFAULT_SCENE_CONFIG.scaleRiveShading,
+    scaleRiveBlurMap: DEFAULT_SCENE_CONFIG.scaleRiveBlurMap,
+    scaleRiveOverlay: 1,
+    scaleBlob: DEFAULT_SCENE_CONFIG.scaleBlob,
+    scaleBlurred: DEFAULT_SCENE_CONFIG.scaleBlurred,
+    scaleBlurMapPixi: DEFAULT_SCENE_CONFIG.scaleBlurMapPixi,
+    
+    // Layer control flags
+    enableRive: true,         // Rive is used for fluid animations
+    useRive: true,            // Enable Rive for fluid animations
+    usePixi: true,            // Keep Pixi enabled for custom graphics
+    riveOnTop: false,
+    
+    // Animation stage control
+    animationStage: DEFAULT_SCENE_CONFIG.animationStage,
+    
+    // PIXI Application settings
+    backgroundColor: DEFAULT_SCENE_CONFIG.backgroundColor,
+    powerPreference: DEFAULT_SCENE_CONFIG.powerPreference,
+    
+// Blob Pass Configuration
+blobBlurRadius: 20,
+blobBlurQuality: 12,
+blobMatteThreshold: 0.25,
+blobMatteFeather: 0.01,
+    blobDownscale: DEFAULT_SCENE_CONFIG.blobDownscale,
+    
+   // Wobble Pass Configuration
+   wobbleStrengthPx: 0,
+   wobbleScale: 0.01,
+   wobbleFPS: 0,
+    
+    // Antialiasing pass params
+    antialiasingStrength: DEFAULT_SCENE_CONFIG.antialiasingStrength,
+    antialiasingQuality: DEFAULT_SCENE_CONFIG.antialiasingQuality,
+    antialiasingSharpenStrength: DEFAULT_SCENE_CONFIG.antialiasingSharpenStrength,
+    
+    // Blurred pass params (adds film grain and blur)
+    blurredStrength: DEFAULT_SCENE_CONFIG.blurredStrength,
+    blurredQuality: DEFAULT_SCENE_CONFIG.blurredQuality,
+    blurredNoiseGrain: DEFAULT_SCENE_CONFIG.blurredNoiseGrain,
+    blurredGrainSize: DEFAULT_SCENE_CONFIG.blurredGrainSize,
+    blurredGrainFPS: DEFAULT_SCENE_CONFIG.blurredGrainFPS,
+    blurredDownscale: DEFAULT_SCENE_CONFIG.blurredDownscale,
+    
+    // Composite pass params (final composition)
+    compositeTileSizePx: DEFAULT_SCENE_CONFIG.compositeTileSizePx,
+    compositeOverlayStrength: DEFAULT_SCENE_CONFIG.compositeOverlayStrength,
+    compositeBaseMidLift: DEFAULT_SCENE_CONFIG.compositeBaseMidLift,
+    compositeBackgroundColor: DEFAULT_SCENE_CONFIG.compositeBackgroundColor,
+    compositeDebugOverlayOnly: DEFAULT_SCENE_CONFIG.compositeDebugOverlayOnly,
+    compositeFps: DEFAULT_SCENE_CONFIG.compositeFps,
+    
+    // Shading post params (ink-bleed effect)
+    shadingBlurRadius: DEFAULT_SCENE_CONFIG.shadingBlurRadius,
+    shadingBackgroundColor: DEFAULT_SCENE_CONFIG.shadingBackgroundColor,
+    shadingBlurQuality: DEFAULT_SCENE_CONFIG.shadingBlurQuality,
+    // Ink-bleed parameters
+    shadingDisplacementScale: DEFAULT_SCENE_CONFIG.shadingDisplacementScale,
+    shadingDisplacementRadius: DEFAULT_SCENE_CONFIG.shadingDisplacementRadius,
+    shadingDisplacementFbmOctaves: DEFAULT_SCENE_CONFIG.shadingDisplacementFbmOctaves,
+    shadingBlurBeforeWarp: DEFAULT_SCENE_CONFIG.shadingBlurBeforeWarp,
+    // Cloud gradient background parameters
+    shadingUseCloudBackground: DEFAULT_SCENE_CONFIG.shadingUseCloudBackground,
+    shadingCloudColors: DEFAULT_SCENE_CONFIG.shadingCloudColors,
+    shadingCloudScale: DEFAULT_SCENE_CONFIG.shadingCloudScale,
+    shadingCloudContrast: DEFAULT_SCENE_CONFIG.shadingCloudContrast,
+    shadingCloudWarpStrength: DEFAULT_SCENE_CONFIG.shadingCloudWarpStrength,
+    shadingCloudOctaves: DEFAULT_SCENE_CONFIG.shadingCloudOctaves,
+    shadingCloudSpeed: DEFAULT_SCENE_CONFIG.shadingCloudSpeed,
+    shadingCloudOffsetX: DEFAULT_SCENE_CONFIG.shadingCloudOffsetX,
+    shadingCloudOffsetY: DEFAULT_SCENE_CONFIG.shadingCloudOffsetY,
+    // BlurMap post processing params
+    blurMapBlurRadius: DEFAULT_SCENE_CONFIG.blurMapBlurRadius,
+    blurMapBlurQuality: DEFAULT_SCENE_CONFIG.blurMapBlurQuality,
+    
+    // Provide scene-level Pixi container factory
+    createScenePixiContainer: createScene,
+};
+
+// ===== EXPORT FUNCTION =====
+// This function is generic and works for any scene
+export function initPixiRiveScenes(): void {
+    console.log('🎬 initPixiRiveScenes called');
+    const nodes = document.querySelectorAll('[data-pixi-rive]');
+    console.log(`🎬 Found ${nodes.length} nodes with data-pixi-rive`);
+    nodes.forEach((node) => {
+        if (!(node instanceof HTMLElement)) return;
+        console.log('🎬 Mounting fluid scene to node:', node);
+        mountPixiRive(node, undefined, SCENE_CONFIG);
+    });
+}
+
+// ===== DEV AUTO-INITIALIZATION =====
+// In dev, auto-initialize for convenience on the demo index.html (guarded)
+if (typeof __DEV__ !== 'undefined' && __DEV__) {
+    let __sceneInitialized = false;
+    const bootstrap = () => {
+        if (__sceneInitialized) return;
+        __sceneInitialized = true;
+        initPixiRiveScenes();
+        initSliderControls();
+    };
+    if (document.readyState === 'complete') {
+        bootstrap();
+    } else {
+        window.addEventListener('load', bootstrap, { once: true });
+    }
+}

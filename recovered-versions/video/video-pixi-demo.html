@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Video + Pixi Demo - ConFusion Lab</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'IBM Plex Mono', monospace;
+            background-color: #000;
+            color: #fff;
+            overflow: hidden;
+        }
+
+        #video-fluid-container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+
+        .info-panel {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 20px;
+            border-radius: 8px;
+            font-size: 12px;
+            max-width: 300px;
+            z-index: 1000;
+        }
+
+        .info-panel h2 {
+            margin-bottom: 10px;
+            font-size: 16px;
+        }
+
+        .info-panel p {
+            margin-bottom: 8px;
+            line-height: 1.5;
+        }
+
+        .info-panel code {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: 'IBM Plex Mono', monospace;
+        }
+
+        .video-upload {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 15px;
+            border-radius: 8px;
+            z-index: 1000;
+        }
+
+        .video-upload input[type="file"] {
+            display: none;
+        }
+
+        .video-upload label {
+            background: #fff;
+            color: #000;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            display: inline-block;
+            font-size: 12px;
+        }
+
+        .video-upload label:hover {
+            background: #ddd;
+        }
+
+        .video-status {
+            margin-top: 10px;
+            font-size: 11px;
+        }
+    </style>
+</head>
+<body>
+    <!-- Info Panel -->
+    <div class="info-panel">
+        <h2>🎥 Video + Pixi Integration</h2>
+        <p>This demo shows how to combine video with Pixi graphics, similar to how Rive animations are combined.</p>
+        <p><strong>Features:</strong></p>
+        <ul style="margin-left: 20px; margin-top: 8px;">
+            <li>Video as base layer</li>
+            <li>Interactive Pixi graphics overlay</li>
+            <li>Mouse-following elements</li>
+            <li>Dynamic blur map</li>
+            <li>Link circles with physics</li>
+        </ul>
+        <p style="margin-top: 12px;"><strong>Instructions:</strong></p>
+        <p>1. Upload a video file using the button</p>
+        <p>2. Move your mouse to interact with the scene</p>
+        <p>3. Click on the large circle to advance stages</p>
+    </div>
+
+    <!-- Video Upload -->
+    <div class="video-upload">
+        <label for="video-file-input">
+            Choose Video File
+        </label>
+        <input type="file" id="video-file-input" accept="video/*">
+        <div class="video-status" id="video-status">
+            No video loaded
+        </div>
+    </div>
+
+    <!-- Scene Container -->
+    <div id="video-fluid-container" data-video-fluid data-video-src="video/animation01compressed.mp4"></div>
+
+    <!-- Load the video fluid scene script -->
+    <!-- In development, webpack will handle this -->
+    <!-- In production, you'll need to include the built bundle -->
+    <script type="module">
+        import { createVideoFluidScene } from './src/scenes/videoFluidScene.ts';
+
+        let currentScene = null;
+
+        // Handle video file upload
+        const videoInput = document.getElementById('video-file-input');
+        const videoStatus = document.getElementById('video-status');
+        const container = document.getElementById('video-fluid-container');
+
+        videoInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            // Check if it's a video file
+            if (!file.type.startsWith('video/')) {
+                videoStatus.textContent = 'Please select a valid video file';
+                return;
+            }
+
+            // Create a blob URL for the video
+            const videoUrl = URL.createObjectURL(file);
+            
+            videoStatus.textContent = `Loading: ${file.name}`;
+
+            // Clean up previous scene if exists
+            if (currentScene) {
+                container.innerHTML = '';
+            }
+
+            // Create new scene with the uploaded video
+            try {
+                currentScene = createVideoFluidScene(container, videoUrl);
+                videoStatus.textContent = `Playing: ${file.name}`;
+                console.log('🎬 Video scene created successfully');
+            } catch (error) {
+                console.error('❌ Failed to create video scene:', error);
+                videoStatus.textContent = `Error: ${error.message}`;
+            }
+        });
+
+        // Optionally, create a default scene with a placeholder
+        // (You can remove this if you only want to use uploaded videos)
+        window.addEventListener('load', () => {
+            // Create a simple default scene message
+            const defaultMessage = document.createElement('div');
+            defaultMessage.style.cssText = `
+                position: absolute;
+                top: 50%;
+                left: 50%;
+                transform: translate(-50%, -50%);
+                text-align: center;
+                font-size: 24px;
+                color: #666;
+            `;
+            defaultMessage.innerHTML = `
+                <p>👆 Upload a video file to begin</p>
+                <p style="font-size: 14px; margin-top: 10px; color: #444;">
+                    The video will be combined with interactive Pixi graphics
+                </p>
+            `;
+            container.appendChild(defaultMessage);
+        });
+    </script>
+
+    <!-- Alternative: If you want to use a default video, uncomment this -->
+    <!--
+    <script type="module">
+        import { createVideoFluidScene } from './src/scenes/videoFluidScene.ts';
+        
+        window.addEventListener('load', () => {
+            const container = document.getElementById('video-fluid-container');
+            // Replace with your video path
+            const videoUrl = 'path/to/your/default/video.mp4';
+            createVideoFluidScene(container, videoUrl);
+        });
+    </script>
+    -->
+</body>
+</html>
+

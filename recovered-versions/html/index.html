@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pixi.js Project</title>
+    <style>
+        @font-face {
+            font-family: 'IBMPlexMono-Regular-smallsubset';
+            src: url('fonts/ibm/IBMPlexMono-Regular-smallsubset.ttf') format('truetype');
+            font-weight: normal;
+            font-style: normal;
+        }
+        
+        body {
+            margin: 0;
+            padding: 0;
+            /* Use WebP with JPEG fallback */
+            background-image: url('paper_texture.jpg');
+            background-image: url('paper_texture.webp');
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            /* background-attachment: fixed; */ /* Removed for Safari compatibility */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        canvas {
+            border: 1px solid #333;
+            mix-blend-mode: multiply;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100% !important;
+            height: 100% !important;
+            display: block;
+        }
+        
+        #pixi-canvas {
+            /* Canvas styling handled by PIXI */
+            display: block;
+        }
+        
+        #rive-canvas-main {
+            z-index: 1;
+        }
+        
+        #rive-canvas-shading {
+            z-index: 2;
+        }
+        
+        #rive-canvas-blurmap {
+            z-index: 3;
+        }
+        
+        #rive-canvas-overlay {
+            z-index: 10000 !important;
+        }
+        
+        /* Control Panel */
+        #control-panel {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            width: 240px;
+            max-height: calc(100vh - 40px);
+            background: rgba(0, 0, 0, 0.9);
+            color: white;
+            padding: 16px;
+            border-radius: 10px;
+            font-family: 'Courier New', monospace;
+            font-size: 10px;
+            z-index: 1000;
+            display: none;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(10px);
+            overflow-y: auto;
+        }
+        
+        #control-panel.visible {
+            display: block;
+        }
+        
+        /* Custom scrollbar for control panel */
+        #control-panel::-webkit-scrollbar {
+            width: 8px;
+        }
+        
+        #control-panel::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+        }
+        
+        #control-panel::-webkit-scrollbar-thumb {
+            background: rgba(76, 175, 80, 0.6);
+            border-radius: 4px;
+        }
+        
+        #control-panel::-webkit-scrollbar-thumb:hover {
+            background: rgba(76, 175, 80, 0.8);
+        }
+        
+        .control-group {
+            margin-bottom: 12px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #333;
+        }
+        
+        .control-group:last-child {
+            border-bottom: none;
+            margin-bottom: 0;
+        }
+        
+        .control-group h3 {
+            margin: 0 0 8px 0;
+            color: #4CAF50;
+            font-size: 11px;
+            text-transform: uppercase;
+        }
+        
+        .control-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 6px;
+        }
+        
+        .control-item:last-child {
+            margin-bottom: 0;
+        }
+        
+        .control-label {
+            flex: 1;
+            margin-right: 8px;
+        }
+        
+        .control-value {
+            min-width: 32px;
+            text-align: right;
+            color: #FFD700;
+            font-weight: bold;
+        }
+        
+        .control-slider {
+            flex: 2;
+            margin: 0 8px;
+        }
+        
+        input[type="range"] {
+            width: 100%;
+            height: 4px;
+            border-radius: 2px;
+            background: #333;
+            outline: none;
+            -webkit-appearance: none;
+            appearance: none;
+        }
+        
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #4CAF50;
+            cursor: pointer;
+            border: 2px solid #fff;
+        }
+        
+        input[type="range"]::-moz-range-thumb {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #4CAF50;
+            cursor: pointer;
+            border: 2px solid #fff;
+        }
+        
+        .panel-toggle {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            width: 40px;
+            height: 40px;
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            border: none;
+            border-radius: 50%;
+            font-size: 16px;
+            cursor: pointer;
+            z-index: 1001;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(10px);
+        }
+        
+        .panel-toggle:hover {
+            background: rgba(0, 0, 0, 0.9);
+            transform: scale(1.1);
+        }
+        
+        /* Scene Selector Styles */
+        .scene-selector {
+            width: 100%;
+            padding: 8px;
+            margin-bottom: 16px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid #333;
+            border-radius: 4px;
+            color: white;
+            font-family: 'Courier New', monospace;
+            font-size: 11px;
+        }
+        
+        .scene-selector option {
+            background: #000;
+            color: white;
+        }
+        
+        /* HTML Overlay Styles */
+        #pixi-html-overlay {
+            /* Position and sizing is set via JavaScript */
+            /* Child elements will be positioned absolutely within this container */
+        }
+        
+        /* SVG overlay elements for crisp rendering */
+        #pixi-html-overlay svg {
+            transform-origin: center center;
+            will-change: transform;
+            backface-visibility: hidden;
+            /* Smooth micro-jitter from fast movement */
+            transition: transform 16ms linear;
+        }
+        
+        /* HTML text overlays with proper font rendering */
+        #pixi-html-overlay div {
+            /* Use browser's native text rendering for crispness */
+            text-rendering: optimizeLegibility;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            will-change: transform;
+            backface-visibility: hidden;
+            /* Smooth micro-jitter from fast movement */
+            transition: transform 16ms linear;
+        }
+        
+        /* HTML image overlays (paragraphs) */
+        #pixi-html-overlay img {
+            will-change: transform;
+            backface-visibility: hidden;
+            /* Smooth micro-jitter from fast movement */
+            transition: transform 16ms linear;
+            /* Smooth filter transitions for color changes */
+            transition: transform 16ms linear, filter 300ms ease-out, opacity 400ms ease-out;
+        }
+    </style>
+</head>
+<body>
+    <div id="canvas-container" data-pixi-rive data-cursor-scene>
+        <!-- All canvases will be inserted here -->
+    </div>
+    
+    <!-- Control Panel -->
+    <button id="panel-toggle" class="panel-toggle" title="Toggle Controls (Press 'C')">⚙️</button>
+    
+    <div id="control-panel">
+        <h2 style="margin: 0 0 20px 0; text-align: center; color: #4CAF50;">Controls</h2>
+        
+        <!-- Scene Selector -->
+        <div class="control-group">
+            <h3>Scene</h3>
+            <select id="scene-selector" class="scene-selector">
+                <!-- Options will be populated dynamically -->
+            </select>
+        </div>
+        
+        <!-- Blob Pass Controls -->
+        <div class="control-group">
+            <h3>Blob Pass</h3>
+            <div class="control-item">
+                <span class="control-label">Blur Radius</span>
+                <input type="range" class="control-slider" id="blob-blur-radius" min="0" max="200" value="20" step="1">
+                <span class="control-value" id="blob-blur-radius-value">20</span>
+            </div>
+            <div class="control-item">
+                <span class="control-label">Blur Quality</span>
+                <input type="range" class="control-slider" id="blob-blur-quality" min="1" max="20" value="12" step="1">
+                <span class="control-value" id="blob-blur-quality-value">12</span>
+            </div>
+            <div class="control-item">
+                <span class="control-label">Matte Threshold</span>
+                <input type="range" class="control-slider" id="blob-matte-threshold" min="0" max="1" value="0.25" step="0.01">
+                <span class="control-value" id="blob-matte-threshold-value">0.25</span>
+            </div>
+            <div class="control-item">
+                <span class="control-label">Matte Feather</span>
+                <input type="range" class="control-slider" id="blob-matte-feather" min="0" max="0.2" value="0.01" step="0.001">
+                <span class="control-value" id="blob-matte-feather-value">0.01</span>
+            </div>
+        </div>
+        
+        <!-- Shading Pass Controls -->
+        <div class="control-group">
+            <h3>Shading Pass (Ink Bleed)</h3>
+            <div class="control-item">
+                <span class="control-label">Bleed Radius (px)</span>
+                <input type="range" class="control-slider" id="shading-blur-strength" min="0" max="500" value="60" step="1">
+                <span class="control-value" id="shading-blur-strength-value">60</span>
+            </div>
+            <div class="control-item">
+                <span class="control-label">Quality</span>
+                <input type="range" class="control-slider" id="shading-blur-quality" min="1" max="20" value="8" step="1">
+                <span class="control-value" id="shading-blur-quality-value">8</span>
+            </div>
+            
+            <div class="control-item">
+                <span class="control-label">Fiber Scale</span>
+                <input type="range" class="control-slider" id="shading-fiber-scale" min="1" max="20" value="6.0" step="0.5">
+                <span class="control-value" id="shading-fiber-scale-value">6.0</span>
+            </div>
+            <div class="control-item">
+                <span class="control-label">Turbulence Octaves</span>
+                <input type="range" class="control-slider" id="shading-fbm-octaves" min="1" max="8" value="5" step="1">
+                <span class="control-value" id="shading-fbm-octaves-value">5</span>
+            </div>
+            <div class="control-item">
+                <span class="control-label">Displacement Radius (px)</span>
+                <input type="range" class="control-slider" id="shading-displace-radius" min="0" max="500" value="60" step="1">
+                <span class="control-value" id="shading-displace-radius-value">60</span>
+            </div>
+            <div class="control-item">
+                <span class="control-label">Blur Before Turbulence</span>
+                <input type="checkbox" id="shading-blur-before-warp">
+            </div>
+        </div>
+        
+        <!-- Cloud Gradient Background Controls -->
+        <div class="control-group">
+            <h3>Cloud Gradient Background</h3>
+            <div class="control-item">
+                <span class="control-label">Use Cloud Background</span>
+                <input type="checkbox" id="shading-use-cloud-background">
+            </div>
+            <div class="control-item">
+                <span class="control-label">Cloud Scale</span>
+                <input type="range" class="control-slider" id="shading-cloud-scale" min="50" max="2000" value="400" step="10">
+                <span class="control-value" id="shading-cloud-scale-value">400</span>
+            </div>
+            <div class="control-item">
+                <span class="control-label">Cloud Contrast</span>
+                <input type="range" class="control-slider" id="shading-cloud-contrast" min="0.1" max="3" value="1.0" step="0.1">
+                <span class="control-value" id="shading-cloud-contrast-value">1.0</span>
+            </div>
+            <div class="control-item">
+                <span class="control-label">Cloud Warp Strength</span>
+                <input type="range" class="control-slider" id="shading-cloud-warp-strength" min="0" max="0.5" value="0.05" step="0.01">
+                <span class="control-value" id="shading-cloud-warp-strength-value">0.05</span>
+            </div>
+            <div class="control-item">
+                <span class="control-label">Cloud Octaves</span>
+                <input type="range" class="control-slider" id="shading-cloud-octaves" min="1" max="8" value="5" step="1">
+                <span class="control-value" id="shading-cloud-octaves-value">5</span>
+            </div>
+            <div class="control-item">
+                <span class="control-label">Cloud Speed</span>
+                <input type="range" class="control-slider" id="shading-cloud-speed" min="0" max="5" value="1.0" step="0.1">
+                <span class="control-value" id="shading-cloud-speed-value">1.0</span>
+            </div>
+            <div class="control-item">
+                <span class="control-label">Cloud Offset X</span>
+                <input type="range" class="control-slider" id="shading-cloud-offset-x" min="-1000" max="1000" value="0" step="10">
+                <span class="control-value" id="shading-cloud-offset-x-value">0</span>
+            </div>
+            <div class="control-item">
+                <span class="control-label">Cloud Offset Y</span>
+                <input type="range" class="control-slider" id="shading-cloud-offset-y" min="-1000" max="1000" value="0" step="10">
+                <span class="control-value" id="shading-cloud-offset-y-value">0</span>
+            </div>
+        </div>
+        
+        <!-- BlurMap Pass Controls -->
+        <div class="control-group">
+            <h3>BlurMap Pass</h3>
+            <div class="control-item">
+                <span class="control-label">Blur Radius</span>
+                <input type="range" class="control-slider" id="blurmap-blur-radius" min="0" max="200" value="90" step="1">
+                <span class="control-value" id="blurmap-blur-radius-value">90</span>
+            </div>
+            <div class="control-item">
+                <span class="control-label">Blur Quality</span>
+                <input type="range" class="control-slider" id="blurmap-blur-quality" min="1" max="20" value="8" step="1">
+                <span class="control-value" id="blurmap-blur-quality-value">8</span>
+            </div>
+        </div>
+
+        <!-- Wobble Pass Controls -->
+        <div class="control-group">
+            <h3>Wobble Pass</h3>
+            <div class="control-item">
+                <span class="control-label">Strength (px)</span>
+                <input type="range" class="control-slider" id="wobble-strength" min="0" max="50" value="2.5" step="0.5">
+                <span class="control-value" id="wobble-strength-value">2.5</span>
+            </div>
+            <div class="control-item">
+                <span class="control-label">Scale</span>
+                <input type="range" class="control-slider" id="wobble-scale" min="0.01" max="2" value="0.03" step="0.01">
+                <span class="control-value" id="wobble-scale-value">0.03</span>
+            </div>
+            <div class="control-item">
+                <span class="control-label">FPS</span>
+                <input type="range" class="control-slider" id="wobble-fps" min="0" max="60" value="3" step="1">
+                <span class="control-value" id="wobble-fps-value">3</span>
+            </div>
+        </div>
+
+        <!-- Blurred Pass Controls -->
+        <div class="control-group">
+            <h3>Blurred Pass</h3>
+            <div class="control-item">
+                <span class="control-label">Strength</span>
+                <input type="range" class="control-slider" id="blurred-strength" min="0" max="300" value="45" step="1">
+                <span class="control-value" id="blurred-strength-value">45</span>
+            </div>
+            <div class="control-item">
+                <span class="control-label">Quality</span>
+                <input type="range" class="control-slider" id="blurred-quality" min="0.1" max="3" value="1" step="0.1">
+                <span class="control-value" id="blurred-quality-value">1.0</span>
+            </div>
+            <div class="control-item">
+                <span class="control-label">Noise Grain</span>
+                <input type="range" class="control-slider" id="blurred-noise" min="0" max="1" value="0.4" step="0.05">
+                <span class="control-value" id="blurred-noise-value">0.40</span>
+            </div>
+            <div class="control-item">
+                <span class="control-label">Grain Size</span>
+                <input type="range" class="control-slider" id="blurred-grain-size" min="0.1" max="5" value="1.0" step="0.1">
+                <span class="control-value" id="blurred-grain-size-value">1.0</span>
+            </div>
+            <div class="control-item">
+                <span class="control-label">Grain FPS</span>
+                <input type="range" class="control-slider" id="blurred-grain-fps" min="0" max="60" value="3" step="1">
+                <span class="control-value" id="blurred-grain-fps-value">3</span>
+            </div>
+        </div>
+
+        <!-- Composite Pass Controls -->
+        <div class="control-group">
+            <h3>Composite Pass</h3>
+            <div class="control-item">
+                <span class="control-label">Tile Size (px)</span>
+                <input type="range" class="control-slider" id="composite-tile-size" min="50" max="800" value="320" step="10">
+                <span class="control-value" id="composite-tile-size-value">320</span>
+            </div>
+            <div class="control-item">
+                <span class="control-label">Overlay Strength</span>
+                <input type="range" class="control-slider" id="composite-overlay-strength" min="0" max="1" value="1" step="0.05">
+                <span class="control-value" id="composite-overlay-strength-value">1.00</span>
+            </div>
+            <div class="control-item">
+                <span class="control-label">Base Mid Lift</span>
+                <input type="range" class="control-slider" id="composite-base-mid-lift" min="0" max="1" value="0.35" step="0.01">
+                <span class="control-value" id="composite-base-mid-lift-value">0.35</span>
+            </div>
+            <div class="control-item">
+                <span class="control-label">Debug Overlay Only</span>
+                <input type="checkbox" id="composite-debug-overlay-only">
+            </div>
+            <div class="control-item">
+                <span class="control-label">Animation FPS</span>
+                <input type="range" class="control-slider" id="composite-fps" min="1" max="240" value="3" step="1">
+                <span class="control-value" id="composite-fps-value">3</span>
+            </div>
+        </div>
+        
+        <div style="margin-top: 15px; padding-top: 10px; border-top: 1px solid #333; text-align: center;">
+            <div style="font-size: 10px; color: #666;">
+                Press 'C' to toggle panel
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // Scene selector functionality
+        document.addEventListener('DOMContentLoaded', function() {
+            const sceneSelector = document.getElementById('scene-selector');
+            const currentScene = new URLSearchParams(window.location.search).get('scene') || 'landingPageScene';
+            
+            // Get available scenes from the devLoader (if available)
+            function getAvailableScenes() {
+                // Try to get scenes from the devLoader's global function
+                if (window.pixiRiveScene && window.pixiRiveScene.getAvailableScenes) {
+                    try {
+                        const scenes = window.pixiRiveScene.getAvailableScenes();
+                        console.log('Dynamic scenes discovered:', scenes);
+                        return scenes;
+                    } catch (error) {
+                        console.error('Error getting available scenes:', error);
+                        return [];
+                    }
+                }
+                console.log('devLoader not yet available, scenes will be populated when it loads');
+                // Fallback to empty array - will be populated when devLoader loads
+                return [];
+            }
+            
+            // Populate scene selector
+            function populateSceneSelector() {
+                const availableScenes = getAvailableScenes();
+                
+                // Only populate if we have scenes available
+                if (availableScenes.length === 0) {
+                    return false; // Indicate that population failed
+                }
+                
+                sceneSelector.innerHTML = '';
+                
+                availableScenes.forEach(sceneName => {
+                    const option = document.createElement('option');
+                    option.value = sceneName;
+                    option.textContent = sceneName.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase());
+                    sceneSelector.appendChild(option);
+                });
+                
+                // Set current scene
+                sceneSelector.value = currentScene;
+                return true; // Indicate successful population
+            }
+            
+            // Populate with retry logic
+            function populateWithRetry(maxRetries = 10, delay = 100) {
+                let retries = 0;
+                
+                function tryPopulate() {
+                    console.log(`Attempt ${retries + 1}: Trying to populate scene selector...`);
+                    if (populateSceneSelector()) {
+                        console.log('Scene selector populated successfully');
+                        return;
+                    }
+                    
+                    retries++;
+                    if (retries < maxRetries) {
+                        console.log(`Retrying scene population (${retries}/${maxRetries})...`);
+                        setTimeout(tryPopulate, delay);
+                    } else {
+                        console.warn('Failed to populate scene selector after maximum retries');
+                        console.log('Adding fallback scene option');
+                        // Add a fallback option
+                        sceneSelector.innerHTML = '<option value="landingPageScene">Landing Page Scene</option>';
+                        sceneSelector.value = currentScene;
+                    }
+                }
+                
+                tryPopulate();
+            }
+            
+            // Start population process
+            populateWithRetry();
+            
+            // Handle scene switching
+            sceneSelector.addEventListener('change', function() {
+                const selectedScene = this.value;
+                const url = new URL(window.location);
+                url.searchParams.set('scene', selectedScene);
+                window.location.href = url.toString();
+            });
+        });
+    </script>
+    <script src="https://pixijs.download/release/pixi.js"></script>
+</body>
+</html>

@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simple Video + Pixi Example</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: #000;
+            overflow: hidden;
+        }
+        #container {
+            width: 100vw;
+            height: 100vh;
+        }
+        .info {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            color: white;
+            font-family: monospace;
+            background: rgba(0,0,0,0.7);
+            padding: 15px;
+            border-radius: 5px;
+            z-index: 1000;
+        }
+    </style>
+</head>
+<body>
+    <div class="info">
+        <h3>Simple Video + Pixi Example</h3>
+        <p>Move your mouse to see the interactive circles</p>
+        <p>Video is combined with Pixi graphics</p>
+    </div>
+    <div id="container"></div>
+
+    <!-- Load PixiJS from CDN for simplicity -->
+    <script src="https://pixijs.download/release/pixi.js"></script>
+    
+    <script>
+        // This is the simplest possible example of video + Pixi integration
+        // It doesn't require the full build system - just HTML + vanilla JS
+        
+        class SimpleVideoPixi {
+            constructor(containerElement, videoSrc) {
+                // Create PIXI app
+                this.app = new PIXI.Application({
+                    width: window.innerWidth,
+                    height: window.innerHeight,
+                    backgroundColor: 0x000000,
+                });
+                
+                containerElement.appendChild(this.app.view);
+                
+                // Create video element
+                this.video = document.createElement('video');
+                this.video.src = videoSrc;
+                this.video.loop = true;
+                this.video.muted = true;
+                this.video.playsInline = true;
+                this.video.crossOrigin = 'anonymous';
+                
+                // Hide video element
+                this.video.style.cssText = 'position:absolute;top:-9999px;';
+                document.body.appendChild(this.video);
+                
+                // Create video texture and sprite
+                this.videoTexture = PIXI.Texture.from(this.video);
+                this.videoSprite = new PIXI.Sprite(this.videoTexture);
+                this.videoSprite.width = this.app.screen.width;
+                this.videoSprite.height = this.app.screen.height;
+                this.app.stage.addChild(this.videoSprite);
+                
+                // Add interactive Pixi graphics
+                this.createGraphics();
+                
+                // Start video
+                this.video.play().catch(err => {
+                    console.warn('Video autoplay failed:', err);
+                    // You might need user interaction to start video
+                    document.addEventListener('click', () => {
+                        this.video.play();
+                    }, { once: true });
+                });
+                
+                // Set up update loop
+                this.setupUpdateLoop();
+                
+                // Handle resize
+                window.addEventListener('resize', () => this.resize());
+            }
+            
+            createGraphics() {
+                // Create a white circle that follows mouse
+                this.circle = new PIXI.Graphics();
+                this.circle.beginFill(0xffffff, 0.5);
+                this.circle.drawCircle(0, 0, 40);
+                this.circle.endFill();
+                this.app.stage.addChild(this.circle);
+                
+                // Create a ring
+                this.ring = new PIXI.Graphics();
+                this.ring.lineStyle(2, 0xffffff, 0.8);
+                this.ring.drawCircle(0, 0, 80);
+                this.app.stage.addChild(this.ring);
+                
+                // Track mouse position
+                this.mouseX = this.app.screen.width / 2;
+                this.mouseY = this.app.screen.height / 2;
+                
+                document.addEventListener('mousemove', (e) => {
+                    this.mouseX = e.clientX;
+                    this.mouseY = e.clientY;
+                });
+            }
+            
+            setupUpdateLoop() {
+                this.app.ticker.add(() => {
+                    // Update video texture
+                    if (this.video && !this.video.paused) {
+                        this.videoTexture.update();
+                    }
+                    
+                    // Smoothly move circle to mouse position
+                    this.circle.x += (this.mouseX - this.circle.x) * 0.1;
+                    this.circle.y += (this.mouseY - this.circle.y) * 0.1;
+                    
+                    // Ring follows with delay
+                    this.ring.x += (this.mouseX - this.ring.x) * 0.05;
+                    this.ring.y += (this.mouseY - this.ring.y) * 0.05;
+                });
+            }
+            
+            resize() {
+                this.app.renderer.resize(window.innerWidth, window.innerHeight);
+                this.videoSprite.width = window.innerWidth;
+                this.videoSprite.height = window.innerHeight;
+            }
+            
+            cleanup() {
+                this.video.pause();
+                this.video.remove();
+                this.app.destroy(true);
+            }
+        }
+        
+        // Initialize when page loads
+        window.addEventListener('load', () => {
+            // You can use any video URL here
+            // Default to the animation01compressed video
+            const videoUrl = prompt(
+                'Enter video URL (or press OK to use default animation):',
+                'video/animation01compressed.mp4'
+            );
+            
+            if (videoUrl) {
+                try {
+                    window.videoPixi = new SimpleVideoPixi(
+                        document.getElementById('container'),
+                        videoUrl
+                    );
+                    console.log('✅ Video + Pixi initialized successfully');
+                } catch (error) {
+                    console.error('❌ Failed to initialize:', error);
+                    alert('Failed to load video. Check console for details.');
+                }
+            } else {
+                // Fallback: just show Pixi graphics without video
+                const app = new PIXI.Application({
+                    width: window.innerWidth,
+                    height: window.innerHeight,
+                    backgroundColor: 0x1a1a2e,
+                });
+                document.getElementById('container').appendChild(app.view);
+                
+                // Add gradient background
+                const gradient = new PIXI.Graphics();
+                gradient.beginFill(0x16213e);
+                gradient.drawRect(0, 0, window.innerWidth, window.innerHeight);
+                gradient.endFill();
+                app.stage.addChild(gradient);
+                
+                // Add text
+                const text = new PIXI.Text('No video loaded\n\nMove your mouse to see graphics', {
+                    fontFamily: 'Arial',
+                    fontSize: 32,
+                    fill: 0xffffff,
+                    align: 'center'
+                });
+                text.anchor.set(0.5);
+                text.x = window.innerWidth / 2;
+                text.y = window.innerHeight / 2;
+                app.stage.addChild(text);
+                
+                console.log('ℹ️ Running in Pixi-only mode (no video)');
+            }
+        });
+    </script>
+</body>
+</html>
+

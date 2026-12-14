@@ -1,0 +1,657 @@
+import * as PIXI from 'pixi.js';
+import { RenderPipeline, createBlobAdapter, createBlurredAdapter, createShadingPostAdapter, createCompositeAdapter, createWobbleAdapter, createAntialiasingAdapter, createBlurMapPostAdapter } from './renderAdapters';
+import type { ShadingPassContext } from '../rt/rtShading';
+import type { CombineContext } from '../rt/rtCombine';
+import { createCombinePass, updateCombinedContent, resizeCombinePass, cleanupCombinePass } from '../rt/rtCombine';
+import type { PixiGraphicContext } from '../rt/rtPixiGraphic';
+import { createPixiGraphicContext, setSceneContainer, renderSceneToTextures, resizePixiGraphicContext, cleanupPixiGraphicContext } from '../rt/rtPixiGraphic';
+import type { DebugSystemContext } from '../dev/debugSystem';
+import { createDebugSystem, initializeDebugSystem, refreshDebugTextures, handleDebugResize, logDebugControls, cleanupDebugSystem } from '../dev/debugSystem';
+import type { PerformanceManagerContext } from '../dev/performanceManager';
+import { createPerformanceManager, initializePerformanceManager, updatePerformanceManager, logPerformanceReport, clearPerformanceData, togglePerformanceMonitoring, togglePerformanceOverlay, cleanupPerformanceManager } from '../dev/performanceManager';
+import type { InputManagerContext } from './inputManager';
+import { createInputManager, initializeInputManager, cssToRenderer, handleInputResize, cleanupInputManager } from './inputManager';
+import type { ResizeManagerContext } from './resizeManager';
+import { createResizeManager, initializeResizeManager, performCompleteResize, cleanupResizeManager } from './resizeManager';
+import { createRiveCanvasManager, setupRiveCanvasLayering, updateRiveMousePositions, toggleRive, toggleRiveLayerOrder, getRiveState, updateRiveTextures, cleanupRiveCanvases, setRiveAnimationStageAll, enableRiveAudio, getRiveAudioStatus, type RiveCanvasManagerContext } from './riveCanvas';
+import { labelRenderTexture } from '../dev/renderTexturePerformanceMonitor';
+import { getCappedSize, DEFAULT_MAX_RENDER_DIMENSION } from './resolution';
+import type { SceneConfig } from './sceneConfig';
+import { DEFAULT_SCENE_CONFIG } from './sceneConfig';
+
+declare const __DEV__: boolean;
+declare const __BUILD_TIME__: string;
+declare const __BUILD_VERSION__: string;
+declare const __GIT_COMMIT__: string;
+declare const __VERCEL_ENV__: string;
+
+
+/*
+ * Keyboard Controls:
+ * Arrow Keys: Cycle through debug textures
+ * R/r: Toggle Rive on/off
+ * P/p: Toggle Pixi on/off  
+ * T/t: Toggle which layer is on top (Rive or Pixi)
+ * S/s: Show current state
+ * 1: Log performance report
+ * 2: Clear performance data
+ * 3: Toggle performance monitoring
+ * 4: Toggle performance overlay visibility
+ */
+
+export class Engine {
+    private app: PIXI.Application;
+    private riveCanvasManager: RiveCanvasManagerContext;
+    private pipeline?: RenderPipeline;
+    private debugSystem: DebugSystemContext;
+    private usePixi: boolean; // Flag to enable/disable Pixi main container
+    
+    // Combine contexts for merging Pixi and Rive content
+    private mainCombine: CombineContext;
+    private shadingCombine: CombineContext;
+    private blurMapCombine: CombineContext;
+    // Pixi graphic context for managing tagged scene content
+    private pixiGraphic: PixiGraphicContext;
+    private animationFrameId?: number;
+    // Performance monitoring system
+    private performanceManager: PerformanceManagerContext;
+    // Input management system
+    private inputManager: InputManagerContext;
+    // Resize management system
+    private resizeManager: ResizeManagerContext;
+    private finalOutputSprite?: PIXI.Sprite; // Production sprite to display final composite
+    private maxRenderDimension: number;
+    // Animation stage control
+    private currentAnimationStage: number;
+
+    constructor(mountContainer?: HTMLElement, maxRenderDimension: number = DEFAULT_MAX_RENDER_DIMENSION, sceneConfig?: Partial<SceneConfig>) {
+        console.log('🚀 Engine constructor called', { mountContainer, maxRenderDimension, __DEV__ });
+        this.maxRenderDimension = maxRenderDimension;
+        
+        // Apply scene configuration with centralized defaults
+        const config: SceneConfig = { ...DEFAULT_SCENE_CONFIG, ...sceneConfig } as SceneConfig;
+        
+        // Set instance variables from config
+        this.usePixi = config.usePixi ?? DEFAULT_SCENE_CONFIG.usePixi!;
+        this.currentAnimationStage = config.animationStage ?? DEFAULT_SCENE_CONFIG.animationStage!;
+        // Create the PIXI Application with consistent sizing and pixel density
+        const capped = getCappedSize(window.innerWidth, window.innerHeight, this.maxRenderDimension);
+        this.app = new PIXI.Application({
+            width: capped.width,
+            height: capped.height,
+            backgroundColor: config.backgroundColor ?? DEFAULT_SCENE_CONFIG.backgroundColor!,
+            resolution: 1, // Force pixel density to 1 for consistency
+            autoDensity: false, // Disable auto density to maintain consistent sizing
+            powerPreference: config.powerPreference ?? DEFAULT_SCENE_CONFIG.powerPreference!,
+        });
+
+        // Use scale values from scene configuration
+        const SCALE_RIVE_MAIN = config.scaleRiveMain ?? DEFAULT_SCENE_CONFIG.scaleRiveMain!;
+        const SCALE_RIVE_SHADING = config.scaleRiveShading ?? DEFAULT_SCENE_CONFIG.scaleRiveShading!;
+        const SCALE_RIVE_BLURMAP = config.scaleRiveBlurMap ?? DEFAULT_SCENE_CONFIG.scaleRiveBlurMap!;
+        const SCALE_BLOB = config.scaleBlob ?? DEFAULT_SCENE_CONFIG.scaleBlob!;
+        const SCALE_BLURRED = config.scaleBlurred ?? DEFAULT_SCENE_CONFIG.scaleBlurred!;
+        const SCALE_BLURMAP_PIXI = config.scaleBlurMapPixi ?? DEFAULT_SCENE_CONFIG.scaleBlurMapPixi!;
+
+        // Initialize Rive canvas manager
+        this.riveCanvasManager = createRiveCanvasManager(
+            this.app,
+            mountContainer || document.body,
+            this.maxRenderDimension,
+            config.riveFileUrl ?? DEFAULT_SCENE_CONFIG.riveFileUrl!,
+            SCALE_RIVE_MAIN,
+            SCALE_RIVE_SHADING,
+            SCALE_RIVE_BLURMAP,
+            config.riveOnTop ?? DEFAULT_SCENE_CONFIG.riveOnTop!,
+            config.animationStage ?? DEFAULT_SCENE_CONFIG.animationStage!,
+            config.animationStage ?? DEFAULT_SCENE_CONFIG.animationStage!,
+            config.animationStage ?? DEFAULT_SCENE_CONFIG.animationStage!
+        );
+
+        // Initialize combine passes for merging Pixi and Rive content
+        this.mainCombine = createCombinePass(this.app, undefined, this.riveCanvasManager.rtMainRive.getTexture());
+        this.shadingCombine = createCombinePass(this.app, undefined, this.riveCanvasManager.rtShadingRive.getTexture(), config.shadingBackgroundColor ?? DEFAULT_SCENE_CONFIG.shadingBackgroundColor!);
+        this.blurMapCombine = createCombinePass(this.app, undefined, this.riveCanvasManager.rtBlurMapRive.getTexture());
+        
+        // Label render textures for debugging
+        labelRenderTexture(this.mainCombine.rtCombined, 'CombinedMain');
+        labelRenderTexture(this.shadingCombine.rtCombined, 'CombinedShading');
+        labelRenderTexture(this.blurMapCombine.rtCombined, 'CombinedBlurMap');
+
+        // Add the PIXI canvas to the container div
+        const canvas = this.app.view as HTMLCanvasElement;
+        canvas.id = 'pixi-canvas';
+        const containerEl = mountContainer || document.getElementById('canvas-container');
+        if (containerEl) {
+            containerEl.appendChild(canvas);
+        }
+
+        // Set CSS size to fill parent container while keeping internal resolution capped for performance
+        canvas.style.width = '100%';
+        canvas.style.height = '100%';
+        canvas.style.display = 'block';
+        canvas.style.position = 'absolute';
+        canvas.style.top = '0';
+        canvas.style.left = '0';
+        canvas.style.zIndex = '-1';
+
+        // Initialize Pixi graphic context for managing tagged scene content
+        this.pixiGraphic = createPixiGraphicContext(this.app);
+
+        // Initialize debug system
+        this.debugSystem = createDebugSystem();
+
+        // Initialize performance monitoring system
+        this.performanceManager = createPerformanceManager();
+
+        // Initialize input management system
+        this.inputManager = createInputManager();
+
+        // Initialize resize management system
+        this.resizeManager = createResizeManager(this.maxRenderDimension);
+
+        // Initialize input management system with Rive canvases
+        initializeInputManager(this.app, this.inputManager, this.riveCanvasManager.canvasMainRive, this.riveCanvasManager.canvasShadingRive, this.riveCanvasManager.canvasBlurMapRive);
+
+        // Setup Rive canvas layering and event delegation
+        setupRiveCanvasLayering(this.riveCanvasManager);
+        
+        // Create unified scene-level Pixi container (per-scene)
+        try {
+            const createScene = (config.createScenePixiContainer as any);
+            console.log('🎬 createScenePixiContainer type:', typeof createScene);
+            console.log('🎬 createScenePixiContainer value:', createScene);
+            if (typeof createScene === 'function') {
+                console.log('🎬 Calling createScene function...');
+                const sceneContainer = createScene(this.app, this.inputManager);
+                setSceneContainer(this.pixiGraphic, sceneContainer);
+            } else {
+                console.log('🎬 No createScenePixiContainer provided - using empty container');
+                setSceneContainer(this.pixiGraphic, new PIXI.Container());
+            }
+        } catch (error) {
+            console.error('🎬 Error creating scene container:', error);
+            setSceneContainer(this.pixiGraphic, new PIXI.Container());
+        }
+
+        // Build modular pipeline matching the original ordering
+        this.pipeline = new RenderPipeline(this.app);
+        
+        // Pipeline reference will be set in initializePerformanceMonitor after async loading
+        
+        // Do initial render of scene container to populate Pixi render textures
+        console.log('🎬 About to render scene to textures...');
+        renderSceneToTextures(this.app, this.pixiGraphic);
+        console.log('🎬 Scene rendered to textures');
+        
+        // Initialize the combined content and register with pipeline
+        this.updateCombinedContent();
+        this.pipeline.registerResource('rtMainCombined', this.mainCombine.rtCombined);
+        
+        // Register combined textures for shading and blurmap (following same pattern as rtMain)
+        this.updateShadingCombinedContent();
+        this.updateBlurMapCombinedContent();
+        this.pipeline.registerResource('rtShadingCombined', this.shadingCombine.rtCombined);
+        this.pipeline.registerResource('rtBlurMapCombined', this.blurMapCombine.rtCombined);
+        // Register Pixi blurmap source texture produced by the scene
+        this.pipeline.registerResource('rtBlurMapPixi', this.pixiGraphic.rtBlurMapPixi);
+        
+        // Note: Individual Rive render textures are no longer registered for debugging
+        // Only the combined versions (Pixi + Rive) are used for cleaner debugging
+
+        // Passes: shading blur (in-place on rtShading)
+        const shadingPost = createShadingPostAdapter('shadingPost', 'rtShadingCombined', {
+            blurStrength: config.shadingBlurStrength ?? DEFAULT_SCENE_CONFIG.shadingBlurStrength!,
+            backgroundColor: config.shadingBackgroundColor ?? DEFAULT_SCENE_CONFIG.shadingBackgroundColor!,
+            blurQuality: config.shadingBlurQuality ?? DEFAULT_SCENE_CONFIG.shadingBlurQuality!,
+            // Optional params: allow scene config extension without breaking existing configs
+            ...(config as any).shadingFiberScale !== undefined ? { fiberScale: (config as any).shadingFiberScale } : {},
+            ...(config as any).shadingDisplaceRadius !== undefined ? { displaceRadius: (config as any).shadingDisplaceRadius } : {},
+            ...(config as any).shadingFbmOctaves !== undefined ? { fbmOctaves: (config as any).shadingFbmOctaves } : {},
+            ...(config as any).shadingBlurBeforeWarp !== undefined ? { blurBeforeWarp: (config as any).shadingBlurBeforeWarp } : {},
+        } as any);
+        this.pipeline.addPass(shadingPost);
+        
+        // Blur map post processing (in-place on rtBlurMapCombined)
+        const blurMapPost = createBlurMapPostAdapter('blurMapPost', 'rtBlurMapCombined', {
+            blurRadius: config.blurMapBlurRadius ?? DEFAULT_SCENE_CONFIG.blurMapBlurRadius!,
+            blurQuality: config.blurMapBlurQuality ?? DEFAULT_SCENE_CONFIG.blurMapBlurQuality!,
+        });
+        this.pipeline.addPass(blurMapPost);
+        
+        // Blob from rtMain -> rtBlob
+        const blobPass = createBlobAdapter('blob', 'rtMainCombined', 'rtBlob', SCALE_BLOB, {
+            blurRadius: config.blobBlurRadius ?? DEFAULT_SCENE_CONFIG.blobBlurRadius!,
+            blurQuality: config.blobBlurQuality ?? DEFAULT_SCENE_CONFIG.blobBlurQuality!,
+            matteThreshold: config.blobMatteThreshold ?? DEFAULT_SCENE_CONFIG.blobMatteThreshold!,
+            matteFeather: config.blobMatteFeather ?? DEFAULT_SCENE_CONFIG.blobMatteFeather!,
+        });
+        this.pipeline.addPass(blobPass);
+        // Wobble from rtBlob -> rtWobble
+        const wobblePass = createWobbleAdapter('wobble', 'rtBlob', 'rtWobble', {
+            strengthPx: config.wobbleStrengthPx ?? DEFAULT_SCENE_CONFIG.wobbleStrengthPx!,
+            scale: config.wobbleScale ?? DEFAULT_SCENE_CONFIG.wobbleScale!,
+            fps: config.wobbleFPS ?? DEFAULT_SCENE_CONFIG.wobbleFPS!,
+        });
+        this.pipeline.addPass(wobblePass);
+        
+        // Check if antialiasing is enabled (any parameter > 0)
+        const isAntialiasingEnabled = (config.antialiasingStrength ?? DEFAULT_SCENE_CONFIG.antialiasingStrength!) > 0 || 
+                                     (config.antialiasingQuality ?? DEFAULT_SCENE_CONFIG.antialiasingQuality!) > 0 || 
+                                     (config.antialiasingSharpenStrength ?? DEFAULT_SCENE_CONFIG.antialiasingSharpenStrength!) > 0;
+        
+        // Antialiasing from rtWobble -> rtAntialiasing (only if enabled)
+        if (isAntialiasingEnabled) {
+            const antialiasingPass = createAntialiasingAdapter('antialiasing', 'rtWobble', 'rtAntialiasing', {
+                strength: config.antialiasingStrength ?? DEFAULT_SCENE_CONFIG.antialiasingStrength!,
+                quality: config.antialiasingQuality ?? DEFAULT_SCENE_CONFIG.antialiasingQuality!,
+                sharpenStrength: config.antialiasingSharpenStrength ?? DEFAULT_SCENE_CONFIG.antialiasingSharpenStrength!,
+            });
+            this.pipeline.addPass(antialiasingPass);
+        }
+        
+        // Progressive blur: use rtAntialiasing if enabled, otherwise rtWobble
+        const blurredInputKey = isAntialiasingEnabled ? 'rtAntialiasing' : 'rtWobble';
+        const blurredPass = createBlurredAdapter('blurred', blurredInputKey, 'rtBlurMapCombined', 'rtBlurred', SCALE_BLURRED, {
+            blurStrength: config.blurredStrength ?? DEFAULT_SCENE_CONFIG.blurredStrength!,
+            blurQuality: config.blurredQuality ?? DEFAULT_SCENE_CONFIG.blurredQuality!,
+            noiseGrain: config.blurredNoiseGrain ?? DEFAULT_SCENE_CONFIG.blurredNoiseGrain!,
+            grainSize: config.blurredGrainSize ?? DEFAULT_SCENE_CONFIG.blurredGrainSize!,
+            grainFPS: config.blurredGrainFPS ?? DEFAULT_SCENE_CONFIG.blurredGrainFPS!,
+        });
+        this.pipeline.addPass(blurredPass);
+        // Composite: rtShading x rtBlurred -> rtComposite
+        const compositePass = createCompositeAdapter('composite', 'rtShadingCombined', 'rtBlurred', 'rtComposite', config.overlayImageUrl ?? DEFAULT_SCENE_CONFIG.overlayImageUrl!, {
+            tileSizePx: config.compositeTileSizePx ?? DEFAULT_SCENE_CONFIG.compositeTileSizePx!,
+            overlayStrength: config.compositeOverlayStrength ?? DEFAULT_SCENE_CONFIG.compositeOverlayStrength!,
+            baseMidLift: config.compositeBaseMidLift ?? DEFAULT_SCENE_CONFIG.compositeBaseMidLift!,
+            backgroundColor: config.compositeBackgroundColor ?? DEFAULT_SCENE_CONFIG.compositeBackgroundColor!,
+            debugOverlayOnly: config.compositeDebugOverlayOnly ?? DEFAULT_SCENE_CONFIG.compositeDebugOverlayOnly!,
+            FPS: config.compositeFps ?? DEFAULT_SCENE_CONFIG.compositeFps!,
+        });
+        this.pipeline.addPass(compositePass);
+
+        // Initialize all passes once
+        this.pipeline.createAll();
+
+        // Initialize resize management system
+        initializeResizeManager(this.app, this.resizeManager, () => this.handleResize());
+
+        // Initialize performance monitoring system (development only) - async initialization
+        if (__DEV__) {
+            initializePerformanceManager(this.app, this.performanceManager, this.pipeline).then(() => {
+                console.log('📊 Performance monitoring system ready');
+            }).catch((error) => {
+                console.warn('Failed to initialize performance monitoring:', error);
+            });
+        }
+
+        // Initialize debug system (development only)
+        if (__DEV__) {
+            initializeDebugSystem(this.app, this.debugSystem, this.pipeline, this.performanceManager.renderTextureMonitor, {
+                onToggleRive: () => {
+                    toggleRive(this.riveCanvasManager);
+                    this.updateCombinedContent();
+                },
+                onTogglePixi: () => {
+                    this.usePixi = !this.usePixi;
+                    console.log(`Pixi ${this.usePixi ? 'enabled' : 'disabled'}`);
+                    this.updateCombinedContent();
+                },
+                onToggleLayer: () => {
+                    toggleRiveLayerOrder(this.riveCanvasManager);
+                    this.updateCombinedContent();
+                },
+                onShowState: () => {
+                    const riveState = getRiveState(this.riveCanvasManager);
+                    console.log(`Current state: Rive=${riveState.useRive}, Pixi=${this.usePixi}, RiveOnTop=${riveState.riveOnTop}`);
+                },
+                onPerformanceReport: () => {
+                    logPerformanceReport(this.performanceManager);
+                },
+                onClearPerformance: () => {
+                    clearPerformanceData(this.performanceManager);
+                    console.log('Performance data cleared');
+                },
+                onTogglePerformanceMonitoring: () => {
+                    const newState = togglePerformanceMonitoring(this.performanceManager);
+                    console.log(`Performance monitoring ${newState ? 'enabled' : 'disabled'}`);
+                },
+                onTogglePerformanceOverlay: () => {
+                    const newState = togglePerformanceOverlay(this.performanceManager);
+                    console.log(`Performance overlay ${newState ? 'shown' : 'hidden'}`);
+                },
+                onIncrementAnimationStage: () => {
+                    const newStage = this.currentAnimationStage + 1;
+                    this.setAnimationStage(newStage);
+                    console.log(`🎬 Animation stage incremented to: ${newStage}`);
+                },
+                onDecrementAnimationStage: () => {
+                    const newStage = Math.max(0, this.currentAnimationStage - 1);
+                    this.setAnimationStage(newStage);
+                    console.log(`🎬 Animation stage decremented to: ${newStage}`);
+                }
+            });
+            refreshDebugTextures(this.app, this.debugSystem, this.pixiGraphic, this.mainCombine, this.shadingCombine, this.blurMapCombine, this.riveCanvasManager, this.pipeline);
+        } else {
+            // Production mode: Create sprite to display final composite output
+            this.finalOutputSprite = new PIXI.Sprite();
+            this.finalOutputSprite.x = 0;
+            this.finalOutputSprite.y = 0;
+            this.app.stage.addChild(this.finalOutputSprite);
+            console.log('🎭 Production output sprite created');
+        }
+
+        // Handle page unload for cleanup
+        window.addEventListener('beforeunload', () => this.cleanup());
+
+        if (__DEV__) {
+            // Log initial state
+            console.log('🎮 Game initialized with performance monitoring');
+            console.log(`📐 Renderer size: ${this.app.renderer.width}x${this.app.renderer.height} (max: ${this.maxRenderDimension})`);
+            console.log(`🖥️ Window size: ${window.innerWidth}x${window.innerHeight}`);
+            logDebugControls();
+        } else {
+            // Production debugging info
+            console.log('🚀 PixiRive Engine - Production Build');
+            console.log(`📦 Version: ${__BUILD_VERSION__}`);
+            console.log(`📅 Build Time: ${__BUILD_TIME__}`);
+            console.log(`🔗 Git Commit: ${__GIT_COMMIT__}`);
+            console.log(`☁️ Vercel Environment: ${__VERCEL_ENV__}`);
+            console.log(`🌐 Host: ${window.location.hostname}`);
+            console.log(`📐 Renderer: ${this.app.renderer.width}x${this.app.renderer.height} (max: ${this.maxRenderDimension})`);
+            console.log(`🖥️ Viewport: ${window.innerWidth}x${window.innerHeight}`);
+            console.log(`🎨 WebGL: ${(this.app.renderer as any).gl?.getParameter?.((this.app.renderer as any).gl.VERSION) || 'Unknown'}`);
+            console.log(`🔧 Browser: ${navigator.userAgent.split(' ').slice(-2).join(' ')}`);
+            
+            // Log render texture status
+            console.log('🎭 Render Textures Initialized:');
+            console.log(`  - Combined Main: ${this.mainCombine.rtCombined.width}x${this.mainCombine.rtCombined.height}`);
+            console.log(`  - Combined Shading: ${this.shadingCombine.rtCombined.width}x${this.shadingCombine.rtCombined.height}`);
+            console.log(`  - Combined BlurMap: ${this.blurMapCombine.rtCombined.width}x${this.blurMapCombine.rtCombined.height}`);
+
+            // Continuous debug diagnostics removed - only event-based logging remains
+        }
+
+        // Start unified animation loop for scene + pipeline
+        this.startAnimationLoop();
+        
+        // Expose engine globally for slider controls (development only)
+        if (__DEV__) {
+            (window as any).pixiRiveEngine = this;
+        }
+    }
+
+
+    private startAnimationLoop(): void {
+        const tick = () => {
+            if (this.resizeManager.isResizing) {
+                this.animationFrameId = requestAnimationFrame(tick);
+                return;
+            }
+            
+            // Render scene-provided layers
+            renderSceneToTextures(this.app, this.pixiGraphic);
+            // Update scene mouse tracking
+            this.updateSceneMouseTracking();
+            // Update combined content
+            this.updateCombinedContent();
+            this.updateShadingCombinedContent();
+            this.updateBlurMapCombinedContent();
+            // Execute post-process pipeline in order
+            if (this.pipeline) {
+                this.pipeline.renderAll();
+            }
+            // Update production output sprite with final composite
+            if (!__DEV__ && this.finalOutputSprite && this.pipeline) {
+                const compositeTexture = this.pipeline.getResource('rtComposite');
+                if (compositeTexture) {
+                    this.finalOutputSprite.texture = compositeTexture;
+                }
+            }
+            this.animationFrameId = requestAnimationFrame(tick);
+        };
+        this.animationFrameId = requestAnimationFrame(tick);
+    }
+
+
+
+    private handleResize(): void {
+        performCompleteResize(
+            this.app,
+            this.resizeManager,
+            this.mainCombine,
+            this.shadingCombine,
+            this.blurMapCombine,
+            this.pixiGraphic,
+            this.debugSystem,
+            this.inputManager,
+            this.pipeline,
+            this.riveCanvasManager,
+            () => this.updateCombinedContent(),
+            () => this.updateShadingCombinedContent(),
+            () => this.updateBlurMapCombinedContent()
+        );
+    }
+
+    private cleanup(): void {
+        if (this.animationFrameId) cancelAnimationFrame(this.animationFrameId);
+        if (this.pipeline) {
+            this.pipeline.cleanupAll();
+        }
+        // Clean up combine passes
+        cleanupCombinePass(this.mainCombine);
+        cleanupCombinePass(this.shadingCombine);
+        cleanupCombinePass(this.blurMapCombine);
+        // Clean up Pixi graphic context
+        cleanupPixiGraphicContext(this.pixiGraphic);
+        
+        // Clean up debug system
+        cleanupDebugSystem(this.debugSystem);
+        
+        // Clean up performance monitoring system
+        cleanupPerformanceManager(this.performanceManager);
+        
+        // Clean up input management system
+        cleanupInputManager(this.inputManager);
+        
+        // Clean up resize management system
+        cleanupResizeManager(this.resizeManager);
+        
+        // Clean up Rive canvas manager
+        cleanupRiveCanvases(this.riveCanvasManager);
+    }
+
+
+    /**
+     * Updates the combined main content by combining Pixi and Rive content.
+     */
+    private updateCombinedContent(): void {
+        // Ensure Rive canvas-based texture is up-to-date before composing
+        updateRiveTextures(this.riveCanvasManager);
+        // Update the combine context with current textures
+        this.mainCombine.rtPixi = this.pixiGraphic.rtMainPixi;
+        this.mainCombine.rtRive = this.riveCanvasManager.rtMainRive.getTexture();
+        // Use the new combine function
+        const riveState = getRiveState(this.riveCanvasManager);
+        updateCombinedContent(this.app, this.mainCombine, this.usePixi, riveState.useRive, riveState.riveOnTop);
+    }
+
+    /**
+     * Updates the combined shading content by combining Pixi shading container with Rive shading canvas.
+     */
+    private updateShadingCombinedContent(): void {
+        // Ensure Rive canvas-based texture is up-to-date before composing
+        this.riveCanvasManager.rtShadingRive.updateTexture();
+        // Update the combine context with current textures
+        this.shadingCombine.rtPixi = this.pixiGraphic.rtShadingPixi;
+        this.shadingCombine.rtRive = this.riveCanvasManager.rtShadingRive.getTexture();
+        // Use the new combine function
+        const riveState = getRiveState(this.riveCanvasManager);
+        updateCombinedContent(this.app, this.shadingCombine, this.usePixi, riveState.useRive, riveState.riveOnTop);
+    }
+
+    /**
+     * Updates the combined blurmap content by combining Pixi blurmap container with Rive blurmap canvas.
+     */
+    private updateBlurMapCombinedContent(): void {
+        // Ensure Rive canvas-based texture is up-to-date before composing
+        this.riveCanvasManager.rtBlurMapRive.updateTexture();
+        // Get the Pixi blurmap texture from the pipeline
+        const pixiBlurMapTexture = this.pipeline?.getResource('rtBlurMapPixi') as PIXI.RenderTexture;
+        // Update the combine context with current textures
+        this.blurMapCombine.rtPixi = pixiBlurMapTexture;
+        this.blurMapCombine.rtRive = this.riveCanvasManager.rtBlurMapRive.getTexture();
+        // Use the new combine function
+        const riveState = getRiveState(this.riveCanvasManager);
+        updateCombinedContent(this.app, this.blurMapCombine, this.usePixi, riveState.useRive, riveState.riveOnTop);
+    }
+
+    /**
+     * Updates scene mouse tracking by calling scene-specific update functions.
+     */
+    private updateSceneMouseTracking(): void {
+        // Get the scene container and call its mouse tracking update if it exists
+        const sceneContainer = this.pixiGraphic.sceneContainer;
+        if (sceneContainer && (sceneContainer as any).updateBlurMapPosition) {
+            (sceneContainer as any).updateBlurMapPosition();
+        }
+    }
+
+    /**
+     * Generic parameter updater for one or more passes.
+     * Examples:
+     *  - updateParams('blob', { blurRadius: 10 })
+     *  - updateParams(['blob','wobble'], { blurQuality: 2 })
+     *  - updateParams({ blob: { blurRadius: 10 }, blurred: { blurStrength: 50 } })
+     */
+    public updateParams(pass: string | string[], params: Record<string, any>): void;
+    public updateParams(batch: Record<string, Record<string, any>>): void;
+    public updateParams(arg1: any, arg2?: any): void {
+        if (!this.pipeline) return;
+
+        const updates: Array<{ pass: string; params: Record<string, any> }> = [];
+
+        if (typeof arg1 === 'string') {
+            updates.push({ pass: arg1, params: arg2 || {} });
+        } else if (Array.isArray(arg1)) {
+            for (const p of arg1) {
+                updates.push({ pass: p, params: arg2 || {} });
+            }
+        } else if (arg1 && typeof arg1 === 'object') {
+            for (const key of Object.keys(arg1)) {
+                updates.push({ pass: key, params: arg1[key] || {} });
+            }
+        }
+
+        for (const u of updates) {
+            const handle = (this.pipeline as any).getPassHandle?.(u.pass) as any;
+            if (handle && typeof handle.setParams === 'function') {
+                try {
+                    handle.setParams(u.params);
+                } catch (e) {
+                    console.warn(`⚠️ Failed to set params for pass "${u.pass}"`, e);
+                }
+            } else {
+                // It's valid for some passes (e.g., composite) to not expose setParams
+                console.warn(`❌ Pass handle or setParams not available for "${u.pass}"`);
+            }
+        }
+    }
+
+    /**
+     * Updates blob pass parameters in real time.
+     */
+    public updateBlobParams(params: { blurRadius?: number; blurQuality?: number; matteThreshold?: number; matteFeather?: number }): void {
+        this.updateParams('blob', params);
+    }
+
+    /**
+     * Updates shading post parameters in real time.
+     */
+    public updateShadingParams(params: { blurStrength?: number; backgroundColor?: number; blurQuality?: number; fiberScale?: number; displaceRadius?: number; fbmOctaves?: number; blurBeforeWarp?: boolean; }): void {
+        this.updateParams('shadingPost', params as any);
+    }
+
+    /**
+     * Updates blur map post parameters in real time.
+     */
+    public updateBlurMapParams(params: { blurRadius?: number; blurQuality?: number }): void {
+        this.updateParams('blurMapPost', params);
+    }
+
+    /**
+     * Updates wobble pass parameters in real time.
+     */
+    public updateWobbleParams(params: { strengthPx?: number; scale?: number; fps?: number }): void {
+        this.updateParams('wobble', params);
+    }
+
+    /**
+     * Updates blurred pass parameters in real time.
+     */
+    public updateBlurredParams(params: { blurStrength?: number; blurQuality?: number; noiseGrain?: number; grainSize?: number; grainFPS?: number }): void {
+        this.updateParams('blurred', params);
+    }
+
+    /**
+     * Updates composite pass parameters in real time.
+     */
+    public updateCompositeParams(params: { tileSizePx?: number; overlayStrength?: number; baseMidLift?: number; backgroundColor?: number; debugOverlayOnly?: boolean; FPS?: number }): void {
+        this.updateParams('composite', params);
+    }
+
+    /**
+     * Updates animation stage for all Rive canvases and Pixi containers.
+     * This is the main control method for scene-level animation state.
+     */
+    public setAnimationStage(stage: number): void {
+        // Update all Rive canvases
+        setRiveAnimationStageAll(this.riveCanvasManager, stage);
+        
+        // Store the current animation stage for Pixi containers to access
+        this.currentAnimationStage = stage;
+        
+        // Notify Pixi containers if they have animation stage handlers
+        this.notifyAnimationStageChange(stage);
+    }
+
+    /**
+     * Gets the current animation stage.
+     */
+    public getAnimationStage(): number {
+        return this.currentAnimationStage;
+    }
+
+    /**
+     * Notifies Pixi containers about animation stage changes.
+     * Containers can implement updateAnimationStage method to respond to changes.
+     */
+    private notifyAnimationStageChange(stage: number): void {
+        const sceneContainer = this.pixiGraphic.sceneContainer;
+        if (sceneContainer && typeof (sceneContainer as any).updateAnimationStage === 'function') {
+            (sceneContainer as any).updateAnimationStage(stage);
+        }
+    }
+
+    /**
+     * Enables audio for all Rive canvases.
+     * This can be called manually or will be triggered automatically on first user interaction.
+     */
+    public enableAudio(): void {
+        enableRiveAudio(this.riveCanvasManager);
+    }
+
+    /**
+     * Gets the current audio status for all Rive canvases.
+     */
+    public getAudioStatus(): { main: boolean; shading: boolean; blurMap: boolean } {
+        return getRiveAudioStatus(this.riveCanvasManager);
+    }
+}
+
+// Dev auto-run is handled by landingPageScene.ts
+
+export function mountPixiRive(container: HTMLElement, maxRenderDimension?: number, sceneConfig?: Partial<SceneConfig>): Engine {
+    return new Engine(container, maxRenderDimension, sceneConfig);
+}

@@ -1,0 +1,141 @@
+import { mountPixiRive } from '../pipeline/engine';
+import type { SceneConfig } from '../pipeline/sceneConfig';
+import { createTaggedGraphics, createTaggedContainer } from '../rt/rtPixiGraphic';
+import * as PIXI from 'pixi.js';
+
+declare global {
+	interface Window {
+		pixiRiveScene?: {
+			initPixiRiveScenes: () => void;
+		};
+	}
+}
+
+declare const __DEV__: boolean;
+
+function createSimpleTaggedScene(app: PIXI.Application): PIXI.Container {
+    console.log('🎬 Creating simple tagged scene with renderer size:', app.renderer.width, 'x', app.renderer.height);
+    const container = createTaggedContainer('scene');
+    const centerX = app.renderer.width / 2;
+    const centerY = app.renderer.height / 2;
+
+    // Black circle for main
+    const mainCircle = createTaggedGraphics('main');
+    mainCircle.beginFill(0x000000);
+    mainCircle.drawCircle(0, 0, 120);
+    mainCircle.endFill();
+    mainCircle.x = centerX - 200;
+    mainCircle.y = centerY;
+    container.addChild(mainCircle);
+    console.log('🎬 Added main circle at', mainCircle.x, mainCircle.y);
+
+    // Red circle for shading
+    const shadingCircle = createTaggedGraphics('shading');
+    shadingCircle.beginFill(0xff0000);
+    shadingCircle.drawCircle(0, 0, 120);
+    shadingCircle.endFill();
+    shadingCircle.x = centerX;
+    shadingCircle.y = centerY;
+    container.addChild(shadingCircle);
+    console.log('🎬 Added shading circle at', shadingCircle.x, shadingCircle.y);
+
+    // Blue circle for blurMap
+    const blurMapCircle = createTaggedGraphics('blurMap');
+    blurMapCircle.beginFill(0x0000ff);
+    blurMapCircle.drawCircle(0, 0, 120);
+    blurMapCircle.endFill();
+    blurMapCircle.x = centerX + 200;
+    blurMapCircle.y = centerY;
+    container.addChild(blurMapCircle);
+    console.log('🎬 Added blurMap circle at', blurMapCircle.x, blurMapCircle.y);
+
+    console.log('🎬 Scene container created with', container.children.length, 'children');
+    return container;
+}
+
+// Default configuration for homeScene
+const HOME_SCENE_CONFIG: SceneConfig = {
+	// Rive and overlay URLs
+	riveFileUrl: 'https://confusion-lab-graphics.vercel.app/rive/confusion_lab_landing_page.riv',
+	overlayImageUrl: 'https://confusion-lab-graphics.vercel.app/Seamless_01_CompBW.webp',
+	
+	// Rendering scales for different passes
+	scaleRiveMain: 0.5,      // default keep
+	scaleRiveShading: 0.25,  // default keep
+	scaleRiveBlurMap: 0.25,  // default keep
+	scaleBlob: 0.5,          // default from rtBlob
+	scaleBlurred: 1,       // tuned for performance from rtBlurred
+	scaleBlurMapPixi: 1,     // default from blurMap container adapter usage
+	
+	// Layer control flags
+	useRive: true,           // Flag to enable/disable Rive
+	usePixi: true,           // Flag to enable/disable Pixi main container
+	riveOnTop: true,         // Flag to control which is on top (true = Rive on top, false = Pixi on top)
+	
+	// PIXI Application settings
+	backgroundColor: 0x00ff44,
+	powerPreference: 'high-performance',
+
+	// Blob pass params (mirror rtBlob defaults)
+	blobBlurRadius: 50,
+	blobBlurQuality: 12,
+	blobMatteThreshold: 0.5,
+	blobMatteFeather: 0.03,
+
+	// Wobble pass params (mirror rtWobble defaults)
+	wobbleStrengthPx: 3,
+	wobbleScale: 0.035,
+	wobbleSpeed: 1.2,
+
+	// Blurred pass params (mirror rtBlurred defaults)
+	blurredStrength: 60.0,
+	blurredQuality: 1,  // 1.0 = normal quality, 0.1 = low quality, 2.0+ = high quality
+	blurredNoiseGrain: 0.4,
+	blurredGrainSize: 0.1,  // 0.1 = very fine grain, 1.0 = fine grain, 4.0 = medium grain, 16.0+ = coarse grain
+	blurredGrainFPS: 6,  // 0 = no animation, 1 = 1 FPS, 10 = 10 FPS, 60 = 60 FPS
+
+	// Composite pass params (mirror rtComposite defaults)
+	compositeTileSizePx: 320.0,
+	compositeOverlayStrength: 1.0,
+	compositeBaseMidLift: 0.35,
+	compositeBackgroundColor: 0xffffff,
+	compositeDebugOverlayOnly: false,
+	compositeFps: 120.0,
+
+	// Shading post params (mirror rtShading defaults)
+	shadingBlurStrength: 50,
+	shadingBackgroundColor: 0xBBC7CF,
+	shadingBlurQuality: 8,
+
+	// BlurMap post processing params
+	blurMapBlurRadius: 60,
+	blurMapBlurQuality: 4,
+
+	// Provide scene-level Pixi content
+	createScenePixiContainer: createSimpleTaggedScene,
+};
+
+export function initPixiRiveScenes(): void {
+	console.log('🎬 initPixiRiveScenes called');
+	const nodes = document.querySelectorAll('[data-pixi-rive]');
+	console.log(`🎬 Found ${nodes.length} nodes with data-pixi-rive`);
+	nodes.forEach((node) => {
+		if (!(node instanceof HTMLElement)) return;
+		console.log('🎬 Mounting PixiRive to node:', node);
+		mountPixiRive(node, undefined, HOME_SCENE_CONFIG);
+	});
+}
+
+// Expose a tiny global for the embed to call
+if (typeof window !== 'undefined') {
+	window.pixiRiveScene = {
+		initPixiRiveScenes,
+	};
+}
+
+// In dev, auto-initialize for convenience on the demo index.html
+if (typeof __DEV__ !== 'undefined' && __DEV__) {
+	window.addEventListener('load', () => initPixiRiveScenes());
+}
+
+

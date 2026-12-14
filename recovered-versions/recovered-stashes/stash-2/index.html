@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pixi.js Project</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            /* Use WebP with JPEG fallback */
+            background-image: url('paper_texture.jpg');
+            background-image: url('paper_texture.webp');
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            /* background-attachment: fixed; */ /* Removed for Safari compatibility */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        canvas {
+            border: 1px solid #333;
+            mix-blend-mode: multiply;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100% !important;
+            height: 100% !important;
+            display: block;
+        }
+        
+        #pixi-canvas {
+            z-index: 10;
+        }
+        
+        #rive-canvas-main {
+            z-index: 1;
+        }
+        
+        #rive-canvas-shading {
+            z-index: 2;
+        }
+        
+        #rive-canvas-blurmap {
+            z-index: 3;
+        }
+    </style>
+</head>
+<body>
+    <div id="canvas-container" data-pixi-rive>
+        <!-- All canvases will be inserted here -->
+    </div>
+    <script src="https://pixijs.download/release/pixi.js"></script>
+</body>
+</html>
