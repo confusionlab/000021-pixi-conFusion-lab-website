@@ -42,6 +42,23 @@
             overflow: hidden;
             /* mix-blend-mode: multiply; */
         }
+
+        #paper-texture-overlay {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 1001; /* Above Pixi canvas (1000), below HTML overlays (10001) */
+            background-image: url('paper_texture.jpg');
+            background-image: image-set(
+                url('paper_texture.webp') type('image/webp'),
+                url('paper_texture.jpg') type('image/jpeg')
+            );
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            mix-blend-mode: multiply;
+            opacity: 0.6;
+        }
         
         canvas {
             border: 1px solid #333;
@@ -263,6 +280,7 @@
 </head>
 <body>
     <div id="canvas-container" data-pixi-rive data-cursor-scene>
+        <div id="paper-texture-overlay"></div>
         <!-- All canvases will be inserted here -->
     </div>
     

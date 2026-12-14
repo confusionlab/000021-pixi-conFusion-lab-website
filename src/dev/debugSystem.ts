@@ -5,6 +5,10 @@ export interface DebugSystemContext {
     debugIndex: number;
     debugSprite?: PIXI.Sprite;
     debugBackground?: PIXI.Graphics;
+    debugRowContainer?: PIXI.Container;
+    debugRowEnabled: boolean;
+    debugRowKeys: Array<{ label: string; candidates: string[] }>;
+    debugInvertFilter?: PIXI.Filter;
     keydownHandler?: (e: KeyboardEvent) => void;
 }
 
@@ -17,6 +21,15 @@ export function createDebugSystem(): DebugSystemContext {
         debugIndex: 0,
         debugSprite: undefined,
         debugBackground: undefined,
+        debugRowContainer: undefined,
+        debugRowEnabled: false,
+        debugRowKeys: [
+            { label: 'base', candidates: ['rtMain'] },
+            { label: 'blob', candidates: ['rtBlob'] },
+            { label: 'blurred', candidates: ['rtBlurred'] },
+            { label: 'texture', candidates: ['rtComposite'] },
+        ],
+        debugInvertFilter: undefined,
         keydownHandler: undefined,
     };
 }
@@ -55,7 +68,7 @@ export function initializeDebugSystem(
         }
     }
     ctx.debugBackground = new DebugBackground();
-    ctx.debugBackground.beginFill(0x224f53);
+    ctx.debugBackground.beginFill(0xffffff);
     ctx.debugBackground.drawRect(0, 0, app.renderer.width, app.renderer.height);
     ctx.debugBackground.endFill();
     ctx.debugBackground.x = 0;
@@ -84,6 +97,31 @@ export function initializeDebugSystem(
     } catch {}
     app.stage.addChild(ctx.debugSprite);
 
+    ctx.debugRowContainer = new PIXI.Container();
+    ctx.debugRowContainer.name = 'Debug Row Container';
+    ctx.debugRowContainer.zIndex = 10;
+    ctx.debugRowContainer.visible = false;
+    try {
+        (ctx.debugRowContainer as any).eventMode = 'none';
+        (ctx.debugRowContainer as any).interactiveChildren = false;
+    } catch {}
+    app.stage.addChild(ctx.debugRowContainer);
+
+    ctx.debugInvertFilter = new PIXI.Filter(
+        undefined,
+        `
+        varying vec2 vTextureCoord;
+        uniform sampler2D uSampler;
+        void main(void) {
+            vec4 c = texture2D(uSampler, vTextureCoord);
+            // Un-premultiply -> invert -> premultiply again to avoid white fill artifacts.
+            vec3 rgb = c.a > 0.0 ? (c.rgb / c.a) : vec3(0.0);
+            vec3 inv = 1.0 - rgb;
+            gl_FragColor = vec4(inv * c.a, c.a);
+        }
+        `
+    );
+
     // Setup keyboard event handler
     ctx.keydownHandler = (e: KeyboardEvent) => {
         // Animation stage controls (work regardless of debug textures)
@@ -92,6 +130,14 @@ export function initializeDebugSystem(
             return;
         } else if (e.key === 'ArrowDown' && additionalControls?.onDecrementAnimationStage) {
             additionalControls.onDecrementAnimationStage();
+            return;
+        }
+
+        // Toggle row mode
+        if (e.key === 'd' || e.key === 'D') {
+            ctx.debugRowEnabled = !ctx.debugRowEnabled;
+            updateDebugDisplay(app, ctx);
+            console.log(`Debug row view: ${ctx.debugRowEnabled ? 'ON' : 'OFF'}`);
             return;
         }
 
@@ -140,6 +186,17 @@ export function initializeDebugSystem(
 function updateDebugDisplay(app: PIXI.Application, ctx: DebugSystemContext): void {
     if (!ctx.debugSprite || ctx.debugTextures.length === 0) return;
 
+    if (ctx.debugRowEnabled) {
+        renderDebugRow(app, ctx);
+        ctx.debugSprite.visible = false;
+        return;
+    }
+
+    if (ctx.debugRowContainer) {
+        ctx.debugRowContainer.visible = false;
+        ctx.debugRowContainer.removeChildren();
+    }
+
     const selected = ctx.debugTextures[ctx.debugIndex];
     const base = selected && selected.texture ? selected.texture.baseTexture : null;
 
@@ -153,6 +210,65 @@ function updateDebugDisplay(app: PIXI.Application, ctx: DebugSystemContext): voi
         ctx.debugSprite.texture = PIXI.Texture.EMPTY;
         ctx.debugSprite.visible = false;
     }
+}
+
+function renderDebugRow(app: PIXI.Application, ctx: DebugSystemContext): void {
+    if (!ctx.debugRowContainer) return;
+
+    const entries = ctx.debugRowKeys.map((entry) => {
+        const found = ctx.debugTextures.find((item) =>
+            entry.candidates.some((key) => item.name.indexOf(key) >= 0)
+        );
+        return { label: entry.label, texture: found?.texture };
+    });
+
+    ctx.debugRowContainer.removeChildren();
+    ctx.debugRowContainer.visible = true;
+
+    const count = entries.length;
+    if (count === 0) return;
+
+    const gap = 8;
+    const width = app.renderer.width;
+    const height = app.renderer.height;
+    const cellWidth = Math.max(1, (width - gap * (count + 1)) / count);
+    const cellHeight = Math.max(1, height - gap * 2);
+
+    entries.forEach((entry, index) => {
+        const x = gap + index * (cellWidth + gap);
+        const y = gap;
+
+        const background = new PIXI.Graphics();
+        background.beginFill(0xffffff, 1.0);
+        background.drawRect(x, y, cellWidth, cellHeight);
+        background.endFill();
+        ctx.debugRowContainer!.addChild(background);
+
+        const texture = entry.texture;
+        const base = texture?.baseTexture;
+        if (!texture || !base || !base.valid || base.width <= 0 || base.height <= 0) return;
+
+        const sprite = new PIXI.Sprite(texture);
+        if (entry.label === 'base' && ctx.debugInvertFilter) {
+            sprite.filters = [ctx.debugInvertFilter];
+        }
+        base.scaleMode = PIXI.SCALE_MODES.LINEAR;
+        const scale = Math.min(cellWidth / base.width, cellHeight / base.height);
+        sprite.width = Math.max(1, base.width * scale);
+        sprite.height = Math.max(1, base.height * scale);
+        sprite.x = x + (cellWidth - sprite.width) * 0.5;
+        sprite.y = y + (cellHeight - sprite.height) * 0.5;
+        ctx.debugRowContainer!.addChild(sprite);
+
+        const label = new PIXI.Text(entry.label, {
+            fontFamily: 'monospace',
+            fontSize: 14,
+            fill: 0x000000,
+        });
+        label.x = x + 8;
+        label.y = y + 6;
+        ctx.debugRowContainer!.addChild(label);
+    });
 }
 
 /**
@@ -225,6 +341,10 @@ export function handleDebugResize(
     if (ctx.debugSprite) {
         ctx.debugSprite.visible = false;
     }
+    if (ctx.debugRowContainer) {
+        ctx.debugRowContainer.visible = false;
+        ctx.debugRowContainer.removeChildren();
+    }
 
     // Refresh debug textures after resize
     const currentDebugIndex = ctx.debugIndex;
@@ -255,6 +375,7 @@ export function logDebugControls(): void {
     console.log('  4 - Toggle performance overlay visibility');
     console.log('  Arrow Up/Down - Increment/Decrement animation stage');
     console.log('  Arrow Left/Right - Cycle through debug textures');
+    console.log('  D - Toggle debug row view (base/blob/blurred/texture)');
     console.log('  R - Toggle Rive');
     console.log('  P - Toggle Pixi');
     console.log('  T - Toggle layer');
@@ -274,6 +395,12 @@ export function cleanupDebugSystem(ctx: DebugSystemContext): void {
 
     if (__DEV__ && ctx.debugSprite) {
         ctx.debugSprite.destroy();
+    }
+    if (__DEV__ && ctx.debugRowContainer) {
+        ctx.debugRowContainer.destroy({ children: true });
+    }
+    if (__DEV__ && ctx.debugInvertFilter) {
+        ctx.debugInvertFilter.destroy();
     }
 }
 

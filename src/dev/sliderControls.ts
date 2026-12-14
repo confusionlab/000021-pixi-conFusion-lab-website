@@ -40,14 +40,37 @@ export function initSliderControls(): void {
  * Setup control panel functionality
  */
 function setupBlurControlPanel(): void {
-	const panel = document.getElementById('control-panel');
-	const toggleButton = document.getElementById('panel-toggle');
+	const panelEl = document.getElementById('control-panel');
+	const toggleButtonEl = document.getElementById('panel-toggle');
 
-	if (!panel || !toggleButton) {
+	if (!panelEl || !toggleButtonEl) {
 		return;
 	}
+	const panel = panelEl as HTMLElement;
+	const toggleButton = toggleButtonEl as HTMLElement;
 
+	const GEAR_VISIBILITY_SESSION_KEY = 'pixi.toolbar.hideGear';
 	let isVisible = false;
+
+	function setGearVisibility(hidden: boolean): void {
+		toggleButton.style.display = hidden ? 'none' : 'flex';
+		try {
+			sessionStorage.setItem(GEAR_VISIBILITY_SESSION_KEY, hidden ? '1' : '0');
+		} catch {
+			// Ignore sessionStorage failures (private mode / restricted environments)
+		}
+	}
+
+	function isGearHiddenInSession(): boolean {
+		try {
+			return sessionStorage.getItem(GEAR_VISIBILITY_SESSION_KEY) === '1';
+		} catch {
+			return false;
+		}
+	}
+
+	// Restore gear visibility state for the current browser session
+	setGearVisibility(isGearHiddenInSession());
 
 	// Toggle panel visibility
 	function togglePanel() {
@@ -64,6 +87,13 @@ function setupBlurControlPanel(): void {
 		if (e.key === 'c' || e.key === 'C') {
 			e.preventDefault();
 			togglePanel();
+		}
+
+		// Session-only visibility toggle for gear icon (Shift+G)
+		if ((e.key === 'g' || e.key === 'G') && e.shiftKey) {
+			e.preventDefault();
+			const hidden = toggleButton.style.display === 'none';
+			setGearVisibility(!hidden);
 		}
 	});
 
